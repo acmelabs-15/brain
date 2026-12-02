@@ -24,10 +24,16 @@ const SQUARE = [
 ];
 const NOTDEF: Glyph = { cp: null, contours: [], advance: 1200 };
 /**
- * The capital F, whose advance is the cell, the letter "e" and the mid dot that the glyph sets of
- * the keyboard focus read (R15.9), and the worktree icon of Nerd Fonts 3.5.0 (DEC-122).
+ * The characters "!" to "~", the mid dot and the four arrows that the glyph sets of the keyboard
+ * focus read (R15.9), and the worktree icon of Nerd Fonts 3.5.0 (DEC-122). The advance of the
+ * capital F is the cell.
  */
-const CODES = [0x46, 0x65, 0xb7, 0xec_7d];
+const CODES = [
+  ...Array.from({ length: 94 }, (_, index) => 0x21 + index),
+  0xb7,
+  ...Array.from({ length: 4 }, (_, index) => 0x21_90 + index),
+  0xec_7d,
+];
 
 export type Variant = "normal" | "mono" | "propo";
 
