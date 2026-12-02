@@ -1,10 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { focusStateIds, loadFocusState } from "../../../scripts/statusline/golden/focus-file";
-import type {
-  FocusCell,
-  FocusState as ReferenceState,
-} from "../../../scripts/statusline/golden/focus-file";
+import type { FocusCell } from "../../../scripts/statusline/golden/focus-file";
 import { hintCells } from "../../ui/hints";
 import type { HintName } from "../../ui/hints";
 import { newDrawState } from "../draw";
@@ -15,7 +11,8 @@ import type { Node, SessionFacts, StandIn } from "./draw-stand-in";
 
 // SPEC-010 R15.4, R15.6 and R15.7: the hint row of the focused pill, and the keys `c`, `t` and
 // `f`. The rows are the rows that the mod returns with the stand-in for the mods API (Testing
-// Strategy, seam 2). An action of a key is plain data (seam 1).
+// Strategy, seam 2). An action of a key is plain data (seam 1). The hint rows of the focus
+// reference, with the cut switches `off`, are in the replay of `focus-golden.test.ts`.
 
 /** The folder that holds the directory of a session: a state of the reference has the name only. */
 const ROOT = "/work";
@@ -62,26 +59,8 @@ function session(change: Session = {}, facts: SessionFacts = typicalFacts): Stan
 /** The option `statusline` alone: each other option has its default, so the fixed cuts are on. */
 const ON = { statusline: "on" };
 
-// The pill rows of the reference have no fixed cut, so the three cut switches are `off`
-// (R15.11, agent's choice 35).
-const REFERENCE_OPTIONS = {
-  ...ON,
-  statuslineDirectoryCut: "off",
-  statuslineRepoCut: "off",
-  statuslineRepoBranchCut: "off",
-};
-
-/**
- * The props of the `StatusLine` site at each screen of the reference. A state does not hold them:
- * they are from the run logs of the prototype (agent's choice 53).
- */
-const SITE_PROPS: Readonly<Record<string, SiteProps>> = {
-  "full-210x60": { text: null, isManaged: false, columns: 206, maxRows: 5 },
-  "full-160x44": { text: null, isManaged: false, columns: 156, maxRows: 5 },
-  "classic-210x60": { text: null, isManaged: false, columns: 206, maxRows: 5 },
-};
-
-const WIDE = SITE_PROPS["full-210x60"] as SiteProps;
+/** The props of the `StatusLine` site in a terminal of 210 columns, as in the focus reference. */
+const WIDE: SiteProps = { text: null, isManaged: false, columns: 206, maxRows: 5 };
 
 /** The cells of each row of a tree of the mod, as the reference holds a cell. */
 function rowsOf(tree: Node): FocusCell[][] {
@@ -120,12 +99,6 @@ async function drawAfter(
   return draw(calls, options, props, state);
 }
 
-/** The rows of the statusline block of a state, without the cells of Claude Code at each side. */
-function referenceRows(state: ReferenceState): FocusCell[][] {
-  const block = state.blocks.find((entry) => entry.site === "statusline");
-  return (block?.rows ?? []).map((row) => row.filter((cell) => cell !== null));
-}
-
 /** What each row of a tree is: a pill row, an empty row or the hint row. */
 function kindsOf(tree: Node): string[] {
   return rowsOf(tree).map((cells) => {
@@ -153,54 +126,6 @@ function hintText(hints: readonly HintName[]): string {
     .map((cell) => cell.char)
     .join("");
 }
-
-describe("the rows of the pill hints in the focus reference (R15.4, R15.11, DEC-185)", () => {
-  /** The session of each run of the reference. */
-  const runs: Readonly<Record<string, Session>> = {
-    main: {},
-    nofast: { fastRow: null },
-    longname: { directory: "a-directory-with-a-long-name", branch: "main" },
-    haiku: { model: ["claude-haiku-5-5", "Haiku 5.5"] },
-  };
-  /** The states with the hint row of a pill, each with the steps that give it. */
-  const states: readonly (readonly [run: string, state: string, steps: readonly Step[]])[] = [
-    ["main", "focus-directory", ["statusline-focus"]],
-    ["main", "focus-model", ["statusline-focus", "right"]],
-    ["nofast", "focus-model", ["statusline-focus", "right"]],
-    ["longname", "focus-directory", ["statusline-focus"]],
-    ["haiku", "focus-model", ["statusline-focus", "right"]],
-  ];
-  const references = focusStateIds().map((id) => loadFocusState(id));
-  /** The one state of a run with a name at a screen. */
-  function reference(run: string, name: string, screen: string): ReferenceState {
-    const found = references.filter(
-      (state) =>
-        state.run === run &&
-        state.state === name &&
-        `${state.renderer}-${state.screen.columns}x${state.screen.rows}` === screen,
-    );
-    expect({ run, name, screen, states: found.length }).toEqual({ run, name, screen, states: 1 });
-    return found[0] as ReferenceState;
-  }
-
-  for (const [screen, props] of Object.entries(SITE_PROPS)) {
-    for (const [run, name, steps] of states) {
-      test(`${run}, ${name} at ${screen}: the pill row, an empty row, the hint row and an empty row`, async () => {
-        const tree = await drawAfter(session(runs[run]), steps, {
-          options: REFERENCE_OPTIONS,
-          props,
-        });
-        // The screen has a blank cell where a row of the mod ends before the width of the site.
-        const rows = rowsOf(tree).map((cells) => [
-          ...cells,
-          ...Array.from({ length: props.columns - cells.length }, () => ({ char: " " })),
-        ]);
-
-        expect(rows).toEqual(referenceRows(reference(run, name, screen)));
-      });
-    }
-  }
-});
 
 describe("the key c on the directory pill (R15.6)", () => {
   test("gives the action that copies the path of the directory", async () => {

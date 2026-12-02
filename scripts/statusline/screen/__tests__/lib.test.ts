@@ -10,6 +10,7 @@ import {
   mergeSettings,
   modelRequests,
   planCases,
+  promptText,
   runsOf,
 } from "../lib";
 
@@ -295,8 +296,12 @@ describe("the cases of a plan", () => {
   };
 
   test("a plan with no cases is one case with the name of the plan", () => {
-    expect(planCases("draw", plan)).toEqual([
-      { name: "draw", renderers, settings: plan.settings, env: { A: "1" }, steps: [{ wait: 1 }] },
+    const one = { renderers, settings: plan.settings, env: { A: "1" }, steps: [{ wait: 1 }] };
+
+    expect(planCases("draw", plan)).toEqual([{ name: "draw", ...one, focusKey: false }]);
+    // A plan of the keyboard focus binds the focus key in each session.
+    expect(planCases("focus", { ...plan, focusKey: true })).toEqual([
+      { name: "focus", ...one, focusKey: true },
     ]);
   });
 
@@ -310,13 +315,21 @@ describe("the cases of a plan", () => {
       ],
     });
     expect(cases).toEqual([
-      { name: "gates-off", renderers, settings: off, env: { A: "1" }, steps: [{ wait: 1 }] },
+      {
+        name: "gates-off",
+        renderers,
+        settings: off,
+        env: { A: "1" },
+        steps: [{ wait: 1 }],
+        focusKey: false,
+      },
       {
         name: "gates-reader",
         renderers,
         settings: plan.settings,
         env: { A: "1", B: "2" },
         steps: [{ wait: 2 }],
+        focusKey: false,
       },
     ]);
   });
@@ -371,5 +384,25 @@ describe("the count of the rows of a menu", () => {
       "  ↓ to navigate · ↑ to switch tabs · Esc to clear",
     ];
     expect(countRows(lines, " · brain")).toBe(62);
+  });
+});
+
+// The rows come from the screens of the focus plan: a no-break space follows the prompt character.
+describe("the text of the prompt", () => {
+  test("is the text after the prompt character in the last row that starts with it", () => {
+    const lines = [
+      "❯\u{A0}an older message",
+      "  an answer",
+      "────────",
+      "❯\u{A0}helloY ",
+      "────────",
+      "   \u{E0B6} project \u{E0B4}",
+    ];
+    expect(promptText(lines)).toBe("helloY");
+  });
+
+  test("is empty for a prompt with no text, and absent when no row is a prompt", () => {
+    expect(promptText(["❯\u{A0}"])).toBe("");
+    expect(promptText(["  an answer"])).toBeUndefined();
   });
 });
