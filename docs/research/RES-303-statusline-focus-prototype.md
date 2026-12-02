@@ -335,6 +335,62 @@ Version 4.5 compromises:
 3. The chip's pink is 0.31 px lower at the top and 0.45 px shorter at the bottom than in 4.4, to put its edges on whole pixels.
 4. UNVERIFIED: the plane-16 rule comes from two measures in one screenshot (the chip's corners 1.13 px higher, the outline's side 1.1 px lower). It fits both, and the outline's straight lines that stay inside the range sit exactly where designed.
 
+### Version 4.14: the space above and below the controls, and labels in small capitals
+
+Peter on 4.13 gave three points:
+
+1. The space between the title group and the first segment control, and between the last control and the key hints, was wrong.
+2. The labels go above each control: all caps, smaller if possible, and dim gray, also when the control has the focus.
+3. Groups of options use the same label when a dialog has more than one group, or a group mixed with segment controls.
+
+**The cause of point 1.** In 4.13 the model dialog with three controls and labels to the left took 22 rows. Peter's window gives the band 20 rows, so the dialog took the form without blank rows. Space A then shrank from 69 px to 29 px at the top and from 68 px to 28 px at the bottom.
+
+**The fix.** With labels above, three stacked controls take 25 rows. So a new form sets the effort control and the fast mode control side by side, 3 cells apart. That is 57 px, the same as space B between two controls. The dialog then takes 19 rows with both blank rows, which fits Peter's 20. The forms, roomiest first:
+
+1. Stacked with blank rows (25 rows).
+2. Side by side with blank rows (19 rows).
+3. The same two without blank rows.
+4. One row for each control.
+
+Up and Down still go model, effort, fast mode.
+
+**The label.** The terminal has one text size: the type file says of Text `size`, "The terminal has one size and ignores it". The mods API has no other size, and a Text cannot hold escape sequences. So the smaller letters are glyphs of the prototype font, at their own codes, as the key letters are.
+
+- Small capitals A–Z, 0–9, `&`, `-` and `/` sit at U+101100 + the code of the capital (U+101141 is A).
+- Each is the capital of the text font scaled to the x-height: 1432 to 1050 units, 73 %, 16.8 px high at 2x.
+- They sit low in the cell (baseline at y −480) and inside the plane-16 range (union of the boxes: x 178 to 1041, y −500 to 872).
+- The color is the dim gray `#7f848e` of the key hints, the same with or without the focus.
+- A space in a label is U+2800.
+
+**The spaces now (at 2x, from the glyph geometry):**
+
+| Space | 4.11 target | 4.14 |
+|---|---|---|
+| Description to the first control group (the label's top) | A: 69 px | 64 px: the blank row and 24 px of the label row. The label cannot sit lower: a plane-16 glyph cannot reach below y −506. |
+| Description to the first control's outline | 69 px | 109 px (the label row is between them) |
+| The label to its control's outline | – | 28 px (segment control); 19 px (option box) |
+| The last control to the key hints | A: 68 px | 68 px |
+| Between two stacked controls | B: 57 px | 52 px to the next label; 97 px outline to outline |
+| Between effort and fast mode, side by side | B: 57 px | 57 px (3 cells) |
+
+**Point 3, the test dialog.** Press `g` on the directory pill to open "Test: labeled groups". It has a single-select group "OPEN IN" with two options without a description (3 rows each), and a segment control "PATH" (name, home, full). Each has its label above it. Up and Down move over the two options and the control. Space chooses an option, Left and Right change the value, and Enter applies and closes. It takes 20 rows. An option with no description has no description row.
+
+**The looks:**
+
+1. Default: labels above in small capitals. It floats where the dialog fits, else it uses the band.
+2. Labels to the left.
+3. Floating at the limit of 40 by 8, cut.
+4. The band with labels above.
+
+Rows: the model dialog takes 19 (210 by 60: 19 of 23; Peter's window: 19 of 20), and 25 where the band has room, as in the classic layout. In 160 by 44 the band has 15 rows, so the model dialog takes the one-row form (8 rows). The test dialog takes 20 and the "Directory pill" dialog 19.
+
+Version 4.14 compromises:
+
+1. Space A to the label is 64 px, not 69 px. Smaller letters would sit lower: 55 % gives 68 px, but at 12.6 px high.
+2. Effort and fast mode sit side by side in a band of fewer than 25 rows. Up and Down still treat them as a list.
+3. The font changed (215 new glyphs), so the main session must install it again.
+4. At 210 columns the headless terminal draws a picture row two cells too wide (the kitty marks of 4.11). So a dialog with an outlined option box breaks into old rows there. At 160 columns the same dialog is clean (run h56). Ghostty counts those marks as marks, so the dialog is not broken in a real window.
+
 ### Version 4.13: Peter's ten points on 4.12
 
 Peter gave ten points on version 4.12 (image 25, the model dialog with the `[-]` mark), and three more while the work ran. What changed, point by point:
@@ -626,6 +682,12 @@ The version 4.13 sources and checks:
 - Mods in the wild: a search for mods that use `AbovePrompt` or `BesidePrompt` found band mods and a band-order spec. None hides the mark or floats a dialog. Source: Firecrawl developer search on 2026-12-02 (github.com/hamzafer/claude-code-mods, docs/superpowers/specs/2026-10-15-band-order-design.md; github.com/anthropics/claude-code/issues/102480), checked 2026-12-02.
 - The effort source: the `Welcome` text was `"Opus 5.5"` with no "with … effort", and the type file says the text holds the effort only "where the logo names one". Source: row89/log/h47/r89-events.log (`welcome {"model":"Opus 5.5","isLive":true}`) and RES-272 (T:15242), checked 2026-12-02.
 - Runs h48 (full 210 by 60), h49 (full 160 by 44), h50 (classic 210 by 60), h51 (classic 160 by 44), with `R89_FAST=1`. Every run refused no tree. After Enter the prompt was `hello`, then `helloY` after Y, so the key went into the prompt. In the classic runs every look drew in the band. Values went round: model 2, 3, 0, 1 with Right and 0, 3 with Left. On Haiku, Down from the effort control kept the cursor on it. The pill showed `Opus 5.5  medium`. Enter logged `would call $.config.set({ key: "model", value: "sonnet" }); $.command.run({ command: "effort", args: "medium" }); $.config.set({ key: "fast", value: false })`. The model dialog took 22 of 23 rows (labels left) and 23 of 23 rows (labels above, without blank rows); at 160 by 44 it took the one-row form, 8 of 15 rows. Source: row89/log/h47 to h51/r89-events.log and debug.log, row89/out/h47 to h51-actions.txt, h47-07-210x60-model-down2-haiku.cells.json rows 46 and 47 (`#7f848e` on `#393d46`), h48-14-210x60-type-y.txt, made with row89/harness/run413.zsh, checked 2026-12-02.
+
+The version 4.14 sources and checks:
+
+- Text `size` is "a step on a scale each surface maps to its own type sizes … The terminal has one size and ignores it" (Claude Code 2.1.334). Source: row89/plugin/.claude-plugin/types/claude-code/index.d.ts:19367-19373, checked 2026-12-02.
+- `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 10878 glyphs, 215 new; a read back found every code. The 39 small capitals have a union box of x 178 to 1041 and y −500 to 872, inside the plane-16 range; E spans y −480 to 570. Source: row89/font/build-r89.ts, verify-r89.ts and check414.ts output, checked 2026-12-02.
+- Runs h52 (full 210 by 60), h53 (full 160 by 44), h54 (classic 210 by 60), h55 (classic 160 by 44) and h56 (full 160 by 60), with `R89_FAST=1`. No tree was refused. After Enter in the test dialog the prompt took `Y` (`helloY`). The model dialog took 19 of 23 rows with "effort and fast mode side by side" (full, 210 by 60), 25 of 60 and 25 of 44 rows stacked (classic), and 8 of 15 rows in the one-row form (full, 160 by 44). The test dialog took 20 rows and the "Directory pill" dialog 19. The test dialog logged `test dialog: would open in Cursor with the path as home`. Source: row89/log/h52 to h56/r89-events.log and debug.log, row89/out/h52-02-210x60-model-look1.txt rows 38 and 44, h56-08-160x60-groups-look1.txt, made with row89/harness/run414.zsh, checked 2026-12-02.
 
 ## Follow-ups
 - After Peter's look: do the version 4 shapes meet without a seam or a step in Ghostty, and do the three fit numbers (110, 70, 62 units) need a change? This also decides whether the product's font build takes these shapes.
