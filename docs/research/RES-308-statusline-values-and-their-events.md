@@ -14,7 +14,7 @@ For each value that the statusline draws or acts on: how does the mod get it tod
 Peter decided the direction on 2026-12-02. For each value, the mod names the events that change it. The draw reads the value, and it does not ask Claude Code for it again where an event tells the change. Each thing uses native mods events. Only the git changes keep the classic file watch (`classic.SessionStart` with the watch paths, and `classic.FileChanged`). The statusline shows what Claude Code holds, never what the mod only asked for. RES-307 has the facts for the effort level, for `$.state`, `$.store` and atoms, and for the native events of git and of the session. This record gives the inventory of all values, for the new requirement R16 of SPEC-010.
 
 ## Answer
-The done condition: each value has one row with the four answers, each claim has a source, and each claim that is not verified has that mark. The inventory has 30 rows. The sources are the code of the mod at `17e90be0`, the type file of Claude Code 2.1.334, RES-272, RES-282, RES-283, RES-302 and RES-307, and 5 new dry sessions of Claude Code 2.1.334 (runs a1, b1, b2, c1 and d1). No session used a login, and no request went to a model.
+The done condition: each value has one row with the four answers, each claim has a source, and each claim that is not verified has that mark. The inventory has 30 rows. The sources are the code of the mod at `17e90be0`, the type file of Claude Code 2.1.334, RES-272, RES-282, RES-283, RES-302 and RES-307, and 10 new dry sessions of Claude Code 2.1.334 (runs a1, b1, b2, c1, d1, e1, e2, e3, k1 and k2). No session used a login, and no request went to a model.
 
 The short answer:
 
@@ -22,7 +22,10 @@ The short answer:
 2. **An event carries the value for four kinds of value.** The effort level: the `Welcome` draw and `turn.step` (RES-307). The context and the usage limits: `session.measure`. Fast mode and the model alias: the `config.set` hook, but not for the mod's own call. The site props: each draw.
 3. **An event tells the time, and a read gives the value, for three kinds.** The model: a `Welcome` draw with a new text. The directory: `turn.step` after a `cd` of a tool, and `session.state` after a command. The conversation: `session.load` for `/clear`, a resume, a branch and a rewind.
 4. **No event tells these changes.** The token count that goes 8 to 59 ms after a compaction. A git change where the classic hooks do not run. A new pull request. A write of another session to the shared account file. The clock. A settings file that another program writes. One read each 5 seconds must stay for them, and the slower reads of today.
-5. **A `$.state` value is the wrong place for a value that Claude Code owns.** `/clear` removes each state value, and the session keeps its model, its effort level, its fast mode and its directory through `/clear`. No `session.start` comes after `/clear`. The memory of the mod stays through `/clear`, and a reload reads each value again in `session.start`. A state value is the correct place for a value that the person set for the session and that no read gives back.
+5. **`session.measure` cannot be the one source of the context and the usage limits.** It gives the same figures as `$.session.usage()`, but only after a turn of the main conversation. It misses the figures before the first turn, each new copy of the mod, the count between the requests of a turn, `/clear` and a compaction. One read at `session.start`, at `turn.step` and after `session.load` closes each gap but the compaction.
+6. **No clock value shows a second.** The time to a reset shows minutes, or hours from one day on. A draw is necessary only when such a text changes. The timer can slow down to 5 seconds, and it cannot go: it starts each read that stays.
+7. **The focus state in a `$.state` value passes the 50 ms bound in the runs.** In 180 keys with one `$.state.get` and one `$.state.set`, the slowest took 25.2 ms, and no key went on to the prompt. The facts against that place are others: four writes of the focus state come from render hooks, where a `$.state.set` is refused, and no key of the person can reload the mod while the focus is on.
+8. **A `$.state` value is the wrong place for a value that Claude Code owns.** `/clear` removes each state value, and the session keeps its model, its effort level, its fast mode and its directory through `/clear`. No `session.start` comes after `/clear`. The memory of the mod stays through `/clear`, and a reload reads each value again in `session.start`. A state value is the correct place for a value that the person set for the session and that no read gives back.
 
 Words in this record:
 
@@ -70,7 +73,7 @@ The 1-second timer of `mod/statusline/start.ts:67` calls `$.ui.invalidate("ui.re
 | 18 | The version of Claude Code, the platform, the variable of the test dialog | `$.session.version()`, `$.session.info().platform`, `$.env.get`, in the 5-second read (`draw.ts:192-194`) | Module, `drawState.slow` | None is necessary: each one is fixed for a process. | **The read:** one time for each copy of the mod. |
 | 19 | The site props `columns` and `maxRows` | `e.props` of each draw (`draw.ts:366`) | Not kept | Claude Code asks for a draw "once per input value (props, viewport width)" (T; RES-272: within 20 ms of a resize). | None. |
 | 20 | The name list of the icons and the font record | Two `$.fs.read` calls at the first draw (`draw.ts:232-256`) | Module, `drawState.icons`, as a map and a set | None. The font build writes the record, outside a session. | **The read:** one time for each copy of the mod. |
-| 21 | The keyboard focus: the focus stop, the focus stops that show, "the mod draws" | The command `statusline-focus`, each key, each draw (`focus.ts:200-212`, `focus.ts:380-384`, `focus.ts:416-438`) | Module, `drawState.focus` | The mod's own events: `command.run` for its command, `ui.key`, the draw. A `ui.key` hook must answer in 50 ms, "`$` calls included" (T). | None. A reload ends the focus. |
+| 21 | The keyboard focus: the focus stop, the focus stops that show, "the mod draws" | The command `statusline-focus`, each key, each draw (`focus.ts:200-212`, `focus.ts:380-384`, `focus.ts:416-438`) | Module, `drawState.focus` | The mod's own events: `command.run` for its command, `ui.key`, the draw. A `ui.key` hook must answer in 50 ms, "`$` calls included" (T). A hook with one `$.state.get` and one `$.state.set` took 0.4 to 25.2 ms (P k1, k2). | None. A reload ends the focus. |
 | 22 | The facts of the last draw that the keys read: the directory, the cut, fast mode, the model id, the effort level, the account rule | Each draw writes them (`draw.ts:367-377`, `focus.ts:428-438`) | Module, `drawState.focus.facts`: a second copy of rows 1, 4, 6, 8, 12 and 15 | Each draw | None. With one place for each value, this copy is not necessary. |
 | 23 | The hints of the hint row | Worked out at each draw from rows 21 and 22 (`focus.ts:444-458`) | Not kept | – | None. |
 | 24 | The open dialog and its values: the chosen value of each control, the chosen item, the cursor | Each key; a collapse of the band; a close of the pane (`dialogs.ts:33-64`, `focus.ts:152-174`, `focus.ts:320-338`) | Module, `drawState.focus.dialog` | The mod's own events: `ui.key`, the draw of the band, `ui.close` | None. |
@@ -139,6 +142,108 @@ The 1-second timer of `mod/statusline/start.ts:67` calls `$.ui.invalidate("ui.re
 
 **The time of the reads** (run a1): the 6 reads of the probe (`$.session.usage()` two times, one with a summary, `$.config.list()`, `$.session.cwd()`, `$.session.model()`, `$.session.id()`) took 16 to 51 ms together in 17 measurements, and 114 ms in `session.start`.
 
+### `session.measure` as the source of the context and of the usage limits
+
+A text that Peter sent proposes `session.measure` as the one source: the type file says "`$.session.usage()`'s figures, pushed, not polled". Run e1 checks it, with a read of `$.session.usage()` beside each event.
+
+| Case | `session.measure` | What `$.session.usage()` gave |
+|---|---|---|
+| Before the first turn | Did not come | `context: { window }`, `rateLimits: []` |
+| After each turn of the main conversation | Came 1 to 6 ms after `turn.complete`, with the same `context` | The same figures: 2200, 3200, 4200, 6200, 9200 and 10200 tokens |
+| In a request that runs (a read 2.5 s into a turn of 6 s) | Did not come | The count of the turn before |
+| Between the requests of a turn | Did not come (RES-283) | The count of the request before (run b1) |
+| A new copy of the mod after a reload | Did not come | In `session.start` of the new copy: the same figures as the last `session.measure`, 4200 tokens, and 10200 after the second reload |
+| A turn of a sub-agent | Did not come at the `turn.complete` of the sub-agent. It came after the next turn of the main conversation. | The requests of the sub-agent did not move the count of the main conversation |
+| `/compact`, `/clear` | Did not come (runs a1, b1, h1 of RES-307) | No `tokens`, 8 to 59 ms after the compaction; no `tokens` when `session.load` resolved |
+| A model change | Did not come (RES-282) | The window of the new model: not verified, each model had 1,000,000 in the runs |
+
+- **The usage limits on a login** (RES-271, RES-305; no run of this record had a login). At the session start a mod got `rateLimits: []`, and the `session.measure` after the first turn carried `{ kind: "seven_day", percentUsed: 6, resetsAt: "2026-12-07T07:00:00.000Z" }`. In another run the usage pill showed a figure of `rateLimits` before the first answer; that is an inference of RES-305. So the first figures can be there before any `session.measure`.
+- **Fast mode.** After an answer in fast mode the answer named no window, and the list was empty (RES-271). So the event then carries an empty list, and the usage pills take the account data (R6), as today.
+- **The account data** of the two addresses is not in this event. It has its own rates and its own file (R6.3, DEC-156).
+- **What the event gives that a read does not:** the time of a change. So it stays an event of the two values, beside three reads: at `session.start`, at `turn.step` and after `session.load`.
+- Not verified, because each needs a login: an event when "a rate-limit window moves a whole point" with no turn, and `rateLimits` in a turn of a sub-agent.
+
+### The values that follow the clock
+
+| Value | The shown unit | A draw is necessary |
+|---|---|---|
+| The time to a reset, in the reset segment of the usage pills `5h`, `7d` and `spend` | Minutes below one day (`2h 30m`, `45m`); hours from one day on (`5d 19h`). No seconds. | When the text changes: one time each minute below one day, one time each hour above it. The segment goes when less than one minute is left. |
+| The age limits of R6.6: the saved credits amounts show for 2 hours, the saved usage figures for 9 hours | None: a figure shows or does not show | One time, when a limit passes |
+| The same age limits in the rule "the account can run fast mode" (the hint `f`, the FAST MODE control) | None | The same |
+
+- The draw works out each of these from a kept target time (`resetsAt`, `answeredAt`) and the clock. That is so today (`pills-right.ts:222-233`, `account-file.ts`). No value of the statusline counts seconds.
+- So a timer does not need a draw at each tick. It can work out the clock texts at each tick with no mods API call, and ask for a draw only when one differs from the text of the last draw.
+- **What the timer is necessary for after R16:** it starts each read that stays (the session read, the git read and the two gates each 5 seconds; the account facts and the round of the account data each minute; the pull request read each 5 minutes), and it finds the change of a clock text. Today a draw starts each read, and the timer starts the draws.
+- **It cannot go.** With no timer, no read starts in a session where no event comes, and a reset text stays as it is.
+- **It can slow down to 5 seconds.** The shortest period of a read is 5 seconds, and a clock text changes one time each minute at most. A text is then up to 5 seconds late. One tick is one `clock.every` event; a tick with five calls took 4.1 to 7.3 ms (RES-272).
+- The mods API has no `$.timer.interval`: the timers are `$.clock.every` and `$.clock.after` (T).
+
+### The focus state in a `$.state` value: the time of a key
+
+A text that Peter sent says that `$.state` has the speed of memory, and that the focus then stays through a reload. Runs k1 and k2 measure a `ui.key` hook of a throwaway mod `sk` that keeps a stand-in for the focus state in a `$.state` value. The hook takes three keys. The time is from the start of the hook to its answer. A key that the hook answers too late goes on to the prompt, where the harness counts it.
+
+| Condition | Mods loaded | `x`: one `$.state.get`, one `$.state.set` with `ifVersion` | `y`: one `update` of an atom | `z`: no call |
+|---|---|---|---|---|
+| At idle, 30 keys each | `sk` only | 0.41 to 1.43 ms, median 0.91 | 0.48 to 1.62 ms, median 0.69 | 0.00 to 0.01 ms |
+| In a running turn, 30 keys each | `sk` only | 0.42 to 2.61 ms, median 0.60 | 0.40 to 2.27 ms, median 0.62 | 0.00 to 0.01 ms |
+| In the first 200 ms of a turn, 30 turns | `sk` only | 0.65 to 24.02 ms, median 10.10 | 0.34 to 5.37 ms, median 0.43 | 0.00 to 0.02 ms |
+| At idle | `sk` and a mod with a `*` hook | 2.22 to 11.32 ms, median 3.44 | 1.96 to 15.85 ms, median 3.75 | 0.00 to 0.04 ms |
+| In a running turn | `sk` and a mod with a `*` hook | 2.16 to 9.42 ms, median 3.41 | 1.82 to 9.96 ms, median 2.93 | 0.00 to 0.01 ms |
+| In the first 200 ms of a turn | `sk` and a mod with a `*` hook | 1.61 to 25.24 ms, median 2.94 | 1.68 to 22.60 ms, median 3.07 | 0.00 to 0.03 ms |
+
+- **No key passed the 50 ms bound.** Of 540 keys, each one reached the hook, none took more than 25.24 ms, and none was in the prompt.
+- In run k1 the key `x` was the first key after Enter in each turn, and it was the slow one. In run k2 the first key changed from turn to turn, and each key with calls then had slow cases. So the first call after a turn starts is the slow one: up to 25 ms.
+- A second mod with a `*` hook made a key with calls about 2.5 ms slower. Each mod that hooks `state.get`, `state.set` or `*` adds to the time of each key.
+- So `$.state` is not at the speed of memory (0.00 ms), and it fits the 50 ms bound in a dry session, with half of the bound left in the slowest key. Not tested: a session with the plugins of Peter, a long conversation, a key that makes more than two calls.
+
+**When a reload can come while the focus is on:**
+
+- A change of a Brain option in the `/config` menu reloads the mod. A person cannot get there with the focus on: each key that is no focus key ends the focus (R15.3), and the type file says of `ui.key`: "Never raised under the engine's own question, dialog, menu or search".
+- A write of the settings file from outside the session reloads the mod about 1 second later (run e1: `register` 1.1 s after the write; RES-290: 1.0 s). The setup of the statusline writes that file, and a person can edit it.
+- The type file names two more causes of a new load: "an enable, a worker respawn". Not tested.
+- Today a reload then ends the focus and closes an open dialog. The person presses Ctrl+X S again.
+
+**What the focus state does in a draw today.** Four writes of the focus state come from a render hook: `noteDraw` and `noteNoDraw` at each draw of the `StatusLine` site (`draw.ts:404-409`), `noteBand` at each draw of the band, which closes a dialog at a collapse (`focus-hooks.ts:185`), and the close of the pane at a draw of the pane with no dialog (`api.ts:467`). A `$.state.set` is refused while a render hook draws (RES-307, run s1). Each of these writes would have to go through `$.clock`, and it would land 6 to 10 ms later, after a key that came in that time.
+
+### The first value after a reload
+
+A new copy of the mod has no value in memory. Two ways give it the first value: one read in `session.start`, or a copy in a `$.state` value, which stays through a reload. A second text of Peter's source proposes the `$.state` copy for the reset time, the branch, the directory and the figures of `session.measure`.
+
+| Value | What the new copy gets with no state value | Run |
+|---|---|---|
+| The directory | `session.start` carries `cwd`, and a read in that hook gave the same folder | c1, e1 |
+| The model id and the model name | The `Welcome` draw comes again 16 to 60 ms after `register`, and a read in it or in `session.start` gave both | c1, e1; RES-307 runs r1, h1 |
+| The effort level | The `Welcome` text comes again. The note of the last `turn.step` is lost. | RES-307 run r1 |
+| Fast mode | A read of the `fast` row in `session.start` | a1, e1 |
+| The context, the usage limits and their reset times | `$.session.usage()` in `session.start` gave the figures of the last `session.measure`: 4200 tokens, and 10200 after a second reload. No `session.measure` comes for a new copy. | e1 |
+| The git facts | The git read in `session.start`, 4 to 13 ms for `$.vcs.detect` (RES-272) | – |
+
+- The 6 reads of the probe in `session.start` took 49 and 54 ms in the two reloads of run e1, and 98 to 114 ms at the start of a process.
+- **A state value does not remove the read.** It is absent in each new session and after `/clear` (RES-307), and no `session.start` comes after `/clear`. So the read at the start is necessary in each case, and the copy is a second place for the same value.
+- **A copy that stays can be old.** The new copy heard `register` 51 to 81 ms after the option write, and the old copy heard nothing in that time (RES-307). Not tested: an event that comes in that time.
+- **What the copy would give:** the first draw of the new copy 50 ms sooner. Today that draw waits for the first read too, and the row stays on the screen in that time (R14).
+- **The one value that the read does not give back** is the `turn.step` note of the effort level. It counts only while the `Welcome` text names no effort level: a session with no pick, or with `CLAUDE_CODE_EFFORT_LEVEL`. A state copy of it would also be gone after `/clear`, where the session keeps its effort level.
+
+### The response headers of a model request
+
+The first text proposes the reset time from the response headers of a model request, such as `anthropic-ratelimit-unified-reset`.
+
+- **The native event is `http.fetch`**, for a request with the origin `{ plugin: "engine", tier: "core" }`. `next(e)` resolved to `{ value }` with `status: 200`, `isStreaming: true`, an empty `text` and each response header. The stand-in sent 11 made-up `anthropic-ratelimit-unified-*` headers, and the hook got each one (run e2).
+- **Its costs.** The same event gave the hook the request headers, with the name `x-api-key`, and the request body of 55,933 characters (run e3; the probe logged the names only). The spec says that the mod never holds a token (DEC-125, "Boundaries"). The hook does not run where the built-in guard loads (docs, RES-307). It is in the path of each model request.
+- **`resetsAt` gives the same.** On a login, `rateLimits` of `session.measure` had `resetsAt: "2026-12-07T07:00:00.000Z"`, and the output stream of the same run had the reset time 1796626800 for that window: the same instant (RES-271). The headers were not read in that run.
+- In the dry runs Claude Code did not take the made-up headers: `rateLimits` stayed `[]` with an API key (runs e1, e2). So a dry session cannot test the usage limits.
+
+### Names of the two texts that the type file does not have
+
+| Name of the text | The type file of 2.1.334 |
+|---|---|
+| `$.timer.interval` | Absent: no `timer` namespace. The timers are `$.clock.every`, `$.clock.after` and `$.clock.sleep`. |
+| The event `plugin.reload` | Absent. `plugin.register` fires "at load ... and at reload", and `session.start` comes for the new copy. |
+| The event `model.request` | Absent. The event before each model request is `turn.step` (RES-307). |
+| The event `model.complete` | It is the event of a mod's own `$.model.complete` call, not of a request of a turn. |
+| `ui.press` for a key | It "Fires when a `Button` a render hook drew is pressed". The event of a key is `ui.key`. |
+| `e.props.effort.level` of the `StatusLine` site | Absent in 2.1.334 and in 2.1.335 (RES-307). |
+
 ### The place of a value: what the facts say
 
 RES-307 gives the facts for each kind of place. This table puts them beside the kinds of value of the inventory.
@@ -149,7 +254,7 @@ RES-307 gives the facts for each kind of place. This table puts them beside the 
 | A read of the mod beside the draws | 2, 3, 12, 13, 16, 17, 18, 20 | The name list has about 250 KB, and a state value holds JSON only: "a Map or Set is `{}`". Each plugin can read each state value, so the login fact and the credits figures of rows 12 and 13 would be open to each plugin. A read that runs is a promise, which is not JSON. | It holds the last answer and the read that runs. A reload reads again. |
 | A value that the person set for this session | 15 | It stays through a reload. No read gives it back, so this is the place for it. It ends at `/clear`. | A reload loses it: an option change would undo the key `t`. |
 | A value that must come back with the conversation | 27 | With `lasts: "transcript"` a resume brings it back, a compaction carries it, and `/clear` starts with no value. The value is in the transcript file. | A new process loses it. |
-| The focus and the open dialog | 21 to 26 | Each key would need a `$.state.get` and a `$.state.set`. One `get` took 0.13 to 9.8 ms (RES-307 run s1), and the `ui.key` hook has 50 ms with its `$` calls. A key that misses the 50 ms goes on to the prompt. | The key hook reads and writes it with no call. A reload ends the focus. |
+| The focus and the open dialog | 21 to 26 | It stays through a reload. Each key needs a `$.state.get` and a `$.state.set`: 0.4 to 25.2 ms, inside the 50 ms bound in each of 180 keys (P k1, k2). Four writes come from render hooks, where a `$.state.set` is refused. | The key hook and the draws read and write it with no call. A reload ends the focus; no key of the person can cause one while the focus is on. |
 | A value that must come back in each new session | None today | Only the store gives this. The store is one file for each plugin, for all projects (RES-307 run s1). | – |
 
 - An atom is a description of one `$.state` value in the mod's own code (RES-307). It has the limits of that value. Nothing in the type file ties an atom to an event.
@@ -177,7 +282,9 @@ Not simpler:
 
 ### What is not verified
 
-- Each case that needs a login: `rateLimits` in `session.measure`; fast mode that Claude Code turns off itself; a `fast` row that comes or goes; a login or a logout in a session.
+- Each case that needs a login: `rateLimits` in `session.measure` in a run of this record; an event for a usage limit with no turn; fast mode that Claude Code turns off itself; a `fast` row that comes or goes; a login or a logout in a session.
+- The time of a key with state calls in a session with the plugins of Peter and a long conversation.
+- An event that comes in the 51 to 81 ms of a reload.
 - A model change that Claude Code makes itself, such as a fallback model, and if a `Welcome` draw comes for it.
 - The `Welcome` text while the transcript of a sub-agent is on the screen. The type file says that `props.model` is then the model of that agent. Not tested: if `isLive` is `false` then.
 - The `config.set` hook for a change in the `/config` menu.
@@ -219,6 +326,12 @@ The type file, T = /Users/peterkloss/Dev/ACMElabs/brain-statusline-mod/.claude-p
 - `watchPaths` is a result field of `classic.SessionStart` only. `CwdChangedHookInput` has `old_cwd` and `new_cwd`. Source: T:1833-1835, T:1889, T:5290-5294, checked 2026-12-02.
 - `$.store.set`: "With `{ ifVersion }` it writes only while the key stands at that version"; "a Map or Set is `{}`". The store is "A JSON file of the plugin's own under the user's Claude Code configuration directory, which sessions share". Source: T:4733-4781, checked 2026-12-02.
 - `$.state.get`: "Every `get` of one dispatch reads one moment, whatever is written meanwhile". Source: T:4797-4798, checked 2026-12-02.
+- The type file has no `timer` namespace, no `plugin.reload` and no `model.request`: a search for each name gave 0 lines. The clock calls are `clock.now`, `clock.sleep`, `clock.after` and `clock.every`. Source: T:10335-10350, checked 2026-12-02.
+- `model.complete` is "The argument of `$.model.complete(request, { signal })`", in the list of the calls on `$`. Source: T:9872-9878, checked 2026-12-02.
+- `ui.press`: "Fires when a `Button` a render hook drew is pressed on a surface". Source: T:5776-5784, checked 2026-12-02.
+- `HttpResponse.isStreaming`: "Set on what `next(e)` gives for an engine request: the body stays the engine's, streaming to its reader, and hooks read the status and headers". Source: T:7892-7917, checked 2026-12-02.
+- `SessionRateLimit` has `kind`, `percentUsed` and `resetsAt`, "When the window resets, as an ISO 8601 timestamp". Source: T:17582-17598, checked 2026-12-02.
+- `session.start`: "A later one runs its hooks alone: an enable, a worker respawn, or a reload". Source: T:6588-6590, checked 2026-12-02.
 
 The older records:
 
@@ -226,6 +339,9 @@ The older records:
 - `session.measure` came one time in a session with three turns, because the two later turns changed no unit. Source: docs/research/RES-282-auto-compact-values-for-a-mod.md:304, checked 2026-12-02.
 - `/cd` raised no `classic.CwdChanged`, and the `Welcome` hook ran again with the new `props.cwd`. Claude Code ran the `StatusLine` hook again within 20 ms of a resize. Source: docs/research/RES-272-mod-inputs-for-the-pills.md:29, :41, :224, checked 2026-12-02.
 - A dry session has a `fast` row only with `CLAUDE_CODE_SKIP_FAST_MODE_ORG_CHECK=1`. `$.config.set` of `fast` on Haiku also moved the session to Opus 5.5, and the header line changed. Source: docs/research/RES-302-statusline-dialog-actions.md:103-114, :184, checked 2026-12-02.
+- On a login the mod got `rateLimits: []` at the session start, and `[{ kind: "seven_day", percentUsed: 6, resetsAt: "2026-12-07T07:00:00.000Z" }]` at the `session.measure` after the turn. The output stream had `resetsAt: 1796626800` for that window. In fast mode the answer named no window. Source: docs/research/RES-271-mod-rate-limits-test.md:21, :48, :50, :58, checked 2026-12-02.
+- Before the first answer of a run on a login, the usage pill showed a figure that can only come from `rateLimits`; RES-305 marks this as an inference. Source: docs/research/RES-305-statusline-checkpoint-25-login-runs.md:28, checked 2026-12-02.
+- A hand edit of the user settings file reloaded a mod 1.0 s after the edit. Source: docs/research/RES-290-config-rows-shown-by-a-switch.md:87-88, checked 2026-12-02.
 - The effort level, the state values, the store, the session events and the file watch after a reload. Source: /Users/peterkloss/Dev/ACMElabs/brain-statusline-mod/docs/research/RES-307-statusline-effort-level-sources.md at `e647b81f`, parts "Answer", "State values, atoms and the store" and "Native events for git and the session", checked 2026-12-02.
 
 The probe runs, V = /Users/peterkloss/Dev/ACMElabs/brain-statusline-scratch/session-5/spec-state:
@@ -243,17 +359,26 @@ The probe runs, V = /Users/peterkloss/Dev/ACMElabs/brain-statusline-scratch/sess
 - Run b2 (`later`, with the reads in the `session.state` hook): at `idle` after one turn the read gave 13200 tokens (24034 ms); after `/compact`, `session.compact` resolved at 27742 ms and the `idle` read at 27798 ms gave no `tokens`; after the turn with the tool `cd` it gave `gitproj/sub` (39048 ms); after `/cd <repo>` it gave `gitproj` (42999 ms); after `!cd sub`, `busy` at 49978 ms and `idle` at 50028 ms with `gitproj/sub`. Each read took 6 to 17 ms. Source: V/out/b2-timeline.txt, checked 2026-12-02.
 - Run c1 (`watch`): `classic.FileChanged` for `gitproj/.git/HEAD` with `event: "change"` at 23273 ms (checkout at 22665 ms); reload at 26667 ms, `register` at 26718 ms, `Welcome` draw at 26778 ms, `session.start` at 26786 ms; `classic.FileChanged` in the new copy at 32802 ms (checkout at 32199 ms); after `/clear` at 41430 ms (checkout at 40825 ms); after `/cd gitproj/sub` at 49557 ms (checkout at 48949 ms). The `Welcome` draw after that `/cd` had the read `gitproj/sub`. Source: V/out/c1-timeline.txt, checked 2026-12-02.
 - Run d1 (`invalidate`): with no call, no `StatusLine` draw followed the `Welcome` draw at 22717 ms. With `$.ui.invalidate("ui.render")` in the `Welcome` hook: `Welcome` draw at 27205 ms, `StatusLine` draw at 27210 ms. From `$.clock.after(0, fn)`: `Welcome` draw at 31715 ms, the call at 31722 ms, `StatusLine` draw at 31727 ms. The debug log has "ui.invalidate nested in sv" and no refusal. Source: V/out/d1-timeline.txt, V/out/d1-A-debug.log:1147, checked 2026-12-02.
+- Run e1 (`measure`; the stand-in sent made-up headers of the usage limits): no `session.measure` before the first turn; `session.measure` at 25519 ms, 28642 ms and 31658 ms with 2200, 3200 and 4200 tokens, each 1 to 2 ms after `turn.complete`, and each with `rateLimits: []`. The reads at `turn.complete` gave the same counts. Source: V/out/e1-timeline.txt, checked 2026-12-02.
+- Run e1, the reload: option write at 35071 ms, `register` at 35152 ms, `Welcome` draw at 35207 ms, `session.start` at 35214 ms with the read `context: { tokens: 4200, window: 1000000, percent: 0 }` in 49 ms. No `session.measure` came before the next turn. Source: V/out/e1-timeline.txt, checked 2026-12-02.
+- Run e1, the sub-agent: the main turn ended at 42594 ms with 6200 tokens and `session.measure` at 42597 ms. The `turn.step` and the `turn.complete` of the sub-agent (43429 ms) had a read of 6200 tokens, and no `session.measure` followed. The next turn of the main conversation ended at 44105 ms with 9200 tokens, and `session.measure` came at 44111 ms. Source: V/out/e1-timeline.txt, checked 2026-12-02.
+- Run e1, a turn of 6 s: `turn.step` at 52525 ms; a read at 55021 ms gave 9200 tokens; `turn.complete` at 58597 ms with 10200 tokens; `session.measure` at 58599 ms. Source: V/out/e1-timeline.txt, checked 2026-12-02.
+- Run e1, the outside write of the option to `settings.json` at 60996 ms: `register` of a new copy at 62099 ms, `session.start` at 62171 ms with a read of 10200 tokens in 54 ms. Source: V/out/e1-timeline.txt, checked 2026-12-02.
+- Run e2 (`headers`): the `http.fetch` hook of a model request had `next.origin` `{ plugin: "engine", tier: "core" }`; `next(e)` resolved to an object with the one key `value`, with `status: 200`, `isStreaming: true`, a `text` of length 0 and 15 header names, 11 of them `anthropic-ratelimit-unified-*`. `session.measure` and `$.session.usage()` still had `rateLimits: []`. Source: V/out/e2-timeline.txt, V/harness/stub.ts, checked 2026-12-02.
+- Run e3 (`headers`): `e.init.headers` of that event had 17 names, with `x-api-key`; `e.init.body` had 55,933 characters. The probe logged no header value. Source: V/out/e3-timeline.txt, V/market/sv/hooks/mod.tsx, checked 2026-12-02.
+- Run k1 (the probe `sk` alone) and run k2 (with the star probe): 270 keys each, in three conditions; the figures of the table "The focus state in a `$.state` value". No key took more than 25.24 ms, each key reached the hook, and the prompt held no key of the probe after each batch. Source: V/harness/keys.ts, V/market/sk/hooks/mod.tsx, V/out/k1-keys.txt, V/out/k2-keys.txt, V/out/k1-keys.json, V/out/k2-keys.json, checked 2026-12-02.
 - The guard was not loaded: "cc-plugin-sec-default@builtin not seated: no managed settings and not a Team or Enterprise organization (none)". Source: V/out/a1-A-debug.log:72, checked 2026-12-02.
 - RES-307 run h1, read for this record: no `session.measure` after `/compact`, after the reload, after `/clear` or after `/resume`; `classic.SessionStart` at `/clear`, at `/resume` and at `/branch`. Source: /Users/peterkloss/Dev/ACMElabs/brain-statusline-scratch/session-5/res-effort/out/h1-timeline.txt, checked 2026-12-02.
 
 Side effects of the runs:
 
-- No run changed a file of Peter. `~/.claude/settings.json` has the change time 11:52 and `~/.claude/statusline.ts` 2026-12-01 13:41; the first run started at 15:10. Each write went to the probe folder V. No window opened. Source: `ls -la` of the two files, checked 2026-12-02.
-- The stand-in got 16 requests in the 5 runs. No request went to Anthropic: `ANTHROPIC_BASE_URL` was the stand-in, and nonessential traffic was off. Source: V/log/stub-log.txt, checked 2026-12-02.
+- No run changed a file of Peter. `~/.claude/settings.json` has the change time 11:52 and `~/.claude/statusline.ts` 2026-12-01 13:41; the first run started at 15:10. Each write went to the probe folder V. No window opened. The outside write of run e1 went to the throwaway `cfg-e1/settings.json`. Source: `ls -la` of the two files, checked 2026-12-02.
+- The stand-in got 91 requests in the 10 runs. No request went to Anthropic: `ANTHROPIC_BASE_URL` was the stand-in, and nonessential traffic was off. Source: V/log/stub-log.txt, checked 2026-12-02.
 - The sessions loaded no skill of Peter. The project folder is its own git repo, and the debug log says `project=[]` and "Loaded 0 unique skills". Source: V/out/a1-A-debug.log:23, V/out/a1-A-debug.log:28, checked 2026-12-02.
 
 ## Follow-ups
-- For Peter: the six points of the list "Open for Peter" of SPEC-010 R16.
+- For Peter: the seven points of the list "Open for Peter" of SPEC-010 R16.
+- A check on Peter's login, with his approval: does the built-in guard load? The docs list `classic.<Event>` and `session.compact` among the hooks that do not run there (RES-307).
 - A check on Peter's login, with his approval: `rateLimits` in `session.measure`, and what a mod hears when Claude Code turns fast mode off itself.
 - A check with a sub-agent: the `Welcome` text and `isLive` while the transcript of the sub-agent is on the screen.
 
