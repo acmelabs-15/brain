@@ -21,7 +21,12 @@ export type Action =
       readonly value: CutSwitch;
     }
   /** Changes a row of `/config`: the key `f` of the model pill turns fast mode on or off. */
-  | { readonly call: "config.set"; readonly key: "fast"; readonly value: boolean };
+  | { readonly call: "config.set"; readonly key: "fast"; readonly value: boolean }
+  /**
+   * Starts a program with its arguments and no shell: an item of the Directory dialog opens the
+   * directory in the file manager or in Cursor (R15.6, agent's choice 32).
+   */
+  | { readonly call: "process.run"; readonly argv: readonly string[] };
 
 /** The mods API calls of the actions, each as `api.ts` spells it. */
 export type ActionCalls = {
@@ -42,9 +47,22 @@ export type ActionCalls = {
     readonly key: string;
     readonly value: boolean | string;
   }) => Promise<{ readonly deny?: string }>;
+  /**
+   * `$.process.run(argv)`, with one argument: the program starts in the directory of the session
+   * and gets no shell. The answer has the exit code and what the program wrote to standard error.
+   */
+  readonly run: (
+    argv: readonly string[],
+  ) => Promise<{ readonly exitCode: number; readonly stderr: string }>;
   /** `$.ui.log(text, { to: "debug" })`. */
   readonly log: (text: string) => void;
 };
+
+/** Why a program failed: its exit code, and the first line that it wrote to standard error. */
+function exitFailure(answer: { readonly exitCode: number; readonly stderr: string }): string {
+  const [line = ""] = answer.stderr.trim().split("\n");
+  return `exit code ${answer.exitCode}${line === "" ? "" : `: ${line}`}`;
+}
 
 /** Makes the call of an action. It gives the reason when the call answers that it did nothing. */
 async function failureOf(calls: ActionCalls, action: Action): Promise<string | undefined> {
@@ -57,9 +75,13 @@ async function failureOf(calls: ActionCalls, action: Action): Promise<string | u
       await calls.setSessionDirectoryCut(action.value);
       return undefined;
     }
-    default: {
+    case "config.set": {
       const answer = await calls.setConfig({ key: action.key, value: action.value });
       return answer.deny;
+    }
+    default: {
+      const answer = await calls.run(action.argv);
+      return answer.exitCode === 0 ? undefined : exitFailure(answer);
     }
   }
 }

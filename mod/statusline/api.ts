@@ -377,6 +377,8 @@ function actionCalls($: EngineInterface): ActionCalls {
     // No `lasts`: the value is for this session only, and it stays through a reload of the mod.
     setSessionDirectoryCut: (value) => $.state.set(SESSION_DIRECTORY_CUT, value),
     setConfig: (change) => $.config.set(change),
+    // No shell and no terminal: the program gets its arguments as they are (R15.6).
+    run: (argv) => $.process.run([...argv]),
     log: (text) => {
       $.ui.log(text, { to: "debug" });
     },
