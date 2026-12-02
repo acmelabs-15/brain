@@ -335,6 +335,73 @@ Version 4.5 compromises:
 3. The chip's pink is 0.31 px lower at the top and 0.45 px shorter at the bottom than in 4.4, to put its edges on whole pixels.
 4. UNVERIFIED: the plane-16 rule comes from two measures in one screenshot (the chip's corners 1.13 px higher, the outline's side 1.1 px lower). It fits both, and the outline's straight lines that stay inside the range sit exactly where designed.
 
+### Version 4.18: the title fixed and smaller, and the band's `[-]` mark
+
+Peter on 4.17 (screenshots of 06:35:46 and 06:36:25) made two points. The large title looked odd and was too big. The `[-]` mark is still drawn to the right of the dialog, and a click on it hides the dialog.
+
+**Point 1, the title.**
+
+- The cause: 4.17 cut each title letter into parts with the build's `piece`, which makes each part with `contour`. `contour` turns every contour clockwise, as the outline shapes need. The counters of a letter (the hole in o, e, d) must turn the other way, so they were filled: the "o" of "Model" was a dot.
+- The fix: the title parts now keep the direction of the font's contours. The `Model` cells hold contours of both directions (check418.ts).
+- The size: Peter asked for less than twice. At 1.5 times a letter is 1.5 cells wide, so one cell holds parts of two letters. A set of glyphs for each single letter cannot do that. But the dialog titles are fixed words, so the font now holds each whole title at 1.5 times, cut into cells of two rows.
+  - Five titles, 218 glyphs, at U+1400 to U+14D9 (the 4.17 set of 376 glyphs is gone).
+  - The capitals are 34 px high, centered on the seam of the two rows.
+  - Cost: one more row per dialog, and one glyph set for each title. A title not in the list is drawn plain.
+- Twice the size was not required: two rows hold up to about 1.9 times (ascender to descender 1.5 × 2504 = 3756 of 5000 units).
+
+**Point 2, the `[-]` mark: it cannot be removed in Claude Code 2.1.334.** The evidence:
+
+- The mark is not a render site. The 34 render components of the type file (`RenderComponent`) have none for the band's chrome, the mark or a frame. So no `ui.render` hook can answer it.
+- In the binary, the band draws the mark as `!sn&&Gn&&e(Uge,{onCollapse:()=>xr(!0)})`:
+  - `sn` is the collapse state.
+  - `Gn` is "a mod drew something here".
+  - `Uge` is a Box with `position:"absolute",top:0,right:1` holding a button `label:"[-]"` whose action collapses the band.
+  - The five columns are `Wge=5`. No prop, setting or call is in that condition.
+  - It is drawn after the mod's tree, so it paints over it.
+- `AbovePrompt` props are read-only: `isCollapsed` is "True while the person has collapsed the band". The docs say "Your mod can't expand it". No `$.ui` call collapses or expands the band; only the person's keys `abovePrompt:toggle` (ctrl+x ctrl+a) or the mark do.
+- A collapsed band draws its own row, "▸ plugin panel hidden · ctrl+x ctrl+a or click to show" (component `I3`), so collapsing does not remove the chrome either.
+- A tree 5 columns wider than `bodyColumns` (probe `R89_WIDE=1`, run h77wide): the tree is cut at the body's width, and `[-]` is still drawn.
+- The other sites:
+  - Pane: its frame has the engine's close mark.
+  - `BesidePrompt` float: limited by the constants `$7e=8` and `V7e=40` (4.13), not by a prop.
+  - `Underlay`: shows only on blank cells, takes no keys.
+  - `Placed`: a row at the transcript's end that scrolls with the conversation. In a short transcript it sits under the logo at the top, not above the prompt.
+  - The docs' site table lists no other site.
+
+**A suggestion to verify: a Pane with no mark above the prompt.** Peter passed on Gemini's claims. Each, checked:
+
+| Claim | Holds? | Evidence |
+|---|---|---|
+| `$.ui.open({ id, title, focus: true, closeOnEscape: true, rows: 8 })` gives the pane the keys, hotkeys and Esc | In part | `focus` is "a request, not a grant": the pane gets the keys "only while the prompt has the keys over an empty composer". With text in the prompt (run h83, `hello`) every pane said `isFocused: false`. `closeOnEscape` closes it with Escape. `rows` is "a request, not a grant" for the inline seat, and the dock ignores it. |
+| The pane has no `[-]` | True, but it has a mark | The pane has no `[-]`. It has the engine's close mark `✕`: on the top line of its round frame when inline (`╭──…──✕─╮`), and on a row of its own when docked. The type file says "the close mark sits on a row of the frame's own". No open option turns off the frame or the mark. The options are `id`, `title`, `focus`, `closeOnEscape`, `holdToasts`, `backgroundColor`, `rows`, `columns`, `placement` (`widget` or `full`) and `wait`. |
+| Under 144 columns (110 after one open) the pane stacks above the prompt; wider, it docks at the right | False | 144 and 110 decide whether a pane the mod opens by itself is placed at all: "Unasked it is placed from 144 terminal columns (110 for an id the person …)". Where it sits is another rule: `dock` "beside the transcript (the terminal in fullscreen from 110 columns), or `inline` above the prompt". Both web sources say the same about 144 and 110 (the skill file: "A pane your mod opens by itself … appears only in a terminal 144 columns wide, 110 after the user has opened it once"). |
+| A prop or setting puts the pane above the prompt at any width | False | `placement` takes only `widget` (desktop) and `full` (the whole window). No dock, side or inline option exists. |
+
+Runs h83 (`looks-pane.ts`, `R89_DIALOG=pane`):
+
+| Run | Layout and width | Pane |
+|---|---|---|
+| h83p1 | Fullscreen, 210 (Peter's) | `placement: "dock"`, 89 columns at the right, ✕ on its first row |
+| h83p2 | Fullscreen, 140 | `dock`, 62 columns |
+| h83p3 | Fullscreen, 100 | `inline` above the prompt, in a round frame with ✕ |
+| h83p4 | Classic, 210 | `inline`, 206 columns, round frame with ✕ |
+
+So at Peter's width in fullscreen a Pane does not give the dialog look: it docks at the right. Above the prompt (below 110 columns, or in the classic layout) it has a frame and a close mark of the engine's. The ✕ is the close action, which Peter accepts for a mark, but the frame is drawn round the dialog's own panel.
+
+**What the prototype now does with the mark.** A click on `[-]` (or ctrl+x ctrl+a) collapses the band. The dialog then was hidden but still took every key. Now:
+
+1. The collapse closes the dialog, as Esc does. The mod sees `isCollapsed` turn true.
+2. While the band stays collapsed (it stays so until the person expands it), a dialog opens in a pane. The pane's own mark is its close action, which Peter accepts.
+3. When the band is expanded again, dialogs open in the band again.
+
+Run h82 showed each step: `band.collapsed {"isCollapsed":true}`, "band collapsed: the dialog closes", "dialog model (in a pane: the band is collapsed)", `pane.open {"isPlaced":true}`, Esc, `band.collapsed {"isCollapsed":false}`, and "dialog model" in the band. At 160 columns in the fullscreen layout the pane docks beside the transcript.
+
+Version 4.18 compromises:
+
+1. The `[-]` mark stays while a dialog is in the band. A product without it needs Claude Code to add a band prop or a site for it.
+2. The title glyphs exist only for the five fixed titles.
+3. The font changed (11326 glyphs). The test window's config is unchanged: its map U+1400-U+157F covers the new codes.
+
 ### Version 4.17: one hint color, hints that can act, space A, option forms and a larger title
 
 Peter on 4.16: "The hints look great". He gave six changes:
@@ -852,6 +919,22 @@ The version 4.17 build and checks:
 
 - `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 11484 glyphs, 821 new; a read back found every code. Every printable character has title pieces. The title "M" spans y −498 to 996 in its top pieces and 632 to 2127 in its bottom pieces, with its capitals from y 632 in the lower row to 996 in the upper row. The label "E" (U+A644) spans y −798 to 252, so its capitals start 29 px below the row top. Source: row89/font/build-r89.ts, verify-r89.ts and check417.ts output, checked 2026-12-02.
 - Runs h72 (full 210 by 60), h73 (full 160 by 44), h74 (classic 210 by 60), h75 (classic 160 by 44) and h76 (full 160 by 60): no tree was refused, and the prompt took `Y` and `X`. At 210 by 60 the forms were "blank rows, effort and fast mode side by side, title at twice the size (20 of 23 rows)" for the model dialog, "(20 of 23 rows)" for the Directory pill and test page 1, and "(18 of 23 rows)" for test page 2. At 160 by 44 they were "one-row items (7 or 8 of 15 rows)". While a dialog was open the statusline drew 2 rows (`hints in 0 rows`); in focus mode it drew 4. The dialog hint row starts with the key ↑↓ (U+2C80) in `#7f848e`. Source: row89/log/h72 to h76/r89-events.log and debug.log, row89/out/h72-02-210x60-model-look1.txt rows 34 to 51, h76-08-160x60-groups-look1.txt and h76-12-160x60-groups-page2-down2-space.txt, made with row89/harness/run414.zsh, checked 2026-12-02.
+
+The version 4.18 sources and checks:
+
+- The build's `contour` reverses every contour whose signed area is positive, so all its contours turn one way; `piece` returns `contour(...)`. Source: row89/font/build-r89.ts, functions `contour` and `piece` (4.17), checked 2026-12-02.
+- The 4.18 title of "Model" has 8 cells of two rows. Its cells 1 to 5 hold contours of both directions (top row `1:--+ 2:-+ 3:-+ 4:-+-+ 5:-+`). `bun font/build-r89.ts` printed `{"titleCodes":218}` and wrote 11326 glyphs; a read back found every code. Source: row89/font/build-r89.ts, verify-r89.ts and check418.ts output, checked 2026-12-02.
+- The band draws its mark with `!sn&&Gn&&e(Uge,{onCollapse:()=>xr(!0)})`. Here `Uge` is `e(g,{position:"absolute",top:0,right:CV,children:e(c0,{label:"[-]",onAction:h.onCollapse})})` with `CV=1`, `Wge=5`, and the collapsed row is `▸ plugin panel hidden · ${h.shortcut} or click to show`. The toggle is `Kn("abovePrompt:toggle",()=>{if(!Us)return!1;xr(!sn)},{context:"Chat"})`. Source: ~/.local/share/claude/versions/2.1.334 at bytes 358916369 and 358931027, read with a Python `mmap` search, checked 2026-12-02.
+- `RenderComponent` lists 34 sites: AskUserQuestion, Ask, UserMessage, AssistantMessage, CodeBlock, ToolUse, ToolResult, ToolGroup, ToolProgress, CommandOutput, Spinner, TurnDuration, InfoNotice, Welcome, SessionMode, PromptHint, StatusLine, Placeholder, AbovePrompt, AbovePromptList, BesidePrompt, BesidePromptList, AgentRow, CommandRow, ContextMenu, Pane, Placed, Backdrop, Underlay and UnderlayList. None is the band's mark or frame. Source: row89/plugin/.claude-plugin/types/claude-code/index.d.ts:14212, checked 2026-12-02.
+- The docs say: "The band stays collapsed until the user expands it … Your mod can't expand it" (saved as row89/docs/interface.md). Source: https://code.claude.com/docs/en/plugins/mods/interface.md#when-the-user-collapses-the-band, checked 2026-12-02.
+- `$.ui.place` "Places one row at the transcript's end, which scrolls with the conversation". Source: index.d.ts:3326-3337, checked 2026-12-02.
+- Run h77wide (`R89_WIDE=1`, full 160 by 60, `bodyColumns` 155): the first row of the band still ends with `[-]`, and the panel's right edge is cut off. Run h82 (`looks418.ts`, full 160 by 60): the collapse, the pane and the expand as described above; no tree refused; the prompt took `X` at the end. Runs h78 to h81 (210 by 60 and 160 by 44, both renderers): no tree refused, the prompt took `Y` and `X`, and the forms say "title at 1.5 times the size" (20 of 23 rows at 210 by 60). Source: row89/log/h77wide, h78 to h82/r89-events.log and debug.log, row89/out/h77wide-02-160x60-model-look1.txt rows 30 to 36, h82-03-160x60-collapse.txt row 50, h78-02-210x60-model-look1.txt row 34, checked 2026-12-02.
+- A pane is placed "docked beside a fullscreen transcript from 110 columns, else inline above the prompt. Unasked it is placed from 144 terminal columns (110 for an id the person opened from this plugin before …)". Source: row89/plugin/.claude-plugin/types/claude-code/index.d.ts:22396-22399, checked 2026-12-02.
+- `Pane.placement` is "`dock` beside the transcript (the terminal in fullscreen from 110 columns), or `inline` above the prompt", and `bodyColumns` counts "none under a mark of the engine's: the close mark sits on a row of the frame's own". Source: index.d.ts:15869-15876, checked 2026-12-02.
+- `PaneOpenArgs` has `id`, `title`, `focus` ("A request, not a grant: the surface focuses (and raises) the pane only while the prompt has the keys over an empty composer"), `closeOnEscape`, `holdToasts`, `backgroundColor`, `rows` ("A request, not a grant … the dock ignores it"), `columns`, `placement` (`'widget' | 'full'`) and `wait`. None turns off the frame or the mark. Source: index.d.ts:10685-10821, checked 2026-12-02.
+- The docs: "Opened by your mod acting by itself … the pane appears only in a terminal at least 144 columns wide. After the user has opened that pane once themselves, 110 columns is enough". Source: https://code.claude.com/docs/en/plugins/mods/interface.md#when-a-pane-waits-for-a-wider-terminal (saved as row89/docs/interface.md), checked 2026-12-02.
+- The two web sources Gemini named say the same of 144 and 110: "a pane opened without the user asking is placed from 144 terminal columns, or 110 after the user has opened it once" (aicatchup), and "A pane your mod opens by itself (timer, `turn.start`) appears only in a terminal 144 columns wide, 110 after the user has opened it once" (the skill file). Neither says a pane has no mark. Source: https://aicatchup.com/skills/how-to-build-a-claude-code-mod and https://github.com/pooriaarab/skills/blob/main/claude-code-mods/SKILL.md (read as data), checked 2026-12-02.
+- Runs h83p1 (full 210 by 60), h83p2 (full 140), h83p3 (full 100) and h83p4 (classic 210), with `R89_DIALOG=pane` and `$.ui.open({ id, title, rows: 24, focus: true, closeOnEscape: true, holdToasts: true })`. The Pane props were `{"bodyColumns":89,"placement":"dock","isFocused":false}`, `{"bodyColumns":62,"placement":"dock",…}`, `{"bodyColumns":96,"placement":"inline",…}` and `{"bodyColumns":206,"placement":"inline",…}`. `pane.open` gave `{"isPlaced":true}` in each. The inline frame's top line is `╭──…──✕─╮`, and the docked pane has `✕` on its first row. No tree was refused, and the prompt took `X`. Source: row89/log/h83p1 to h83p4/r89-events.log and debug.log, row89/out/h83p1-02-210x60-pane-model.txt rows 1 to 6, h83p3-02-100x60-pane-model.txt row 33, h83p4-02-210x60-pane-model.txt row 9, checked 2026-12-02.
 
 ## Follow-ups
 - After Peter's look: do the version 4 shapes meet without a seam or a step in Ghostty, and do the three fit numbers (110, 70, 62 units) need a change? This also decides whether the product's font build takes these shapes.
