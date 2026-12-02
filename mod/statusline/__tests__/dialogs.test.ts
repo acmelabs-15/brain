@@ -21,11 +21,12 @@ import { focusKey, toggleFocus } from "../focus";
 import { draw, standIn, working } from "./draw-stand-in";
 import type { Node } from "./draw-stand-in";
 
-// SPEC-010 R15.5 and R15.6: the Directory dialog in the band above the prompt, its keys and its
-// actions. The rows are the rows that the mod returns with the stand-in for the mods API (Testing
-// Strategy, seam 2): the tree of the dialog at the `AbovePrompt` site, and the rows of the
-// `StatusLine` site under it. An action is plain data; the stand-in of the focus reference
-// records its call, and no test opens Finder or Cursor or writes the clipboard (R15.11).
+// SPEC-010 R15.5 to R15.7: the Directory dialog and the Model dialog in the band above the
+// prompt, their keys and their actions. The rows are the rows that the mod returns with the
+// stand-in for the mods API (Testing Strategy, seam 2): the tree of the dialog at the
+// `AbovePrompt` site, and the rows of the `StatusLine` site under it. An action is plain data; the
+// stand-in of the focus reference records its call. No test opens Finder or Cursor, writes the
+// clipboard, or changes the model, the effort level or fast mode of a session (R15.11).
 
 /** The folder that holds the directory of a session: a state of the reference has the name only. */
 const ROOT = "/work";
@@ -49,11 +50,36 @@ function session(directory: string, branch: string, change: Partial<DrawCalls> =
   });
 }
 
-/** The session of each run of the reference that has the Directory dialog. */
+/** The session of a run of the reference: its directory, and the calls that differ from `main`. */
+type RunSession = {
+  readonly directory: string;
+  readonly branch: string;
+  readonly calls?: Partial<DrawCalls>;
+};
+
+/** A session whose `$.config.list()` has no `fast` row: the answer has no value. */
+const NO_FAST_ROW: { readonly value?: boolean } = {};
+
+/** The session of each run of the reference. */
 const RUNS = {
   main: { directory: "proj", branch: "feat/statusline-focus" },
   longname: { directory: "a-directory-with-a-long-name", branch: "main" },
-} as const;
+  // `$.config.list()` has no `fast` row.
+  nofast: {
+    directory: "proj",
+    branch: "feat/statusline-focus",
+    calls: { fastMode: () => Promise.resolve(NO_FAST_ROW.value) },
+  },
+  // The session model is Haiku 5.5.
+  haiku: {
+    directory: "proj",
+    branch: "feat/statusline-focus",
+    calls: {
+      model: () => Promise.resolve("claude-haiku-5-5"),
+      modelLabel: () => Promise.resolve("Haiku 5.5"),
+    },
+  },
+} as const satisfies Record<string, RunSession>;
 
 type Run = keyof typeof RUNS;
 
@@ -94,7 +120,41 @@ const SCREENS: Readonly<Record<string, { statusline: SiteProps; band: DialogSite
 };
 
 /** A step of a person at the prompt: the command of the focus, or a key as `ui.key` names it. */
-type Step = "statusline-focus" | "return" | "escape" | "up" | "down" | "space" | "g";
+type Step =
+  | "statusline-focus"
+  | "return"
+  | "escape"
+  | "up"
+  | "down"
+  | "left"
+  | "right"
+  | "space"
+  | "c"
+  | "f"
+  | "g"
+  | "Y";
+
+/** The keys of the reference that `ui.key` names in another way. */
+const KEY_NAMES: Readonly<Record<string, Step>> = { enter: "return", esc: "escape" };
+
+/**
+ * The steps of a state of the reference: each key from the start of its run. The first key is
+ * the text `hello` in the prompt, before the focus. Ctrl+X S is the command of the focus (R15.1).
+ */
+function stepsOf(id: string): Step[] {
+  const keys = loadFocusState(id).keys.slice(1);
+  const steps: Step[] = [];
+  for (let at = 0; at < keys.length; at += 1) {
+    const key = keys[at] ?? "";
+    if (key === "ctrl+x") {
+      steps.push("statusline-focus");
+      at += 1;
+    } else {
+      steps.push(KEY_NAMES[key] ?? (key as Step));
+    }
+  }
+  return steps;
+}
 
 /** What the mod draws at the two sites, and each call that its actions made. */
 type Drawn = {
@@ -133,8 +193,9 @@ function statuslineRowsOf(tree: Node, columns: number): FocusCell[][] {
  */
 async function drawnAfter(screen: string, steps: readonly Step[], change: Session = {}) {
   const { statusline, band } = SCREENS[screen] as (typeof SCREENS)[string];
-  const { directory, branch } = RUNS[change.run ?? "main"];
-  const calls = session(directory, branch, change.calls);
+  const run: RunSession = RUNS[change.run ?? "main"];
+  const { directory, branch } = run;
+  const calls = session(directory, branch, { ...run.calls, ...change.calls });
   const recorder = focusStandIn({
     model: "opus",
     fastRow: true,
@@ -263,6 +324,76 @@ describe("the Directory dialog in the focus reference (R15.5, R15.6, R15.11, DEC
       expect(closed.calls).toEqual(again.calls);
     });
   }
+});
+
+/** The states of the Model dialog in the reference: the run, the state, and what it shows. */
+const MODEL_STATES: readonly (readonly [run: Run, state: string, shows: string])[] = [
+  [
+    "main",
+    "06-model-dialog",
+    "Enter on the model pill opens the dialog with the focus on MODEL, and with Opus 5.5, medium and off chosen",
+  ],
+  ["nofast", "04-model-dialog", "with no fast row the dialog has no FAST MODE control"],
+  [
+    "haiku",
+    "04-model-dialog",
+    "with Haiku 5.5 as the session model, Haiku 5.5 is chosen and FAST MODE is disabled",
+  ],
+];
+
+describe("the Model dialog in the focus reference (R15.5, R15.7, R15.11, DEC-185)", () => {
+  for (const screen of Object.keys(SCREENS)) {
+    for (const [run, state, shows] of MODEL_STATES) {
+      test(`at ${screen}, ${run} ${state}: ${shows}`, async () => {
+        const id = `${run}-${screen}-${state}`;
+        const { band, statusline } = await drawnAfter(screen, stepsOf(id), { run });
+
+        expect({ band, statusline }).toEqual(reference(id));
+      });
+    }
+  }
+});
+
+/** The steps that open the Model dialog: Right moves the focus to the model pill. */
+const OPEN_MODEL: readonly Step[] = ["statusline-focus", "right", "return"];
+
+/** The chosen value of each segment control of a dialog, by the name of the control. */
+function chosenValues(dialog: DialogProps | undefined): Record<string, string | undefined> {
+  const controls = (dialog?.children ?? []).flatMap((child) =>
+    child.type === "sideBySide" ? child.children : [child],
+  );
+  return Object.fromEntries(
+    controls.flatMap((control) =>
+      control.type === "segmentControl" ? [[control.label, control.values[control.chosen]]] : [],
+    ),
+  );
+}
+
+describe("the values that the Model dialog opens with (R15.7)", () => {
+  test("the model, the effort level and fast mode of the session are chosen", async () => {
+    const { dialog } = await drawnAfter("full-210x60", OPEN_MODEL, {
+      calls: {
+        model: () => Promise.resolve("claude-sonnet-5-5"),
+        // The saved effort level of the model: the source of the model pill before a turn (R2.3).
+        savedSettings: () => Promise.resolve({ "claude-sonnet-5-5": { effortLevel: "xhigh" } }),
+        fastMode: () => Promise.resolve(true),
+      },
+    });
+
+    expect(chosenValues(dialog)).toEqual({
+      Model: "Sonnet 5.5",
+      Effort: "xhigh",
+      "Fast mode": "on",
+    });
+  });
+
+  test("a session model that is none of the four opens with Opus 5.5 chosen", async () => {
+    const { dialog } = await drawnAfter("full-210x60", OPEN_MODEL, {
+      calls: { model: () => Promise.resolve("claude-3-instant") },
+    });
+
+    expect(chosenValues(dialog)).toMatchObject({ Model: "Opus 5.5" });
+  });
 });
 
 describe("an open dialog when the focus ends in another way (R15.1, R15.5)", () => {

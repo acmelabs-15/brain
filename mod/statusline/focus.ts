@@ -52,6 +52,11 @@ export type FocusFacts = {
   readonly fastRow?: boolean;
   /** `$.session.model()`. */
   readonly modelId?: string;
+  /**
+   * The effort level of the session, as the model pill reads it (R2.3). Absent for a model with
+   * no effort level. The Model dialog opens with it chosen (R15.7).
+   */
+  readonly effort?: string;
   /** The account can run fast mode, by the account data (R15.7, `accountCanRunFastMode`). */
   readonly accountCanRunFastMode: boolean;
   /**

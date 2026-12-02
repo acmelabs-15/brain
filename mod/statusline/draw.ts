@@ -7,6 +7,8 @@ import { accountFacts, markStale, newAccountFactsState } from "./account-facts";
 import type { AccountFactCalls, AccountFactsState } from "./account-facts";
 import { accountPillInputs } from "./account-pills";
 import type { CutSwitch } from "./actions";
+import { effortLevel } from "./effort";
+import type { EffortSources } from "./effort";
 import { accountCanRunFastMode } from "./fast-mode";
 import { focusRows, newFocusState, noteDraw, noteNoDraw } from "./focus";
 import type { FocusFacts, FocusState } from "./focus";
@@ -318,17 +320,20 @@ async function drawRows(
     now,
   });
   const repo = withPullRequest(state, calls, { repo: slow.repo, options, now });
+  const effortSources: EffortSources = {
+    ...(state.turnStep === undefined ? {} : { turnStep: state.turnStep }),
+    ...(state.welcomeText === undefined ? {} : { welcomeText: state.welcomeText }),
+    savedSettings: slow.savedSettings,
+  };
+  // The level that the model pill shows: the Model dialog opens with it chosen (R15.7).
+  const effort = effortLevel(effortSources, modelId);
   const left = leftPills({
     directory,
     ...(repo === undefined ? {} : { repo }),
     model: {
       ...(modelId === undefined ? {} : { id: modelId }),
       ...(slow.modelLabel === undefined ? {} : { name: slow.modelLabel }),
-      effort: {
-        ...(state.turnStep === undefined ? {} : { turnStep: state.turnStep }),
-        ...(state.welcomeText === undefined ? {} : { welcomeText: state.welcomeText }),
-        savedSettings: slow.savedSettings,
-      },
+      effort: effortSources,
       fast: fastRow === true,
       ...(weeklyPercent === undefined ? {} : { weeklyPercent }),
     },
@@ -356,6 +361,7 @@ async function drawRows(
       ...(slow.platform === undefined ? {} : { platform: slow.platform }),
       ...(fastRow === undefined ? {} : { fastRow }),
       ...(modelId === undefined ? {} : { modelId }),
+      ...(effort === undefined ? {} : { effort }),
       accountCanRunFastMode: accountCanRunFastMode({ facts, options, now }),
       testDialog: slow.testDialog,
     },
