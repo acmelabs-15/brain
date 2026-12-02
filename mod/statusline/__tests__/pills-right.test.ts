@@ -71,9 +71,29 @@ describe("the context pill with each option at its default", () => {
       { kind: "progressValue", text: "  0k/1M" },
     ]);
   });
+
+  test("takes a token count that is not finite, or is below 0, as 0", () => {
+    for (const tokens of [Number.NaN, Number.POSITIVE_INFINITY, -5000]) {
+      const pill = contextPill(input({ context: { tokens, window: 1_000_000 } }));
+      expect(pill?.level).toBe("good");
+      expect(pill?.parts.at(-1)).toEqual({ kind: "progressValue", text: "  0k/1M" });
+    }
+  });
+
+  test("rounds the tokens from the percent to a whole token, as the script does", () => {
+    const pill = contextPill(input({ context: { window: 1_000_000, percent: 33.33333 } }));
+    expect(pill?.parts[0]).toEqual({ kind: "progressIcon", fraction: 0.333333 });
+  });
 });
 
 describe("the level and the breaks of the context pill (R3.2, DEC-138)", () => {
+  test("a warning limit at the critical limit gives one break", () => {
+    const pill = contextPill(
+      input({ options: { statuslineContextLargeWindowWarningTokens: 500_000 } }),
+    );
+    expect(pill?.parts).toContainEqual({ kind: "progressBar", fraction: 0.46, breaks: [0.4] });
+  });
+
   const table = [
     // window, tokens, level, breaks
     [100_000, 49_000, "good", [0.5, 0.8]],
@@ -339,6 +359,9 @@ describe("the reset segment of a usage pill", () => {
   test("tells minutes under one hour", () => {
     expect(resetOf("2026-12-01T12:45:00Z")).toEqual([
       { id: "reset", parts: [{ kind: "text", text: "45m" }] },
+    ]);
+    expect(resetOf("2026-12-01T12:01:00Z")).toEqual([
+      { id: "reset", parts: [{ kind: "text", text: "1m" }] },
     ]);
   });
 

@@ -119,9 +119,23 @@ function labelParts(input: RightGroupInput, key: string): Part[] {
   return text === undefined ? [] : [{ kind: "label", text }];
 }
 
-/** The limits on a progress bar: only a limit inside the bar is a break (the script's `barOf`). */
+/**
+ * The limits on a progress bar: only a limit inside the bar is a break, and two equal limits give
+ * one break (the script's `barOf`).
+ */
 function barBreaks(limits: readonly number[]): number[] {
-  return limits.filter((limit) => limit > 0 && limit < 1);
+  return [...new Set(limits.filter((limit) => limit > 0 && limit < 1))];
+}
+
+/**
+ * The tokens of the context: `tokens`, else `percent` of the window rounded to a whole token, as
+ * the script does, else 0 before the first answer. A count that is not finite or is below 0 is 0.
+ */
+function contextTokens(context: RightGroupInput["context"], hasWindow: boolean): number {
+  const { tokens, window, percent } = context;
+  const count =
+    tokens ?? (hasWindow && percent !== undefined ? Math.round((percent / 100) * window) : 0);
+  return Number.isFinite(count) ? Math.max(0, count) : 0;
 }
 
 /** Tokens as the script writes them: `460k`, `1M`, `1.3M`. */
@@ -146,9 +160,9 @@ export function contextPill(input: RightGroupInput): PillOf<"context"> | undefin
   if (pickValue(options, "statuslineContext") === "off") {
     return undefined;
   }
-  const { tokens: given, window, percent } = input.context;
+  const { window } = input.context;
   const hasWindow = Number.isFinite(window) && window > 0;
-  const tokens = given ?? (hasWindow && percent !== undefined ? (percent / 100) * window : 0);
+  const tokens = contextTokens(input.context, hasWindow);
   const limits = contextLimits(options);
   const level = contextLevel(tokens, window, limits);
 
@@ -283,6 +297,8 @@ export function usagePill<Id extends UsagePillId>(
   if (parts.length === 0 && segments.length === 0) {
     return undefined;
   }
+  // The cast is safe: each usage pill has the one segment `reset`, and TypeScript cannot narrow
+  // `SegmentIds[Id]` to it for a generic `Id`.
   return { id, level, colors: pillColors[level], parts, segments } as PillOf<Id>;
 }
 
@@ -327,7 +343,11 @@ function creditsCap(credits: AccountCredits): number | undefined {
   return Math.min(credits.monthlyLimitUsd ?? credits.totalUsd, credits.totalUsd);
 }
 
-/** A segment in its short form of width step 2 (R4.2), when the short form keeps a part. */
+/**
+ * A segment with its short form of width step 2 (R4.2): the parts that `keep` holds. A short form
+ * with no part would hide data that the segment shows, so the segment then has no short form and
+ * keeps its parts (a reloads segment with no icon and no label keeps its amount).
+ */
 function withShort<Id extends Segment["id"]>(
   segment: Segment<Id> | undefined,
   keep: (part: Part) => boolean,
