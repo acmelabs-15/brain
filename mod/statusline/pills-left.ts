@@ -4,17 +4,57 @@
 // logic of a pill decides if it shows. `api.ts` fills `LeftGroupInput`; the layout of task 13
 // turns the pills into cells.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { copyCode } from "./copy-code";
 import type { NameList } from "./icons";
 import { statuslineOptions } from "./options";
 import { pillColors } from "./pill";
-import type { IconPart, LabelPart, Part, PillOf } from "./pill";
+import type { IconPart, LabelPart, Part, PillOf, Segment } from "./pill";
 import { iconValue } from "./values";
 import type { IconValue, OptionValues } from "./values";
+
+/**
+ * A marker that git keeps in the git dir while an operation is not finished (R2, RES-272). `api.ts`
+ * checks each one with `$.fs.exists`.
+ */
+export type GitMarker =
+  | "rebase-merge"
+  | "rebase-apply"
+  | "MERGE_HEAD"
+  | "CHERRY_PICK_HEAD"
+  | "REVERT_HEAD"
+  | "BISECT_LOG";
+
+/** The git facts of the directory, from `$.vcs.detect`, `$.session.repo()` and `$.fs`. */
+export type RepoInput = {
+  /** `root` of `$.vcs.detect`: the working tree of the directory. */
+  readonly root: string;
+  /** `mainRoot` of `$.vcs.detect`: the main working tree, another folder in a linked worktree. */
+  readonly mainRoot?: string | null;
+  /** `branch` of `$.vcs.detect`: null on a detached HEAD, and during a rebase. */
+  readonly branch?: string | null;
+  /** `revision` of `$.vcs.detect`: the full commit id of HEAD. */
+  readonly revision?: string | null;
+  /** `defaultBranch` of `$.vcs.detect`: the default branch of `origin` when git knows it. */
+  readonly defaultBranch?: string | null;
+  /** The URL of `origin`: `remote` of `$.session.repo()`. */
+  readonly remote?: string | null;
+  /** The markers that exist in the git dir. */
+  readonly markers: readonly GitMarker[];
+  /**
+   * The branch that git saved for a detached HEAD: the first line of `rebase-merge/head-name` or
+   * `rebase-apply/head-name` during a rebase, or of `BISECT_START` during a bisect.
+   */
+  readonly savedHead?: string;
+  /** The number of the open pull request of the branch (R7), from the read of task 18. */
+  readonly pullRequest?: number;
+};
 
 /** All inputs of the left group, as `api.ts` reads them at a tick. */
 export type LeftGroupInput = {
   /** `$.session.cwd()`: the directory that the session works in. */
   readonly directory: string;
+  /** The git facts of the directory; absent outside a git repo. */
+  readonly repo?: RepoInput;
   /** The options of the statusline, as `register(on, options)` gives them. */
   readonly options: OptionValues;
   /** The name list of Nerd Fonts (R5.2). */
@@ -86,4 +126,146 @@ export function directoryPill(input: LeftGroupInput): PillOf<"directory"> | unde
     ),
     segments: [],
   };
+}
+
+/** The state of the working tree, which picks the icon of the repo pill (DEC-136, DEC-165). */
+type RepoState =
+  | "rebase"
+  | "merge"
+  | "cherryPickRevert"
+  | "bisect"
+  | "detached"
+  | "worktree"
+  | "main"
+  | "branch";
+
+/** The icon option of each state. */
+const repoIconKey: Readonly<Record<RepoState, string>> = {
+  rebase: "statuslineRepoIconRebase",
+  merge: "statuslineRepoIconMerge",
+  cherryPickRevert: "statuslineRepoIconCherryPickRevert",
+  bisect: "statuslineRepoIconBisect",
+  detached: "statuslineRepoIconDetached",
+  worktree: "statuslineRepoIconWorktree",
+  main: "statuslineRepoIconMain",
+  branch: "statuslineRepoIconBranch",
+};
+
+/** The unfinished operations in the order of the script: the first marker of the list wins. */
+const operations: readonly (readonly [GitMarker, RepoState])[] = [
+  ["rebase-merge", "rebase"],
+  ["rebase-apply", "rebase"],
+  ["MERGE_HEAD", "merge"],
+  ["CHERRY_PICK_HEAD", "cherryPickRevert"],
+  ["REVERT_HEAD", "cherryPickRevert"],
+  ["BISECT_LOG", "bisect"],
+];
+
+// The logo of the host for the value `host` (DEC-165 point 3): nf-cod-github and nf-dev-git.
+const GITHUB_LOGO = 0xea_84;
+const GIT_LOGO = 0xe7_02;
+
+// The host and the name of a project in the URL of `origin` (git@host:owner/name.git,
+// https://host/owner/name, ...), as in the script.
+const REMOTE_URL =
+  /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:[^@/]+@)?(?<host>[^/:]+)[:/](?:.+\/)?(?<name>[^/]+?)(?:\.git)?\/?$/iu;
+
+// The length of a short commit id, as `git rev-parse --short` gives it in a small repo.
+const SHORT_ID = 7;
+
+function textOf(value: string | null | undefined): string {
+  return value ?? "";
+}
+
+function repoState(repo: RepoInput): RepoState {
+  const operation = operations.find(([marker]) => repo.markers.includes(marker))?.[1];
+  if (operation !== undefined) {
+    return operation;
+  }
+  const branch = textOf(repo.branch);
+  if (branch === "") {
+    return "detached";
+  }
+  const mainRoot = textOf(repo.mainRoot);
+  if (mainRoot !== "" && mainRoot !== repo.root) {
+    return "worktree";
+  }
+  const onMain = branch === repo.defaultBranch || branch === "main" || branch === "master";
+  return onMain ? "main" : "branch";
+}
+
+/**
+ * The name in the branch segment: the branch; on a detached HEAD the branch that a rebase or a
+ * bisect saved, else the short commit id (the script's `branchLabel`).
+ */
+function branchName(repo: RepoInput, state: RepoState): string {
+  const branch = textOf(repo.branch);
+  if (branch !== "") {
+    return branch;
+  }
+  const saved = state === "rebase" || state === "bisect" ? textOf(repo.savedHead).trim() : "";
+  // A rebase saves `refs/heads/<branch>`; a bisect saves the branch, or a full commit id.
+  let name = "";
+  if (saved.startsWith("refs/heads/")) {
+    name = saved.slice("refs/heads/".length);
+  } else if (state === "bisect") {
+    name = /^[0-9a-f]{40}$/u.test(saved) ? saved.slice(0, SHORT_ID) : saved;
+  }
+  return name === "" ? textOf(repo.revision).slice(0, SHORT_ID) : name;
+}
+
+/** The project name and whether its host is GitHub. With no URL: the main working tree's folder. */
+function project(repo: RepoInput): { readonly name: string; readonly onGitHub: boolean } {
+  const groups = REMOTE_URL.exec(textOf(repo.remote))?.groups;
+  if (groups?.host !== undefined && groups.name !== undefined) {
+    return { name: groups.name, onGitHub: groups.host.toLowerCase().includes("github") };
+  }
+  const main = textOf(repo.mainRoot) === "" ? repo.root : textOf(repo.mainRoot);
+  return { name: lastName(main).replace(/\.git$/u, ""), onGitHub: false };
+}
+
+function logo(source: number): IconPart {
+  return { kind: "icon", source, copy: copyCode(source) };
+}
+
+function isPullRequest(value: number | undefined): value is number {
+  return value !== undefined && Number.isInteger(value) && value > 0;
+}
+
+/**
+ * The repo pill: the icon of the state of the working tree, the label and the project, then the
+ * branch segment. Outside a git repo there is no pill.
+ */
+export function repoPill(input: LeftGroupInput): PillOf<"repo"> | undefined {
+  const { repo, options } = input;
+  if (repo === undefined || repo.root === "" || !isOn(options, "statuslineRepo")) {
+    return undefined;
+  }
+  const state = repoState(repo);
+  const { name, onGitHub } = project(repo);
+  const stateIcon = icon(input, repoIconKey[state]);
+  const branch = branchName(repo, state);
+  const segments: Segment<"branch">[] = [];
+  if (branch !== "" && isOn(options, "statuslineRepoBranch")) {
+    segments.push({
+      id: "branch",
+      parts: parts(
+        plainIcon(icon(input, "statuslineRepoBranchIcon")),
+        labelPart(options, "statuslineRepoBranchLabel"),
+        { kind: "text", text: branch, cut: "branch" },
+      ),
+    });
+  }
+  const pill: PillOf<"repo"> = {
+    id: "repo",
+    colors: pillColors.good,
+    parts: parts(
+      stateIcon.kind === "host" ? logo(onGitHub ? GITHUB_LOGO : GIT_LOGO) : plainIcon(stateIcon),
+      labelPart(options, "statuslineRepoLabel"),
+      { kind: "text", text: name },
+    ),
+    segments,
+  };
+  const showNumber = isPullRequest(repo.pullRequest) && isOn(options, "statuslinePullRequest");
+  return showNumber ? { ...pill, pullRequest: repo.pullRequest } : pill;
 }

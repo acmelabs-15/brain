@@ -3,8 +3,8 @@ import path from "node:path";
 
 import { parseNameList } from "../icons";
 import { pillColors } from "../pill";
-import { directoryPill } from "../pills-left";
-import type { LeftGroupInput } from "../pills-left";
+import { directoryPill, repoPill } from "../pills-left";
+import type { LeftGroupInput, RepoInput } from "../pills-left";
 
 // The expected values come from `~/.claude/statusline.ts` (the parts of each pill and the order of
 // its segments), from the defaults of DEC-165, from DEC-122, DEC-151, DEC-157, DEC-166 and
@@ -86,6 +86,251 @@ describe("the directory pill", () => {
         folderIcon,
         { kind: "text", text: "brain", cut: "directory" },
       ]);
+    }
+  });
+});
+
+// The icons of the repo pill (the script's GIT_STATE_ICON, DEC-122, DEC-165 point 3), by their
+// codes in the cheat sheet; each copy code is U+100000 plus the low 16 bits (R5.3).
+const repoIcons = {
+  github: { kind: "icon", source: 0xea_84, copy: 0x10_ea_84 },
+  git: gitIcon,
+  branch: { kind: "icon", source: 0xe7_25, copy: 0x10_e7_25 },
+  worktree: { kind: "icon", source: 0xec_7d, copy: 0x10_ec_7d },
+  commit: { kind: "icon", source: 0xe7_29, copy: 0x10_e7_29 },
+  merge: { kind: "icon", source: 0xe7_27, copy: 0x10_e7_27 },
+  compare: { kind: "icon", source: 0xe7_28, copy: 0x10_e7_28 },
+} as const;
+
+const revision = "0123456789abcdef0123456789abcdef01234567";
+
+/** The main working tree of a GitHub project on `main`. */
+function repo(change: Partial<RepoInput> = {}): RepoInput {
+  return {
+    root: "/Users/peter/Dev/brain",
+    mainRoot: "/Users/peter/Dev/brain",
+    branch: "main",
+    revision,
+    defaultBranch: "main",
+    remote: "git@github.com:example-owner/example-repo.git",
+    markers: [],
+    ...change,
+  };
+}
+
+const nameText = (text: string) => ({ kind: "text", text }) as const;
+const branchSegment = (text: string) =>
+  ({
+    id: "branch",
+    parts: [{ kind: "text", text, cut: "branch" }],
+  }) as const;
+
+describe("the repo pill", () => {
+  test("outside a git repo there is no pill", () => {
+    expect(repoPill(input())).toBeUndefined();
+  });
+
+  test("on the main branch of a GitHub project: the GitHub logo, the project and the branch", () => {
+    expect(repoPill(input({ repo: repo() }))).toEqual({
+      id: "repo",
+      colors: pillColors.good,
+      parts: [repoIcons.github, nameText("example-repo")],
+      segments: [branchSegment("main")],
+    });
+  });
+
+  test("on the main branch of a project on another host: the git logo", () => {
+    const pill = repoPill(
+      input({ repo: repo({ remote: "https://gitlab.com/group/sub/proj.git" }) }),
+    );
+    expect(pill?.parts).toEqual([repoIcons.git, nameText("proj")]);
+  });
+
+  test("the project name comes from each form of the origin URL", () => {
+    for (const [remote, name] of [
+      ["git@github.com:example-owner/example-repo.git", "example-repo"],
+      ["https://github.com/example-owner/example-repo", "example-repo"],
+      ["https://github.com/example-owner/example-repo/", "example-repo"],
+      ["ssh://git@github.com/example-owner/example-repo.git", "example-repo"],
+      ["https://user@github.example.com/team/tool.git", "tool"],
+    ] as const) {
+      expect(repoPill(input({ repo: repo({ remote }) }))?.parts).toEqual([
+        repoIcons.github,
+        nameText(name),
+      ]);
+    }
+  });
+
+  test("with no origin the name is the folder of the main working tree, with the git logo", () => {
+    for (const remote of [undefined, null, ""]) {
+      expect(repoPill(input({ repo: repo({ remote }) }))?.parts).toEqual([
+        repoIcons.git,
+        nameText("brain"),
+      ]);
+    }
+  });
+
+  test("each state of the working tree has its icon and its name in the branch segment", () => {
+    const table = [
+      ["a branch", repo({ branch: "feat/pills" }), repoIcons.branch, "feat/pills"],
+      [
+        "the default branch of origin",
+        repo({ branch: "trunk", defaultBranch: "trunk" }),
+        repoIcons.github,
+        "trunk",
+      ],
+      ["master", repo({ branch: "master", defaultBranch: null }), repoIcons.github, "master"],
+      [
+        "main with another default",
+        repo({ branch: "main", defaultBranch: "trunk" }),
+        repoIcons.github,
+        "main",
+      ],
+      [
+        "a linked worktree",
+        repo({ root: "/Users/peter/Dev/brain-wt", branch: "main" }),
+        repoIcons.worktree,
+        "main",
+      ],
+      ["a detached HEAD", repo({ branch: null }), repoIcons.commit, "0123456"],
+      ["a merge", repo({ markers: ["MERGE_HEAD"] }), repoIcons.merge, "main"],
+      [
+        "a rebase of rebase-merge",
+        repo({ branch: null, markers: ["rebase-merge"], savedHead: "refs/heads/feat/pills" }),
+        repoIcons.compare,
+        "feat/pills",
+      ],
+      [
+        "a rebase of rebase-apply",
+        repo({ branch: null, markers: ["rebase-apply"], savedHead: "refs/heads/fix" }),
+        repoIcons.compare,
+        "fix",
+      ],
+      [
+        "a rebase with no saved branch",
+        repo({ branch: null, markers: ["rebase-merge"] }),
+        repoIcons.compare,
+        "0123456",
+      ],
+      [
+        "a bisect from a branch",
+        repo({ branch: null, markers: ["BISECT_LOG"], savedHead: "feat/pills" }),
+        repoIcons.compare,
+        "feat/pills",
+      ],
+      [
+        "a bisect from a detached HEAD",
+        repo({ branch: null, markers: ["BISECT_LOG"], savedHead: revision }),
+        repoIcons.compare,
+        "0123456",
+      ],
+      ["a cherry-pick", repo({ markers: ["CHERRY_PICK_HEAD"] }), repoIcons.commit, "main"],
+      ["a revert", repo({ markers: ["REVERT_HEAD"] }), repoIcons.commit, "main"],
+    ] as const;
+    for (const [, state, stateIcon, branch] of table) {
+      const pill = repoPill(input({ repo: state }));
+      expect(pill?.parts[0]).toEqual(stateIcon);
+      expect(pill?.segments).toEqual([branchSegment(branch)]);
+    }
+  });
+
+  test("an operation that is not finished wins, in the order of the script", () => {
+    const stateOf = (markers: RepoInput["markers"]) =>
+      repoPill(input({ repo: repo({ root: "/x/wt", branch: null, markers }) }))?.parts[0];
+    expect(stateOf(["MERGE_HEAD", "rebase-merge"])).toEqual(repoIcons.compare);
+    expect(stateOf(["CHERRY_PICK_HEAD", "MERGE_HEAD"])).toEqual(repoIcons.merge);
+    expect(stateOf(["BISECT_LOG", "REVERT_HEAD"])).toEqual(repoIcons.commit);
+    expect(stateOf(["BISECT_LOG"])).toEqual(repoIcons.compare);
+  });
+
+  test("a saved name outside a rebase or a bisect is not used", () => {
+    const pill = repoPill(input({ repo: repo({ branch: null, savedHead: "refs/heads/old" }) }));
+    expect(pill?.segments).toEqual([branchSegment("0123456")]);
+  });
+
+  test("with no name for the branch there is no branch segment", () => {
+    const pill = repoPill(input({ repo: repo({ branch: null, revision: null }) }));
+    expect(pill?.segments).toEqual([]);
+  });
+
+  test("the switch off hides the pill", () => {
+    expect(repoPill(input({ repo: repo(), options: { statuslineRepo: "off" } }))).toBeUndefined();
+  });
+
+  test("each state takes the icon of its own option", () => {
+    const table = [
+      ["statuslineRepoIconMain", repo()],
+      ["statuslineRepoIconBranch", repo({ branch: "feat" })],
+      ["statuslineRepoIconWorktree", repo({ root: "/x/wt" })],
+      ["statuslineRepoIconDetached", repo({ branch: null })],
+      ["statuslineRepoIconMerge", repo({ markers: ["MERGE_HEAD"] })],
+      ["statuslineRepoIconRebase", repo({ markers: ["rebase-apply"] })],
+      ["statuslineRepoIconBisect", repo({ markers: ["BISECT_LOG"] })],
+      ["statuslineRepoIconCherryPickRevert", repo({ markers: ["CHERRY_PICK_HEAD"] })],
+      ["statuslineRepoIconCherryPickRevert", repo({ markers: ["REVERT_HEAD"] })],
+    ] as const;
+    for (const [key, state] of table) {
+      expect(
+        repoPill(input({ repo: state, options: { [key]: "nf-md-folder_outline" } }))?.parts[0],
+      ).toEqual(folderIcon);
+      expect(repoPill(input({ repo: state, options: { [key]: "none" } }))?.parts[0]).toEqual(
+        nameText("example-repo"),
+      );
+    }
+  });
+
+  test("host is a value of the main icon only; on another option it gives the default", () => {
+    expect(
+      repoPill(
+        input({ repo: repo({ branch: "feat" }), options: { statuslineRepoIconBranch: "host" } }),
+      )?.parts[0],
+    ).toEqual(repoIcons.branch);
+    expect(
+      repoPill(input({ repo: repo(), options: { statuslineRepoIconMain: "progress" } }))?.parts[0],
+    ).toEqual(repoIcons.github);
+  });
+
+  test("the label option puts a label after the icon", () => {
+    expect(
+      repoPill(input({ repo: repo(), options: { statuslineRepoLabel: "repo" } }))?.parts,
+    ).toEqual([repoIcons.github, { kind: "label", text: "repo" }, nameText("example-repo")]);
+  });
+
+  test("the branch segment takes its switch, its icon and its label", () => {
+    expect(
+      repoPill(input({ repo: repo(), options: { statuslineRepoBranch: "off" } }))?.segments,
+    ).toEqual([]);
+    expect(
+      repoPill(
+        input({
+          repo: repo(),
+          options: {
+            statuslineRepoBranchIcon: "nf-dev-git_branch",
+            statuslineRepoBranchLabel: "on",
+          },
+        }),
+      )?.segments,
+    ).toEqual([
+      {
+        id: "branch",
+        parts: [
+          repoIcons.branch,
+          { kind: "label", text: "on" },
+          { kind: "text", text: "main", cut: "branch" },
+        ],
+      },
+    ]);
+  });
+
+  test("the pull request number goes on the pill while its switch is on", () => {
+    expect(repoPill(input({ repo: repo({ pullRequest: 42 }) }))?.pullRequest).toBe(42);
+    expect(
+      repoPill(
+        input({ repo: repo({ pullRequest: 42 }), options: { statuslinePullRequest: "off" } }),
+      ),
+    ).not.toHaveProperty("pullRequest");
+    for (const pullRequest of [0, -3, 1.5, Number.NaN]) {
+      expect(repoPill(input({ repo: repo({ pullRequest }) }))).not.toHaveProperty("pullRequest");
     }
   });
 });
