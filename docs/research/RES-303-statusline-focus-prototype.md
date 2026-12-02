@@ -335,6 +335,70 @@ Version 4.5 compromises:
 3. The chip's pink is 0.31 px lower at the top and 0.45 px shorter at the bottom than in 4.4, to put its edges on whole pixels.
 4. UNVERIFIED: the plane-16 rule comes from two measures in one screenshot (the chip's corners 1.13 px higher, the outline's side 1.1 px lower). It fits both, and the outline's straight lines that stay inside the range sit exactly where designed.
 
+### Version 4.17: one hint color, hints that can act, space A, option forms and a larger title
+
+Peter on 4.16: "The hints look great". He gave six changes:
+
+| Point | Peter | Version 4.17 |
+|---|---|---|
+| 1 | The key outline, the key text and the hint text in one color | Done: all in the hint text gray `#7f848e`. |
+| 2 | The key radius 2 px larger | 630 units, 10.1 px (4.16: 8.1 px). The lines stay 3 px on whole pixels. |
+| 3 | A hint only when its action can do something now | Done (conditions below). While a dialog is open, the statusline also hides the pill hints, because the dialog takes every key. That gives the band 2 more rows. |
+| 4 | Space A restored at the top and the bottom of every dialog | Model dialog and the first test page: restored. Open, Directory pill and the second test page: 60 px each, the limit with whole rows (see below). |
+| 5 | An option with a title and a description, a title only or a description only | Done. An option box has a title row and a description row, each only where it has text. The second page of the test dialog (`g`, then `n`) shows all three forms. |
+| 6 | A larger dialog title | Done: twice the text size, across two rows (see below). |
+
+**The hint conditions (point 3):**
+
+| Where | Hint | Shows when |
+|---|---|---|
+| Directory pill | open, copy path, show, test groups, leave, toggle | Always |
+| Directory pill | truncate | The folder name is longer than 11 characters, so the cut changes it. In the test project ("proj") it does not show. |
+| Model pill | model & effort, leave, toggle | Always |
+| Model pill | fast mode | The `fast` row is there and the session model is not Haiku |
+| Open the folder, Directory pill, Model | All their hints | Always: each has two or more items, and Enter and Esc always act |
+| Test, page 1 | select | The cursor is on an option |
+| Test, page 1 | value | The cursor is on the segment control |
+| Test, both pages | n (the other page), move, apply, close | Always |
+
+**The spaces (point 4), at 2x, from the glyph geometry:**
+
+| Dialog | Top: text group to first item | Bottom: last item to the key hints |
+|---|---|---|
+| Model | 69 px (blank row and 29 px to the label's capitals) | 68 px (28 px and the blank row) |
+| Test, page 1 (labeled groups) | 69 px (to the label) | 68 px (from the segment control) |
+| Open the folder, Directory pill, Test page 2 | 60 px (blank row and 20 px to the option box) | 60 px (20 px and the blank row) |
+
+For the top space, the labels moved to codes that Ghostty draws with no constraint (Cyrillic Extended-B letters, U+A640 to U+A666). Now their capitals can start 29 px below the row top, as a control's outline does. A glyph at a plane-16 code could not go that low.
+
+**Why the option dialogs stay at 60 px.** In 4.15 the keys became as high as the row, so the hint row's content now starts at the row top. With equal boxes and 40 px between them (space B), the free parts of the first and the last box rows add up to 40 px. Top and bottom together are then 2 blank rows plus 40 px: 60 + 60. Other ways:
+
+| Way | Top | Bottom | Cost |
+|---|---|---|---|
+| Box edges 29 px into their rows | 69 px | 69 px | 58 px between the boxes, about the 57 px between two segment controls; each box 18 px lower |
+| First box edge 29 px | 69 px | 51 px | The bottom is lower still |
+| One more blank row each | 80 px | 80 px | 2 rows more than the band has |
+
+**The larger title (point 6).** A terminal has one text size: Text `size` is ignored there, as 4.14 found. So the title is the text font's letters at twice the size, across two rows and two cells for each letter.
+
+- Each letter is four glyph pieces: top left, top right, bottom left, bottom right.
+- The pieces are cut at the measured cell edges, each 1 px past its edges, so no seam opens.
+- They sit at Unified Canadian Aboriginal Syllabics, U+1400 + (ASCII code − 0x21) × 4 + piece. Ghostty draws these codes with no constraint.
+- The capitals are 46 px high, in the middle of the two rows.
+- Cost: 376 glyphs (94 characters × 4), one more row for each dialog, and two cells for each letter. Each form of a dialog first tries the large title, then the plain one; the one-row form keeps the plain title.
+- The first test page has no description, so that it fits 20 rows.
+
+The test window's config now also maps U+1400-U+157F and U+A640-U+A666 to "Brain R89".
+
+**Rows.** 210 by 60: the band has 23 rows. Model 20, Directory pill 20, test page 1 20, test page 2 18, all with the large title and both blank rows. Peter's band of 20 rows fits them too. 160 by 44: the band has 15 rows, so the dialogs take the one-row form (7 or 8 rows) with the plain title.
+
+Version 4.17 compromises:
+
+1. The option dialogs keep 60 px at the top and the bottom (table above).
+2. UNVERIFIED in Ghostty: the four title pieces meet with no seam, and the label and title codes show at the designed place.
+3. The font changed (821 new glyphs in all; 11484 glyphs) and the test window's config changed. The main session must install the font, and Peter must open the window again.
+4. At 210 columns the headless terminal still draws a dialog with an outlined option box two cells too wide (the 4.11 kitty marks). At 160 columns it is clean.
+
 ### Version 4.16: the key hints on one center line
 
 Peter on 4.15 (image 26) gave four points:
@@ -783,6 +847,11 @@ The version 4.16 measures, build and checks:
 - Ghostty lets "symbol-like" glyphs "extend to 2 cells wide if there's space, and if the previous glyph wasn't also a symbol". Source: https://raw.githubusercontent.com/ghostty-org/ghostty/v1.4.0/src/renderer/cell.zig lines 264-270, checked 2026-12-02.
 - `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 11069 glyphs, 406 new, and printed `{"HK_BASE":429,"HK_SPACE":678,"HK_E_INK":235,"HK_SIDE":568.5,"sideSpace":666}`. A read back found every code. The key open end U+16D4 spans x 569 to 1263. The small "e" spans y 405 to 1224, and the 94 small letters stay inside the plane-16 range (y 10 to 1733). Source: row89/font/build-r89.ts, verify-r89.ts and check415.ts output, checked 2026-12-02.
 - Runs h63 (full 210 by 60), h64 (full 160 by 44), h65 (classic 210 by 60) and h66 (classic 160 by 44): no tree was refused, and the prompt took `Y` and `X`. In focus mode each statusline draw had 4 rows of `maxRows` 5: the pills, `⠀`, the hints and `⠀`, with Claude Code's "auto mode on" line after them. Low terminals: 20 rows gave `maxRows` 3 and 3 rows, and 18 rows gave `maxRows` 2 and the hints with no empty row above. Source: row89/log/h63 to h66, h67r18 and h67r20/r89-events.log and debug.log, row89/out/h63-01-210x60-focus-model.txt rows 55 to 59, made with row89/harness/run414.zsh, checked 2026-12-02.
+
+The version 4.17 build and checks:
+
+- `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 11484 glyphs, 821 new; a read back found every code. Every printable character has title pieces. The title "M" spans y −498 to 996 in its top pieces and 632 to 2127 in its bottom pieces, with its capitals from y 632 in the lower row to 996 in the upper row. The label "E" (U+A644) spans y −798 to 252, so its capitals start 29 px below the row top. Source: row89/font/build-r89.ts, verify-r89.ts and check417.ts output, checked 2026-12-02.
+- Runs h72 (full 210 by 60), h73 (full 160 by 44), h74 (classic 210 by 60), h75 (classic 160 by 44) and h76 (full 160 by 60): no tree was refused, and the prompt took `Y` and `X`. At 210 by 60 the forms were "blank rows, effort and fast mode side by side, title at twice the size (20 of 23 rows)" for the model dialog, "(20 of 23 rows)" for the Directory pill and test page 1, and "(18 of 23 rows)" for test page 2. At 160 by 44 they were "one-row items (7 or 8 of 15 rows)". While a dialog was open the statusline drew 2 rows (`hints in 0 rows`); in focus mode it drew 4. The dialog hint row starts with the key ↑↓ (U+2C80) in `#7f848e`. Source: row89/log/h72 to h76/r89-events.log and debug.log, row89/out/h72-02-210x60-model-look1.txt rows 34 to 51, h76-08-160x60-groups-look1.txt and h76-12-160x60-groups-page2-down2-space.txt, made with row89/harness/run414.zsh, checked 2026-12-02.
 
 ## Follow-ups
 - After Peter's look: do the version 4 shapes meet without a seam or a step in Ghostty, and do the three fit numbers (110, 70, 62 units) need a change? This also decides whether the product's font build takes these shapes.
