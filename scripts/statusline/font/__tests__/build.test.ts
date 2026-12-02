@@ -32,11 +32,16 @@ const SQUARE = [
 ];
 const NOTDEF: Glyph = { cp: null, contours: [], advance: 1200 };
 
-/** A Mono source with the capital F, and the pill caps and the spacer that Brain Mono needs. */
+/**
+ * A Mono source with the capital F, the letter "e" and the mid dot that the glyph sets of R15.9
+ * read, and the pill caps and the spacer that Brain Mono needs.
+ */
 function terminalFont(): Uint8Array {
   const glyphs = [
     NOTDEF,
     { cp: 0x46, contours: SQUARE, advance: 1200 },
+    { cp: 0x65, contours: SQUARE, advance: 1200 },
+    { cp: 0xb7, contours: SQUARE, advance: 1200 },
     { cp: 0x28_00, contours: [], advance: 1200 },
     { cp: 0xe0_b4, contours: SQUARE, advance: 1200 },
     { cp: 0xe0_b6, contours: SQUARE, advance: 1200 },

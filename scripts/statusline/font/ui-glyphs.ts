@@ -1,0 +1,486 @@
+// The glyph sets of the keyboard focus and the dialogs (SPEC-010 R15.9; RES-303, "Every value the
+// font defines" and "The codes and why they were chosen"). This file holds the shape sets: the sets
+// that the build draws from its own geometry. Each glyph equals the glyph at the same code of the
+// frozen font of the focus prototype (DEC-185); a test compares their hashes (R15.11).
+// The measures are those of the reference, and so is the order of each step: a point is rounded
+// to a whole unit, a contour is turned clockwise, and a mirror image starts from rounded points.
+// The repo holds no outline point (DEC-124).
+
+import { cellOf } from "./shapes";
+import { codeText, FontBuildError } from "./tables";
+import type { Box, Contour, Glyph, Point, SourceFont } from "./tables";
+
+/** `count` codes in a row from `first`. */
+function run(first: number, count: number): number[] {
+  return Array.from({ length: count }, (_, index) => first + index);
+}
+
+/**
+ * The codes of the shape sets, by the name of the glyph set in the font golden of RES-303. The
+ * codes equal those of `mod/ui/glyphs.ts`; a test compares the two tables (R15.8).
+ */
+export const UI_SHAPE_SETS = {
+  // The two ends of a key outline: open, close.
+  "runic-key-ends": run(0x16_d4, 2),
+  // The line of the dialog panel: top, bottom, then left, right.
+  "runic-panel-edges": [...run(0x16_d6, 2), ...run(0x16_dc, 2)],
+  // The outline of a segment control: the corner cells, the four lines, the side cells of the
+  // corners, the next cells of the corners.
+  "p16-segment-outline": run(0x10_10_90, 16),
+  // The chip of a chosen value: the next cells of its corners, then its top and bottom rows.
+  "p16-chip": [...run(0x10_10_a4, 4), ...run(0x10_10_ac, 6)],
+  // The filled box of a chosen item: its top row, then its bottom row.
+  "p16-option-box-selected": run(0x10_10_ba, 10),
+  // The outline of an item that is not chosen: its top row, then its bottom row.
+  "p16-option-box-outline": run(0x10_10_c4, 10),
+  // The dot between two hints.
+  "p16-mid-dot": [0x10_12_b7],
+  // The key ends and the mid dot of a hint row that sits 9 px lower.
+  "canadian-low-key-ends": run(0x15_60, 2),
+  "canadian-low-mid-dot": [0x16_20],
+} as const satisfies Record<string, readonly number[]>;
+
+// ------------------------------------------------------------ the frame --
+
+/**
+ * One pixel of the reference setup in font units: a 2x display at 16 pt, with 2000 units to the
+ * em. Each edge of a shape lies on a whole pixel of that setup (R15.13).
+ */
+const PIXEL = 62.5;
+/**
+ * The cell as Ghostty draws it in the reference setup, with `adjust-font-baseline = -1`: 19 by 40
+ * pixels, x 6 to 1193.5 and y -436 to 2064 (RES-303, measured in version 4.2).
+ */
+const CELL_LEFT = 6;
+const CELL_RIGHT = CELL_LEFT + 19 * PIXEL;
+const CELL_TOP = 2064;
+const CELL_BOTTOM = CELL_TOP - 40 * PIXEL;
+/** The middle of the cell, y 814: the center line of a key, its text and the mid dot. */
+const CELL_CENTER = (CELL_TOP + CELL_BOTTOM) / 2;
+/** From a cell to the next cell, and from a row to the next row. */
+const PITCH_X = 19 * PIXEL;
+const PITCH_Y = 40 * PIXEL;
+/** The mirror of a left piece in x is a right piece, and of a top piece in y a bottom piece. */
+const MIRROR_X = CELL_LEFT + CELL_RIGHT;
+const MIRROR_Y = CELL_TOP + CELL_BOTTOM;
+/** Each line is 3 px: the panel edge, the segment outline, the item outline, the key outline. */
+const LINE = 3 * PIXEL;
+/**
+ * A glyph of a block with no constraint in Ghostty (Runic, Canadian Syllabics) runs 1 px past its
+ * cell along its line, so no seam opens between two cells.
+ */
+const OVERLAP = PIXEL;
+/**
+ * A plane-16 glyph is a symbol to Ghostty, which places it as designed only inside y -506 to 1994
+ * and x 0 to the cell width (R15.9). So it never reaches the top 70 units of its cell: a side
+ * piece runs 70 units into the row below in their place.
+ */
+const SYMBOL_TOP = 1994;
+const SYMBOL_BOTTOM = CELL_BOTTOM - 70;
+/** Far outside each cell: where an area that goes on past its cells ends before the cut. */
+const FAR = 4000;
+
+// --------------------------------------------------------- the measures --
+
+/** The corner radius of the segment outline: 33.4 px. */
+const SEGMENT_RADIUS = 2087.5;
+/** The top line of a segment control has its lower edge 32 px below the top of its row. */
+const SEGMENT_TOP_LINE = CELL_BOTTOM + 8 * PIXEL;
+/** The bottom line has its upper edge 8 px below the top of its row. */
+const SEGMENT_BOTTOM_LINE = CELL_TOP - 8 * PIXEL;
+/** The corner radius of the chip and of an item box: 22.4 px. */
+const CHIP_RADIUS = 1400;
+/** The chip starts 9 px below the top of its top row and ends 32 px below the top of its bottom row. */
+const CHIP_TOP = CELL_TOP - 9 * PIXEL;
+const CHIP_BOTTOM = CELL_TOP - 32 * PIXEL;
+/** The edge of an item box sits 20 px into its top row and into its bottom row. */
+const ITEM_BOX_EDGE = CELL_TOP - 20 * PIXEL;
+/** The corner radius of a key outline: 10.1 px. */
+const KEY_RADIUS = 630;
+/** A hint row under an item box sits 9 px lower. */
+const LOW_SHIFT = 9 * PIXEL;
+/** The glyphs of the terminal style that the shapes read: the letter "e" and the mid dot. */
+const LETTER_E = 0x65;
+const SOURCE_MID_DOT = 0xb7;
+
+// ------------------------------------------------------------- contours --
+
+/** A point of an area before the cut into cells: not rounded, and always on the curve. */
+type Spot = { x: number; y: number };
+
+function on(x: number, y: number): Point {
+  return { x, y, on: true };
+}
+
+/**
+ * A contour as the reference stores it: each point rounded to a whole unit, no last point that
+ * repeats the first point, and turned clockwise (y up) with the first point kept first.
+ */
+function contourOf(points: Point[]): Contour {
+  let rounded = points.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), on: p.on }));
+  const [first] = rounded;
+  const last = rounded.at(-1);
+  if (first && last && rounded.length > 1 && first.x === last.x && first.y === last.y) {
+    rounded = rounded.slice(0, -1);
+  }
+  let doubleArea = 0;
+  for (const [index, a] of rounded.entries()) {
+    const b = rounded[(index + 1) % rounded.length] ?? a;
+    doubleArea += a.x * b.y - b.x * a.y;
+  }
+  if (doubleArea <= 0) {
+    return rounded;
+  }
+  const [head, ...rest] = rounded;
+  return head ? [head, ...rest.toReversed()] : [];
+}
+
+/** A rectangle; its first point is (x0, y0). */
+function rectangle(x0: number, y0: number, x1: number, y1: number): Contour {
+  return contourOf([on(x0, y0), on(x0, y1), on(x1, y1), on(x1, y0)]);
+}
+
+// A mirror image starts from the rounded points, as the reference makes it, and is rounded again.
+function mirrorX(contour: Contour): Contour {
+  return contourOf(contour.map((p) => ({ ...p, x: MIRROR_X - p.x })));
+}
+
+function mirrorY(contour: Contour): Contour {
+  return contourOf(contour.map((p) => ({ ...p, y: MIRROR_Y - p.y })));
+}
+
+/** A shape on the left and its mirror image on the right: two glyphs. */
+function leftAndRight(left: Contour[]): [Contour[], Contour[]] {
+  return [left, left.map((contour) => mirrorX(contour))];
+}
+
+/** The contours `shift` units lower, on whole units. */
+function lowered(contours: Contour[], shift: number): Contour[] {
+  return contours.map((contour) => contour.map((p) => ({ ...p, y: Math.round(p.y - shift) })));
+}
+
+/** A circle arc from angle a0 to a1 (degrees) as three quadratic curves, after its first point. */
+function curve(cx: number, cy: number, r: number, a0: number, a1: number): Point[] {
+  const steps = 3;
+  const points: Point[] = [];
+  for (let step = 0; step < steps; step += 1) {
+    const t0 = ((a0 + ((a1 - a0) * step) / steps) * Math.PI) / 180;
+    const t1 = ((a0 + ((a1 - a0) * (step + 1)) / steps) * Math.PI) / 180;
+    const mid = (t0 + t1) / 2;
+    const k = r / Math.cos((t1 - t0) / 2);
+    points.push(
+      { x: cx + k * Math.cos(mid), y: cy + k * Math.sin(mid), on: false },
+      on(cx + r * Math.cos(t1), cy + r * Math.sin(t1)),
+    );
+  }
+  return points;
+}
+
+/** A circle arc from angle a0 to a1 (degrees) as 48 straight pieces, after its first point. */
+function arc(cx: number, cy: number, r: number, a0: number, a1: number): Spot[] {
+  const steps = 48;
+  const spots: Spot[] = [];
+  for (let step = 1; step <= steps; step += 1) {
+    const t = ((a0 + ((a1 - a0) * step) / steps) * Math.PI) / 180;
+    spots.push({ x: cx + r * Math.cos(t), y: cy + r * Math.sin(t) });
+  }
+  return spots;
+}
+
+// ----------------------------------------------- an area cut into cells --
+
+type Side = { inside: (p: Spot) => boolean; cut: (a: Spot, b: Spot) => Spot };
+
+/** The part of a polygon inside a box (the Sutherland-Hodgman cut), side by side. */
+function clip(polygon: Spot[], box: Box): Spot[] {
+  const atX = (x: number) => (a: Spot, b: Spot) => ({
+    x,
+    y: a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x),
+  });
+  const atY = (y: number) => (a: Spot, b: Spot) => ({
+    x: a.x + ((b.x - a.x) * (y - a.y)) / (b.y - a.y),
+    y,
+  });
+  const sides: Side[] = [
+    { inside: (p) => p.x >= box.xMin, cut: atX(box.xMin) },
+    { inside: (p) => p.x <= box.xMax, cut: atX(box.xMax) },
+    { inside: (p) => p.y >= box.yMin, cut: atY(box.yMin) },
+    { inside: (p) => p.y <= box.yMax, cut: atY(box.yMax) },
+  ];
+  let part = polygon;
+  for (const { inside, cut } of sides) {
+    const input = part;
+    part = [];
+    for (const [index, current] of input.entries()) {
+      const previous = input.at(index - 1) ?? current;
+      if (inside(current)) {
+        if (!inside(previous)) {
+          part.push(cut(previous, current));
+        }
+        part.push(current);
+      } else if (inside(previous)) {
+        part.push(cut(previous, current));
+      }
+    }
+  }
+  return part;
+}
+
+/**
+ * A corner with a radius larger than a cell does not fit one glyph. Its area is drawn one time, in
+ * the frame of the corner cell, and cut along the cell edges into one glyph for each cell that it
+ * crosses. The cuts lie on pixel edges. This gives the part of `area` in the cell `column` cells to
+ * the right and `row` rows up, in the frame of that cell; each part stays in the plane-16 range.
+ */
+function cellPart(area: Spot[], width: number, column: 0 | 1, row: -1 | 0 | 1): Contour[] {
+  const part = clip(area, {
+    xMin: column === 0 ? 0 : CELL_RIGHT,
+    yMin: SYMBOL_BOTTOM + row * PITCH_Y,
+    xMax: column === 0 ? CELL_RIGHT : width + PITCH_X,
+    yMax: SYMBOL_TOP + row * PITCH_Y,
+  });
+  if (part.length < 3) {
+    return [];
+  }
+  const dx = column === 0 ? 0 : -PITCH_X;
+  return [contourOf(part.map((p) => on(p.x + dx, p.y - row * PITCH_Y)))];
+}
+
+/**
+ * The line round a left corner: the side line at the left of the cell turns into the top line
+ * (`top`) or the bottom line. `outer` is the edge of that line on the outside of the corner, and
+ * `inner` its other edge.
+ */
+function cornerLine(radius: number, outer: number, inner: number, top: boolean): Spot[] {
+  const cx = CELL_LEFT + radius;
+  const cy = top ? outer - radius : outer + radius;
+  const far = top ? cy - FAR : cy + FAR;
+  const [a0, a1] = top ? [180, 90] : [180, 270];
+  return [
+    { x: CELL_LEFT, y: far },
+    { x: CELL_LEFT, y: cy },
+    ...arc(cx, cy, radius, a0, a1),
+    { x: cx + FAR, y: outer },
+    { x: cx + FAR, y: inner },
+    { x: cx, y: inner },
+    ...arc(cx, cy, radius - LINE, a1, a0),
+    { x: CELL_LEFT + LINE, y: far },
+  ];
+}
+
+/** The fill inside a round top-left corner: all that is right of the cell's left and below `edge`. */
+function cornerFill(radius: number, edge: number): Spot[] {
+  const cx = CELL_LEFT + radius;
+  const cy = edge - radius;
+  return [
+    { x: CELL_LEFT, y: -FAR },
+    { x: CELL_LEFT, y: cy },
+    ...arc(cx, cy, radius, 180, 90),
+    { x: FAR, y: edge },
+    { x: FAR, y: -FAR },
+  ];
+}
+
+/**
+ * The area outside a round bottom-left corner: all that is below `edge` or left of the corner. The
+ * cell of a bottom row has the fill as its background, and the glyph draws the color under it.
+ */
+function cornerOutside(radius: number, edge: number): Spot[] {
+  const cx = CELL_LEFT + radius;
+  const cy = edge + radius;
+  return [
+    { x: -FAR, y: -FAR },
+    { x: FAR, y: -FAR },
+    { x: FAR, y: edge },
+    { x: cx, y: edge },
+    ...arc(cx, cy, radius, 270, 180),
+    { x: CELL_LEFT, y: FAR },
+    { x: -FAR, y: FAR },
+  ];
+}
+
+/** The two cells of each end of a row: the corner cell and the next cell, left and right. */
+function rowEnds(area: Spot[], width: number) {
+  return {
+    corner: leftAndRight(cellPart(area, width, 0, 0)),
+    next: leftAndRight(cellPart(area, width, 1, 0)),
+  };
+}
+
+// ----------------------------------------------------------- the shapes --
+
+/** The 3 px line of the dialog panel at the edges of its cells: top, bottom, left, right. */
+function panelEdges(): Contour[][] {
+  const top = rectangle(CELL_LEFT - OVERLAP, CELL_TOP - LINE, CELL_RIGHT + OVERLAP, CELL_TOP);
+  const left = rectangle(CELL_LEFT, CELL_BOTTOM - OVERLAP, CELL_LEFT + LINE, CELL_TOP + OVERLAP);
+  return [[top], [mirrorY(top)], [left], [mirrorX(left)]];
+}
+
+/**
+ * The outline of a segment control, in the order of its codes. A corner takes three cells: the
+ * corner cell of the outline row, the side cell in the row of the chip, and the next cell of the
+ * outline row. The side lines run 70 units into the row below.
+ */
+function segmentOutline(width: number): Contour[][] {
+  const top = cornerLine(SEGMENT_RADIUS, SEGMENT_TOP_LINE + LINE, SEGMENT_TOP_LINE, true);
+  const bottom = cornerLine(SEGMENT_RADIUS, SEGMENT_BOTTOM_LINE - LINE, SEGMENT_BOTTOM_LINE, false);
+  return [
+    ...leftAndRight(cellPart(top, width, 0, 0)),
+    ...leftAndRight(cellPart(bottom, width, 0, 0)),
+    [rectangle(0, SEGMENT_TOP_LINE, width, SEGMENT_TOP_LINE + LINE)],
+    [rectangle(0, SEGMENT_BOTTOM_LINE - LINE, width, SEGMENT_BOTTOM_LINE)],
+    ...leftAndRight([rectangle(CELL_LEFT, SYMBOL_BOTTOM, CELL_LEFT + LINE, SYMBOL_TOP)]),
+    ...leftAndRight(cellPart(top, width, 0, -1)),
+    ...leftAndRight(cellPart(bottom, width, 0, 1)),
+    ...leftAndRight(cellPart(top, width, 1, 0)),
+    ...leftAndRight(cellPart(bottom, width, 1, 0)),
+  ];
+}
+
+/**
+ * The top row and the bottom row of the chip of a chosen value, in the order of its codes. The
+ * top row draws the chip on the color under it; the bottom row draws the color under the chip on
+ * the chip.
+ */
+function chip(width: number): Contour[][] {
+  const top = rowEnds(cornerFill(CHIP_RADIUS, CHIP_TOP), width);
+  const bottom = rowEnds(cornerOutside(CHIP_RADIUS, CHIP_BOTTOM), width);
+  return [
+    ...top.next,
+    ...bottom.next,
+    [rectangle(0, SYMBOL_BOTTOM, width, CHIP_TOP)],
+    [rectangle(0, SYMBOL_BOTTOM, width, CHIP_BOTTOM)],
+    ...top.corner,
+    ...bottom.corner,
+  ];
+}
+
+/** The top row, then the bottom row of an item box: corner cells, next cells, the middle. */
+function itemBoxRows(
+  width: number,
+  rows: { top: Spot[]; bottom: Spot[]; topMiddle: Contour; bottomMiddle: Contour },
+): Contour[][] {
+  const top = rowEnds(rows.top, width);
+  const bottom = rowEnds(rows.bottom, width);
+  return [
+    ...top.corner,
+    ...top.next,
+    [rows.topMiddle],
+    ...bottom.corner,
+    ...bottom.next,
+    [rows.bottomMiddle],
+  ];
+}
+
+/** The filled box of a chosen item, drawn as the chip is. */
+function itemBoxFill(width: number): Contour[][] {
+  return itemBoxRows(width, {
+    top: cornerFill(CHIP_RADIUS, ITEM_BOX_EDGE),
+    bottom: cornerOutside(CHIP_RADIUS, ITEM_BOX_EDGE),
+    topMiddle: rectangle(0, SYMBOL_BOTTOM, width, ITEM_BOX_EDGE),
+    bottomMiddle: rectangle(0, SYMBOL_BOTTOM, width, ITEM_BOX_EDGE),
+  });
+}
+
+/**
+ * The outline of an item that is not chosen: the line only, inside the edge of the box. Its side
+ * lines in the rows between are the side lines of the segment outline.
+ */
+function itemBoxOutline(width: number): Contour[][] {
+  return itemBoxRows(width, {
+    top: cornerLine(CHIP_RADIUS, ITEM_BOX_EDGE, ITEM_BOX_EDGE - LINE, true),
+    bottom: cornerLine(CHIP_RADIUS, ITEM_BOX_EDGE, ITEM_BOX_EDGE + LINE, false),
+    topMiddle: rectangle(0, ITEM_BOX_EDGE - LINE, width, ITEM_BOX_EDGE),
+    bottomMiddle: rectangle(0, ITEM_BOX_EDGE, width, ITEM_BOX_EDGE + LINE),
+  });
+}
+
+/** The glyph of the terminal style at a code; the build stops when it has no outline there. */
+function sourceOutline(terminal: SourceFont, cp: number): { box: Box; contours: Contour[] } {
+  const { box, contours } = terminal.has(cp)
+    ? terminal.flatOutline(cp)
+    : { box: null, contours: [] };
+  if (box === null) {
+    throw new FontBuildError(
+      `${terminal.label} has no outline at ${codeText(cp)}: the glyph sets of the keyboard focus need the letter "e" and the mid dot U+00B7 of Google Sans Code Nerd Font Mono`,
+    );
+  }
+  return { box, contours };
+}
+
+/**
+ * The outer edge of the side line of a key end in its cell. The key text has the size `scale` and
+ * its x-height is centered on the middle of the cell. The side line sits where the space from it
+ * to the ink of an "e" in the next cell is the space above the x-height, on a whole pixel.
+ */
+function keySide(terminal: SourceFont, width: number, scale: number): number {
+  const { xHeight } = terminal.metrics();
+  const baseline = Math.round(CELL_CENTER - (xHeight * scale) / 2);
+  const space = CELL_TOP - LINE - (baseline + xHeight * scale);
+  const ink = width / 2 + (sourceOutline(terminal, LETTER_E).box.xMin - width / 2) * scale;
+  return CELL_LEFT + Math.round((PITCH_X + ink - space - LINE - CELL_LEFT) / PIXEL) * PIXEL;
+}
+
+/**
+ * The left end of a key outline, as high as the cell: the side line at x `side` with round
+ * corners, open to the right, where it runs 1 px past its cell.
+ */
+function keyEndOpen(width: number, side: number): Contour {
+  const r = KEY_RADIUS;
+  const right = width + OVERLAP;
+  return contourOf([
+    on(right, CELL_TOP),
+    on(side + r, CELL_TOP),
+    ...curve(side + r, CELL_TOP - r, r, 90, 180),
+    on(side, CELL_BOTTOM + r),
+    ...curve(side + r, CELL_BOTTOM + r, r, 180, 270),
+    on(right, CELL_BOTTOM),
+    on(right, CELL_BOTTOM + LINE),
+    on(side + r, CELL_BOTTOM + LINE),
+    ...curve(side + r, CELL_BOTTOM + r, r - LINE, 270, 180),
+    on(side + LINE, CELL_TOP - r),
+    ...curve(side + r, CELL_TOP - r, r - LINE, 180, 90),
+    on(right, CELL_TOP - LINE),
+  ]);
+}
+
+/** The mid dot of the terminal style at the size `scale`, its middle on the middle of the cell. */
+function midDot(terminal: SourceFont, width: number, scale: number): Contour[] {
+  const { box, contours } = sourceOutline(terminal, SOURCE_MID_DOT);
+  const cy = (box.yMin + box.yMax) / 2;
+  return contours.map((contour) =>
+    contour.map((p) => ({
+      x: Math.round(width / 2 + (p.x - width / 2) * scale),
+      y: Math.round(CELL_CENTER + (p.y - cy) * scale),
+      on: p.on,
+    })),
+  );
+}
+
+/**
+ * The glyphs of the shape sets, at the codes of `UI_SHAPE_SETS`. The key ends and the mid dot
+ * follow the terminal style: the key text and the hint text have the size x-height / cap height
+ * (0.733), so the build reads the letter "e" and the mid dot of the Mono file and stops with a
+ * message when one is absent. Each other shape depends on the width of the cell only.
+ */
+export function uiShapeGlyphs(terminal: SourceFont): Glyph[] {
+  const { width } = cellOf(terminal);
+  const { capHeight, xHeight } = terminal.metrics();
+  const textScale = xHeight / capHeight;
+  const keyEnds = leftAndRight([keyEndOpen(width, keySide(terminal, width, textScale))]);
+  const dot = midDot(terminal, width, textScale);
+  const sets: [readonly number[], Contour[][]][] = [
+    [UI_SHAPE_SETS["runic-key-ends"], keyEnds],
+    [UI_SHAPE_SETS["runic-panel-edges"], panelEdges()],
+    [UI_SHAPE_SETS["p16-segment-outline"], segmentOutline(width)],
+    [UI_SHAPE_SETS["p16-chip"], chip(width)],
+    [UI_SHAPE_SETS["p16-option-box-selected"], itemBoxFill(width)],
+    [UI_SHAPE_SETS["p16-option-box-outline"], itemBoxOutline(width)],
+    [UI_SHAPE_SETS["p16-mid-dot"], [dot]],
+    [UI_SHAPE_SETS["canadian-low-key-ends"], keyEnds.map((end) => lowered(end, LOW_SHIFT))],
+    [UI_SHAPE_SETS["canadian-low-mid-dot"], [lowered(dot, LOW_SHIFT)]],
+  ];
+  return sets.flatMap(([codes, shapes]) =>
+    codes.map((cp, index) => ({ cp, contours: shapes[index] ?? [], advance: width })),
+  );
+}
