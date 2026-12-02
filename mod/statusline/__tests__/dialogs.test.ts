@@ -422,6 +422,20 @@ describe("the description of the Directory dialog (R15.6)", () => {
   });
 });
 
+/** The arguments of the program that Open in Finder starts for a directory, on macOS. */
+function openInFinder(directory: string): unknown {
+  const dialog = { kind: "directory", pill: "directory", chosen: 0 } as const;
+  const result = dialogKey(dialog, "return", {
+    directory,
+    directoryNameIsLong: false,
+    directoryCutOn: false,
+    accountCanRunFastMode: true,
+    testDialog: false,
+  });
+  const [action] = "actions" in result ? result.actions : [];
+  return action?.call === "process.run" ? action.argv : action;
+}
+
 describe('the actions of the Directory dialog (R15.6; RES-303, "The calls each action makes")', () => {
   test("Enter records the call of the chosen item: Open in Finder, Open in Cursor and Copy path", async () => {
     const finder = await drawnAfter("full-210x60", [...OPEN, "return"]);
@@ -435,6 +449,14 @@ describe('the actions of the Directory dialog (R15.6; RES-303, "The calls each a
       { call: "process.run", args: [["/usr/bin/open", "-a", "Cursor", "/work/proj"]] },
     ]);
     expect(copy.calls).toEqual([{ call: "ui.copy", args: [{ text: "/work/proj" }] }]);
+  });
+
+  test("Open in Finder selects a directory whose name has an ending in its parent folder, and opens each other directory (DEC-194)", () => {
+    // macOS starts a package directory, such as `x.app`, when `open` gets it with no `-R`.
+    expect(openInFinder("/work/x.app")).toEqual(["/usr/bin/open", "-R", "/work/x.app"]);
+    // A dot that is the first character of the name is no ending.
+    expect(openInFinder("/work/.config")).toEqual(["/usr/bin/open", "/work/.config"]);
+    expect(openInFinder("/work/proj")).toEqual(["/usr/bin/open", "/work/proj"]);
   });
 });
 

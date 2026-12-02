@@ -177,6 +177,29 @@ type DirectoryItem = SelectItem & { readonly action: Action };
 const LINUX_PLATFORMS: ReadonlySet<string | undefined> = new Set(["linux", "wsl"]);
 
 /**
+ * Whether the name of a directory has an ending (DEC-194): its last path part holds a dot that is
+ * not its first and not its last character. `tool.app` and `example.com` have one; `.config`,
+ * `proj` and `v1.` have none.
+ */
+function hasNameEnding(directory: string): boolean {
+  return lastName(directory).slice(1, -1).includes(".");
+}
+
+/**
+ * The call of Open in Finder on macOS (R15.6, DEC-194). `open <directory>` gives the directory
+ * to Launch Services, which starts a package directory, such as `tool.app`, as a program. A
+ * directory is a package by the ending of its name. So for a name with an ending the call has
+ * `-R`, which shows the directory selected in its parent folder and never starts it. Each other
+ * directory opens in a Finder window.
+ */
+function openInFinder(directory: string): Action {
+  const argv = hasNameEnding(directory)
+    ? ["/usr/bin/open", "-R", directory]
+    : ["/usr/bin/open", directory];
+  return { call: "process.run", argv };
+}
+
+/**
  * The items of the Directory dialog with their actions (R15.6; RES-303, "Select" and "The calls
  * each action makes"). No shell runs: each program gets the path of the directory as one argument.
  * On Linux the first item names the file manager and runs `xdg-open`, and Open in Cursor runs
@@ -195,7 +218,7 @@ function directoryItems(facts: FocusFacts): readonly DirectoryItem[] {
       : {
           title: "Open in Finder",
           description: "Shows the directory in a new Finder window.",
-          action: { call: "process.run", argv: ["/usr/bin/open", directory] },
+          action: openInFinder(directory),
         },
     {
       title: "Open in Cursor",
