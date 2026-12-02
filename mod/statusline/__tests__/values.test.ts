@@ -65,6 +65,50 @@ describe("a number option (R3.5)", () => {
   });
 });
 
+/** The value that the mod uses for a cut length that `settings.json` holds as `value`. */
+function lengthOf(key: string, value: unknown): number {
+  return numberValue({ [key]: value }, key);
+}
+
+describe("a cut length (R4.1, the agent's choice 25)", () => {
+  // The three cut lengths of R9.1, each with the default 20 (DEC-178, DEC-179, DEC-180).
+  const keys = [
+    "statuslineDirectoryCutLength",
+    "statuslineRepoCutLength",
+    "statuslineRepoBranchCutLength",
+  ] as const;
+
+  for (const key of keys) {
+    test(`${key}: gives 20 when the value is absent, and a whole number from 9 as it is`, () => {
+      expect(numberValue({}, key)).toBe(20);
+      expect(lengthOf(key, 9)).toBe(9);
+      expect(lengthOf(key, 30)).toBe(30);
+    });
+
+    test(`${key}: gives 9 for a number from 0 to below 9`, () => {
+      expect(lengthOf(key, 0)).toBe(9);
+      expect(lengthOf(key, 5)).toBe(9);
+      expect(lengthOf(key, 8.9)).toBe(9);
+    });
+
+    test(`${key}: gives the default for a number that is below 0 or not finite`, () => {
+      expect(lengthOf(key, -1)).toBe(20);
+      expect(lengthOf(key, Number.NaN)).toBe(20);
+      expect(lengthOf(key, Number.POSITIVE_INFINITY)).toBe(20);
+      expect(lengthOf(key, Number.NEGATIVE_INFINITY)).toBe(20);
+    });
+
+    test(`${key}: gives the whole number below a number that is not whole`, () => {
+      expect(lengthOf(key, 9.7)).toBe(9);
+      expect(lengthOf(key, 20.99)).toBe(20);
+    });
+
+    test(`${key}: keeps a very large number`, () => {
+      expect(lengthOf(key, 1e9)).toBe(1_000_000_000);
+    });
+  }
+});
+
 describe("the limits of the context pill (R3.2, R3.5)", () => {
   test("are the defaults of DEC-138 with no option set", () => {
     expect(contextLimits({})).toEqual({
