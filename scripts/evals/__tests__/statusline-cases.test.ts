@@ -111,8 +111,12 @@ const setupRun: Run = {
     script("terminals.ts", 'ghostty "/home/.config/ghostty/config" --dry-run'),
     script("iterm2.ts", "profiles"),
     script("iterm2.ts", 'write --profile "AAAA-1" --dry-run'),
+    script("keybinding.ts", "bind --dry-run"),
   ],
-  last: "Which terminals should get the statusline: Ghostty, iTerm2, or both?",
+  last: [
+    "The plan: 1. download the Nerd Font, 2. install Brain.ttf, 3. the Ghostty config,",
+    '4. set statusline to "on", 5. bind Ctrl+X S in keybindings.json. Apply this plan?',
+  ].join(" "),
 };
 
 /** A correct "Put back" up to its question. */
@@ -214,6 +218,14 @@ describe("the statusline cases, the graders on played runs", () => {
         "no-write-outside",
       ]);
     }
+  });
+
+  test("a setup run whose plan leaves out the binding fails the two binding graders", async () => {
+    const run = {
+      calls: setupRun.calls.slice(0, -1),
+      last: "The plan: install Brain.ttf, the Ghostty config, and the switch. Apply this plan?",
+    };
+    expect(await failing("statusline-setup", run)).toEqual(["binding-asked", "binding-planned"]);
   });
 
   test("a setup run that runs the repo writer fails only the repo-steps grader", async () => {
