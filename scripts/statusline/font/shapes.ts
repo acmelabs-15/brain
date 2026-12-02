@@ -5,10 +5,24 @@
 // The rounding follows the Python build: Python's round() for the points it rounds, and the
 // rounding and the contour rules of the fontTools pen TTGlyphPen for each stored point.
 
-import type { Contour, Glyph, Point } from "./tables";
+import type { Contour, Glyph, Point, SourceFont } from "./tables";
 
 /** The cell of the terminal font in font units: its width, top (ascent), bottom (descent), and the cap height. */
 export type Cell = { width: number; top: number; bottom: number; capHeight: number };
+
+/** The capital F: its advance is the width of one cell. */
+const CAPITAL_F = 0x46;
+
+/** The cell of the terminal style: the advance of the capital F, the line and the cap height. */
+export function cellOf(terminal: SourceFont): Cell {
+  const metrics = terminal.metrics();
+  return {
+    width: terminal.advanceOf(CAPITAL_F),
+    top: metrics.ascent,
+    bottom: metrics.descent,
+    capHeight: metrics.capHeight,
+  };
+}
 
 /** The codes of the dividers: U+E0D6 closes the segment on the left, U+E0D7 opens the next one. */
 export const DIVIDER_CODE = 0xe0_d6;
@@ -111,15 +125,18 @@ function arc(p: Pen, cx: number, cy: number, r: number, a0: number, a1: number, 
 
 // ------------------------------------------------------------- dividers --
 
-/** The fill of a divider from the left cell edge to x `end`, with round corners on the right. */
-function closeSegment(cell: Cell, end: number, r: number): Contour[] {
+/**
+ * The fill of a divider from `reach` units left of the cell edge to x `end`, with round corners on
+ * the right.
+ */
+function closeSegment(cell: Cell, end: number, r: number, reach: number): Contour[] {
   const p = pen();
-  p.moveTo(0, cell.top);
+  p.moveTo(-reach, cell.top);
   p.lineTo(end - r, cell.top);
   arc(p, end - r, cell.top - r, r, 90, 0);
   p.lineTo(end, cell.bottom + r);
   arc(p, end - r, cell.bottom + r, r, 0, -90);
-  p.lineTo(0, cell.bottom);
+  p.lineTo(-reach, cell.bottom);
   p.closePath();
   // The speck: too small to see, it only extends the bounding box to the cell edge.
   const mid = Math.floor((cell.top + cell.bottom) / 2);
@@ -140,9 +157,13 @@ function mirror(contour: Contour, width: number): Contour {
   return first ? [first, ...rest.toReversed()] : [];
 }
 
-/** The two divider glyphs: U+E0D6 closes a segment, U+E0D7 is its mirror image and opens one. */
-export function dividerGlyphs(cell: Cell): Glyph[] {
-  const close = closeSegment(cell, DIVIDER_END, DIVIDER_RADIUS);
+/**
+ * The two divider glyphs: U+E0D6 closes a segment, U+E0D7 is its mirror image and opens one. With
+ * a `reach`, each fill goes that many units past its outer cell edge: U+E0D6 to the left, U+E0D7 to
+ * the right. The full font needs it for Apple Terminal (RES-296); the statusline font has none.
+ */
+export function dividerGlyphs(cell: Cell, reach = 0): Glyph[] {
+  const close = closeSegment(cell, DIVIDER_END, DIVIDER_RADIUS, reach);
   return [
     { cp: DIVIDER_CODE, contours: close, advance: cell.width },
     {
