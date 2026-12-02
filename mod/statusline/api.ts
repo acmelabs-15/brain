@@ -4,8 +4,11 @@
 // Mod code: no `node:`, no `Bun`, no `setTimeout`, static imports with no extension (RES-295).
 import type { EngineInterface } from "claude-code";
 
+import { askAccountData, isAccountDataOn, isVariableSet } from "./account";
+import type { AccountCalls, AccountEnvironment } from "./account";
 import type { AccountFile } from "./account-file";
 import { accountFileAt, accountFilePath } from "./account-file";
+import type { OptionValues } from "./values";
 import { meetsVersionGate } from "./version-gate";
 
 /** The Claude Code version, as `$.session.version()` gives it (RES-295), or unknown. */
@@ -36,5 +39,108 @@ export async function openAccountFile($: EngineInterface): Promise<AccountFile |
     return undefined;
   }
   const path = accountFilePath(env.CLAUDE_PLUGIN_DATA);
-  return path === undefined ? undefined : accountFileAt($.fs, path);
+  if (path === undefined) {
+    return undefined;
+  }
+  // `claude plugin validate` refuses `$.fs` as a value: each call is spelled at its call site.
+  return accountFileAt(
+    {
+      stat: (file) => $.fs.stat(file),
+      read: (file) => $.fs.read(file),
+      write: (file, data, options) => $.fs.write(file, data, options),
+    },
+    path,
+  );
+}
+
+/**
+ * The facts of the environment for the gates of R6.1 and R6.2. `$.env.get` takes literal names,
+ * so `claude plugin validate` lists them. A token variable is read only to know that it is set:
+ * its value goes into `isVariableSet` and nowhere else (R6, "Boundaries").
+ */
+async function accountEnvironment($: EngineInterface): Promise<AccountEnvironment> {
+  const nonessentialTrafficOff = isVariableSet(
+    await $.env.get("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"),
+  );
+  const tokenVariableSet =
+    isVariableSet(await $.env.get("ANTHROPIC_AUTH_TOKEN")) ||
+    isVariableSet(await $.env.get("CLAUDE_CODE_OAUTH_TOKEN"));
+  return {
+    nonessentialTrafficOff,
+    tokenVariableSet,
+    configDir: await $.env.get("CLAUDE_CONFIG_DIR"),
+    home: await $.env.get("HOME"),
+  };
+}
+
+/** The mods API calls of one round of the account data. */
+function accountCalls($: EngineInterface): AccountCalls {
+  return {
+    environment: () => accountEnvironment($),
+    authorize: () => $.session.authorize(),
+    readText: (path) => $.fs.read(path),
+    fetch: (url, init) => $.http.fetch(url, { ...init, headers: { ...init.headers } }),
+  };
+}
+
+/** The version of the plugin from its `plugin.json`, for the client name, or unknown. */
+async function pluginVersion($: EngineInterface): Promise<string | undefined> {
+  try {
+    const text = await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`);
+    const manifest: unknown = JSON.parse(text);
+    const version =
+      typeof manifest === "object" && manifest !== null && "version" in manifest
+        ? manifest.version
+        : undefined;
+    return typeof version === "string" ? version : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function startRounds($: EngineInterface, options: OptionValues): Promise<void> {
+  if (!isAccountDataOn(options)) {
+    return;
+  }
+  const file = await openAccountFile($);
+  if (file === undefined) {
+    return;
+  }
+  const calls = accountCalls($);
+  const version = await pluginVersion($);
+  let running = false;
+  const round = async (): Promise<void> => {
+    if (running) {
+      return;
+    }
+    running = true;
+    try {
+      await askAccountData({ calls, file, options, version, now: await $.clock.now() });
+    } catch (error) {
+      $.ui.log(`statusline account data: ${String(error)}`, { to: "debug" });
+    } finally {
+      running = false;
+    }
+  };
+  // Each minute a session looks in the shared file for an address that is due. A look costs the
+  // reads of 5 variables, the handle and 2 file calls; the rates of R6.3 decide when a request
+  // goes out.
+  $.clock.every(60_000, () => {
+    void round();
+  });
+  await round();
+}
+
+/**
+ * The start of the account data (R6): with both switches on and the version gate passed, one
+ * round now and one each minute. A round asks an address only when the shared file says that it
+ * is due. The timer stops at a reload, and a start that runs again opens the file again (R9.6).
+ * It never rejects: an error goes to the debug log.
+ */
+export async function startAccountData($: EngineInterface, options: OptionValues): Promise<void> {
+  try {
+    await startRounds($, options);
+  } catch (error) {
+    $.ui.log(`statusline account data: ${String(error)}`, { to: "debug" });
+  }
 }
