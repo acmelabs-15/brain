@@ -453,7 +453,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - [x] Peter looks at the full statusline in Ghostty, with the fixed cuts, the warning colors and the effort `medium` of tasks 39 to 41.
 - [x] Review with Peter before the setup.
 
-**Result (RES-305):** the run in fast mode started in fast mode and drew the fast segment, but the API refused fast mode for the account (no usage credits), so no answer came. Peter moved the test of the usage pills after an answer in fast mode to checkpoint 56.
+**Result (RES-305):** the run in fast mode started in fast mode and drew the fast segment, but the API refused fast mode for the account (no usage credits), so no answer came. Peter then changed the account, and run 3 passed the test: after an answer in fast mode the usage pill and the progress icon show the account data of the shared file.
 
 ## Task 26: The setup scripts for the platform, the Nerd Font and the font install
 
@@ -993,7 +993,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Checkpoint 56: The focus and the dialogs beside the frozen prototype
-- [ ] Moved from checkpoint 25 (RES-305), with Peter's approval at that time and real fast mode on his login: the usage pills keep the account data after an answer in fast mode (DEC-157), and the fast segment goes when Claude Code turns fast mode off for the session.
+- [ ] With the fast mode test of the Model dialog: look if the fast segment goes when Claude Code turns fast mode off for the session (RES-305, not tested at checkpoint 25).
 - [ ] All tests pass, `bun run check`, `bun run validate` and the CI screen test pass; the replay of task 53 passes all 174 states.
 - [ ] The agent opens two Ghostty windows: the frozen prototype (`final/launch.zsh`) and the built mod with the built `Brain` and the new map. Peter compares the focus, the hints and both dialogs in fullscreen rendering and in the classic renderer (DEC-185, R15.12). The agent tells Peter when to load the Ghostty config again and open a new window.
 - [ ] Peter looks at the multi select in its test dialog (`BRAIN_STATUSLINE_TEST_DIALOG=1`, then `g`), beside the 4.21 captures of runs h92 and h93.

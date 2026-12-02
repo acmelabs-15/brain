@@ -283,7 +283,7 @@ DEC-170 left these tests to the spec and the plan. Each test with Peter's login,
 | The pills in Ghostty, in fullscreen rendering and in the classic renderer | DEC-126, DEC-161 | Checkpoint 1 | Peter |
 | The session-end message with a real model | DEC-144 | Checkpoint 1. If the model does not follow the note, a new record changes DEC-144. | Peter's approval |
 | The account data on Peter's login, both addresses, one session | DEC-125 | Checkpoint 2 | Peter's approval |
-| The fast segment and the usage pills in fast mode | DEC-157, RES-271 | Checkpoint 2: the fast segment is done, and the API refused fast mode for the account before an answer (RES-305). The usage pills after an answer in fast mode move to the focus checkpoint. | Peter's approval |
+| The fast segment and the usage pills in fast mode | DEC-157, RES-271 | Checkpoint 2. Done in RES-305: after an answer in fast mode the usage pills show the account data. | Peter's approval |
 | The end time of the login token for one day; a session past a renewal; the handle with a custom base URL | RES-284 | Phase 3, before checkpoint 2. The rules of R6 hold without them; a result can change a constant. | Peter's approval for each |
 | A Team or Enterprise seat; a valid Console API key | RES-284 | Before the release | Another person or a key, and Peter's approval. Without them the docs mark the case as not tested. |
 | kitty and iTerm2 on macOS: the font, the config, the look after a restart | DEC-148, DEC-158 | Checkpoint 3 | Peter, with the two terminals installed |
