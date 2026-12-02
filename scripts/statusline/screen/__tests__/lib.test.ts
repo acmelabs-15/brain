@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { Cell } from "../lib";
-import { checkSite, compareCells, modelRequests, runsOf } from "../lib";
+import { checkSite, compareCells, countRows, modelRequests, runsOf } from "../lib";
 
 const pink = "#ff6b80";
 const light = "#ffe8ee";
@@ -139,5 +139,28 @@ describe("the pill of a plan", () => {
       ],
     };
     expect(checkSite(shot, written, true).failures).toEqual([]);
+  });
+});
+
+// The menu lines come from the screens of RES-290 and of the config plan in the classic renderer.
+describe("the count of the rows of a menu", () => {
+  test("counts each row of the screen that holds the text", () => {
+    const lines = [
+      "  │ ⌕ brain",
+      "  ❯ Statusline · brain     off ›",
+      "    Statusline repo · brain  on ›",
+      "    Theme                  dark ›",
+    ];
+    expect(countRows(lines, " · brain")).toBe(2);
+  });
+
+  test("adds the rows that a menu names below and above its edge", () => {
+    const lines = [
+      "    ↑ 3 more",
+      "    Statusline repo · brain  on ›",
+      "    ↓ 58 more",
+      "  ↓ to navigate · ↑ to switch tabs · Esc to clear",
+    ];
+    expect(countRows(lines, " · brain")).toBe(62);
   });
 });

@@ -1,0 +1,32 @@
+{
+  "description": "/config shows the 5 visible rows of the statusline while statuslineAllOptions is off, and each of the 79 rows after /config brain.statuslineAllOptions=on (SPEC-010 R9.7, DEC-152, RES-290). Down moves the cursor from the search into the list, so that Esc closes the menu (RES-290).",
+  "cols": 140,
+  "rows": 110,
+  "renderers": ["fullscreen", "classic"],
+  "mods": [],
+  "steps": [
+    { "wait": 9000 },
+    { "keys": "/config" },
+    { "wait": 1500 },
+    { "keys": "\r" },
+    { "wait": 3000 },
+    { "keys": "brain" },
+    { "wait": 2500 },
+    { "snap": "off", "countRows": { "text": " · brain", "expect": 5 } },
+    { "keys": "\u001b[B" },
+    { "wait": 500 },
+    { "keys": "\u001b" },
+    { "wait": 1500 },
+    { "keys": "/config brain.statuslineAllOptions=on" },
+    { "wait": 1500 },
+    { "keys": "\r" },
+    { "wait": 3000 },
+    { "keys": "/config" },
+    { "wait": 1500 },
+    { "keys": "\r" },
+    { "wait": 3000 },
+    { "keys": "brain" },
+    { "wait": 2500 },
+    { "snap": "on", "countRows": { "text": " · brain", "expect": 79 } }
+  ]
+}
