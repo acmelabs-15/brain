@@ -73,7 +73,7 @@ const fable = { facts: login(), options: {}, rateLimits, modelId: "claude-fable-
 const haiku = { ...fable, modelId: "claude-haiku-5-5" };
 
 describe("the pill inputs with no account data (R6.7, DEC-157)", () => {
-  test("the progress icon of the model pill gets the seven_day limit of rateLimits", () => {
+  test("the progress icon of the model pill gets the 7-day limit that Claude Code gives", () => {
     expect(accountPillInputs(fable)).toEqual({ weeklyPercent: 12 });
   });
 
@@ -102,7 +102,7 @@ describe("the pill inputs from new account data (R6.4)", () => {
     ).toBe(63);
   });
 
-  test("a model with no entry gets the seven_day limit of rateLimits, as in the script", () => {
+  test("a model with no entry gets the 7-day limit that Claude Code gives, as in the script", () => {
     expect(accountPillInputs({ ...haiku, facts: login(fileData()) }).weeklyPercent).toBe(12);
   });
 

@@ -104,7 +104,7 @@ export type LabelPart = {
 export type CutName = "branch" | "directory";
 
 /**
- * A text of the data of a pill: a directory name, a project name, a branch name, a model name,
+ * A text of the data of a pill: a directory name, a repo name, a branch name, a model name,
  * an effort level, a reset time or an amount.
  */
 export type TextPart = {

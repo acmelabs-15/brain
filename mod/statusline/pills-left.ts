@@ -200,7 +200,7 @@ const operations: readonly (readonly [GitMarker, RepoState])[] = [
 const GITHUB_LOGO = 0xea_84;
 const GIT_LOGO = 0xe7_02;
 
-// The host and the name of a project in the URL of `origin` (git@host:owner/name.git,
+// The host and the repo name in the URL of `origin` (git@host:owner/name.git,
 // https://host/owner/name, ...), as in the script.
 const REMOTE_URL =
   /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:[^@/]+@)?(?<host>[^/:]+)[:/](?:.+\/)?(?<name>[^/]+?)(?:\.git)?\/?$/iu;
@@ -280,7 +280,7 @@ export function isGitHubRemote(remote: string | null | undefined): boolean {
   return isGitHubHost(REMOTE_URL.exec(textOf(remote))?.groups?.host);
 }
 
-/** The project name and whether its host is GitHub. With no URL: the main working tree's folder. */
+/** The repo name and whether its host is GitHub. With no URL: the main working tree's folder. */
 function project(repo: RepoInput): { readonly name: string; readonly onGitHub: boolean } {
   const groups = REMOTE_URL.exec(textOf(repo.remote))?.groups;
   if (groups?.host !== undefined && groups.name !== undefined) {
@@ -298,8 +298,8 @@ function isPullRequest(value: number | undefined): value is number {
 }
 
 /**
- * The repo pill: the icon of the state of the working tree, the label and the project, then the
- * branch segment. The name of the project and the name of the branch each have their fixed cut
+ * The repo pill: the icon of the state of the working tree, the label and the repo name, then the
+ * branch segment. The repo name and the branch name each have their fixed cut
  * (R4.1). Outside a git repo there is no pill.
  */
 export function repoPill(input: LeftGroupInput): PillOf<"repo"> | undefined {

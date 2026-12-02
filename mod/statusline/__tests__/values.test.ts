@@ -79,8 +79,11 @@ describe("a cut length (R4.1, the agent's choice 25)", () => {
   ] as const;
 
   for (const key of keys) {
-    test(`${key}: gives 20 when the value is absent, and a whole number from 9 as it is`, () => {
+    test(`${key}: gives 20 when the value is absent`, () => {
       expect(numberValue({}, key)).toBe(20);
+    });
+
+    test(`${key}: gives a whole number from 9 as it is`, () => {
       expect(lengthOf(key, 9)).toBe(9);
       expect(lengthOf(key, 30)).toBe(30);
     });
@@ -128,8 +131,13 @@ describe("the fixed cut that the options give a name (R4.1, R9.1)", () => {
     expect(fixedCutOf(options, "statuslineRepoBranchCut")).toEqual({ on: false, length: 20 });
   });
 
-  test("takes on for a switch value that is not in the list, and 9 for a length below 9", () => {
-    const options = { statuslineDirectoryCut: "yes", statuslineDirectoryCutLength: 4 };
+  test("takes on for a switch value that is not in the list", () => {
+    const options = { statuslineDirectoryCut: "yes" };
+    expect(fixedCutOf(options, "statuslineDirectoryCut")).toEqual({ on: true, length: 20 });
+  });
+
+  test("takes 9 for a length below 9", () => {
+    const options = { statuslineDirectoryCutLength: 4 };
     expect(fixedCutOf(options, "statuslineDirectoryCut")).toEqual({ on: true, length: 9 });
   });
 });
