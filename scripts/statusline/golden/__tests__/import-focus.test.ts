@@ -284,6 +284,18 @@ describe("focusStateOf", () => {
     );
   });
 
+  test("stops at a cell with a second character that is no mark of the first", () => {
+    const two = row(cells("  "), [{ ...cells("a")[0], ch: "U+61 U+62" } as Omit<SourceCell, "x">]);
+    const mark = row(cells("  "), [{ ...cells("a")[0], ch: "U+305" } as Omit<SourceCell, "x">]);
+
+    expect(() => focusStateOf("two", capture([...PROMPT, two, MODE]))).toThrow(
+      "two, row 3: the form holds no cell with the codes U+61 U+62",
+    );
+    expect(() => focusStateOf("mark", capture([...PROMPT, mark, MODE]))).toThrow(
+      "mark, row 3: the form holds no cell with the codes U+305",
+    );
+  });
+
   test("stops at a cell beside the mod's cells that is not what Claude Code draws there", () => {
     const margin = row(cells(" x"));
     const band = row(picture(1), cells(TOP_EDGE), picture(2), cells(SPACER), cells(" text"));

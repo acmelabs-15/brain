@@ -160,7 +160,8 @@ export function encodeFocusRow(cells: readonly FocusRowCell[]): string[] {
   return runs;
 }
 
-const isMark = (char: string): boolean => /^[\u{300}-\u{36F}]$/u.test(char);
+/** True for a mark: a character that belongs to the cell of the character before it. */
+export const isMark = (char: string): boolean => /^[\u{300}-\u{36F}]$/u.test(char);
 
 /** The cells of a text: each character with the marks that follow it. */
 function cellChars(text: string, run: string): string[] {

@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { FOCUS_SOURCES, FOCUS_STATES, encodeFocusRow, focusText } from "./focus-file";
+import { FOCUS_SOURCES, FOCUS_STATES, encodeFocusRow, focusText, isMark } from "./focus-file";
 import type {
   FocusBlock,
   FocusCell,
@@ -128,10 +128,14 @@ function cellOf(cell: SourceCell, where: string): FocusCell {
   if (cell.w !== 1) {
     throw new Error(`${where}: the form holds no cell of ${cell.w} columns`);
   }
+  const [char = "", ...marks] = codesOf(cell).map((code) => String.fromCodePoint(code));
+  if (isMark(char) || !marks.every((mark) => isMark(mark))) {
+    throw new Error(`${where}: the form holds no cell with the codes ${cell.ch}`);
+  }
   const { color: fg } = colorOf(cell.fg, where);
   const { color: bg } = colorOf(cell.bg, where);
   return {
-    char: String.fromCodePoint(...codesOf(cell)),
+    char: [char, ...marks].join(""),
     ...(fg === undefined ? {} : { fg }),
     ...(bg === undefined ? {} : { bg }),
     ...Object.fromEntries(
