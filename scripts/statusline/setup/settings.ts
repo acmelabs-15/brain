@@ -2,12 +2,29 @@
  * The settings steps of the statusline setup (SPEC-010 R11.3 and R11.8). The setup in
  * skills/setup-brain starts this script only after the person says yes.
  *
+ *   bun scripts/statusline/setup/settings.ts <command> [--project <dir>] [--managed-dir <dir>] [--managed-plist <file>]
+ *
+ * Each command prints one JSON answer:
+ *   read       each statusLine entry with its scope and file, the highest scope first, and the
+ *              previous entry: { entries, previous }
+ *   move-out   moves the statusLine entry of the user settings to the previous file:
+ *              { result: "moved" | "none" | "managed" | "previous-exists", file, stillSet }
+ *   move-back  puts the previous entry back at its old place: { result: "moved" | "none" | "conflict" }
+ *   enable     sets only pluginConfigs["brain@acmelabs"].options.statusline to "on" (DEC-153)
+ *   disable    sets the same option to "off": { result: "set" | "unchanged", file, value }
+ * Exit 0 after a write or no change; exit 1 when the step refuses (managed, previous-exists,
+ * conflict) or a settings file is not a JSON object (result "error"), with nothing written; exit 2
+ * for a usage error. "Put the old statusline back" is move-back, then disable.
+ *
  * The config folder is CLAUDE_CONFIG_DIR, else ~/.claude. It holds the user settings and
  * brain-statusline-previous.json, the previous statusLine entry. That file is outside the plugin
- * data folder, so an uninstall keeps it.
+ * data folder, so an uninstall keeps it. --project is the folder whose .claude/ holds the project
+ * and local settings (default: the working folder). --managed-dir and --managed-plist replace the
+ * system places of the managed settings; the tests give throwaway ones.
  *
- * A statusLine entry from managed settings cannot move: moveOut reports it and writes nothing.
- * moveOut also refuses when a previous entry exists, and moveBack refuses when the user settings
+ * A statusLine entry from managed settings cannot move: move-out reports it and writes nothing.
+ * move-out moves only the user entry; a project or local entry stays and is named in stillSet.
+ * move-out also refuses when a previous entry exists, and move-back refuses when the user settings
  * have a new statusLine entry, so that no command is lost.
  *
  * A write keeps each other key and value and the key order, and moveBack puts the entry back at its
@@ -323,4 +340,64 @@ export async function setStatusline(
   options[SWITCH_OPTION] = value;
   await writeAtomic(file, format(root, settings?.text ?? null));
   return { result: "set", file, value, reformatted };
+}
+
+const USAGE =
+  "bun scripts/statusline/setup/settings.ts read|move-out|move-back|enable|disable [--project <dir>] [--managed-dir <dir>] [--managed-plist <file>]";
+/** The answers after which the setup stops: nothing was written. */
+const REFUSALS = new Set(["managed", "previous-exists", "conflict"]);
+
+/** The paths of the command line: the defaults, with each flag in the place of its default. */
+function pathsFromArgs(flags: string[], defaults: SettingsPaths): SettingsPaths | string {
+  const paths = { ...defaults };
+  const names: Record<string, "projectDir" | "managedDir" | "managedPlist"> = {
+    "--project": "projectDir",
+    "--managed-dir": "managedDir",
+    "--managed-plist": "managedPlist",
+  };
+  for (let index = 0; index < flags.length; index += 2) {
+    const name = names[flags[index] ?? ""];
+    const value = flags[index + 1];
+    if (!name || value === undefined) {
+      return `unknown flag or flag with no value: ${flags[index]}`;
+    }
+    paths[name] = path.resolve(value);
+  }
+  return paths;
+}
+
+const COMMANDS: Record<string, (paths: SettingsPaths) => Promise<unknown>> = {
+  read: readStatusLine,
+  "move-out": (paths) => moveOut(paths),
+  "move-back": moveBack,
+  enable: (paths) => setStatusline(paths, "on"),
+  disable: (paths) => setStatusline(paths, "off"),
+};
+
+/** Runs one command, prints its JSON answer and gives the exit code. */
+export async function main(
+  argv: string[],
+  defaults: SettingsPaths = defaultPaths(),
+): Promise<number> {
+  const [command = "", ...flags] = argv;
+  const paths = pathsFromArgs(flags, defaults);
+  const run = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : undefined;
+  if (!run || typeof paths === "string") {
+    const message = typeof paths === "string" ? paths : `unknown command: ${command}`;
+    console.log(JSON.stringify({ result: "usage", message, usage: USAGE }));
+    return 2;
+  }
+  const answer = await run(paths).catch((error: unknown) => {
+    if (error instanceof SettingsError) {
+      return { result: "error", file: error.file, message: error.message };
+    }
+    throw error;
+  });
+  console.log(JSON.stringify(answer, null, 2));
+  const result = (answer as { result?: string }).result ?? "";
+  return result === "error" || REFUSALS.has(result) ? 1 : 0;
+}
+
+if (import.meta.main) {
+  process.exit(await main(process.argv.slice(2)));
 }

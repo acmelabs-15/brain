@@ -193,3 +193,103 @@ describe("the statusline switch of the user settings", () => {
     expect(await Bun.file(settingsFile).text()).toBe(text);
   });
 });
+
+describe("the command of the setup", () => {
+  const script = path.join(import.meta.dir, "..", "settings.ts");
+
+  async function run(...args: string[]): Promise<{ code: number; answer: unknown }> {
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        script,
+        ...args,
+        "--project",
+        paths.projectDir,
+        "--managed-dir",
+        managedDir,
+        "--managed-plist",
+        path.join(work, "no.plist"),
+      ],
+      { env: { PATH: process.env.PATH, HOME: work, CLAUDE_CONFIG_DIR: paths.configDir } },
+    );
+    const text = await new Response(child.stdout).text();
+    return { code: await child.exited, answer: JSON.parse(text) };
+  }
+
+  test("answers in JSON for each step and uses CLAUDE_CONFIG_DIR", async () => {
+    const settingsFile = path.join(paths.configDir, "settings.json");
+    await Bun.write(settingsFile, userSettingsText);
+
+    const read = await run("read");
+    const out = await run("move-out");
+    const enable = await run("enable");
+    const disable = await run("disable");
+    const back = await run("move-back");
+
+    expect(read).toEqual({
+      code: 0,
+      answer: {
+        entries: [
+          {
+            scope: "user",
+            file: settingsFile,
+            statusLine: JSON.parse(userSettingsText).statusLine,
+          },
+        ],
+        previous: null,
+      },
+    });
+    expect(out).toEqual({
+      code: 0,
+      answer: { result: "moved", file: settingsFile, reformatted: false, stillSet: [] },
+    });
+    expect(enable.answer).toEqual({
+      result: "set",
+      file: settingsFile,
+      value: "on",
+      reformatted: false,
+    });
+    expect(disable.answer).toEqual({
+      result: "set",
+      file: settingsFile,
+      value: "off",
+      reformatted: false,
+    });
+    expect(back.code).toBe(0);
+    const end = JSON.parse(await Bun.file(settingsFile).text());
+    expect(end.statusLine).toEqual(JSON.parse(userSettingsText).statusLine);
+    expect(end.pluginConfigs["brain@acmelabs"]).toEqual({ options: { statusline: "off" } });
+  });
+
+  test("exits 1 and moves nothing for a managed statusLine command", async () => {
+    await Bun.write(path.join(paths.configDir, "settings.json"), userSettingsText);
+    const managedFile = path.join(managedDir, "managed-settings.json");
+    await Bun.write(managedFile, '{"statusLine":{"type":"command","command":"org"}}');
+
+    expect(await run("move-out")).toEqual({
+      code: 1,
+      answer: { result: "managed", file: managedFile },
+    });
+    expect(await Bun.file(path.join(paths.configDir, "settings.json")).text()).toBe(
+      userSettingsText,
+    );
+  });
+
+  test("exits 1 with the file name for a settings file that is not JSON", async () => {
+    const settingsFile = path.join(paths.configDir, "settings.json");
+    await Bun.write(settingsFile, "{ not json");
+
+    const result = await run("enable");
+
+    expect(result.code).toBe(1);
+    expect(result.answer).toMatchObject({ result: "error", file: settingsFile });
+    expect(await Bun.file(settingsFile).text()).toBe("{ not json");
+  });
+
+  test("exits 2 for an unknown command", async () => {
+    const result = await run("remove-all");
+
+    expect(result.code).toBe(2);
+    expect(result.answer).toMatchObject({ result: "usage" });
+  });
+});
