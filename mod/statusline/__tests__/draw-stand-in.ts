@@ -61,6 +61,11 @@ export type SessionFacts = {
   readonly config: string;
   /** The shared account file; absent with no file. */
   readonly data?: AccountFileData;
+  /**
+   * The `$.state` value that the key `t` of the directory pill sets (R15.6); absent before the
+   * first `t`: the option decides the fixed cut of the directory name.
+   */
+  readonly sessionDirectoryCut?: "on" | "off";
 };
 
 /** The typical session: a person with no login and no account data, not in fast mode. */
@@ -120,6 +125,7 @@ export function standIn(
     })),
     modelLabel: answer("session.usage summary", () => "Fable 5.2"),
     fastMode: answer("config.list", () => calls.facts.fast),
+    sessionDirectoryCut: () => Promise.resolve(calls.facts.sessionDirectoryCut),
     // Not `medium`, so that a test can tell the saved effort level from the last step (DEC-187).
     savedSettings: answer("settings.read modelSettings", () => ({
       "claude-fable-5-2": { effortLevel: "max" },

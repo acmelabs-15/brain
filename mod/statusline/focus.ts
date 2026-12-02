@@ -1,10 +1,14 @@
-// The keyboard focus of the statusline (SPEC-010 R15.1 to R15.3, DEC-186, DEC-187): the focus
-// state, the command that starts and ends the focus, the keys and the dim pills. The frozen
-// prototype is the reference for each rule here (DEC-185; RES-303, "Pill focus" and "Keys, actions
-// and hint words").
+// The keyboard focus of the statusline (SPEC-010 R15.1 to R15.4, DEC-186, DEC-187): the focus
+// state, the command that starts and ends the focus, the keys, the dim pills and the pill hints.
+// The frozen prototype is the reference for each rule here (DEC-185; RES-303, "Pill focus",
+// "Hints" and "Keys, actions and hint words").
 // `api.ts` holds the state of this copy of the mod and makes the mods API calls; a test gives its
 // own state.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { hintCells } from "../ui/hints";
+import type { HintName } from "../ui/hints";
+import type { Action } from "./actions";
+import { isHaiku } from "./fast-mode";
 import type { Cell } from "./layout";
 import type { Color } from "./pill";
 
@@ -20,12 +24,39 @@ export const focusStops = ["directory", "model"] as const;
 /** A pill that can have the focus. */
 export type FocusStop = (typeof focusStops)[number];
 
+/**
+ * The facts of a draw that the pill hints and the hint keys read (R15.4). A hint shows only when
+ * its action can act now.
+ */
+export type FocusFacts = {
+  /** `$.session.cwd()`: the full path of the directory of the session. */
+  readonly directory: string;
+  /**
+   * The name of the directory takes more cells than the length of its fixed cut (R4.1), with the
+   * cut on or off: `t` can cut the name or show it in full (agent's choice 31).
+   */
+  readonly directoryNameIsLong: boolean;
+  /**
+   * The fixed cut of the directory name is on at this draw: the value of the session that `t`
+   * sets, else the option `statuslineDirectoryCut` (R15.6).
+   */
+  readonly directoryCutOn: boolean;
+  /** The value of the `fast` row of `$.config.list()`: fast mode is on. Absent with no row. */
+  readonly fastRow?: boolean;
+  /** `$.session.model()`. */
+  readonly modelId?: string;
+  /** The account can run fast mode, by the account data (R15.7, `accountCanRunFastMode`). */
+  readonly accountCanRunFastMode: boolean;
+};
+
 /** The focus of one copy of the mod. A reload of the mod ends the focus. */
 export type FocusState = {
   /** The last draw of the site drew the rows of the mod: each gate of R1.2 held. */
   draws: boolean;
   /** The focus stops that the last draw showed, in their order. */
   shown: readonly FocusStop[];
+  /** The facts of the last draw. Absent while the mod does not draw. */
+  facts?: FocusFacts;
   /** The focus stop that has the focus. Absent while the focus is off. */
   stop?: FocusStop;
 };
@@ -57,6 +88,8 @@ export type KeyResult = {
   readonly taken: boolean;
   /** The focus changed, so the site draws again. */
   readonly changed: boolean;
+  /** The action of a hint key (R15.6, R15.7), which `api.ts` runs. Absent for each other key. */
+  readonly action?: Action;
 };
 
 /**
@@ -80,11 +113,46 @@ const keptKeys: Readonly<Record<FocusStop, readonly string[]>> = {
 };
 
 /**
+ * Whether the key `f` of the model pill can act, so that its hint shows (R15.4, R15.7):
+ * `$.config.list()` has the `fast` row, the session model is not Haiku, and the account can run
+ * fast mode (DEC-190).
+ */
+function canSwitchFastMode(facts: FocusFacts): boolean {
+  return facts.fastRow !== undefined && !isHaiku(facts.modelId) && facts.accountCanRunFastMode;
+}
+
+/**
+ * The action of a hint key of the focused pill (RES-303, "Keys, actions and hint words"), or
+ * `undefined` for a key that does nothing now.
+ * - `c` on the directory pill copies the path of the directory (R15.6).
+ * - `t` on the directory pill turns the fixed cut of the directory name on or off for this
+ *   session only (R15.6). As in the prototype, it acts also while its hint does not show.
+ * - `f` on the model pill turns fast mode on or off (R15.7). It follows its hint: it does nothing
+ *   while its hint does not show.
+ */
+function hintKeyAction(stop: FocusStop, key: string, facts: FocusFacts): Action | undefined {
+  if (stop === "directory" && key === "c") {
+    return { call: "ui.copy", text: facts.directory };
+  }
+  if (stop === "directory" && key === "t") {
+    return {
+      call: "state.set",
+      key: "statuslineSessionDirectoryCut",
+      value: facts.directoryCutOn ? "off" : "on",
+    };
+  }
+  if (stop === "model" && key === "f" && canSwitchFastMode(facts)) {
+    return { call: "config.set", key: "fast", value: facts.fastRow !== true };
+  }
+  return undefined;
+}
+
+/**
  * A key at the prompt, as `ui.key` names it (R15.3). While the focus is on, Left and Right move
  * the focus between the focus stops (R15.2), and Esc ends the focus. The mod also takes Enter and
- * the hint keys of the focused pill, so the prompt does not get them. Each other key ends the
- * focus and goes on to the prompt. The prototype reads a key in lower case and does not read the
- * modifier keys, so this function gets none.
+ * the hint keys of the focused pill, so the prompt does not get them; a hint key gives its
+ * action. Each other key ends the focus and goes on to the prompt. The prototype reads a key in
+ * lower case and does not read the modifier keys, so this function gets none.
  */
 export function focusKey(state: FocusState, key: string): KeyResult {
   const { stop } = state;
@@ -97,7 +165,8 @@ export function focusKey(state: FocusState, key: string): KeyResult {
     return { taken: true, changed: true };
   }
   if (keptKeys[stop].includes(name)) {
-    return { taken: true, changed: false };
+    const action = state.facts === undefined ? undefined : hintKeyAction(stop, name, state.facts);
+    return { taken: true, changed: false, ...(action === undefined ? {} : { action }) };
   }
   state.stop = undefined;
   return { taken: name === "escape", changed: true };
@@ -136,29 +205,112 @@ function dimCell(cell: Cell): Cell {
 export function noteNoDraw(state: FocusState): void {
   state.draws = false;
   state.shown = [];
+  state.facts = undefined;
   state.stop = undefined;
 }
 
-/** A draw of the site with the rows of the mod: the focus stops that the rows show. */
-export function noteDraw(state: FocusState, rows: readonly (readonly Cell[])[]): void {
+/**
+ * A draw of the site with the rows of the mod: the focus stops that the rows show, and the facts
+ * of the draw for the hints.
+ */
+export function noteDraw(
+  state: FocusState,
+  rows: readonly (readonly Cell[])[],
+  facts: FocusFacts,
+): void {
   state.draws = true;
   state.shown = focusStops.filter((stop) =>
     rows.some((row) => row.some((cell) => cell.pill === stop)),
   );
+  state.facts = facts;
 }
 
 /**
- * The rows of a draw with the focus (R15.2), after `noteDraw`: the focused pill keeps its colors,
- * and each other cell with a color is dim. No outline marks the focus. While the focus is off, the
- * rows stay as they are. When the rows do not show the focused pill, the first focus stop that
- * shows is drawn as the focused one; when they show no focus stop, no pill is dim (the
- * prototype's `drawFocus` and `focusRows`).
+ * The hints of a focused pill that show now (R15.4; RES-303, "Keys, actions and hint words"). The
+ * table of `Hints` gives their order.
  */
-export function focusRows(state: Readonly<FocusState>, rows: Cell[][]): Cell[][] {
+function pillHints(stop: FocusStop, facts: FocusFacts): HintName[] {
+  const hints: HintName[] = ["open", "close", "toggle"];
+  if (stop === "directory") {
+    hints.push("copy");
+    if (facts.directoryNameIsLong) {
+      hints.push("truncate");
+    }
+  } else if (canSwitchFastMode(facts)) {
+    hints.push("fastMode");
+  }
+  return hints;
+}
+
+/** The row between two rows of the statusline: one spacer, which Claude Code does not trim. */
+const emptyRow = (): Cell[] => [{ char: "\u{2800}" }];
+
+/** A row with no pill and no hint (the prototype's `isSpacer`). */
+function isEmptyRow(row: readonly Cell[]): boolean {
+  return row.every(
+    (cell) => (cell.char === " " || cell.char === "\u{2800}") && cell.pill === undefined,
+  );
+}
+
+/**
+ * The rows with the hint row after the pill row at `at`. In the roomy form an empty row lies
+ * between the two; in the tight form the hint row takes the place of that empty row. An empty row
+ * follows the hint row in both forms.
+ */
+function withHintRow(
+  rows: readonly Cell[][],
+  at: number,
+  hintRow: Cell[],
+  form: "roomy" | "tight",
+): Cell[][] {
+  const next = rows[at + 1];
+  const emptyFollows = next !== undefined && isEmptyRow(next);
+  const rest = rows.slice(at + 1 + (emptyFollows ? 1 : 0));
+  return [
+    ...rows.slice(0, at + 1),
+    ...(form === "roomy" ? [emptyRow()] : []),
+    hintRow,
+    emptyRow(),
+    ...rest,
+  ];
+}
+
+/** What the `StatusLine` site permits at a draw: `e.props.maxRows` and `e.props.columns`. */
+export type FocusSite = { readonly maxRows: number; readonly columns: number };
+
+/**
+ * The rows of a draw with the focus (R15.2, R15.4), after `noteDraw`. While the focus is off, the
+ * rows stay as they are.
+ * - The focused pill keeps its colors, and each other cell with a color is dim. No outline marks
+ *   the focus. When the rows do not show the focused pill, the first focus stop that shows is
+ *   drawn as the focused one; when they show no focus stop, no pill is dim.
+ * - The hint row of the focused pill comes after its pill row: an empty row, the hint row from
+ *   the left edge, and an empty row. An empty row at the end goes while the rows are more than
+ *   `maxRows`. When that is not enough, the hint row takes the place of the empty row above it.
+ *   When that is not enough either, no hint row shows.
+ * The prototype's `drawFocus` and `focusRows` hold each case.
+ */
+export function focusRows(state: Readonly<FocusState>, rows: Cell[][], site: FocusSite): Cell[][] {
   const focus =
     state.stop !== undefined && state.shown.includes(state.stop) ? state.stop : state.shown[0];
   if (state.stop === undefined || focus === undefined) {
     return rows;
   }
-  return rows.map((row) => row.map((cell) => (cell.pill === focus ? cell : dimCell(cell))));
+  const dim = rows.map((row) => row.map((cell) => (cell.pill === focus ? cell : dimCell(cell))));
+  const at = dim.findIndex((row) => row.some((cell) => cell.pill === focus));
+  if (state.facts === undefined || at === -1) {
+    return dim;
+  }
+  const hints = hintCells({ hints: pillHints(focus, state.facts) });
+  const hintRow: Cell[] = hints.slice(0, site.columns);
+  for (const form of ["roomy", "tight"] as const) {
+    const withHints = withHintRow(dim, at, hintRow, form);
+    while (withHints.length > site.maxRows && isEmptyRow(withHints.at(-1) ?? dim[at] ?? [])) {
+      withHints.pop();
+    }
+    if (withHints.length <= site.maxRows) {
+      return withHints;
+    }
+  }
+  return dim;
 }

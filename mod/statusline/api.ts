@@ -16,6 +16,8 @@ import { askAccountData, configFilePath, isAccountDataOn, isLogin, isVariableSet
 import type { AccountCalls, AccountEnvironment } from "./account";
 import type { AccountFile, AccountFileData } from "./account-file";
 import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
+import { runAction } from "./actions";
+import type { Action, ActionCalls } from "./actions";
 import {
   drawAtSite,
   forgetSlowFacts,
@@ -276,6 +278,12 @@ async function fontRecordText($: EngineInterface): Promise<string | undefined> {
     : readIfThere($, `${folder}/statusline-font.json`);
 }
 
+/**
+ * The value of the session that the key `t` of the directory pill sets (R15.6, agent's choice
+ * 42). The draw reads it, so a write draws the site again. `claude plugin validate` lists it.
+ */
+const SESSION_DIRECTORY_CUT = { plugin: "brain", key: "statuslineSessionDirectoryCut" } as const;
+
 /** The mods API calls of a draw (R1.2, R2, R2.1, R5.5). Each call is spelled at its call site. */
 function drawCalls($: EngineInterface): DrawCalls {
   return {
@@ -294,7 +302,12 @@ function drawCalls($: EngineInterface): DrawCalls {
     },
     fastMode: async () => {
       const rows = await $.config.list();
-      return rows.some((row) => row.key === "fast" && row.value === true);
+      const row = rows.find((entry) => entry.key === "fast");
+      return row === undefined ? undefined : row.value === true;
+    },
+    sessionDirectoryCut: async () => {
+      const { value } = await $.state.get(SESSION_DIRECTORY_CUT);
+      return value;
     },
     savedSettings: () => $.settings.read({ key: "modelSettings" }),
     nameListText: () => $.fs.read(`${$.plugin.root}/mod/statusline/data/nerd-font-names.txt`),
@@ -357,12 +370,43 @@ export function toggleStatuslineFocus($: EngineInterface): void {
   }
 }
 
+/** The mods API calls of the actions (R15.6, R15.7). Each call is spelled at its call site. */
+function actionCalls($: EngineInterface): ActionCalls {
+  return {
+    copy: (args) => $.ui.copy(args),
+    // No `lasts`: the value is for this session only, and it stays through a reload of the mod.
+    setSessionDirectoryCut: (value) => $.state.set(SESSION_DIRECTORY_CUT, value),
+    setConfig: (change) => $.config.set(change),
+    log: (text) => {
+      $.ui.log(text, { to: "debug" });
+    },
+  };
+}
+
+/**
+ * Runs an action of a key or of a dialog (R15.6, R15.7), then draws the site again, so that a
+ * new value shows at once. A failed action draws nothing and writes one line to the debug log
+ * (agent's choice 33). It never rejects.
+ */
+async function runStatuslineAction($: EngineInterface, action: Action): Promise<void> {
+  try {
+    await runAction(actionCalls($), action);
+  } catch (error) {
+    $.ui.log(`statusline action: ${String(error)}`, { to: "debug" });
+  }
+  repaint($);
+}
+
 /**
  * A key at the prompt (`ui.key`, R15.3): true when the mod takes the key, so that it does not go
- * on to the prompt. While the focus is off the mod takes no key.
+ * on to the prompt. While the focus is off the mod takes no key. The action of a hint key runs
+ * beside the hook, so the key is taken at once.
  */
 export function takeStatuslineKey($: EngineInterface, e: UiKeyInput): boolean {
-  const { taken, changed } = focusKey(drawState.focus, e.key);
+  const { taken, changed, action } = focusKey(drawState.focus, e.key);
+  if (action !== undefined) {
+    void runStatuslineAction($, action);
+  }
   if (changed) {
     repaint($);
   }

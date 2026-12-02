@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { runAction } from "../../../../mod/statusline/actions";
 import { loadFocusState } from "../focus-file";
 import { focusSessionOf, focusStandIn } from "../focus-stand-in";
 
@@ -12,12 +13,18 @@ describe("focusStandIn", () => {
   test("records each call of an action with its arguments, in the order of the calls", async () => {
     const standIn = focusStandIn(SESSION);
 
-    await standIn.config.set({ key: "model", value: "haiku" });
+    await standIn.setConfig({ key: "model", value: "haiku" });
     await standIn.command.run({ command: "effort", args: "max" });
-    await standIn.config.set({ key: "fast", value: true });
+    await standIn.setConfig({ key: "fast", value: true });
     await standIn.process.run(["/usr/bin/open", "/work/proj"]);
     await standIn.process.run(["/usr/bin/open", "-a", "Cursor", "/work/proj"]);
-    await standIn.ui.copy({ text: "/work/proj" });
+    // An action of the mod, run as `api.ts` runs it: the stand-in is the `ActionCalls` of the mod.
+    await runAction(standIn, { call: "ui.copy", text: "/work/proj" });
+    await runAction(standIn, {
+      call: "state.set",
+      key: "statuslineSessionDirectoryCut",
+      value: "off",
+    });
 
     expect(standIn.calls).toEqual([
       { call: "config.set", args: [{ key: "model", value: "haiku" }] },
@@ -26,6 +33,10 @@ describe("focusStandIn", () => {
       { call: "process.run", args: [["/usr/bin/open", "/work/proj"]] },
       { call: "process.run", args: [["/usr/bin/open", "-a", "Cursor", "/work/proj"]] },
       { call: "ui.copy", args: [{ text: "/work/proj" }] },
+      {
+        call: "state.set",
+        args: [{ plugin: "brain", key: "statuslineSessionDirectoryCut" }, "off"],
+      },
     ]);
   });
 
@@ -33,8 +44,8 @@ describe("focusStandIn", () => {
     const standIn = focusStandIn(SESSION);
     const before = await standIn.config.list();
 
-    await standIn.config.set({ key: "fast", value: true });
-    await standIn.config.set({ key: "model", value: "haiku" });
+    await standIn.setConfig({ key: "fast", value: true });
+    await standIn.setConfig({ key: "model", value: "haiku" });
     await standIn.command.run({ command: "effort", args: "low" });
 
     expect(before).toEqual([{ key: "fast", value: false }]);
@@ -56,7 +67,7 @@ describe("focusStandIn", () => {
       stdout: "",
       stderr: "",
     });
-    expect(await standIn.ui.copy({ text: "/work/proj" })).toEqual({ isCopied: true });
+    expect(await standIn.copy({ text: "/work/proj" })).toEqual({ isCopied: true });
   });
 
   test("keeps a recorded call as it was when the caller changes its argument later", async () => {
