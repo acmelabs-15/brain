@@ -1,10 +1,10 @@
 ---
 id: RES-303
-status: in-progress # in-progress | resolved
+status: resolved # in-progress | resolved
 kind: task
 from: IDEA-022#89 # a row (IDEA-NNN#NN, SPEC-NNN#NN), an idea or spec (IDEA-NNN, SPEC-NNN), or user
 date: 2026-12-02
-outcome: partial
+outcome: answered
 ---
 # RES-303: What can the statusline mod draw of the keyboard focus design?
 
@@ -335,6 +335,241 @@ Version 4.5 compromises:
 3. The chip's pink is 0.31 px lower at the top and 0.45 px shorter at the bottom than in 4.4, to put its edges on whole pixels.
 4. UNVERIFIED: the plane-16 rule comes from two measures in one screenshot (the chip's corners 1.13 px higher, the outline's side 1.1 px lower). It fits both, and the outline's straight lines that stay inside the range sit exactly where designed.
 
+### Final reference (version 5.0)
+
+Peter, 2026-12-02: "everything looks good". He also said: "I want to really make sure that what we just spent all of this time refining gets implemented exactly as it is now functionality and render wise - however it gets implemented I don't care, but it should look and function exactly as it does now."
+
+This part is the reference for the build. The frozen prototype is ~/Dev/ACMElabs/brain-statusline-scratch/session-5/row89/final/. It must not change from 2026-12-02 on.
+
+| What | Where in final/ |
+|---|---|
+| The mod | `plugin/mod/proto.tsx` (1914 lines) and its statusline copy `plugin/mod/statusline/` |
+| The font build | `font/build-r89.ts` (921 lines) |
+| The font file | `font/BrainR89.ttf` (11486 glyphs, family "Brain R89") |
+| The test window | `ghostty-config-r89font`, `launch.zsh`, `standin.ts` |
+| The harness and the golden captures | `harness/` and `golden/` |
+
+All line numbers below are of those final files.
+
+**The units.** At Peter's 2x a cell is 19 by 40 px, and 1 px is 62.5 font units. In the font a cell spans x 6 to 1193.5 and y −436 to 2064 (`CELL_L`, `CELL_R`, `CELL_B`, `CELL_T`). The pitch is 1187.5 across and 2500 down (build-r89.ts lines 189 to 197, 251 to 252). Every new glyph comes from GoogleSansCodeNerdFontMono-SemiBold.ttf, the terminal's own font and weight (4.20). Lines lie on whole pixels.
+
+**Which codes Ghostty draws how.** A plane-16 code is a "symbol" to Ghostty: it is kept inside its cell, and it is placed as designed only inside y −509.5 to 1994.5 (4.5). The Runic, Glagolitic, Coptic, Canadian Syllabics and Cyrillic Extended-B codes have no constraint: they reach the cell edges and past them. The test config maps all of these ranges to "Brain R89": U+16A0-U+16DF, U+E0D6-U+E0D7, U+100000-U+10FFFF, U+2C00-U+2C5F, U+2C80-U+2C85, U+1400-U+167F and U+A640-U+A666 (`ghostty-config-r89font` lines 29 to 39).
+
+**The colors** (proto.tsx lines 45 to 78):
+
+| Use | Color |
+|---|---|
+| Chosen value, selected option, good pill fill | `#ff6b80` |
+| Text on pink in a pill, and an option description on pink | `#ffe8ee` |
+| Values, option titles, focused segment outline | `#ffffff` |
+| Dialog title | `#e6e6e6` |
+| Description, unselected option description | `#abb2bf` |
+| Labels, key outline, key text, hint text, mid dot, disabled values | `#7f848e` |
+| Panel fill | `#2f3239` |
+| Panel line | `#41454e` |
+| Segment outline (no focus), option outline (unselected) | `#464a54` |
+| Disabled chip fill | `#393d46` |
+| Outside the panel's corners (the terminal) | `#21252b` in the corner pictures |
+| Pill at the level warning (DEC-182) | fill `#f58130`, text and used progress `#fff1e6`, free progress `#b85f22` |
+
+**Dialog (the band, DEC-183).**
+
+- *Where.* It is drawn in the band (`AbovePrompt`), `bodyColumns − 1` wide, each row ending with U+2800. While the band is collapsed it opens in a pane (`$.ui.open`, `focus`, `closeOnEscape`, `holdToasts`, `rows: 24`). A collapse while a dialog is open closes the dialog, as Esc does. The engine's `[-]` stays.
+- *The panel.* Outline 3 px in `#41454e` at the cell edges (glyphs U+16D6, U+16D7, U+16DC, U+16DD), fill `#2f3239`. Its four corners are pictures (`Image`), each 2 cells, 38 by 40 px, radius 2087.5 units (33.4 px) (proto.tsx 1414 to 1487). Inside, 2 cells of padding at each side.
+- *The rows, top to bottom.* The title (2 rows). The description (at most 2 lines). A blank row. The items. A blank row. The hint row.
+- *Fitting the band.* The forms are tried roomiest first: blank rows with the 1.5x title, then the plain title, then without blank rows, then one row for each item (proto.tsx 1564 to 1680). Rows: the Model dialog takes 20 when effort and fast mode sit side by side, and 26 stacked; the Directory dialog takes 20.
+- *Spacing at 2x.*
+  - 69 px from the title group to the first item, and from the last item to the hints.
+  - 40 px between two options.
+  - 58 px from a segment control to the next label.
+  - 57 px between effort and fast mode side by side (3 cells).
+  - These hold in the forms with blank rows. The one-row form has none of them.
+  - Ways it is made (4.19): the label's capitals start 29 px below their row's top; option box edges sit 20 px into their rows. A description over an option box is drawn 9 px higher (U+1500 + code − 0x21), and a hint row under one is drawn 9 px lower (U+1560, U+1561, U+1562 + code − 0x21, U+15C2 + code − 0x21, U+1620, U+1648 + code − 0x2190).
+
+**Title.** "Model" or "Directory" at 1.5 times the text size (capitals 34.4 px), across two rows, centered on the row seam, in `#e6e6e6`.
+
+- Codes: "Model" is 8 cells per row (U+1400 to U+140F: top row, then bottom row). "Directory" is 14 cells per row (U+1410 to U+142B).
+- Build: build-r89.ts lines 774 to 807. Each whole title is cut into cells. The cut keeps the direction of the font's contours, so the counters stay open, and it runs 1 px past each cell edge.
+- Where a form has no room for the two rows, the title is plain bold text.
+
+**Description.**
+
+- Model: "The model, its effort and fast mode, from the next turn on." Without a `fast` row: "The model and its effort, from the next turn on."
+- Directory: "The directory `<name>` of this session: open it or copy its path."
+- In `#abb2bf`.
+
+**Labels.** All caps, small capitals at 73 % (capital 16.8 px), `#7f848e` with or without the focus, above each segment control.
+
+- Codes: U+A640 + the index in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789&-/", capitals 29 px below the row top (build-r89.ts lines 723 to 735). The low set U+1621 + index sits 38 px below (lines 833 to 838).
+- A label row lies right above its control. The labels are "MODEL", "EFFORT" and "FAST MODE".
+
+**SegmentControl** (proto.tsx 1139 to 1222; build-r89.ts lines 226 to 343 and 380 to 405).
+
+- *Size.* Five rows: outline row, chip top row, value row, chip bottom row, outline row.
+- *The outline.* 3 px, radius 2087.5 units (33.4 px), `#464a54`, or `#ffffff` with the focus.
+  - The top line is 29 to 32 px into its row (free 29 px above).
+  - The bottom line is 8 to 11 px into its row (free 29 px below; `SEG_BOT_IN` 1564, `SEG_BOT_OUT` 1376.5; the comment on line 243 still says 1314).
+  - Codes: U+101090 to U+10109F (corners in three pieces, lines). The side lines U+101096 and U+101097 run 70 units into the next row.
+- *The chosen value.* A pink chip, radius 1400 (22.4 px).
+  - Top row: pink from 9 px below its top, codes U+1010AE, U+1010A4, U+1010AC …, U+1010A5, U+1010AF, pink on the panel color.
+  - Value row: pink, with 2 cells of padding at each side.
+  - Bottom row: pink down to 32 px into the row, codes U+1010B0, U+1010A6, U+1010AD …, U+1010A7, U+1010B1, panel color on pink.
+  - Space from the chip to the outline: about 16 px (4.2).
+- *The values.* Bold white, also when not chosen.
+- *Disabled* (fast mode while Haiku is chosen): label, values and outline gray `#7f848e`, and the chosen value a `#393d46` chip.
+- *Keys.* ←/→ go round (from the last value to the first, and back). ↑/↓ move between the controls and skip a disabled one.
+- *The Model dialog's controls.* Model (Haiku 5.5, Sonnet 5.5, Opus 5.5, Fable 5.2), Effort (low, medium, high, xhigh, max), and Fast mode (on, off). Fast mode shows only where `$.config.list()` has the `fast` row. Effort and fast mode sit side by side, 3 cells apart, when the band has fewer than 25 rows.
+
+**Select (option box)** (proto.tsx 1223 to 1300; build-r89.ts lines 406 to 455 and 666 to 675).
+
+- *Size.* A title row and a description row, each only where it has text. The box edge sits 20 px into its top and bottom rows. Radius 1400 (22.4 px).
+- *Selected.* Pink fill, codes U+1010BA to U+1010C3, title bold white, description `#ffe8ee`.
+- *Not selected.* A `#464a54` outline and no fill, codes U+1010C4 to U+1010CD, side lines U+101096 and U+101097. Title bold white, description `#abb2bf`.
+- *The Directory dialog.* Single-select. Up and Down move the chosen (pink) option and stop at the ends. The options:
+  - "Open in Finder": "Shows the directory in a new Finder window."
+  - "Open in Cursor": "Opens the directory as a project in Cursor."
+  - "Copy path": "Puts the full path of the directory on the clipboard."
+
+**Hints** (proto.tsx 1051 to 1107; build-r89.ts lines 512 to 551 and 701 to 722).
+
+- *A key.* As high as the cell (40 px, like a pill). As wide as its word: one cell for each letter, plus an end cell each side.
+  - Line 3 px, radius 630 units (10.1 px). The side line sits at x 568.5 in its end cell.
+  - Key text and hint text share one size: 73 %, x-height 12.3 px, centered on y 814 (the cell middle). That leaves 10.8 px above and below the x-height and 10.7 px at the sides.
+  - Key ends U+16D4 and U+16D5. Key letters U+2C00 + (code − 0x20). Arrows U+2C82 + (code − 0x2190), drawn `←/→` and `↑/↓` in three cells, in the dialogs only.
+- *The text and the separators.* The hint text is small letters, U+101200 + code. A space is U+2800. Between key and text: one blank cell. Between two hints: two blank cells, a mid dot U+1012B7, two blank cells. Between the keys of a chord: a small "+".
+- *Color.* Everything in `#7f848e`.
+- *In the statusline* (focus mode). The pill row, an empty row, the hint row from the left edge, an empty row: 4 rows of at most 5. With 3 rows the last empty row goes. With 2 rows the hints take the empty row's place. With 0 rows nothing shows. While a dialog is open, the pill hints are hidden.
+
+**Pill focus.** Ctrl+X S starts and ends the focus; the first focus is the directory pill. The focused pill keeps its colors. Every other pill moves 60 % of the way toward the background `#23252a` (`DIM_TOWARD_BG`, proto.tsx 488 to 494). Left and Right move the focus between the directory and the model pill.
+
+**Keys, actions and hint words** (proto.tsx 192 to 230 and 353 to 428):
+
+| Where | Key | Hint | Action | Shows when |
+|---|---|---|---|---|
+| Directory pill | enter | open | Opens the Directory dialog | Always |
+| Directory pill | c | copy | Copies the path | Always |
+| Directory pill | t | truncate | Turns the cut of long names on or off for this session | The directory name is longer than 11 characters |
+| Directory pill | esc | close | Ends the focus | Always |
+| Directory pill | ctrl+x s | toggle | Ends the focus | Always |
+| Model pill | enter | open | Opens the Model dialog | Always |
+| Model pill | f | fast mode | Turns fast mode on or off | The `fast` row is there and the session model is not Haiku |
+| Model pill | esc, ctrl+x s | close, toggle | Ends the focus | Always |
+| Model dialog | ↑/↓ | move | Next or previous control (skips a disabled one) | Always |
+| Model dialog | ←/→ | change | Next or previous value, going round | Always |
+| Both dialogs | enter | apply | Applies, closes the dialog, ends the focus; the prompt has the keys | Always |
+| Both dialogs | esc | close | Closes the dialog; the focus stays on the pill | Always |
+| Directory dialog | ↑/↓ | move | Moves the chosen option (stops at the ends) | Always |
+| Any focus | another key | – | Ends the focus and goes to the prompt | – |
+
+**The calls each action makes, with no confirmation** (RES-302; the prototype logs them):
+
+| Action | Call |
+|---|---|
+| Model | `$.config.set({ key: "model", value: "<alias>" })` (also the default for new sessions) |
+| Effort | `$.command.run({ command: "effort", args: "<level>" })` (saved as the model's default) |
+| Fast mode | `$.config.set({ key: "fast", value })` (not called while Haiku is chosen) |
+| Open in Finder | `$.process.run(["/usr/bin/open", <dir>])` |
+| Open in Cursor | `$.process.run(["/usr/bin/open", "-a", "Cursor", <dir>])` |
+| Copy path, and `c` | `$.ui.copy(<dir>)` |
+
+The model pill's effort segment shows `medium` when no source names a level (4.13). That is a departure from DEC-151.
+
+**Every value the font defines** (at 2x; 62.5 units = 1 px; build-r89.ts lines):
+
+| Value | Units | 2x | Lines |
+|---|---|---|---|
+| Cell frame in the font | x 6 to 1193.5, y −436 to 2064 | 19 by 40 px | 189 to 197 |
+| Pitch across, down | 1187.5, 2500 | 19 px, 40 px | 251 to 252 |
+| Panel corner radius (pictures; the glyphs U+1010A0-A3 and A8-AB are not drawn) | 2087.5 | 33.4 px | 244 to 250, 344 to 349; proto.tsx 1414 to 1456 |
+| Segment outline radius | 2087.5 | 33.4 px | 244 to 250, 298 to 343 |
+| Chip radius | 1400 | 22.4 px | 107, 380 to 405 |
+| Option box radius (fill and outline) | 1400 | 22.4 px | 406 to 455 |
+| Key cap radius | 630 (380 + 4 × 62.5) | 10.1 px | 512 to 513 |
+| Every line (panel edge, segment outline, option outline, key cap) | 187.5 | 3 px, on whole pixels | 194, 222 to 223, 351 to 353, 441 to 448, 529 to 551 |
+| Segment top line | y 64 to 251.5 in its row | 29 to 32 px below the row top | 238 to 239 |
+| Segment bottom line | y 1376.5 to 1564 | 8 to 11 px below the row top (the comment on line 243 still says 1314) | 240 to 243 |
+| Chip pink, top row | from y 1501.5 down | 9 px below the row top | 377 |
+| Chip pink, bottom row | down to y 64 | 32 px below the row top | 378 |
+| Chip to outline (inside the control) | – | about 16 px (4.2), 15.6 px under the chip since 4.19 | – |
+| Option box edge in its top and bottom row | y 814 | 20 px into the row; 20 px of padding inside | 410 |
+| Key text and hint text scale | 1050 / 1432 = 0.733 | x-height 12.3 px | 521 |
+| Key text baseline, center line | 429, 814 | – | 522 to 523 |
+| Space inside a key: above and below the x-height, at the sides | 678, 666 | 10.8 px, 10.7 px | 524 to 526 |
+| Key side line (outer edge) in its end cell | x 568.5 | 9 px from the cell's left | 526 |
+| Label scale; capital top (normal, low) | 0.733; y 251.5 and −311 | capital 16.8 px; 29 px and 38 px below the row top | 723 to 735, 833 to 838 |
+| Title scale; capital height | 1.5; 2148 | capital 34.4 px, centered on the seam of its two rows | 781 to 807 |
+| Moves of 4.19 | ± 562.5 | 9 px (description up; dialog hint row and low labels down) | 809 to 848 |
+| Plane-16 safe range (Ghostty places a symbol as designed only inside y −509.5 to 1994.5, measured in 4.5) | y −506 to 1994 | – | 328 to 329 |
+| Side pieces that run on into the next row | 70 | 1.1 px | 329, 353 |
+| Overlaps past a cell edge (Runic edges, title cells) | 62.5 (`RUN`) | 1 px | 195, 222 to 223, 784 to 788 |
+| Old fit numbers (4.0 to 4.1 glyphs, not drawn in 5.0) | `OVER_X` 110, `OVER_Y` 70, `SHIFT_Y` 62 | 1.8, 1.1, 1 px | 89 to 91 |
+| Whole-pixel edges | every edge at `CELL_T` − n × 62.5 or `CELL_L` + n × 62.5 | – | 189 to 197 |
+
+**The codes and why they were chosen:**
+
+- *Plane 16* (U+101090 to U+1012B7): Ghostty treats it as a "symbol" and keeps a glyph inside its cell. These are the outline, chip and option pieces and the small hint text. Rules: a glyph must stay inside x 0..1200 and y −506..1994. A blank cell right after one must be U+2800, not a space.
+- *Unconstrained blocks:* Runic (U+16A0-U+16DF), Glagolitic (U+2C00-U+2C5F), Coptic (U+2C80-U+2C85), Canadian Syllabics (U+1400-U+167F) and Cyrillic Extended-B letters (U+A640-U+A666). Ghostty's `isSymbol` does not name them (cell.zig, 4.15), so a glyph there can reach the cell's top, bottom and sides and past them. They are used for full-height keys, labels and titles, and the moved text.
+- All of these codes come only from "Brain R89" through `font-codepoint-map` in the test config.
+
+**The font golden** (final/golden/font/, made by `bun final/font-golden.ts`) covers all 823 codes that "Brain R89" adds beyond `Brain` (none of Brain's codes is changed). For each code it holds:
+
+- the outline points with their on-curve flags,
+- each contour's direction,
+- the advance and the bounds, one JSON file for each set,
+- a PNG of the glyph in its 19 by 40 px cell, and a sheet of all of them (`sheet.png`, the order in `index.json`).
+
+It also has the SHA-256 of BrainR89.ttf (`7953fdc5…ccae0c`), of Brain.ttf and of the Google Sans Code file. Glyphs for each set (and how many the golden screens use):
+
+| Set | Glyphs | Used |
+|---|---|---|
+| canadian-titles-1.5x | 44 | 44 |
+| canadian-raised-description | 94 | 23 |
+| canadian-low-key-ends | 2 | 2 |
+| canadian-low-key-letters | 94 | 7 |
+| canadian-low-small-hint-text | 94 | 10 |
+| canadian-low-mid-dot | 1 | 1 |
+| canadian-low-labels | 39 | 0 |
+| canadian-low-arrow-key-letters | 4 | 2 |
+| cyrillic-labels | 39 | 10 |
+| glagolitic-key-letters | 94 | 10 |
+| coptic-arrow-key-letters | 4 | 4 |
+| runic-key-ends | 2 | 2 |
+| runic-panel-edges | 4 | 4 |
+| p16-segment-outline | 16 | 16 |
+| p16-chip | 10 | 10 |
+| p16-option-box-selected | 10 | 10 |
+| p16-option-box-outline | 10 | 10 |
+| p16-small-hint-text | 94 | 19 |
+| p16-mid-dot | 1 | 1 |
+| Not drawn in 5.0 (kept in the font) | 157 | 0 |
+
+The 157 not drawn: 4.1 box corners and wedges 8; 4.5 panel corner fills 6 + 2; v4 outlined keys 94 and key symbols 6; 4.4 panel band 8; 4.14 small capitals 39; old arrow keys 2 + 2. Low labels (39) are drawn only under an option box, and no 5.0 dialog has that.
+
+**The pictures** (final/golden/pictures/, made by `bun final/pictures-golden.ts` from the raw outputs of the golden runs): 4 distinct pictures, the dialog's four corners, each 38 by 40 px RGBA, 2 cells by 1 row. They are sent 27 times each across the runs. `panelCornerPicture` (proto.tsx 1414 to 1456) makes them. `optionRowPicture` (proto.tsx 1302 to 1357) draws an outlined option row with a cursor, which no 5.0 dialog shows, so it sent none.
+
+**The font check.** `bun final/check-font.ts` rebuilds the font from final/font/build-r89.ts (in row89/.fontcheck/) and compares it with the frozen file. On 2026-12-02 it said "EQUAL: the build gives the frozen font byte for byte" (SHA-256 7953fdc5af20e476d051d6e83de11c94e3c9bee5b596a2e0482bcfd199ccae0c). With a path, `bun final/check-font.ts other.ttf` compares another font glyph by glyph (codes, advances, contour points).
+
+**Golden captures.** In final/golden/, one JSON file for each state and the list `states.jsonl`. Each file holds every cell of the screen (character, colors, bold, italic, dim, underline, inverse, width), the screen text, the prompt row, the kitty picture commands since the state before, and the whole key sequence from the start. `harness/golden.ts` makes them. A screen test replays the keys and compares.
+
+There are 174 states: 58 each in the fullscreen layout at 210 by 60, the fullscreen layout at 160 by 44, and the classic layout at 210 by 60. Each size has 4 runs:
+
+| Run | States | What it covers |
+|---|---|---|
+| `main` | 39 | Opus, the `fast` row, the short name "proj". Idle, the focus on each pill, c and f, the Model dialog at each control with values going round, Haiku with fast mode disabled, the fast mode values, Enter applied and the prompt taking keys, the Directory dialog at each option, Esc, the collapse, the pane fallback, the expand. |
+| `nofast` | 7 | No `fast` row: no "fast mode" hint, two controls. |
+| `longname` | 5 | The name "a-directory-with-a-long-name": the "truncate" hint and t. |
+| `haiku` | 7 | Session model Haiku: no "fast mode" hint; Haiku chosen, so fast mode is disabled. |
+
+No tree was refused in any run (row89/log/golden-*/debug.log). At 160 by 44 the band has 15 rows, so both dialogs take the one-row form there.
+
+**Limits.**
+
+1. The band's `[-]` mark stays (DEC-183; 4.18). A collapse closes the dialog.
+2. In the forms without blank rows and in the one-row form (a band of 15 rows, as at 160 by 44), the dialog has no 69, 40 or 58 px spaces and no 1.5x title.
+3. Not verified in Ghostty by measure: the moved glyphs reaching into the next row, the seams of the title cells, and the key glyphs at full height. Peter looked at each in the test window and approved 5.0.
+4. In the headless terminal a picture row with kitty marks is two cells too wide at 210 columns. No 5.0 dialog draws an option picture, so the golden captures do not have that problem. The panel corners are 2-cell pictures.
+5. The font and the codepoint map are needed. Without "Brain R89" the glyphs fall back to other fonts.
+
 ### Version 5.0: the final prototype (before Peter's last look)
 
 Peter on 4.21 had three points:
@@ -359,7 +594,7 @@ Check run (`GOLDEN_DIR=row89/out/check50 bun golden.ts main full 210 60`): 39 st
 - Model dialog hints: `[↑/↓] move · [←/→] change · [enter] apply · [esc] close`
 - Directory dialog hints: `[↑/↓] move · [enter] apply · [esc] close`
 
-A golden run had started and was stopped at Peter's request. Its 26 files were moved to the scratchpad (golden-partial). No `final/` folder exists yet.
+A golden run had started before Peter's look and was stopped at his request. Its 26 files were discarded; after his "go ahead" the freeze and the golden captures were made fresh (see "Final reference (version 5.0)").
 
 ### Version 4.21: previous and next, and the folder dialog's words
 
@@ -1080,18 +1315,9 @@ The version 4.19 build and checks:
 - Runs h85 (full 210 by 60), h86 (full 160 by 44), h87 (classic 210 by 60) and h88 (classic 160 by 44): no tree was refused, and the prompt took `Y` and `X`. At 210 by 60 the forms were "cells, blank rows, title at 1.5 times the size" with 20 of 23 rows for the model (effort and fast mode side by side), the Directory pill and test page 1 dialogs, and 18 rows for test page 2. In the Directory pill dialog the description row holds U+1536 U+1547 U+1540 U+1553 ("What"), and the hint row starts with U+1560 U+15C0 U+1561. At 160 by 44 the full layout took the one-row form (7 or 8 of 15 rows). Source: row89/log/h85 to h88/r89-events.log and debug.log, row89/out/h85-15-210x60-show-look1.cells.json rows 36 and 51, made with row89/harness/run414.zsh, checked 2026-12-02.
 
 ## Follow-ups
-- After Peter's look: do the version 4 shapes meet without a seam or a step in Ghostty, and do the three fit numbers (110, 70, 62 units) need a change? This also decides whether the product's font build takes these shapes.
-- Is a full row of padding above and below a box acceptable, or should a box drop its outline to get a half-row edge (Ghostty's `▄` and `▀` with the fill as the text color)?
-- Which keys do rows 91 and 92 name? A key of several letters needs a decision on its glyphs (compromise 5 of version 4).
-- The product path: are 16 more Runic codes and the plane-16 key codes the right place in `Brain`, and does the setup accept a font change for them?
+- The spec carries the final reference (version 5.0) and its golden captures into SPEC-010: which codes and which codepoint maps the product's font and setup take for these glyph sets (the test font uses Runic, Glagolitic, Coptic, Canadian Syllabics and Cyrillic Extended-B codes, and plane 16).
+- DEC-151 and the effort fallback `medium` (4.13): a decision for the spec.
+- The band's `[-]` mark (DEC-183): only a change in Claude Code can remove it.
 
 ## Next action
-Peter installs the test font, opens the test window and judges look 1 (version 4) against the other looks with `v` in a dialog. The font is one file with its own family name; the launcher prints these lines too:
-
-```text
-cp ~/Dev/ACMElabs/brain-statusline-scratch/session-5/row89/font/BrainR89.ttf ~/Library/Fonts/BrainR89.ttf
-zsh ~/Dev/ACMElabs/brain-statusline-scratch/session-5/row89/launch.zsh --dry
-rm ~/Library/Fonts/BrainR89.ttf
-```
-
-The last line removes the font after the check. Add `--classic` for the classic renderer. Then the main session saves his choice and resolves this record.
+The main session writes the spec from the part "Final reference (version 5.0)" and the frozen prototype in ~/Dev/ACMElabs/brain-statusline-scratch/session-5/row89/final/. The build's screen test replays the key sequences of final/golden/states.jsonl and compares the cells with the golden files.
