@@ -172,3 +172,121 @@ export function freshFigures(
   }
   return figures;
 }
+
+/**
+ * The three file calls of `$.fs` that the shared file needs. `api.ts` passes `$.fs`; a test
+ * passes a stand-in. A write with `ifVersion` answers `{ isSet }` from 2.1.333 on, and nothing on
+ * 2.1.332 and older, where the condition has no effect (RES-295).
+ */
+export type AccountFileCalls = {
+  readonly stat: (path: string) => Promise<FileStat>;
+  readonly read: (path: string) => Promise<string>;
+  readonly write: (path: string, data: string, options: { ifVersion: number }) => Promise<unknown>;
+};
+
+/** The part of `$.fs.stat` that the shared file needs. */
+export type FileStat = { readonly kind: string; readonly version?: number };
+
+/** What a read of the shared file gives: the data, and the version to write at. */
+export type AccountFileRead = {
+  readonly data: AccountFileData;
+  /** 0 for an absent file. `undefined` when no write can be conditional: then no write and no ask. */
+  readonly version: number | undefined;
+};
+
+/** The shared file at one path. Each read goes to the file, so a start that runs again reads it again (R9.6). */
+export type AccountFile = {
+  readonly read: () => Promise<AccountFileRead>;
+  /** Writes the data only while the file stands at `ifVersion`. True when the write landed. */
+  readonly write: (data: AccountFileData, ifVersion: number) => Promise<boolean>;
+};
+
+/** The shared file at `path`, through the file calls. No call here throws. */
+export function accountFileAt(calls: AccountFileCalls, path: string): AccountFile {
+  return {
+    async read() {
+      let stat: FileStat;
+      try {
+        stat = await calls.stat(path);
+      } catch {
+        // Absent, or not reachable: a write with 0 creates it, or misses.
+        return { data: EMPTY_ACCOUNT_FILE, version: 0 };
+      }
+      if (stat.kind !== "file" || stat.version === undefined) {
+        return { data: EMPTY_ACCOUNT_FILE, version: undefined };
+      }
+      try {
+        return { data: parseAccountFile(await calls.read(path)), version: stat.version };
+      } catch {
+        return { data: EMPTY_ACCOUNT_FILE, version: stat.version };
+      }
+    },
+    async write(data, ifVersion) {
+      try {
+        const answer = await calls.write(path, serializeAccountFile(data), { ifVersion });
+        // No answer is 2.1.332 or older: the write landed with no check, so it is no claim.
+        return isPlainObject(answer) && answer.isSet === true;
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
+/** How many times a session reads the file again after a write that missed. */
+const MAX_TRIES = 3;
+
+/**
+ * Takes the turn to ask the address now, for all sessions of the config folder (R6.3, R6.5). It
+ * reads the file, and while the address is due it writes the time of the ask at the version that
+ * it read. A write that misses means another session wrote first: it reads again and decides
+ * again. True: this session asks now, and gives the outcome to `recordOutcome` after.
+ */
+export async function claimAsk(
+  file: AccountFile,
+  address: AccountAddress,
+  now: number,
+): Promise<boolean> {
+  for (let tries = 0; tries < MAX_TRIES; tries += 1) {
+    const { data, version } = await file.read();
+    if (version === undefined || !isAskDue(data, address, now)) {
+      return false;
+    }
+    if (await file.write(withAsked(data, address, now), version)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Saves the outcome of one ask in the shared file: the figures of an answer, or the wait after a
+ * status 429. It reads the file again first, so it keeps what other sessions wrote meanwhile.
+ * True when the file holds the outcome; a failed request has nothing to save.
+ */
+export async function recordOutcome(
+  file: AccountFile,
+  address: AccountAddress,
+  outcome: AskOutcome,
+  now: number,
+): Promise<boolean> {
+  if (outcome.kind === "failed") {
+    return true;
+  }
+  for (let tries = 0; tries < MAX_TRIES; tries += 1) {
+    const { data, version } = await file.read();
+    if (version === undefined) {
+      return false;
+    }
+    if (await file.write(withOutcome(data, address, outcome, now), version)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** The data of the shared file for the pills; `freshFigures` applies the age limits. */
+export async function readAccountData(file: AccountFile): Promise<AccountFileData> {
+  const { data } = await file.read();
+  return data;
+}

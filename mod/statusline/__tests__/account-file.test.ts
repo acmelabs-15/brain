@@ -1,9 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
+import type { AccountAddress, AccountFileCalls, AskOutcome, FileStat } from "../account-file";
 import {
+  accountFileAt,
+  claimAsk,
   freshFigures,
   isAskDue,
   parseAccountFile,
+  readAccountData,
+  recordOutcome,
   serializeAccountFile,
   withAsked,
   withOutcome,
@@ -145,5 +150,204 @@ describe("the age limits (R6.6, DEC-157)", () => {
   test("a refusal keeps the saved figures until their age limit", () => {
     const refused = withOutcome(answered, "credits", { kind: "refused" }, T0 + HOUR);
     expect(freshFigures(refused, "credits", T0 + HOUR + 1)).toEqual({ c: 1 });
+  });
+});
+
+const PATH = "/data/statusline-account.json";
+
+/**
+ * A stand-in for the file calls of `$.fs`, with the `ifVersion` rule of the type file of 2.1.334:
+ * a write lands only while the file stands at the given version, 0 while absent. Each call waits
+ * one turn, so sessions that run at one time read before any of them writes.
+ */
+class StandInFile implements AccountFileCalls {
+  text: string | undefined;
+  version = 0;
+  writes = 0;
+
+  async stat(path: string): Promise<FileStat> {
+    await Promise.resolve();
+    expect(path).toBe(PATH);
+    if (this.text === undefined) {
+      throw new Error("ENOENT");
+    }
+    return { kind: "file", version: this.version };
+  }
+
+  async read(path: string): Promise<string> {
+    await Promise.resolve();
+    expect(path).toBe(PATH);
+    if (this.text === undefined) {
+      throw new Error("ENOENT");
+    }
+    return this.text;
+  }
+
+  async write(
+    path: string,
+    data: string,
+    options: { ifVersion: number },
+  ): Promise<{ isSet: boolean }> {
+    await Promise.resolve();
+    expect(path).toBe(PATH);
+    if (options.ifVersion !== this.version) {
+      return { isSet: false };
+    }
+    this.text = data;
+    this.version += 1;
+    this.writes += 1;
+    return { isSet: true };
+  }
+}
+
+type Server = (address: AccountAddress, now: number) => AskOutcome;
+
+const answers: Server = (address) => ({ kind: "answered", figures: { address } });
+
+/**
+ * Runs `sessions` sessions of one config folder for `minutes`, each trying each address once a
+ * minute, all at one time. Returns the times of the asks that went out, in minutes.
+ */
+async function runSessions(
+  sessions: number,
+  minutes: number,
+  server: Server,
+): Promise<Record<AccountAddress, number[]>> {
+  const file = new StandInFile();
+  const asks: Record<AccountAddress, number[]> = { usage: [], credits: [] };
+  const ports = Array.from({ length: sessions }, () => accountFileAt(file, PATH));
+  for (let minute = 0; minute < minutes; minute += 1) {
+    const now = T0 + minute * MINUTE;
+    const tries = ports.flatMap((port) =>
+      (["usage", "credits"] as const).map(async (address) => {
+        if (await claimAsk(port, address, now)) {
+          asks[address].push(minute);
+          await recordOutcome(port, address, server(address, now), now);
+        }
+      }),
+    );
+    await Promise.all(tries);
+  }
+  return asks;
+}
+
+function every(step: number, until: number): number[] {
+  return Array.from({ length: Math.ceil(until / step) }, (_, index) => index * step);
+}
+
+describe("4 sessions of one config folder share the rates (R6.3, R6.5)", () => {
+  test("the usage address gets one ask each 30 minutes and the credits address one each 5", async () => {
+    const asks = await runSessions(4, 180, answers);
+    expect(asks.usage).toEqual(every(30, 180));
+    expect(asks.credits).toEqual(every(5, 180));
+  });
+
+  test("after a status 429 the usage address waits 1 hour, then the rate holds again", async () => {
+    const refuseFirst: Server = (address, now) =>
+      address === "usage" && now === T0 ? { kind: "refused" } : answers(address, now);
+    const asks = await runSessions(4, 180, refuseFirst);
+    expect(asks.usage).toEqual([0, 60, 90, 120, 150]);
+    expect(asks.credits).toEqual(every(5, 180));
+  });
+
+  test("an address that refuses each time gets one ask each hour; the other keeps its rate", async () => {
+    const refuseCredits: Server = (address, now) =>
+      address === "credits" ? { kind: "refused" } : answers(address, now);
+    const asks = await runSessions(4, 180, refuseCredits);
+    expect(asks.credits).toEqual([0, 60, 120]);
+    expect(asks.usage).toEqual(every(30, 180));
+  });
+
+  test("a failed request keeps the rate: the next ask comes at the next interval", async () => {
+    const asks = await runSessions(4, 60, () => ({ kind: "failed" }));
+    expect(asks.usage).toEqual([0, 30]);
+  });
+
+  test("four sessions that try at one time give one ask: the others miss the write and read again", async () => {
+    const file = new StandInFile();
+    const ports = Array.from({ length: 4 }, () => accountFileAt(file, PATH));
+    const claims = await Promise.all(ports.map((port) => claimAsk(port, "usage", T0)));
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    expect(file.writes).toBe(1);
+  });
+
+  test("a new session reads the answer of another session, within the age limit", async () => {
+    const file = new StandInFile();
+    const first = accountFileAt(file, PATH);
+    await claimAsk(first, "credits", T0);
+    await recordOutcome(first, "credits", { kind: "answered", figures: { c: 7 } }, T0);
+    const data = await readAccountData(accountFileAt(file, PATH));
+    expect(freshFigures(data, "credits", T0 + MINUTE)).toEqual({ c: 7 });
+  });
+});
+
+describe("the file calls (R6.5)", () => {
+  function callsWith(overrides: Partial<AccountFileCalls>): AccountFileCalls {
+    const file = new StandInFile();
+    file.text = serializeAccountFile({ usage: { askedAt: T0 }, credits: {} });
+    file.version = 4;
+    return {
+      stat: overrides.stat ?? ((path) => file.stat(path)),
+      read: overrides.read ?? ((path) => file.read(path)),
+      write: overrides.write ?? ((path, data, options) => file.write(path, data, options)),
+    };
+  }
+
+  test("an absent file reads as empty at version 0, so the first write creates it", async () => {
+    const file = new StandInFile();
+    expect(await accountFileAt(file, PATH).read()).toEqual({ data: empty, version: 0 });
+    expect(await claimAsk(accountFileAt(file, PATH), "usage", T0)).toBe(true);
+    expect(parseAccountFile(file.text).usage.askedAt).toBe(T0);
+  });
+
+  test("an unreadable file reads as empty at its version, so a write replaces it", async () => {
+    const calls = callsWith({ read: () => Promise.reject(new Error("EACCES")) });
+    expect(await accountFileAt(calls, PATH).read()).toEqual({ data: empty, version: 4 });
+  });
+
+  test("a part-written file reads as empty at its version", async () => {
+    const calls = callsWith({ read: () => Promise.resolve('{"usage":{"ask') });
+    expect(await accountFileAt(calls, PATH).read()).toEqual({ data: empty, version: 4 });
+  });
+
+  test("with no version to write at, the session neither writes nor asks", async () => {
+    let writes = 0;
+    const calls = callsWith({
+      stat: () => Promise.resolve({ kind: "file" }),
+      write: () => {
+        writes += 1;
+        return Promise.resolve({ isSet: true });
+      },
+    });
+    expect(await claimAsk(accountFileAt(calls, PATH), "credits", T0)).toBe(false);
+    expect(writes).toBe(0);
+  });
+
+  test("a folder at the path gives no ask", async () => {
+    const calls = callsWith({ stat: () => Promise.resolve({ kind: "dir", version: 2 }) });
+    expect(await claimAsk(accountFileAt(calls, PATH), "credits", T0)).toBe(false);
+  });
+
+  test("a write that answers nothing, as on 2.1.332 and older, gives no ask", async () => {
+    const calls = callsWith({ write: () => Promise.resolve() });
+    expect(await claimAsk(accountFileAt(calls, PATH), "credits", T0)).toBe(false);
+  });
+
+  test("a write that rejects gives no ask", async () => {
+    const calls = callsWith({ write: () => Promise.reject(new Error("ELOCKED")) });
+    expect(await claimAsk(accountFileAt(calls, PATH), "credits", T0)).toBe(false);
+  });
+
+  test("a write that misses each time gives up after a few reads, with no ask", async () => {
+    let reads = 0;
+    const calls = callsWith({
+      read: () => {
+        reads += 1;
+        return Promise.resolve("");
+      },
+      write: () => Promise.resolve({ isSet: false }),
+    });
+    expect(await claimAsk(accountFileAt(calls, PATH), "credits", T0)).toBe(false);
+    expect(reads).toBe(3);
   });
 });
