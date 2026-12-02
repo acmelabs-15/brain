@@ -339,14 +339,16 @@ const editsOfCase: Readonly<Record<string, readonly Edit[]>> = {
   ],
   // The four cases of the long names: the directory name has 31 cells and the branch name 41, so
   // the fixed cut comes first (R4.1). The left row then needs 97 cells, not 129, and each case
-  // gets to an earlier entry of the hide order than its id says.
-  // 120 cells: the row fits after the fixed cut.
+  // gets to an earlier entry of the hide order than its id says. A row has 4 cells fewer than the
+  // columns of its case (`golden.columns - 4`).
+  // 124 columns, a row of 120 cells: the row fits after the fixed cut.
   "left-cut-branch": [fixedCutDirectory, fixedCutBranch],
-  // 90 cells: the width cut cuts the branch name further.
+  // 94 columns, a row of 90 cells: the width cut cuts the branch name further.
   "left-hide-branch": [fixedCutDirectory, fixedCutBranch, { op: "cut", name: "branch" }],
-  // 75 cells: the branch segment goes.
+  // 79 columns, a row of 75 cells: the branch segment goes.
   "left-cut-directory": [fixedCutDirectory, hideBranch],
-  // 60 cells: the effort segment goes, and the width cut cuts the directory name further.
+  // 64 columns, a row of 60 cells: the effort segment goes, and the width cut cuts the directory
+  // name further.
   "left-hide-effort": [
     fixedCutDirectory,
     hideBranch,

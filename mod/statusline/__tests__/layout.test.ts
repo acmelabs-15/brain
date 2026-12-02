@@ -290,6 +290,8 @@ describe("the place of each group (R4.5, DEC-181)", () => {
 
   test("in one row the left group starts at the left edge and the right group ends at the right edge", () => {
     // 300, 235 (the last width of the full pills), 234 and 210 (step 1), 200 (step 2), 156 (step 3).
+    // Each character of the typical content takes one cell, so the count of the cells is the
+    // width of the row. The tests of a name with wide characters measure a row with such a name.
     for (const columns of [300, 235, 234, 210, 200, 156]) {
       const [row = [], empty] = rows(columns);
       expect({ columns, cells: row.length }).toEqual({ columns, cells: columns });

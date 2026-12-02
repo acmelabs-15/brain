@@ -437,11 +437,11 @@ function cutOnlyAsNeeded(row: RowPills, form: Form, columns: number): Form {
     if (text !== undefined) {
       const room = columns - rowWidth(row, result);
       // The longer cut length: the cells that the name takes now, and the room of the row.
-      const longerCut = cellsOf(cutToCells(text, cutLength)) + room;
-      if (cellsOf(text) <= longerCut) {
+      const longerCutLength = cellsOf(cutToCells(text, cutLength)) + room;
+      if (cellsOf(text) <= longerCutLength) {
         cuts.delete(name);
       } else {
-        cuts.set(name, longerCut);
+        cuts.set(name, longerCutLength);
       }
     }
   }

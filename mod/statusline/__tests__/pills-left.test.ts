@@ -527,7 +527,7 @@ function shownNames(options: LeftGroupInput["options"], name = name21): ShownNam
 }
 
 /** The same text for each of the three names. */
-function each(text: string): ShownNames {
+function sameForAll(text: string): ShownNames {
   return { directory: text, repo: text, branch: text };
 }
 
@@ -542,11 +542,11 @@ function withLength(length: unknown): ShownNames {
 
 describe("the fixed cut of a name (R4.1)", () => {
   test("with the defaults, a name of 21 cells shows 19 cells and the mark", () => {
-    expect(shownNames({})).toEqual(each(cut21));
+    expect(shownNames({})).toEqual(sameForAll(cut21));
   });
 
   test("with the defaults, a name of 20 cells shows in full", () => {
-    expect(shownNames({}, name20)).toEqual(each(name20));
+    expect(shownNames({}, name20)).toEqual(sameForAll(name20));
   });
 
   test("each name shows in full while its own switch is off", () => {
@@ -578,28 +578,28 @@ describe("the fixed cut of a name (R4.1)", () => {
   });
 
   test("a length below 9 takes 9: 8 cells and the mark (the agent's choice 25)", () => {
-    expect(withLength(5)).toEqual(each("abcdefgh…"));
-    expect(withLength(0)).toEqual(each("abcdefgh…"));
+    expect(withLength(5)).toEqual(sameForAll("abcdefgh…"));
+    expect(withLength(0)).toEqual(sameForAll("abcdefgh…"));
   });
 
   test("a length that is not whole takes the whole number below it", () => {
-    expect(withLength(12.9)).toEqual(each("abcdefghijk…"));
+    expect(withLength(12.9)).toEqual(sameForAll("abcdefghijk…"));
   });
 
   test("a length that is below 0, not finite or no number takes the default 20", () => {
-    expect(withLength(-3)).toEqual(each(cut21));
-    expect(withLength(Number.NaN)).toEqual(each(cut21));
-    expect(withLength(Number.POSITIVE_INFINITY)).toEqual(each(cut21));
-    expect(withLength("12")).toEqual(each(cut21));
+    expect(withLength(-3)).toEqual(sameForAll(cut21));
+    expect(withLength(Number.NaN)).toEqual(sameForAll(cut21));
+    expect(withLength(Number.POSITIVE_INFINITY)).toEqual(sameForAll(cut21));
+    expect(withLength("12")).toEqual(sameForAll(cut21));
   });
 
   test("a very large length cuts no name", () => {
-    expect(withLength(1e9)).toEqual(each(name21));
+    expect(withLength(1e9)).toEqual(sameForAll(name21));
   });
 
   test("a wide character is not split: the name and the mark then take 19 cells", () => {
     // 18 cells, then two wide characters: 22 cells.
-    expect(shownNames({}, "abcdefghijklmnopqr日本")).toEqual(each("abcdefghijklmnopqr…"));
+    expect(shownNames({}, "abcdefghijklmnopqr日本")).toEqual(sameForAll("abcdefghijklmnopqr…"));
   });
 
   test("the directory name and the branch name stay names that the width cut can cut further", () => {
