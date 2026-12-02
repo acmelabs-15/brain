@@ -3,17 +3,23 @@
 // range to the statusline font. The mod uses the rule to draw a copy; the font build uses it to
 // place each copy. Plain code with no import: no `node:`, no `Bun`, no mods API (RES-288).
 
-// The first code of the `md` set of Nerd Fonts: U+F0001 to U+F1AF0 in release 3.5.1.
-const MD_SET_START = 0xf_00_00;
-const LAST_PLANE_15_CODE = 0xf_ff_ff;
-// The `md` copies start at U+104000, so the codes of the icons of today (U+100010 to U+10001A)
-// stay free (RES-291 B3). An `md` code from U+FA000 gets a copy code from U+10E000, where the
-// other copies are; `copyCodes` finds that.
-const MD_COPY_START = 0x10_40_00;
-const OTHER_COPY_START = 0x10_00_00;
+// The `md` set of Nerd Fonts is in plane 15, U+F0000 to U+FFFFF (U+F0001 to U+F1AF0 in 3.5.1).
+const PLANE_15_FIRST_CODE = 0xf_00_00;
+const PLANE_15_LAST_CODE = 0xf_ff_ff;
+// A copy code is a base plus the last 4 hex digits of the source code. The `md` base keeps the
+// codes that the statusline font uses now (U+100010 to U+10001A) free (RES-291 B3). An `md` code
+// from U+FA000 gets a copy code from U+10E000, where the other copies are; `copyCodes` stops on
+// that collision.
+const MD_COPY_BASE = 0x10_40_00;
+const OTHER_COPY_BASE = 0x10_00_00;
 // The source code modulo 0x10000 keeps its last 4 hex digits.
 const PLANE_SIZE = 0x1_00_00;
 const LAST_CODE = 0x10_ff_ff;
+
+/** The stop of the copy code rule: a value that gets no copy code, or a collision. */
+export class CopyCodeError extends Error {
+  override name = "CopyCodeError";
+}
 
 function codeText(code: number): string {
   return `U+${code.toString(16).toUpperCase().padStart(4, "0")}`;
@@ -21,11 +27,14 @@ function codeText(code: number): string {
 
 /** The copy code of the icon at the source code `source` of the Nerd Font. */
 export function copyCode(source: number): number {
-  const start =
-    source >= MD_SET_START && source <= LAST_PLANE_15_CODE ? MD_COPY_START : OTHER_COPY_START;
-  const copy = start + (source % PLANE_SIZE);
+  if (!Number.isInteger(source) || source < 0) {
+    throw new CopyCodeError(`${source} is not a code`);
+  }
+  const base =
+    source >= PLANE_15_FIRST_CODE && source <= PLANE_15_LAST_CODE ? MD_COPY_BASE : OTHER_COPY_BASE;
+  const copy = base + (source % PLANE_SIZE);
   if (copy > LAST_CODE) {
-    throw new RangeError(`${codeText(source)} gets no copy code: U+10FFFF is the last code`);
+    throw new CopyCodeError(`${codeText(source)} gets no copy code: U+10FFFF is the last code`);
   }
   return copy;
 }
@@ -48,12 +57,12 @@ export function copyCodes(
     const copy = copyCode(source);
     const other = sourceOfCopy.get(copy);
     if (other !== undefined) {
-      throw new Error(
+      throw new CopyCodeError(
         `${codeText(other)} and ${codeText(source)} both get the copy code ${codeText(copy)}`,
       );
     }
     if (shapeCodes.has(copy)) {
-      throw new Error(
+      throw new CopyCodeError(
         `${codeText(source)} gets the copy code ${codeText(copy)}, which is the code of a shape`,
       );
     }

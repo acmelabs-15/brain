@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path";
 
-import { copyCode, copyCodes } from "../copy-code";
+import { CopyCodeError, copyCode, copyCodes } from "../copy-code";
 
 // The expected codes come from SPEC-010 R5.3 and RES-291 (part B), not from the rule itself.
 
@@ -16,6 +16,12 @@ describe("the copy code of an icon of the md set", () => {
 
   test("puts md-circle_small, U+F0256, at U+104256", () => {
     expect(copyCode(0xf_02_56)).toBe(0x10_42_56);
+  });
+
+  test("gives no copy code for a value that is not a code", () => {
+    expect(() => copyCode(-1)).toThrow("-1 is not a code");
+    expect(() => copyCode(0xe7_25 + 0.5)).toThrow("59173.5 is not a code");
+    expect(() => copyCode(Number.NaN)).toThrow("NaN is not a code");
   });
 
   test("gives no copy code past U+10FFFF: U+FC000 would get U+110000", () => {
@@ -52,13 +58,13 @@ describe("the copy codes of a set of icons", () => {
 
   test("stops when two icons get the same copy code", () => {
     expect(() => copyCodes([0xe7_25, 0x1_e7_25], [])).toThrow(
-      "U+E725 and U+1E725 both get the copy code U+10E725",
+      new CopyCodeError("U+E725 and U+1E725 both get the copy code U+10E725"),
     );
   });
 
   test("stops when a copy gets the code of a shape of the statusline font", () => {
     expect(() => copyCodes([0xe7_25], [0x10_e7_25])).toThrow(
-      "U+E725 gets the copy code U+10E725, which is the code of a shape",
+      new CopyCodeError("U+E725 gets the copy code U+10E725, which is the code of a shape"),
     );
   });
 });
