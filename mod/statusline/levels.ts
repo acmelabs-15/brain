@@ -1,6 +1,8 @@
 // The levels of SPEC-010 R3 (DEC-132, DEC-137, DEC-138): what the context pill, a usage pill and
 // the usage credits pill tell the user to do. A limit counts from its value on, as in the script.
-// The limits come in clean: `values.ts` applies the rules of R3.5 to the option values.
+// `values.ts` applies the rules of R3.5 to the option values. These functions also hold the warning
+// limit at the critical limit themselves: for the context pill only the two derived limits can
+// show that a token limit is above a share limit.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 
 /** What a pill tells the user to do (DEC-132). */

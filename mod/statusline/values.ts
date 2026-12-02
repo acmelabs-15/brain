@@ -3,7 +3,7 @@
 // (DEC-134), so this code applies the rules of R3.5 to each number. An icon option takes the
 // forms of R5.1, and a value that the mod cannot use gives the default (R5.4).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { copyCode } from "./copy-code";
+import { CopyCodeError, copyCode } from "./copy-code";
 import { iconSource } from "./icons";
 import type { NameList } from "./icons";
 import type { ContextLimits, UsageCreditsLimits } from "./levels";
@@ -102,7 +102,15 @@ function readIcon(
   if (source === undefined || (fontCodes !== undefined && !fontCodes.has(source))) {
     return undefined;
   }
-  return { kind: "icon", source, copy: copyCode(source) };
+  try {
+    return { kind: "icon", source, copy: copyCode(source) };
+  } catch (error) {
+    // A code that gets no copy code is a value that the mod cannot use (R5.4).
+    if (error instanceof CopyCodeError) {
+      return undefined;
+    }
+    throw error;
+  }
 }
 
 /**

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import path from "node:path";
 
 import { parseFontRecord, parseNameList } from "../icons";
+import { contextLevel } from "../levels";
 import { contextLimits, iconValue, numberValue, usageCreditsLimits } from "../values";
 
 // The expected values come from SPEC-010 R3.5, R5.1, R5.3 and R5.4, from the defaults of DEC-165
@@ -102,6 +103,16 @@ describe("the limits of the context pill (R3.2, R3.5)", () => {
       smallWindowWarningPercent: 80,
       smallWindowCriticalPercent: 80,
     });
+  });
+
+  test("give the context pill of a 1M window its level by the option values", () => {
+    // Warning 500K tokens and critical 10 %: the pill goes from good to critical at 100K.
+    const limits = contextLimits({
+      statuslineContextLargeWindowWarningTokens: 500_000,
+      statuslineContextSmallWindowCriticalPercent: 10,
+    });
+    expect(contextLevel(99_999, 1_000_000, limits)).toBe("good");
+    expect(contextLevel(100_000, 1_000_000, limits)).toBe("critical");
   });
 
   test("give each wrong number its default", () => {
@@ -260,6 +271,11 @@ describe("an icon value that the mod cannot use gives the default of the option 
 
   test("a value that is not a text", () => {
     expect(iconValue({ [key]: 5 }, key, names)).toEqual(branchDefault);
+  });
+
+  test("a code of the list that gets no copy code: U+FC000 would get U+110000", () => {
+    const list = parseNameList("nf-dev-git_branch e725\nnf-md-far_icon fc000\n");
+    expect(iconValue({ [key]: "nf-md-far_icon" }, key, list)).toEqual(branchDefault);
   });
 });
 
