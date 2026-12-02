@@ -405,13 +405,14 @@ export function contextLevel(layout: Layout, from: Level, to: Level): Layout {
  * place: the fill, the text and used progress, and the free progress.
  */
 const WARNING_COLORS: ReadonlyMap<string, string> = new Map([
-  ["#c4881c", "#f58130"],
+  [LEVEL_COLORS.warning.fill, "#f58130"],
   ["#ffe8ee", "#fff1e6"],
-  ["#956715", "#b85f22"],
+  [LEVEL_COLORS.warning.free, "#b85f22"],
 ]);
 
 /** Each pill at the level warning in the colors of DEC-182. A pill at another level stays. */
 export function warningColors(layout: Layout): Layout {
+  // The left round end of a pill has the fill of the pill as its color.
   const pills = allPills(layout).filter((pill) => pill.head[0]?.fg === LEVEL_COLORS.warning.fill);
   if (pills.length === 0) {
     throw new Error("no pill at the level warning to color");

@@ -20,7 +20,7 @@ export type EffortSources = {
 // The text of the `Welcome` site, tested on Claude Code 2.1.334 (RES-272, DEC-151).
 const WELCOME_EFFORT = /^.+ with (?<level>low|medium|high|xhigh|max) effort$/u;
 
-/** The last step of the chain: the default level of each model (DEC-187, RES-302). */
+/** The last step of the chain: the default effort level of each model (DEC-187, RES-302). */
 const DEFAULT_EFFORT = "medium";
 
 function nonEmptyText(value: unknown): string | undefined {
@@ -42,8 +42,8 @@ function savedEffort(savedSettings: unknown, modelId: string | undefined): strin
 
 /**
  * The effort level of the model pill. It is `undefined`, for no effort segment, only from the
- * first turn on a model with no effort. `modelId` is `$.session.model()`, the key of the saved
- * setting.
+ * first turn on, for a model with no effort level. `modelId` is `$.session.model()`, the key of
+ * the saved setting.
  */
 export function effortLevel(sources: EffortSources, modelId?: string): string | undefined {
   if (sources.turnStep !== undefined) {

@@ -8,7 +8,7 @@ import { effortLevel } from "../effort";
 // `modelSettings` with `effortLevel`).
 
 const modelId = "claude-haiku-5-5";
-// The saved level is not `medium`, so that a test can tell it from the last step of the chain.
+// The saved effort level is not `medium`, so that a test can tell it from the last step.
 const saved = { [modelId]: { effortLevel: "xhigh" } };
 
 describe("the effort chain (DEC-151, DEC-187)", () => {
@@ -84,11 +84,11 @@ describe("the effort chain (DEC-151, DEC-187)", () => {
     expect(effortLevel({ savedSettings: saved })).toBe("medium");
   });
 
-  test("before the first turn, with no Welcome text and no saved level: medium", () => {
+  test("before the first turn, with no Welcome text and no saved effort level: medium", () => {
     expect(effortLevel({}, modelId)).toBe("medium");
   });
 
-  test("a Welcome text that does not match, with no saved level: medium", () => {
+  test("a Welcome text that does not match, with no saved effort level: medium", () => {
     expect(effortLevel({ welcomeText: "Haiku 5.5" }, modelId)).toBe("medium");
   });
 });

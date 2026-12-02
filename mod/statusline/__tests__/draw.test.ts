@@ -72,6 +72,7 @@ function standIn(change: Partial<DrawCalls> = {}): StandIn {
     }),
     modelLabel: answer("session.usage summary", "Fable 5.2"),
     fastMode: answer("config.list", false),
+    // Not `medium`, so that a test can tell the saved effort level from the last step (DEC-187).
     savedSettings: answer("settings.read modelSettings", {
       "claude-fable-5-2": { effortLevel: "max" },
     }),
@@ -113,7 +114,7 @@ function draw(
 
 /**
  * The tree that the layout gives for the inputs of the stand-in, built by hand. With no `effort`
- * the first turn gave no level, so the model pill has no effort segment.
+ * the first turn gave no effort level, so the model pill has no effort segment.
  */
 function expectedTree(effort?: string, props: SiteProps = PROPS): Node {
   const left = leftPills({
@@ -365,7 +366,7 @@ describe("the effort chain before the first turn (R2.3, DEC-151, DEC-187)", () =
     expect(textOf(await draw(standIn()))).toContain("max");
   });
 
-  test("with no Welcome text and no saved level the model pill shows medium", async () => {
+  test("with no Welcome text and no saved effort level the model pill shows medium", async () => {
     for (const savedSettings of [undefined, {}, { "claude-haiku-5-5": { effortLevel: "low" } }]) {
       const calls = standIn({ savedSettings: () => Promise.resolve(savedSettings) });
       expect(textOf(await draw(calls))).toContain("medium");
