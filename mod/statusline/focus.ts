@@ -7,6 +7,7 @@
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { hintCells } from "../ui/hints";
 import type { HintName } from "../ui/hints";
+import type { Action } from "./actions";
 import { isHaiku } from "./fast-mode";
 import type { Cell } from "./layout";
 import type { Color } from "./pill";
@@ -28,6 +29,8 @@ export type FocusStop = (typeof focusStops)[number];
  * its action can act now.
  */
 export type FocusFacts = {
+  /** `$.session.cwd()`: the full path of the directory of the session. */
+  readonly directory: string;
   /**
    * The name of the directory takes more cells than the length of its fixed cut (R4.1), with the
    * cut on or off: `t` can cut the name or show it in full (agent's choice 31).
@@ -78,6 +81,8 @@ export type KeyResult = {
   readonly taken: boolean;
   /** The focus changed, so the site draws again. */
   readonly changed: boolean;
+  /** The action of a hint key (R15.6, R15.7), which `api.ts` runs. Absent for each other key. */
+  readonly action?: Action;
 };
 
 /**
@@ -101,11 +106,23 @@ const keptKeys: Readonly<Record<FocusStop, readonly string[]>> = {
 };
 
 /**
+ * The action of a hint key of the focused pill (RES-303, "Keys, actions and hint words"), or
+ * `undefined` for a key that does nothing now. `c` on the directory pill copies the path of the
+ * directory (R15.6).
+ */
+function hintKeyAction(stop: FocusStop, key: string, facts: FocusFacts): Action | undefined {
+  if (stop === "directory" && key === "c") {
+    return { call: "ui.copy", text: facts.directory };
+  }
+  return undefined;
+}
+
+/**
  * A key at the prompt, as `ui.key` names it (R15.3). While the focus is on, Left and Right move
  * the focus between the focus stops (R15.2), and Esc ends the focus. The mod also takes Enter and
- * the hint keys of the focused pill, so the prompt does not get them. Each other key ends the
- * focus and goes on to the prompt. The prototype reads a key in lower case and does not read the
- * modifier keys, so this function gets none.
+ * the hint keys of the focused pill, so the prompt does not get them; a hint key gives its
+ * action. Each other key ends the focus and goes on to the prompt. The prototype reads a key in
+ * lower case and does not read the modifier keys, so this function gets none.
  */
 export function focusKey(state: FocusState, key: string): KeyResult {
   const { stop } = state;
@@ -118,7 +135,8 @@ export function focusKey(state: FocusState, key: string): KeyResult {
     return { taken: true, changed: true };
   }
   if (keptKeys[stop].includes(name)) {
-    return { taken: true, changed: false };
+    const action = state.facts === undefined ? undefined : hintKeyAction(stop, name, state.facts);
+    return { taken: true, changed: false, ...(action === undefined ? {} : { action }) };
   }
   state.stop = undefined;
   return { taken: name === "escape", changed: true };

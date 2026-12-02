@@ -182,6 +182,19 @@ describe("the rows of the pill hints in the focus reference (R15.4, R15.11, DEC-
   }
 });
 
+describe("the key c on the directory pill (R15.6)", () => {
+  test("gives the action that copies the path of the directory", async () => {
+    const state = newDrawState();
+    await drawAfter(session(), ["statusline-focus"], {}, state);
+
+    expect(focusKey(state.focus, "c")).toEqual({
+      taken: true,
+      changed: false,
+      action: { call: "ui.copy", text: "/work/proj" },
+    });
+  });
+});
+
 describe("the rows with the focus for each maxRows (R15.4)", () => {
   test("with one pill row: 4 rows, then the last empty row goes, then the hint row takes the place of the empty row, then only the pill row shows", async () => {
     const kinds: Record<number, string[]> = {};

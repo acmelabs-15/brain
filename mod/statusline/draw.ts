@@ -325,6 +325,7 @@ async function drawRows(
   return {
     rows: statuslineRows({ left, right, columns: props.columns, maxRows: props.maxRows }),
     focusFacts: {
+      directory,
       directoryNameIsLong: isDirectoryNameLong(directory, options),
       ...(fastRow === undefined ? {} : { fastRow }),
       ...(modelId === undefined ? {} : { modelId }),

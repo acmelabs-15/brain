@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { runAction } from "../../../../mod/statusline/actions";
 import { loadFocusState } from "../focus-file";
 import { focusSessionOf, focusStandIn } from "../focus-stand-in";
 
@@ -17,7 +18,8 @@ describe("focusStandIn", () => {
     await standIn.config.set({ key: "fast", value: true });
     await standIn.process.run(["/usr/bin/open", "/work/proj"]);
     await standIn.process.run(["/usr/bin/open", "-a", "Cursor", "/work/proj"]);
-    await standIn.ui.copy({ text: "/work/proj" });
+    // An action of the mod, run as `api.ts` runs it: the stand-in is the `ActionCalls` of the mod.
+    await runAction(standIn, { call: "ui.copy", text: "/work/proj" });
 
     expect(standIn.calls).toEqual([
       { call: "config.set", args: [{ key: "model", value: "haiku" }] },
@@ -56,7 +58,7 @@ describe("focusStandIn", () => {
       stdout: "",
       stderr: "",
     });
-    expect(await standIn.ui.copy({ text: "/work/proj" })).toEqual({ isCopied: true });
+    expect(await standIn.copy({ text: "/work/proj" })).toEqual({ isCopied: true });
   });
 
   test("keeps a recorded call as it was when the caller changes its argument later", async () => {

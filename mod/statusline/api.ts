@@ -16,6 +16,8 @@ import { askAccountData, configFilePath, isAccountDataOn, isLogin, isVariableSet
 import type { AccountCalls, AccountEnvironment } from "./account";
 import type { AccountFile, AccountFileData } from "./account-file";
 import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
+import { runAction } from "./actions";
+import type { Action, ActionCalls } from "./actions";
 import {
   drawAtSite,
   forgetSlowFacts,
@@ -358,12 +360,40 @@ export function toggleStatuslineFocus($: EngineInterface): void {
   }
 }
 
+/** The mods API calls of the actions (R15.6, R15.7). Each call is spelled at its call site. */
+function actionCalls($: EngineInterface): ActionCalls {
+  return {
+    copy: (args) => $.ui.copy(args),
+    log: (text) => {
+      $.ui.log(text, { to: "debug" });
+    },
+  };
+}
+
+/**
+ * Runs an action of a key or of a dialog (R15.6, R15.7), then draws the site again, so that a
+ * new value shows at once. A failed action draws nothing and writes one line to the debug log
+ * (agent's choice 33). It never rejects.
+ */
+async function runStatuslineAction($: EngineInterface, action: Action): Promise<void> {
+  try {
+    await runAction(actionCalls($), action);
+  } catch (error) {
+    $.ui.log(`statusline action: ${String(error)}`, { to: "debug" });
+  }
+  repaint($);
+}
+
 /**
  * A key at the prompt (`ui.key`, R15.3): true when the mod takes the key, so that it does not go
- * on to the prompt. While the focus is off the mod takes no key.
+ * on to the prompt. While the focus is off the mod takes no key. The action of a hint key runs
+ * beside the hook, so the key is taken at once.
  */
 export function takeStatuslineKey($: EngineInterface, e: UiKeyInput): boolean {
-  const { taken, changed } = focusKey(drawState.focus, e.key);
+  const { taken, changed, action } = focusKey(drawState.focus, e.key);
+  if (action !== undefined) {
+    void runStatuslineAction($, action);
+  }
   if (changed) {
     repaint($);
   }
