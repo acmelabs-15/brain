@@ -23,13 +23,13 @@ describe("the cells of a text (R4.1)", () => {
 
   test("are no cell for a combining mark, also in a name that macOS wrote in parts", () => {
     // `é` as `e` and U+0301; `한` as its three parts U+1112, U+1161 and U+11AB.
-    expect(cellsOf("café")).toBe(4);
-    expect(cellsOf("한")).toBe(2);
+    expect(cellsOf("cafe\u{301}")).toBe(4);
+    expect(cellsOf("\u{1112}\u{1161}\u{11AB}")).toBe(2);
   });
 
   test("are no cell for a character that the layout removes", () => {
     // A zero-width space (U+200B), the escape character and a line separator (U+2028).
-    expect(cellsOf("a​b")).toBe(2);
+    expect(cellsOf("a\u{200B}b")).toBe(2);
     expect(cellsOf("a\u001Bb")).toBe(2);
     expect(cellsOf(`a${String.fromCodePoint(0x20_28)}b`)).toBe(2);
   });
@@ -43,7 +43,7 @@ describe("the cells of a text (R4.1)", () => {
       "프로젝트-이름",
       "ｆｕｌｌ-width",
       "release-🚀-2026",
-      "café-projekt",
+      "cafe\u{301}-projekt",
       "한국어".normalize("NFD"),
       "〈name〉",
     ];
@@ -72,7 +72,7 @@ describe("a name cut to a number of cells (R4.1, R4.4)", () => {
   });
 
   test("keeps a combining mark with its character", () => {
-    expect(cutToCells("abcdefgéxyz", 9)).toBe("abcdefgé…");
+    expect(cutToCells("abcdefge\u{301}xyz", 9)).toBe("abcdefge\u{301}…");
   });
 
   test("cuts a name that ends with the mark further, with one mark only", () => {
