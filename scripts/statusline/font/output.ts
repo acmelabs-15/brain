@@ -3,7 +3,7 @@
 // older file of the same family in the font folder, so two files never share the family; and
 // statusline-font.json, which tells the mod which icons the font holds (R5.4).
 
-import { mkdir, readdir, rename, rm } from "node:fs/promises";
+import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
 import { readSourceFont } from "./tables";
@@ -12,6 +12,7 @@ import { readSourceFont } from "./tables";
 export const FONT_INFO = "statusline-font.json";
 
 const TRUETYPE = 0x00_01_00_00;
+// The build writes TrueType only, so a CFF font (an .otf that starts with OTTO) counts as no family.
 const FONT_FILE = /\.(?:ttf|otf)$/iu;
 const TYPOGRAPHIC_FAMILY_ID = 16;
 const FAMILY_ID = 1;
@@ -65,6 +66,10 @@ export async function familyOf(file: string): Promise<string | null> {
       if (new TextDecoder().decode(directory.subarray(at, at + 4)) === "name") {
         const offset = view.getUint32(at + 8);
         const length = view.getUint32(at + 12);
+        if (offset + length > blob.size) {
+          // A damaged or hostile header: no allocation larger than the file.
+          return null;
+        }
         // The directory and the name table at their places in the file; the rest stays zero.
         const partial = new Uint8Array(offset + length);
         partial.set(directory);
@@ -83,12 +88,23 @@ export async function familyOf(file: string): Promise<string | null> {
   }
 }
 
+/** True when the two paths name one file, also on a disk that ignores letter case. */
+async function sameFile(a: string, b: { ino: number; dev: number }): Promise<boolean> {
+  const { ino, dev } = await stat(a);
+  return ino === b.ino && dev === b.dev;
+}
+
 /** Removes each font file of `family` in `folder` other than `keep`, and gives their paths. */
 async function removeOlderFonts(folder: string, family: string, keep: string): Promise<string[]> {
+  const kept = await stat(keep);
   const removed: string[] = [];
   for (const name of await readdir(folder)) {
     const file = path.join(folder, name);
-    if (file !== keep && FONT_FILE.test(name) && (await familyOf(file)) === family) {
+    if (
+      FONT_FILE.test(name) &&
+      (await familyOf(file)) === family &&
+      !(await sameFile(file, kept))
+    ) {
       await rm(file, { force: true });
       removed.push(file);
     }

@@ -110,6 +110,18 @@ describe("saveStatuslineFont (R10.6)", () => {
   });
 });
 
+test("keeps the new file when an older file has the same name in other letter case", async () => {
+  // On a disk that ignores letter case, as macOS has by default, Brain.ttf replaces brain.ttf.
+  await Bun.write(path.join(fonts, "brain.ttf"), font([[1, "Brain"]], 1000));
+  const bytes = font([[1, "Brain"]], 1100);
+  await save(bytes);
+  const files = await readdir(fonts);
+  const families = await Promise.all(files.map((f) => familyOf(path.join(fonts, f))));
+  expect(families).toEqual(["Brain"]);
+  const [kept = ""] = files;
+  expect(await Bun.file(path.join(fonts, kept)).bytes()).toEqual(new Uint8Array(bytes));
+});
+
 describe("familyOf", () => {
   test("reads the typographic family first, then the family", async () => {
     const file = path.join(work, "a.ttf");
@@ -123,6 +135,19 @@ describe("familyOf", () => {
     expect(await familyOf(file)).toBe("Brain");
     await Bun.write(file, font([[1, "Brain Mono"]]));
     expect(await familyOf(file)).toBe("Brain Mono");
+  });
+
+  test("gives null for a name table that lies past the end of the file", async () => {
+    const bytes = font([[1, "Brain"]]);
+    const view = new DataView(bytes.buffer);
+    for (let at = 12; at < 12 + view.getUint16(4) * 16; at += 16) {
+      if (new TextDecoder().decode(bytes.subarray(at, at + 4)) === "name") {
+        view.setUint32(at + 8, 0xff_ff_ff_00);
+      }
+    }
+    const file = path.join(work, "a.ttf");
+    await Bun.write(file, bytes);
+    expect(await familyOf(file)).toBeNull();
   });
 
   test("gives null for a file that is not a TrueType font", async () => {
