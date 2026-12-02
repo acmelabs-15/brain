@@ -309,9 +309,8 @@ async function drawRows(
   }));
   // The age limits of R6.6 hold at each draw: the facts are a minute old at most, the clock is new.
   const { account, weeklyPercent } = accountPillInputs({
-    ...(facts.data === undefined ? {} : { data: facts.data }),
+    facts,
     options,
-    hasLogin: facts.hasLogin,
     rateLimits,
     ...(modelId === undefined ? {} : { modelId }),
     now,

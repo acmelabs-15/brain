@@ -3,21 +3,11 @@
 // A figure that is too old is absent, and no pill shows a mark for it: a pill only loses the parts
 // that need the data. `account-facts.ts` reads the file; the pill functions take the inputs.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { accountCredits, allModelsLimitOf, modelLimitOf } from "./account";
+import { accountCredits, allModelsLimitOf, modelLimitOf, showsAccountData } from "./account";
+import type { AccountFacts } from "./account-facts";
 import { freshFigures } from "./account-file";
-import type { AccountFileData } from "./account-file";
 import type { AccountFigures, RateLimit } from "./pills-right";
-import { pickValue } from "./values";
 import type { OptionValues } from "./values";
-
-/**
- * Whether a session shows saved account data: the option `statuslineAccountData` is `on` and the
- * person has a login (DEC-157). The shared file can hold the figures of another session of the
- * config folder; a session with an API key has no part in that account.
- */
-export function showsAccountData(options: OptionValues, hasLogin: boolean): boolean {
-  return hasLogin && pickValue(options, "statuslineAccountData") === "on";
-}
 
 /** What the pills get from the account data at one draw. */
 export type AccountPillInputs = {
@@ -29,11 +19,9 @@ export type AccountPillInputs = {
 
 /** The facts of one draw that decide what the pills get from the account data. */
 export type AccountPillFacts = {
-  /** The data of the shared account file, as last read; absent with no file. */
-  readonly data?: AccountFileData;
+  /** The account facts, as last read: the login and the data of the shared account file. */
+  readonly facts: AccountFacts;
   readonly options: OptionValues;
-  /** The person has a login: a handle of the kind `bearer` (DEC-157). */
-  readonly hasLogin: boolean;
   /** `$.session.usage().rateLimits`; empty in fast mode. */
   readonly rateLimits: readonly RateLimit[];
   /** `$.session.model()`. */
@@ -56,14 +44,15 @@ export type AccountPillFacts = {
  * Steps 2 and 3 are the same limit from two sources, in the order of the script
  * (`~/.claude/statusline.ts`), which the usage pill `7d` has too.
  */
-export function accountPillInputs(facts: AccountPillFacts): AccountPillInputs {
-  const { data, now } = facts;
-  const shown = data !== undefined && showsAccountData(facts.options, facts.hasLogin);
+export function accountPillInputs(input: AccountPillFacts): AccountPillInputs {
+  const { facts, now } = input;
+  const { data } = facts;
+  const shown = data !== undefined && showsAccountData(input.options, facts.hasLogin);
   const usage = shown ? freshFigures(data, "usage", now) : undefined;
   const credits = shown ? accountCredits(usage, freshFigures(data, "credits", now)) : undefined;
   const weekly =
-    (usage && modelLimitOf(usage, facts.modelId)) ??
-    facts.rateLimits.find((limit) => limit.kind === "seven_day") ??
+    (usage && modelLimitOf(usage, input.modelId)) ??
+    input.rateLimits.find((limit) => limit.kind === "seven_day") ??
     (usage && allModelsLimitOf(usage));
   const account: AccountFigures = {
     ...(usage?.fiveHour === undefined ? {} : { fiveHour: usage.fiveHour }),

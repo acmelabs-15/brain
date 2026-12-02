@@ -4,9 +4,9 @@
 // and after each round of the account data. `api.ts` gives the calls; a test gives a stand-in.
 // `account-pills.ts` turns the facts into the inputs of the pills.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { showsAccountData } from "./account";
 import type { AccountFileData } from "./account-file";
 import { isPlainObject } from "./account-file";
-import { showsAccountData } from "./account-pills";
 import { settled } from "./settled";
 import { pickValue } from "./values";
 import type { OptionValues } from "./values";

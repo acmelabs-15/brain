@@ -271,6 +271,16 @@ export function isAccountDataOn(options: OptionValues): boolean {
 }
 
 /**
+ * Whether a session shows saved account data: the option `statuslineAccountData` is `on` and the
+ * person has a login (DEC-157). The shared file can hold the figures of another session of the
+ * config folder; a session with an API key has no part in that account. The read of the account
+ * facts and the inputs of the pills both use this gate.
+ */
+export function showsAccountData(options: OptionValues, hasLogin: boolean): boolean {
+  return hasLogin && pickValue(options, "statuslineAccountData") === "on";
+}
+
+/**
  * Whether a variable is set: any value that is not empty, `0` and `false` included, as Claude Code
  * reads `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` (RES-284).
  */
