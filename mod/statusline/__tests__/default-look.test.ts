@@ -44,7 +44,7 @@ import {
   warningColors,
   worktreeIcon,
 } from "./golden-layout";
-import type { CutName, Layout, Level, PillName } from "./golden-layout";
+import type { FixedCutTarget, Layout, Level, PillName } from "./golden-layout";
 
 const GOLDEN_DIR = path.join(import.meta.dir, "golden");
 
@@ -143,7 +143,7 @@ type Edit =
   | { readonly op: "hideSegment"; readonly pill: PillName; readonly segment: string }
   | { readonly op: "hidePill"; readonly pill: PillName }
   | { readonly op: "cut"; readonly name: "branch" | "directory" }
-  | { readonly op: "fixedCut"; readonly name: CutName }
+  | { readonly op: "fixedCut"; readonly name: FixedCutTarget }
   | { readonly op: "sharedRow" }
   | { readonly op: "noEmptyRow" }
   | { readonly op: "noRows" }
@@ -339,7 +339,7 @@ const editsOfCase: Readonly<Record<string, readonly Edit[]>> = {
   ],
   // The four cases of the long names: the directory name has 31 cells and the branch name 41, so
   // the fixed cut comes first (R4.1). The left row then needs 97 cells, not 129, and each case
-  // gets to an earlier entry of the hide order than its name says.
+  // gets to an earlier entry of the hide order than its id says.
   // 120 cells: the row fits after the fixed cut.
   "left-cut-branch": [fixedCutDirectory, fixedCutBranch],
   // 90 cells: the width cut cuts the branch name further.

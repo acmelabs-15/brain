@@ -323,13 +323,13 @@ export function applyStep(layout: Layout, step: 1 | 2 | 3): Layout {
   return layout;
 }
 
-/** A name that a cut can change: the directory name, the repo name or the branch name. */
-export type CutName = "directory" | "repo" | "branch";
+/** A name that the fixed cut can cut. The width cut of `cutName` does not cut the repo name. */
+export type FixedCutTarget = "directory" | "repo" | "branch";
 
 /** Where a name is: its row, its division, and the cell of the division where the name starts. */
 function namePlace(
   layout: Layout,
-  name: CutName,
+  name: FixedCutTarget,
 ): { row: PillRow; division: Division; start: number } {
   const pillOfName: PillName = name === "directory" ? "directory" : "repo";
   const row = pillRows(layout).find((candidate) =>
@@ -353,7 +353,7 @@ const markCell = (letter: GoldenCell): GoldenCell => ({ ...letter, char: "…" }
  * The fixed cut of R4.1 with the defaults: a name longer than 20 cells shows 19 cells and `…`.
  * Each golden name has only characters of one cell.
  */
-export function fixedCutName(layout: Layout, name: CutName): Layout {
+export function fixedCutName(layout: Layout, name: FixedCutTarget): Layout {
   const { division, start } = namePlace(layout, name);
   const letters = division.cells.slice(start);
   if (letters.length <= 20) {
