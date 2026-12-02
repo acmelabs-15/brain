@@ -127,15 +127,14 @@ const MAX_MODELS = 20;
 /** The longest model name or model id that the file keeps. */
 const MAX_TEXT = 100;
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function finiteOf(value: unknown): number | undefined {
+/** A finite number, else `undefined`. */
+export function finiteOf(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
-
-const timeOf = finiteOf;
 
 function textOf(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" && value.length <= MAX_TEXT ? value : undefined;
@@ -252,9 +251,9 @@ function recordOf<Address extends AccountAddress>(
   if (!isPlainObject(value)) {
     return {};
   }
-  const askedAt = timeOf(value.askedAt);
-  const waitUntil = timeOf(value.waitUntil);
-  const answeredAt = timeOf(value.answeredAt);
+  const askedAt = finiteOf(value.askedAt);
+  const waitUntil = finiteOf(value.waitUntil);
+  const answeredAt = finiteOf(value.answeredAt);
   const figures = figuresCheck[address](value.figures) as FiguresOf[Address] | undefined;
   return {
     ...(askedAt === undefined ? {} : { askedAt }),

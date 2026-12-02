@@ -451,6 +451,40 @@ describe("the two requests (R6.2)", () => {
     expect(session.requests.map(({ url }) => url)).toEqual([USAGE_URL]);
   });
 
+  test("with no organization id, the config file is read at most one time in 5 minutes", async () => {
+    const { file } = standInFile();
+    const session = standInSession({ readText: () => Promise.resolve('{"oauthAccount":{}}') });
+    const round = { calls: session.calls, file, options: ON, version: "0.13.0" };
+    let reads = 0;
+    const counted: AccountCalls = {
+      ...session.calls,
+      readText: (path) => {
+        reads += 1;
+        return session.calls.readText(path);
+      },
+    };
+    for (let minute = 0; minute < 10; minute += 1) {
+      await askAccountData({ ...round, calls: counted, now: T0 + minute * MINUTE });
+    }
+    expect(reads).toBe(2);
+  });
+
+  test("a minute with no address due asks for no handle and reads no variable", async () => {
+    const { file } = standInFile();
+    const session = standInSession();
+    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
+    session.log.length = 0;
+    const later = T0 + MINUTE;
+    await askAccountData({
+      calls: session.calls,
+      file,
+      options: ON,
+      version: "0.13.0",
+      now: later,
+    });
+    expect(session.log).toEqual([]);
+  });
+
   test("with no config file, only the usage address gets a request", async () => {
     const { file } = standInFile();
     const session = standInSession({ readText: () => Promise.reject(new Error("ENOENT")) });

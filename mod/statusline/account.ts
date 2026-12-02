@@ -15,24 +15,19 @@ import type {
 import {
   claimAsk,
   creditsFiguresOf,
+  finiteOf,
   freshFigures,
   isAskDue,
+  isPlainObject,
   isoTimeOf,
   readAccountData,
   recordOutcome,
   usageFiguresOf,
+  usageLimitOf,
 } from "./account-file";
 import { statuslineOptions } from "./options";
 import type { AccountCredits } from "./pills-right";
 import type { OptionValues } from "./values";
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function numberOf(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-}
 
 /**
  * A limit of the usage answer: `utilization` (of `five_hour` and `seven_day`) or `percent` (of an
@@ -42,7 +37,7 @@ function limitOf(value: unknown): UsageLimit | undefined {
   if (!isPlainObject(value)) {
     return undefined;
   }
-  const percentUsed = numberOf(value.utilization) ?? numberOf(value.percent);
+  const percentUsed = finiteOf(value.utilization) ?? finiteOf(value.percent);
   if (percentUsed === undefined) {
     return undefined;
   }
@@ -83,7 +78,7 @@ function modelsOf(entries: readonly Record<string, unknown>[]): unknown[] {
 
 /** The places after the point of the minor units of `extra_usage`; the job takes 2 with none. */
 function decimalPlacesOf(value: unknown): number {
-  const places = numberOf(value);
+  const places = finiteOf(value);
   return places !== undefined && Number.isInteger(places) && places >= 0 && places <= 8
     ? places
     : 2;
@@ -95,10 +90,10 @@ function extraUsageOf(value: unknown): unknown {
     return undefined;
   }
   const unit = 10 ** decimalPlacesOf(value.decimal_places);
-  const monthly = numberOf(value.monthly_limit);
+  const monthly = finiteOf(value.monthly_limit);
   return {
     enabled: value.is_enabled === true,
-    usedUsd: (numberOf(value.used_credits) ?? 0) / unit,
+    usedUsd: (finiteOf(value.used_credits) ?? 0) / unit,
     ...(monthly !== undefined && monthly > 0 ? { monthlyLimitUsd: monthly / unit } : {}),
   };
 }
@@ -106,6 +101,8 @@ function extraUsageOf(value: unknown): unknown {
 /**
  * The figures of the usage answer (RES-294), or `undefined` for an answer that is not an object.
  * `creditsLeftUsd` is the credits left at the time of the answer, from the credits figures.
+ * The parse maps the names of the answer; `usageFiguresOf` then checks the result as it checks the
+ * file. That check is the one boundary of R6.5: it caps each text and drops each other key.
  */
 export function usageAnswerFigures(
   answer: unknown,
@@ -130,10 +127,10 @@ function autoReloadOf(value: unknown): number | undefined {
   if (!isPlainObject(value) || value.enabled === false) {
     return undefined;
   }
-  const to = numberOf(value.reload_to_in_minor_units);
-  const threshold = numberOf(value.threshold_in_minor_units) ?? 0;
+  const to = finiteOf(value.reload_to_in_minor_units);
+  const threshold = finiteOf(value.threshold_in_minor_units) ?? 0;
   const amount =
-    numberOf(value.amount_in_minor_units) ?? (to === undefined ? undefined : to - threshold);
+    finiteOf(value.amount_in_minor_units) ?? (to === undefined ? undefined : to - threshold);
   return amount !== undefined && amount > 0 ? amount : undefined;
 }
 
@@ -145,7 +142,7 @@ export function creditsAnswerFigures(answer: unknown): CreditsFigures | undefine
   if (!isPlainObject(answer)) {
     return undefined;
   }
-  const amount = numberOf(answer.amount);
+  const amount = finiteOf(answer.amount);
   const reload = autoReloadOf(answer.auto_reload_settings);
   return creditsFiguresOf({
     leftUsd: amount === undefined ? undefined : amount / 100,
@@ -215,11 +212,6 @@ export function accountCredits(
   };
 }
 
-/** A usage limit with no other key. */
-function plainLimit({ percentUsed, resetsAt }: UsageLimit): UsageLimit {
-  return { percentUsed, ...(resetsAt === undefined ? {} : { resetsAt }) };
-}
-
 /**
  * The weekly limit of the model of the session (R6.4, agent's choice 9):
  * 1. the model entry whose text `scope.model.id` equals the model id;
@@ -237,11 +229,11 @@ export function weeklyLimitOfModel(usage: UsageFigures, modelId?: string): Usage
         (limit) => limit.modelName !== undefined && words.includes(limit.modelName.toLowerCase()),
       );
     if (match !== undefined) {
-      return plainLimit(match);
+      return usageLimitOf(match);
     }
   }
   const all = usage.allModels ?? usage.sevenDay;
-  return all === undefined ? undefined : plainLimit(all);
+  return usageLimitOf(all);
 }
 
 /** The usage address (RES-275). It needs no organization id. */
@@ -396,31 +388,57 @@ async function readOrganizationId(
   }
 }
 
-/** The status and the body of one request; a rejected request is no answer. */
-async function send(
-  calls: AccountCalls,
-  url: string,
+/**
+ * Asks one address after it took the turn in the shared file, and saves the outcome. `url` gives
+ * the address, or `undefined` when the address cannot be asked: the turn stays taken, so the
+ * sessions of the config folder look again only after the interval of R6.3. A rejected request is
+ * no answer.
+ */
+async function ask<Address extends AccountAddress>(
+  round: AccountRound,
+  address: Address,
   init: AccountFetchInit,
-): Promise<FetchAnswer | undefined> {
-  try {
-    return await calls.fetch(url, init);
-  } catch {
-    return undefined;
+  url: () => Promise<string | undefined>,
+): Promise<void> {
+  const { calls, file, now } = round;
+  if (!(await claimAsk(file, address, now))) {
+    return;
   }
+  const target = await url();
+  let answer: FetchAnswer | undefined;
+  try {
+    answer = target === undefined ? undefined : await calls.fetch(target, init);
+  } catch {
+    answer = undefined;
+  }
+  // The usage figures keep the credits left of their time, for the credits amounts of the job.
+  const creditsLeft =
+    address === "usage" ? freshFigures(await readAccountData(file), "credits", now) : undefined;
+  const outcome: AskOutcome<Address> =
+    answer === undefined
+      ? { kind: "failed" }
+      : answerOutcome(address, answer, creditsLeft?.leftUsd);
+  await recordOutcome(file, address, outcome, now);
 }
 
 /**
- * One round of the account data (R6.1 to R6.3). With each gate open, it asks each address that is
- * due, after it took the turn in the shared file: first the credits address, so that the usage
- * figures keep the credits left of their time. It never throws: a failed call is no answer.
+ * One round of the account data (R6.1 to R6.3). It asks each address that is due, after it took
+ * the turn in the shared file: first the credits address, so that the usage figures keep the
+ * credits left of their time. It never throws: a failed call is no answer.
  *
- * The gates, in order, each one before any later call: the two switches; no
- * `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`; a handle of the kind `bearer`. The credits address
- * also needs no token variable (agent's choice 8) and an organization id.
+ * The order keeps a quiet minute cheap: the two switches, then the shared file (2 file calls),
+ * which ends a round with no address due. Then the gates of R6.1, each before any request: no
+ * `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` and a handle of the kind `bearer`. The credits address
+ * also needs no token variable (agent's choice 8) and an organization id; the config file is read
+ * only after the claim, so at most one time in 5 minutes for the config folder.
  */
 export async function askAccountData(round: AccountRound): Promise<void> {
   const { calls, file, now } = round;
   if (!isAccountDataOn(round.options)) {
+    return;
+  }
+  const data = await readAccountData(file);
+  if (!isAskDue(data, "credits", now) && !isAskDue(data, "usage", now)) {
     return;
   }
   let environment: AccountEnvironment;
@@ -442,25 +460,13 @@ export async function askAccountData(round: AccountRound): Promise<void> {
     timeoutMs: REQUEST_TIMEOUT,
     redirect: "manual",
   };
-  const data = await readAccountData(file);
-
   if (!environment.tokenVariableSet && isAskDue(data, "credits", now)) {
-    const id = await readOrganizationId(calls, environment);
-    if (id !== undefined && (await claimAsk(file, "credits", now))) {
-      const answer = await send(calls, creditsUrl(id), init);
-      const outcome =
-        answer === undefined ? { kind: "failed" as const } : answerOutcome("credits", answer);
-      await recordOutcome(file, "credits", outcome, now);
-    }
+    await ask(round, "credits", init, async () => {
+      const id = await readOrganizationId(calls, environment);
+      return id === undefined ? undefined : creditsUrl(id);
+    });
   }
-
-  if (isAskDue(data, "usage", now) && (await claimAsk(file, "usage", now))) {
-    const answer = await send(calls, USAGE_URL, init);
-    const credits = freshFigures(await readAccountData(file), "credits", now);
-    const outcome =
-      answer === undefined
-        ? { kind: "failed" as const }
-        : answerOutcome("usage", answer, credits?.leftUsd);
-    await recordOutcome(file, "usage", outcome, now);
+  if (isAskDue(data, "usage", now)) {
+    await ask(round, "usage", init, () => Promise.resolve(USAGE_URL));
   }
 }
