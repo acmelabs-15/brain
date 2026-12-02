@@ -136,7 +136,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 50 | The Directory dialog and its actions | task | resolved | 20, 25, 45, 49 | 16432b67 (merge of 05904158); 15 tests compare the band and the statusline rows with the golden states of the Directory dialog, 5 at each of the three screens, and no cell or picture differs; Enter records the call of each item, for macOS and for Linux; the test dialog opens with `g` only with the variable; `bun test mod/statusline`: 801 pass; `bun run check` on 05904158, the same tree as the merge: 2334 tests pass, 0 fail; `bun run validate`: accepted with one approved warning, the `AbovePrompt` hook adds notes only; the agent's choices 44 and 62 answer its two questions |
 | 51 | The Model dialog and its actions | task | resolved | 20, 25, 45, 49, 50 | 82fd9e57 (merge of 25cb32a9); 75 tests compare 26 states of the Model dialog in the runs `main`, `nofast` and `haiku` at the three screens, and no cell or picture differs; Enter records model, effort level and fast mode in that order, only for a changed value, and no fast mode call with Haiku 5.5 chosen; `bun test mod/statusline`: 885 pass; `bun run check` on 25cb32a9, the same tree as the merge: 2418 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; the agent's choices 63 and 64; two questions for Peter (Open questions) |
 | 52 | The collapse of the band and the pane | task | resolved | 20, 25, 51 | 76c0ab9b (merge of ba37f2bb); the golden states `main` 33 to 39 draw the same cells at the three screens, with the cells of Claude Code not compared; a survey acts as a collapse (agent's choice 62); the ✕ mark of the pane closes its dialog; `bun test mod/statusline`: 911 pass; `bun run check` on ba37f2bb, the same tree as the merge: 2444 tests pass, 0 fail; `bun run validate`: accepted with one approved warning, one new note line for the `ui.close` hook; two points for Peter's look (Open questions) |
-| 53 | The replay of the 174 golden states, and the focus plan of the screen test | task | open | 16, 20, 25, 52 | — |
+| 53 | The replay of the 174 golden states, and the focus plan of the screen test | task | resolved | 16, 20, 25, 52 | 6b0d8859 (merge of bd6cf322); `bun test mod/statusline/__tests__/focus-golden.test.ts`: 174 of 174 states pass, with 4 exceptions in one table, each with its rule; `bun run statusline:screen` on macOS: pass, 18 sessions, 129 PASS lines, the focus plan with 29 PASS lines in each renderer; CI run https://github.com/acmelabs-15/brain/actions/runs/46982728259 on 6b0d8859 with one temporary trigger commit: success on both legs, each on 2.1.334, because `latest` on npm is 2.1.334; `bun run check` on 6b0d8859: 2484 tests pass, 0 fail; 136 older golden tests that the replay covers are removed |
 | 54 | The setup: the Ctrl+X S binding and the four new code ranges | task | resolved | 23, 25 | b1bb83b2 (merge of fda683d3), then a3e8ece0 (the two defects of the five-axis review); `bun test scripts/statusline/setup`: 141 pass, 3 skip; `bun run check` on a3e8ece0: 2191 tests pass, 0 fail; Peter's real config files have the same SHA-256 before and after |
 | 55 | `STATUSLINE.md`, the docs and the evaluation for the cuts and the focus | task | resolved | 20, 25, 39, 54 | 10dd7334 (merge of fe7f4c53); evaluation on Peter's login, with his approval: `setup/statusline-setup` and `setup/statusline-off`, 2 runs each on Opus 5.5, each grader passes, $1.50; `bun run check` on 10dd7334: 2204 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; the wave review has not run (Open questions) |
 | 56 | Checkpoint 5: the focus and the dialogs beside the frozen prototype | checkpoint | open | 25, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55 | — |
@@ -144,15 +144,14 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 53 |
-| 2 | 56 (checkpoint) |
-| 3 | 30 (checkpoint) |
-| 4 | 33, 35 |
-| 5 | 34 (checkpoint) |
-| 6 | 37 |
-| 7 | 38 (checkpoint) |
+| 1 | 56 (checkpoint) |
+| 2 | 30 (checkpoint) |
+| 3 | 33, 35 |
+| 4 | 34 (checkpoint) |
+| 5 | 37 |
+| 6 | 38 (checkpoint) |
 
-Critical path, 7 rows: 53, 56, 30, 33, 34, 37, 38.
+Critical path, 6 rows: 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 

@@ -975,11 +975,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write the reference test of R15.11: one test that replays the key sequence of each of the 174 states and compares every cell, each picture and each recorded call. Add the focus plan of the screen test (agent's choice 40): Ctrl+X S bound in the throwaway config folder, the focus, a dialog, Enter and Esc in both renderers, and the prompt text kept. A difference that no decision names goes to Peter (DEC-185).
 
 **Acceptance criteria:**
-- [ ] All 174 states pass, with only the exceptions of R15.11, each named with its rule.
-- [ ] The screen test passes the focus plan in both renderers, locally and in CI.
+- [x] All 174 states pass, with only the exceptions of R15.11, each named with its rule.
+- [x] The screen test passes the focus plan in both renderers, locally and in CI.
 
 **Verification:**
-- [ ] `bun test mod/statusline/__tests__/focus-golden.test.ts`; `bun run statusline:screen`; one CI run.
+- [x] `bun test mod/statusline/__tests__/focus-golden.test.ts`; `bun run statusline:screen`; one CI run.
 
 **Files likely touched:**
 - `mod/statusline/__tests__/focus-golden.test.ts`
