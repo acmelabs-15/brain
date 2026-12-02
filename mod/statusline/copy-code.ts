@@ -27,7 +27,8 @@ function codeText(code: number): string {
 
 /** The copy code of the icon at the source code `source` of the Nerd Font. */
 export function copyCode(source: number): number {
-  if (!Number.isInteger(source) || source < 0) {
+  // A code of the cheat sheet has 4 or 5 hex digits (R5.1), so U+FFFFF is the last source code.
+  if (!Number.isInteger(source) || source < 0 || source > PLANE_15_LAST_CODE) {
     throw new CopyCodeError(`${source} is not a code`);
   }
   const base =

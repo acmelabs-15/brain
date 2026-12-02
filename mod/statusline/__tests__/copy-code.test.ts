@@ -22,6 +22,7 @@ describe("the copy code of an icon of the md set", () => {
     expect(() => copyCode(-1)).toThrow("-1 is not a code");
     expect(() => copyCode(0xe7_25 + 0.5)).toThrow("59173.5 is not a code");
     expect(() => copyCode(Number.NaN)).toThrow("NaN is not a code");
+    expect(() => copyCode(0x20_e7_25)).toThrow("2156325 is not a code");
   });
 
   test("gives no copy code past U+10FFFF: U+FC000 would get U+110000", () => {
