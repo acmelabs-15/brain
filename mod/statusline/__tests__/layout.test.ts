@@ -242,6 +242,30 @@ describe("one row by the three steps (R4.2, DEC-133)", () => {
   });
 });
 
+describe("step 3 with an icon that the person chose (R4.2, agent's choice 22)", () => {
+  const rightRow = (icon: string): string[] =>
+    views(
+      statuslineRows({
+        left: [],
+        right: typicalRight({ options: { statuslineUsage5hIcon: icon } }),
+        columns: 82,
+        maxRows: 1,
+      }),
+    );
+
+  test("keeps the person's own icon in the place of the progress icon", () => {
+    expect(rightRow("nf-dev-git")).toEqual([
+      "( @@ctx )  ( * 5h ][ 2h 30m )  ( @@7d ][ 3d 4h )  ( @@credits ][ $213 ][ reloads )",
+    ]);
+  });
+
+  test("keeps no icon for `none`", () => {
+    expect(rightRow("none")).toEqual([
+      "( @@ctx )  ( 5h ][ 2h 30m )  ( @@7d ][ 3d 4h )  ( @@credits ][ $213 ][ reloads )",
+    ]);
+  });
+});
+
 describe("the move of the right group to a second row (R4.3)", () => {
   test("starts below width 160, and the right row starts its steps again", () => {
     expect(typicalRows(155)).toEqual([typicalLeftRow, "~", rightStep1, "~"]);
@@ -521,6 +545,23 @@ describe("the text that the layout draws", () => {
     expect(view(row)).toBe(
       "( * dir bra[31min )  ( * brain ][ feat/statusline )  ( @@Fable 5.2 ][ high )",
     );
+  });
+
+  test("loses its Unicode format characters and line separators", () => {
+    // A bidi override (U+202E) can show a branch name that is not the real one; a zero-width
+    // space (U+200B), a byte order mark (U+FEFF), a tag character (U+E0041) and a line separator
+    // (U+2028) do not show at all.
+    const left = typicalLeft({
+      directory: "/Users/peter/Dev/bra\u202Ein\u200B",
+      repo: {
+        root: "/Users/peter/Dev/brain",
+        branch: "feat/\u2028status\uFEFFline\u{E0041}",
+        remote: "https://github.com/example/brain.git",
+        markers: [],
+      },
+    });
+    const [row = []] = statuslineRows({ left, right: [], columns: 200, maxRows: 1 });
+    expect(view(row)).toBe("( * brain )  ( * brain ][ feat/statusline )  ( @@Fable 5.2 ][ high )");
   });
 
   test("leaves out a text that is only control characters", () => {

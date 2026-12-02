@@ -4,7 +4,7 @@
 // and turns the pills into rows of cells. Task 15 turns the cells into the `Box` and `Text` tree;
 // the default look check of task 14 compares them with the cells of `~/.claude/statusline.ts`.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import type { Color, CutName, Part, Pill, PillColors, PillId, SegmentId } from "./pill";
+import type { Color, CutName, Part, Pill, PillColors, PillId, PillOf, SegmentIds } from "./pill";
 
 /**
  * One cell of a row: one character with its colors, as the script prints it (R13). A cell with no
@@ -68,10 +68,12 @@ const CUT_END = "...";
  */
 export type HideEntry =
   | {
-      readonly kind: "segments";
-      readonly pill: PillId;
-      readonly segments: readonly SegmentId[];
-    }
+      [Id in PillId]: {
+        readonly kind: "segments";
+        readonly pill: Id;
+        readonly segments: readonly SegmentIds[Id][];
+      };
+    }[PillId]
   | { readonly kind: "pill"; readonly pill: PillId }
   | { readonly kind: "cut"; readonly name: CutName };
 
@@ -102,7 +104,7 @@ type Form = {
   readonly pullRequest: boolean;
   readonly step: Step;
   readonly hiddenPills: ReadonlySet<PillId>;
-  /** Each hidden segment as `<pill>.<segment>`. */
+  /** Each hidden segment, by its `segmentKey`. */
   readonly hiddenSegments: ReadonlySet<string>;
   /** The characters that each cut name keeps before `...`. */
   readonly cuts: ReadonlyMap<CutName, number>;
@@ -116,24 +118,27 @@ const fullForm: Form = {
   cuts: new Map(),
 };
 
-const char = (code: number): string => String.fromCodePoint(code);
+const glyph = (code: number): string => String.fromCodePoint(code);
+
+/** The key of a segment in `hiddenSegments`. */
+const segmentKey = (pill: PillId, segment: string): string => `${pill}.${segment}`;
 
 /** A fraction from 0 to 1. A value that is not a number is 0 (pill.ts). */
 function clamp(fraction: number): number {
   return Number.isNaN(fraction) ? 0 : Math.min(1, Math.max(0, fraction));
 }
 
+// The characters that a text loses: control characters (C0, DEL, C1), format characters (bidi
+// overrides, zero-width characters, the byte order mark, tag characters) and the line and
+// paragraph separators.
+const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+
 /**
- * A text with no terminal control character (C0, DEL and C1): a branch name, a directory name, an
- * effort level or a label can hold one, and it must not reach the terminal.
+ * A text with no character that acts on the terminal or hides from the reader: a branch name, a
+ * directory name, an effort level or a label can hold one.
  */
 function printable(text: string): string {
-  return [...text]
-    .filter((letter) => {
-      const code = letter.codePointAt(0) ?? 0;
-      return code > 0x1f && (code < 0x7f || code > 0x9f);
-    })
-    .join("");
+  return text.replaceAll(NOT_PRINTABLE, "");
 }
 
 /** A part with each text printable, or `undefined` for a text that is then empty. */
@@ -169,7 +174,7 @@ function divisions(pill: Pill, form: Form): Part[][] {
     return [];
   }
   const segments = pill.segments
-    .filter((segment) => !form.hiddenSegments.has(`${pill.id}.${segment.id}`))
+    .filter((segment) => !form.hiddenSegments.has(segmentKey(pill.id, segment.id)))
     .map((segment) =>
       partsAt(form.step >= 2 ? (segment.short ?? segment.parts) : segment.parts, form),
     );
@@ -205,9 +210,9 @@ function barPiece(roundLeft: boolean, roundRight: boolean): number {
 function progressIconCells(fraction: number, colors: PillColors): Cell[] {
   const step = ringStep(clamp(fraction));
   return [
-    { char: step > 0 ? char(RING_FILL + step) : " ", fg: colors.progressUsed, bg: colors.fill },
+    { char: step > 0 ? glyph(RING_FILL + step) : " ", fg: colors.progressUsed, bg: colors.fill },
     {
-      char: step < RING_STEPS ? char(RING_TRACK + step) : " ",
+      char: step < RING_STEPS ? glyph(RING_TRACK + step) : " ",
       fg: colors.progressFree,
       bg: colors.fill,
     },
@@ -229,7 +234,7 @@ function progressBarCells(fraction: number, limits: readonly number[], colors: P
     const roundRight = index === BAR_CELLS - 1 || breaks.has(index + 1);
     const piece = barPiece(roundLeft, roundRight);
     const fg = index < filled ? colors.progressUsed : colors.progressFree;
-    return { char: char(piece), fg, bg: colors.fill };
+    return { char: glyph(piece), fg, bg: colors.fill };
   });
 }
 
@@ -241,7 +246,7 @@ function partCells(part: Part, colors: PillColors, form: Form): Cell[] {
   switch (part.kind) {
     case "icon": {
       const icon = { source: part.source, copy: part.copy };
-      return [{ char: char(part.copy), fg: colors.text, bg: colors.fill, icon }];
+      return [{ char: glyph(part.copy), fg: colors.text, bg: colors.fill, icon }];
     }
     case "progressIcon": {
       return progressIconCells(part.fraction, colors);
@@ -271,7 +276,7 @@ function pillCells(pill: Pill, form: Form): Cell[] {
   }
   const { colors } = pill;
   const space: Cell = { char: " ", fg: colors.text, bg: colors.fill };
-  const edge = (code: number): Cell => ({ char: char(code), fg: colors.fill });
+  const edge = (code: number): Cell => ({ char: glyph(code), fg: colors.fill });
   const cells: Cell[] = [edge(LEFT_END), space];
   for (const [index, parts] of shown.entries()) {
     if (index > 0) {
@@ -304,8 +309,8 @@ type RowPills = {
 
 /** The cells of the pull request number of the row's repo pill, when the form shows it. */
 function pullRequestCells(row: RowPills, form: Form): Cell[] {
-  const repo = row.left.find((pill) => pill.id === "repo");
-  if (!form.pullRequest || repo?.id !== "repo" || repo.pullRequest === undefined) {
+  const repo = row.left.find((pill): pill is PillOf<"repo"> => pill.id === "repo");
+  if (!form.pullRequest || repo?.pullRequest === undefined) {
     return [];
   }
   return [...`#${repo.pullRequest}`].map((letter) => ({
@@ -315,7 +320,11 @@ function pullRequestCells(row: RowPills, form: Form): Cell[] {
   }));
 }
 
-/** The cells that a row needs in a form, without the padding of the one-row layout. */
+/**
+ * The width that a row needs in a form, without the padding of the one-row layout. With the pull
+ * request number the row needs 7 cells more than the number, not the 2 of its gap: the script
+ * shows the number only in that room. This is a rule of the measure, not of the draw.
+ */
 function rowWidth(row: RowPills, form: Form): number {
   const left = groupCells(row.left, form).length;
   const right = groupCells(row.right, form).length;
@@ -332,9 +341,9 @@ function rowWidth(row: RowPills, form: Form): number {
  * the row (the script's one-row layout).
  */
 function rowCells(row: RowPills, form: Form, columns: number): Cell[] {
-  const pills = groupCells(row.left, form);
-  const number = pills.length > 0 ? pullRequestCells(row, form) : [];
-  const left = number.length > 0 ? [...pills, ...blank(GAP), ...number] : pills;
+  const leftPills = groupCells(row.left, form);
+  const pullRequest = leftPills.length > 0 ? pullRequestCells(row, form) : [];
+  const left = pullRequest.length > 0 ? [...leftPills, ...blank(GAP), ...pullRequest] : leftPills;
   const right = groupCells(row.right, form);
   if (left.length === 0 || right.length === 0) {
     return [...left, ...right];
@@ -354,7 +363,7 @@ function stepForms(): Form[] {
 function withEntry(form: Form, entry: HideEntry): Form {
   switch (entry.kind) {
     case "segments": {
-      const hidden = entry.segments.map((segment) => `${entry.pill}.${segment}`);
+      const hidden = entry.segments.map((segment) => segmentKey(entry.pill, segment));
       return { ...form, hiddenSegments: new Set([...form.hiddenSegments, ...hidden]) };
     }
     case "pill": {
@@ -403,7 +412,8 @@ function cutNameLength(row: RowPills, form: Form, name: CutName): number | undef
 
 /**
  * A cut takes only as much as the row needs (DEC-141 reading 3): each cut name that still shows
- * gets back the room that the row has at its level, up to its full length.
+ * gets back the room that the row has at its level, up to its full length. The loop changes
+ * `cuts` in place, so each name measures the row with the cuts decided before it.
  */
 function cutOnlyAsNeeded(row: RowPills, form: Form, columns: number): Form {
   const cuts = new Map(form.cuts);
@@ -453,8 +463,11 @@ export function statuslineRows(input: LayoutInput): Cell[][] {
     return [];
   }
   const both: RowPills = { left, right };
+  // The right group moves to a second row only when the rows permit it, both groups have a pill,
+  // and step 3 is not enough. Else one shared row takes the hide orders too.
   const oneRowFits = firstFit(both, stepForms(), columns) !== undefined;
-  if (maxRows < MOST_ROWS || oneRowFits || left.length === 0 || right.length === 0) {
+  const sharedRow = maxRows < MOST_ROWS || oneRowFits || left.length === 0 || right.length === 0;
+  if (sharedRow) {
     // In one shared row the right list goes first, then the left list (DEC-141 reading 9).
     const row = layoutRow(both, [...rightHideOrder, ...leftHideOrder], columns);
     return maxRows === 1 ? [row] : [row, emptyRow()];
