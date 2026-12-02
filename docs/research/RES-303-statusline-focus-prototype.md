@@ -335,6 +335,15 @@ Version 4.5 compromises:
 3. The chip's pink is 0.31 px lower at the top and 0.45 px shorter at the bottom than in 4.4, to put its edges on whole pixels.
 4. UNVERIFIED: the plane-16 rule comes from two measures in one screenshot (the chip's corners 1.13 px higher, the outline's side 1.1 px lower). It fits both, and the outline's straight lines that stay inside the range sit exactly where designed.
 
+### Version 4.21: previous and next, and the folder dialog's words
+
+Peter on 4.20: "everything looks perfect". He made two small changes.
+
+1. **The test dialog's pages.** N goes to the next page and P to the previous one. By the 4.17 rule, each hint shows only where it can act: "[n] next" on the first page, "[p] previous" on the second.
+2. **The dialog of the directory pill.** It does not only open the folder: its options are Open in Finder, Open in Cursor and Copy path. The new title is "Folder", and the new description is "The folder `<name>` of this session: open it or copy its path." The `$.ui.ask` form of that dialog uses the same title. The font now holds the 1.5x title "Folder" (9 cells of two rows, U+1410 to U+1421). The title set now has 190 glyphs; "Open the folder" is gone. The test config did not change.
+
+Run h92 (full 210 by 60, `run414.zsh`): the test dialog showed "[n] next" on page 1 and "[p] previous" on page 2, P went back and N went on. Run h93 (full 160 by 60, `looks413.ts`): the folder dialog's title rows hold U+1410 to U+1421, and its description row reads "The folder proj of this session: open it or copy its path." In both runs no tree was refused, and the prompt took `Y` and `X` (source: row89/out/h92-11 to h92-14 and h93-*-open-look1 .cells.json, row89/log/h92 and h93).
+
 ### Version 4.20: one font, and one word for each key action
 
 **Point 1: Google Sans Code everywhere. It holds, and no letter set needed a change.**
