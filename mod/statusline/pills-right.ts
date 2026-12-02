@@ -4,12 +4,13 @@
 // shared form of `pill.ts`, or `undefined` when the pill does not show. The looks are the ones of
 // `~/.claude/statusline.ts`; an option only permits a part (DEC-135, DEC-165, DEC-166).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { copyCode } from "./copy-code";
 import type { NameList } from "./icons";
-import { contextLevel, usageLevel } from "./levels";
+import { contextLevel, usageCreditsLevel, usageLevel } from "./levels";
 import { statuslineOptions } from "./options";
 import { pillColors } from "./pill";
-import type { Part, PillOf, Segment } from "./pill";
-import { contextLimits, iconValue, numberValue } from "./values";
+import type { Part, Pill, PillOf, Segment } from "./pill";
+import { contextLimits, iconValue, numberValue, usageCreditsLimits } from "./values";
 import type { OptionValues } from "./values";
 
 /** A usage limit as `$.session.usage().rateLimits` gives it (RES-272, RES-271). */
@@ -283,4 +284,175 @@ export function usagePill<Id extends UsagePillId>(
     return undefined;
   }
   return { id, level, colors: pillColors[level], parts, segments } as PillOf<Id>;
+}
+
+/**
+ * The icon that the usage credits pill shows for `progress` when it has no progress bar:
+ * nf-fa-check_circle, U+F058, "usage credits are on" (the script's `ICON_CREDITS`, DEC-163 point 7).
+ */
+const checkIconSource = 0xf0_58;
+
+/** An amount as the script writes it (`usd`): whole US dollars, `$40`. */
+function dollarText(amount: number): string {
+  return `$${Math.round(amount)}`;
+}
+
+function positiveAmount(value: number | undefined): number | undefined {
+  return value !== undefined && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+/** The amounts that the pill can use (the script's `readCredits`), or `undefined` with none. */
+function readCredits(credits: AccountCredits | undefined): AccountCredits | undefined {
+  const totalUsd = positiveAmount(credits?.totalUsd);
+  if (credits === undefined || totalUsd === undefined || !Number.isFinite(credits.usedUsd)) {
+    return undefined;
+  }
+  return {
+    usedUsd: Math.max(0, credits.usedUsd),
+    totalUsd,
+    monthlyLimitUsd: positiveAmount(credits.monthlyLimitUsd),
+    autoReloadUsd: positiveAmount(credits.autoReloadUsd),
+  };
+}
+
+/**
+ * The money that can be spent this month, the full progress bar (the script's `cap`): the monthly
+ * spend limit, or all the credits when they are less. With auto reload only a monthly spend limit
+ * stops the spending, so with no limit there is none.
+ */
+function creditsCap(credits: AccountCredits): number | undefined {
+  if (credits.autoReloadUsd !== undefined) {
+    return credits.monthlyLimitUsd;
+  }
+  return Math.min(credits.monthlyLimitUsd ?? credits.totalUsd, credits.totalUsd);
+}
+
+/** A segment in its short form of width step 2 (R4.2), when the short form keeps a part. */
+function withShort<Id extends Segment["id"]>(
+  segment: Segment<Id> | undefined,
+  keep: (part: Part) => boolean,
+): Segment<Id> | undefined {
+  if (segment === undefined) {
+    return undefined;
+  }
+  const short = segment.parts.filter((part) => keep(part));
+  return short.length === 0 ? segment : { ...segment, short };
+}
+
+/**
+ * The total segment and the reloads segment. The total segment shows the credits left when the
+ * full progress bar is not all the credits; the reloads segment shows the amount of one reload.
+ * Step 2 keeps the amount of the one and the label of the other; an icon stays.
+ */
+function creditsSegments(
+  input: RightGroupInput,
+  credits: AccountCredits | undefined,
+  cap: number | undefined,
+): Segment<"total" | "reloads">[] {
+  const left =
+    credits !== undefined && cap !== credits.totalUsd
+      ? dollarText(credits.totalUsd - credits.usedUsd)
+      : undefined;
+  const reload =
+    credits?.autoReloadUsd === undefined ? undefined : dollarText(credits.autoReloadUsd);
+  const total = withShort(
+    dataSegment(input, "total", "statuslineUsageCreditsTotal", left),
+    (part) => part.kind !== "label",
+  );
+  const reloads = withShort(
+    dataSegment(input, "reloads", "statuslineUsageCreditsReloads", reload),
+    (part) => part.kind !== "text",
+  );
+  return [total, reloads].filter((segment) => segment !== undefined);
+}
+
+/**
+ * The parts with no progress bar: no amounts, or nothing that stops the spending. The icon
+ * `progress` gives the check icon here, and the amount used follows the label when there is one.
+ */
+function plainCreditsParts(input: RightGroupInput, credits: AccountCredits | undefined): Part[] {
+  const icon = iconValue(input.options, "statuslineUsageCreditsIcon", input.names, input.fontCodes);
+  const parts: Part[] = [];
+  if (icon.kind === "progress") {
+    parts.push({ kind: "icon", source: checkIconSource, copy: copyCode(checkIconSource) });
+  } else if (icon.kind === "icon") {
+    parts.push(icon);
+  }
+  parts.push(...labelParts(input, "statuslineUsageCreditsLabel"));
+  if (credits !== undefined) {
+    parts.push({ kind: "text", text: dollarText(credits.usedUsd) });
+  }
+  return parts;
+}
+
+/** The parts with a progress bar against the cap, which breaks where the pill turns critical. */
+function barCreditsParts(
+  input: RightGroupInput,
+  credits: AccountCredits,
+  cap: number,
+  criticalPercent: number,
+): Part[] {
+  const { options } = input;
+  const fraction = credits.usedUsd / cap;
+  const parts: Part[] = [
+    ...iconParts(input, "statuslineUsageCreditsIcon", fraction),
+    ...labelParts(input, "statuslineUsageCreditsLabel"),
+  ];
+  if (pickValue(options, "statuslineUsageCreditsProgressBar") === "on") {
+    parts.push({ kind: "progressBar", fraction, breaks: barBreaks([criticalPercent / 100]) });
+  }
+  const shown = pickValue(options, "statuslineUsageCreditsProgressValue");
+  if (shown === "units") {
+    const text = `${dollarText(credits.usedUsd)}/${dollarText(cap)}`;
+    parts.push({ kind: "progressValue", text });
+  } else if (shown === "percentage") {
+    parts.push({ kind: "progressValue", text: percentText(fraction * 100) });
+  }
+  return parts;
+}
+
+/**
+ * The usage credits pill (R2.6, R3.4). It shows while extra usage is not off and the person has a
+ * login (DEC-157). What can stop the spending decides its form, as in the script: with a cap the
+ * pill has a progress bar and a level; with no amounts, or with auto reload and no monthly spend
+ * limit, it has no progress bar and no level.
+ */
+export function usageCreditsPill(input: RightGroupInput): PillOf<"usageCredits"> | undefined {
+  const reason = input.extraUsageDisabledReason;
+  const isOff = typeof reason === "string" && reason !== "";
+  if (pickValue(input.options, "statuslineUsageCredits") === "off" || !input.hasLogin || isOff) {
+    return undefined;
+  }
+  const credits = readCredits(input.account?.credits);
+  const cap = credits === undefined ? undefined : creditsCap(credits);
+  const segments = creditsSegments(input, credits, cap);
+  if (credits === undefined || cap === undefined) {
+    const parts = plainCreditsParts(input, credits);
+    if (parts.length === 0 && segments.length === 0) {
+      return undefined;
+    }
+    return { id: "usageCredits", colors: pillColors.good, parts, segments };
+  }
+  const limits = usageCreditsLimits(input.options);
+  const level = usageCreditsLevel((credits.usedUsd / cap) * 100, limits);
+  const parts = barCreditsParts(input, credits, cap, limits.criticalPercent);
+  if (parts.length === 0 && segments.length === 0) {
+    return undefined;
+  }
+  return { id: "usageCredits", level, colors: pillColors[level], parts, segments };
+}
+
+/**
+ * The pills of the right group in the order of the screen (R2): the context pill, the usage pills
+ * `5h`, `7d` and `spend`, and the usage credits pill. A pill that does not show is left out.
+ */
+export function rightPills(input: RightGroupInput): Pill[] {
+  const pills: (Pill | undefined)[] = [
+    contextPill(input),
+    usagePill(input, "usage5h"),
+    usagePill(input, "usage7d"),
+    usagePill(input, "usageSpend"),
+    usageCreditsPill(input),
+  ];
+  return pills.filter((pill) => pill !== undefined);
 }

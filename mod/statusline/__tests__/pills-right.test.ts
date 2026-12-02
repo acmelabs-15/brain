@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import path from "node:path";
 
 import { parseNameList } from "../icons";
-import { pillColors } from "../pill";
-import { contextPill, usagePill } from "../pills-right";
-import type { RightGroupInput } from "../pills-right";
+import { pillColors, rightPillIds } from "../pill";
+import { contextPill, rightPills, usageCreditsPill, usagePill } from "../pills-right";
+import type { AccountCredits, RightGroupInput } from "../pills-right";
 
 // The expected values come from `~/.claude/statusline.ts` (the context pill in the form `zones`,
 // `kTokens`, `pctText`, the ticks of `barOf`), from the table of DEC-138, from the defaults and
@@ -498,5 +498,358 @@ describe("the options of a usage pill (DEC-165 rows 40 to 66)", () => {
       "usage7d",
     );
     expect(pill).toBeUndefined();
+  });
+});
+
+// The usage credits pill: `readCredits`, the `cap` rule, the `extra` segments and the two forms of
+// the script, with `reloads` in the place of `auto` (DEC-133 rule 6, DEC-163 point 5) and no pill
+// for a person with no login (DEC-157). nf-fa-check_circle is U+F058 with the copy U+10F058.
+const checkIcon = { kind: "icon", source: 0xf0_58, copy: 0x10_f0_58 } as const;
+
+function creditsInput(
+  credits?: AccountCredits,
+  overrides: Partial<RightGroupInput> = {},
+): RightGroupInput {
+  return input({ account: credits === undefined ? undefined : { credits }, ...overrides });
+}
+
+describe("the usage credits pill with a monthly spend limit", () => {
+  const credits = { usedUsd: 30, totalUsd: 250, monthlyLimitUsd: 100 };
+
+  test("measures against the limit, and the total segment shows the credits left", () => {
+    expect(usageCreditsPill(creditsInput(credits))).toEqual({
+      id: "usageCredits",
+      level: "good",
+      colors: pillColors.good,
+      parts: [
+        { kind: "progressIcon", fraction: 0.3 },
+        { kind: "label", text: "credits" },
+        { kind: "progressBar", fraction: 0.3, breaks: [0.9] },
+        { kind: "progressValue", text: "$30/$100" },
+      ],
+      segments: [
+        {
+          id: "total",
+          parts: [
+            { kind: "label", text: "total" },
+            { kind: "text", text: "$220" },
+          ],
+          short: [{ kind: "text", text: "$220" }],
+        },
+      ],
+    });
+  });
+
+  test("rounds the amounts to whole dollars", () => {
+    const pill = usageCreditsPill(
+      creditsInput({ usedUsd: 29.6, totalUsd: 250.4, monthlyLimitUsd: 100 }),
+    );
+    expect(pill?.parts.at(-1)).toEqual({ kind: "progressValue", text: "$30/$100" });
+    expect(pill?.segments[0]?.short).toEqual([{ kind: "text", text: "$221" }]);
+  });
+
+  test("a limit above the credits gives the credits as the full bar and no total segment", () => {
+    const pill = usageCreditsPill(
+      creditsInput({ usedUsd: 40, totalUsd: 50, monthlyLimitUsd: 500 }),
+    );
+    expect(pill?.parts.at(-1)).toEqual({ kind: "progressValue", text: "$40/$50" });
+    expect(pill?.segments).toEqual([]);
+  });
+});
+
+describe("the usage credits pill with no limit and no auto reload", () => {
+  test("measures against all the credits, with no total segment", () => {
+    const pill = usageCreditsPill(creditsInput({ usedUsd: 40, totalUsd: 50 }));
+    expect(pill?.level).toBe("warning");
+    expect(pill?.parts).toEqual([
+      { kind: "progressIcon", fraction: 0.8 },
+      { kind: "label", text: "credits" },
+      { kind: "progressBar", fraction: 0.8, breaks: [0.9] },
+      { kind: "progressValue", text: "$40/$50" },
+    ]);
+    expect(pill?.segments).toEqual([]);
+  });
+});
+
+describe("the usage credits pill with auto reload", () => {
+  test("with a monthly limit it measures against the limit, and shows total and reloads", () => {
+    const pill = usageCreditsPill(
+      creditsInput({ usedUsd: 185, totalUsd: 300, monthlyLimitUsd: 200, autoReloadUsd: 25 }),
+    );
+    expect(pill?.level).toBe("critical");
+    expect(pill?.colors).toEqual(pillColors.critical);
+    expect(pill?.parts.at(-1)).toEqual({ kind: "progressValue", text: "$185/$200" });
+    expect(pill?.segments).toEqual([
+      {
+        id: "total",
+        parts: [
+          { kind: "label", text: "total" },
+          { kind: "text", text: "$115" },
+        ],
+        short: [{ kind: "text", text: "$115" }],
+      },
+      {
+        id: "reloads",
+        parts: [
+          { kind: "label", text: "reloads" },
+          { kind: "text", text: "$25" },
+        ],
+        short: [{ kind: "label", text: "reloads" }],
+      },
+    ]);
+  });
+
+  test("with no limit nothing stops the spending: the check icon and the amount used, no bar", () => {
+    const pill = usageCreditsPill(creditsInput({ usedUsd: 40, totalUsd: 60, autoReloadUsd: 25 }));
+    expect(pill).toEqual({
+      id: "usageCredits",
+      colors: pillColors.good,
+      parts: [checkIcon, { kind: "label", text: "credits" }, { kind: "text", text: "$40" }],
+      segments: [
+        {
+          id: "total",
+          parts: [
+            { kind: "label", text: "total" },
+            { kind: "text", text: "$20" },
+          ],
+          short: [{ kind: "text", text: "$20" }],
+        },
+        {
+          id: "reloads",
+          parts: [
+            { kind: "label", text: "reloads" },
+            { kind: "text", text: "$25" },
+          ],
+          short: [{ kind: "label", text: "reloads" }],
+        },
+      ],
+    });
+  });
+});
+
+describe("the usage credits pill with no amounts (DEC-157)", () => {
+  test("shows the check icon and the label, with no level", () => {
+    expect(usageCreditsPill(creditsInput())).toEqual({
+      id: "usageCredits",
+      colors: pillColors.good,
+      parts: [checkIcon, { kind: "label", text: "credits" }],
+      segments: [],
+    });
+  });
+
+  test("takes amounts with no positive total, or no used amount, as no amounts", () => {
+    for (const credits of [
+      { usedUsd: 10, totalUsd: 0 },
+      { usedUsd: Number.NaN, totalUsd: 50 },
+      { usedUsd: 10, totalUsd: Number.POSITIVE_INFINITY },
+    ]) {
+      expect(usageCreditsPill(creditsInput(credits))?.parts).toEqual([
+        checkIcon,
+        { kind: "label", text: "credits" },
+      ]);
+    }
+  });
+
+  test("takes a used amount below 0 as 0", () => {
+    const pill = usageCreditsPill(creditsInput({ usedUsd: -5, totalUsd: 50 }));
+    expect(pill?.parts.at(-1)).toEqual({ kind: "progressValue", text: "$0/$50" });
+  });
+});
+
+describe("when the usage credits pill shows (R2.6, DEC-157)", () => {
+  test("a person with no login gets no usage credits pill", () => {
+    const pill = usageCreditsPill(creditsInput({ usedUsd: 30, totalUsd: 50 }, { hasLogin: false }));
+    expect(pill).toBeUndefined();
+  });
+
+  test("a reason in cachedExtraUsageDisabledReason hides the pill", () => {
+    const pill = usageCreditsPill(
+      creditsInput(undefined, { extraUsageDisabledReason: "org_level_disabled" }),
+    );
+    expect(pill).toBeUndefined();
+  });
+
+  test("null, an empty text or no key shows the pill", () => {
+    for (const extraUsageDisabledReason of [null, "", undefined]) {
+      const pill = usageCreditsPill(creditsInput(undefined, { extraUsageDisabledReason }));
+      expect(pill?.id).toBe("usageCredits");
+    }
+  });
+});
+
+describe("the level of the usage credits pill (R3.4)", () => {
+  const table = [
+    [74, "good"],
+    [75, "warning"],
+    [89, "warning"],
+    [90, "critical"],
+    [120, "critical"],
+  ] as const;
+
+  for (const [usedUsd, level] of table) {
+    test(`$${usedUsd} of $100 is ${level}`, () => {
+      const pill = usageCreditsPill(creditsInput({ usedUsd, totalUsd: 100 }));
+      expect(pill?.level).toBe(level);
+      expect(pill?.colors).toEqual(pillColors[level]);
+    });
+  }
+
+  test("takes its limits from the two options, and the break is at the critical limit", () => {
+    const options = {
+      statuslineUsageCreditsWarningPercent: 50,
+      statuslineUsageCreditsCriticalPercent: 60,
+    };
+    const warning = usageCreditsPill(creditsInput({ usedUsd: 55, totalUsd: 100 }, { options }));
+    expect(warning?.level).toBe("warning");
+    expect(warning?.parts).toContainEqual({ kind: "progressBar", fraction: 0.55, breaks: [0.6] });
+    const critical = usageCreditsPill(creditsInput({ usedUsd: 60, totalUsd: 100 }, { options }));
+    expect(critical?.level).toBe("critical");
+  });
+});
+
+describe("the options of the usage credits pill (DEC-165 rows 67 to 79)", () => {
+  const credits = { usedUsd: 30, totalUsd: 250, monthlyLimitUsd: 100, autoReloadUsd: 25 };
+
+  test("statuslineUsageCredits off hides the pill", () => {
+    const pill = usageCreditsPill(
+      creditsInput(credits, { options: { statuslineUsageCredits: "off" } }),
+    );
+    expect(pill).toBeUndefined();
+  });
+
+  test("the icon option takes none and a name in each form", () => {
+    for (const amounts of [credits, undefined]) {
+      const none = usageCreditsPill(
+        creditsInput(amounts, { options: { statuslineUsageCreditsIcon: "none" } }),
+      );
+      expect(none?.parts[0]).toEqual({ kind: "label", text: "credits" });
+      const named = usageCreditsPill(
+        creditsInput(amounts, { options: { statuslineUsageCreditsIcon: "nf-dev-git_branch" } }),
+      );
+      expect(named?.parts[0]).toEqual({ kind: "icon", source: 0xe7_25, copy: 0x10_e7_25 });
+    }
+  });
+
+  test("the label option sets the label, and none leaves it out", () => {
+    const named = usageCreditsPill(
+      creditsInput(credits, { options: { statuslineUsageCreditsLabel: "extra" } }),
+    );
+    expect(named?.parts[1]).toEqual({ kind: "label", text: "extra" });
+    const none = usageCreditsPill(
+      creditsInput(undefined, { options: { statuslineUsageCreditsLabel: "none" } }),
+    );
+    expect(none?.parts).toEqual([checkIcon]);
+  });
+
+  test("the progress bar option off leaves the bar out and keeps the progress icon", () => {
+    const pill = usageCreditsPill(
+      creditsInput(credits, { options: { statuslineUsageCreditsProgressBar: "off" } }),
+    );
+    expect(pill?.parts).toEqual([
+      { kind: "progressIcon", fraction: 0.3 },
+      { kind: "label", text: "credits" },
+      { kind: "progressValue", text: "$30/$100" },
+    ]);
+  });
+
+  test("the progress value option takes percentage and none", () => {
+    const percentage = usageCreditsPill(
+      creditsInput(credits, { options: { statuslineUsageCreditsProgressValue: "percentage" } }),
+    );
+    expect(percentage?.parts.at(-1)).toEqual({ kind: "progressValue", text: "30%" });
+    const none = usageCreditsPill(
+      creditsInput(credits, { options: { statuslineUsageCreditsProgressValue: "none" } }),
+    );
+    expect(none?.parts.map((part) => part.kind)).toEqual(["progressIcon", "label", "progressBar"]);
+  });
+
+  test("the switch of each segment hides it", () => {
+    const noTotal = usageCreditsPill(
+      creditsInput(credits, { options: { statuslineUsageCreditsTotal: "off" } }),
+    );
+    expect(noTotal?.segments.map((segment) => segment.id)).toEqual(["reloads"]);
+    const noReloads = usageCreditsPill(
+      creditsInput(credits, { options: { statuslineUsageCreditsReloads: "off" } }),
+    );
+    expect(noReloads?.segments.map((segment) => segment.id)).toEqual(["total"]);
+  });
+
+  test("an icon of a segment comes first, and stays in its short form", () => {
+    const pill = usageCreditsPill(
+      creditsInput(credits, {
+        options: {
+          statuslineUsageCreditsTotalIcon: "nf-dev-git_branch",
+          statuslineUsageCreditsReloadsIcon: "e725",
+        },
+      }),
+    );
+    const icon = { kind: "icon", source: 0xe7_25, copy: 0x10_e7_25 } as const;
+    expect(pill?.segments).toEqual([
+      {
+        id: "total",
+        parts: [icon, { kind: "label", text: "total" }, { kind: "text", text: "$220" }],
+        short: [icon, { kind: "text", text: "$220" }],
+      },
+      {
+        id: "reloads",
+        parts: [icon, { kind: "label", text: "reloads" }, { kind: "text", text: "$25" }],
+        short: [icon, { kind: "label", text: "reloads" }],
+      },
+    ]);
+  });
+
+  test("a segment label sets the label, and none leaves the amount alone", () => {
+    const pill = usageCreditsPill(
+      creditsInput(credits, {
+        options: {
+          statuslineUsageCreditsTotalLabel: "left",
+          statuslineUsageCreditsReloadsLabel: "none",
+        },
+      }),
+    );
+    expect(pill?.segments).toEqual([
+      {
+        id: "total",
+        parts: [
+          { kind: "label", text: "left" },
+          { kind: "text", text: "$220" },
+        ],
+        short: [{ kind: "text", text: "$220" }],
+      },
+      { id: "reloads", parts: [{ kind: "text", text: "$25" }] },
+    ]);
+  });
+});
+
+describe("the right group", () => {
+  test("holds the pills in the order of the screen, and leaves out a pill with no data", () => {
+    const pills = rightPills(
+      input({
+        rateLimits: [
+          { kind: "spend_limit", percentUsed: 10 },
+          { kind: "seven_day", percentUsed: 6 },
+        ],
+        account: { credits: { usedUsd: 30, totalUsd: 50 } },
+      }),
+    );
+    expect(pills.map((pill) => pill.id)).toEqual([
+      "context",
+      "usage7d",
+      "usageSpend",
+      "usageCredits",
+    ]);
+  });
+
+  test("holds all five pills when each has its data", () => {
+    const pills = rightPills(
+      input({
+        rateLimits: [
+          { kind: "five_hour", percentUsed: 10 },
+          { kind: "seven_day", percentUsed: 6 },
+          { kind: "spend_limit", percentUsed: 10 },
+        ],
+      }),
+    );
+    expect(pills.map((pill) => pill.id)).toEqual([...rightPillIds]);
   });
 });
