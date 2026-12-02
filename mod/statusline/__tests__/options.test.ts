@@ -1,5 +1,5 @@
-// The option table against DEC-165, DEC-152, DEC-172 and R9.3 of SPEC-010. Each expected value is
-// a literal from those records, not a value that the table computes.
+// The option table against DEC-165, DEC-152, DEC-172, DEC-178 to DEC-180 and R9 of SPEC-010. Each
+// expected value is a literal from those records, not a value that the table computes.
 import { describe, expect, test } from "bun:test";
 
 import { statuslineOptions } from "../options";
@@ -26,14 +26,18 @@ function takes(form: string): string[] {
 }
 
 describe("the option table", () => {
-  test("has the 79 options of DEC-165: 31 picks, 39 free texts and 9 numbers", () => {
-    expect(statuslineOptions).toHaveLength(79);
-    expect([count("pick"), count("text"), count("number")]).toEqual([31, 39, 9]);
+  test("has the 85 options of R9.1: 34 picks, 39 free texts and 12 numbers", () => {
+    expect(statuslineOptions).toHaveLength(85);
+    expect([count("pick"), count("text"), count("number")]).toEqual([34, 39, 12]);
   });
 
   test("has no two equal keys and no two equal titles", () => {
-    expect(new Set(keys).size).toBe(79);
-    expect(new Set(statuslineOptions.map((each) => each.title)).size).toBe(79);
+    expect(new Set(keys).size).toBe(85);
+    expect(new Set(statuslineOptions.map((each) => each.title)).size).toBe(85);
+  });
+
+  test("names the count of the options in the definition of statuslineAllOptions", () => {
+    expect(option("statuslineAllOptions").definition).toContain("shows all 85 options");
   });
 
   test("starts with the 5 main switches, which alone stay visible in /config (DEC-152)", () => {
@@ -127,5 +131,73 @@ describe("the option table", () => {
       values: ["text", "none"],
       default: "reloads",
     });
+  });
+
+  test("holds the cut switch and the cut length of the directory name (R9.1, DEC-178)", () => {
+    expect(option("statuslineDirectoryCut")).toMatchObject({
+      title: "Statusline directory cut",
+      group: "Directory pill",
+      kind: "pick",
+      values: ["on", "off"],
+      default: "on",
+    });
+    expect(option("statuslineDirectoryCutLength")).toMatchObject({
+      title: "Statusline directory cut length",
+      group: "Directory pill",
+      kind: "number",
+      unit: "cells",
+      default: 20,
+    });
+  });
+
+  test("holds the cut switch and the cut length of the repo name (R9.1, DEC-179)", () => {
+    expect(option("statuslineRepoCut")).toMatchObject({
+      title: "Statusline repo cut",
+      group: "Repo pill",
+      kind: "pick",
+      values: ["on", "off"],
+      default: "on",
+    });
+    expect(option("statuslineRepoCutLength")).toMatchObject({
+      title: "Statusline repo cut length",
+      group: "Repo pill",
+      kind: "number",
+      unit: "cells",
+      default: 20,
+    });
+  });
+
+  test("holds the cut switch and the cut length of the branch name (R9.1, DEC-180)", () => {
+    expect(option("statuslineRepoBranchCut")).toMatchObject({
+      title: "Statusline repo branch cut",
+      group: "Repo pill, branch segment",
+      kind: "pick",
+      values: ["on", "off"],
+      default: "on",
+    });
+    expect(option("statuslineRepoBranchCutLength")).toMatchObject({
+      title: "Statusline repo branch cut length",
+      group: "Repo pill, branch segment",
+      kind: "number",
+      unit: "cells",
+      default: 20,
+    });
+  });
+
+  test("puts each cut switch and its length right after the label of its pill or segment (R9.3)", () => {
+    const twoAfter = (label: string) =>
+      keys.slice(keys.indexOf(label) + 1, keys.indexOf(label) + 3);
+    expect(twoAfter("statuslineDirectoryLabel")).toEqual([
+      "statuslineDirectoryCut",
+      "statuslineDirectoryCutLength",
+    ]);
+    expect(twoAfter("statuslineRepoLabel")).toEqual([
+      "statuslineRepoCut",
+      "statuslineRepoCutLength",
+    ]);
+    expect(twoAfter("statuslineRepoBranchLabel")).toEqual([
+      "statuslineRepoBranchCut",
+      "statuslineRepoBranchCutLength",
+    ]);
   });
 });
