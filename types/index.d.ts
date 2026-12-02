@@ -2,6 +2,9 @@
 // Each key starts with the name of its feature, such as `statuslineTick` (DEC-164).
 declare module "claude-code" {
   interface PluginState {
-    brain: Record<never, never>;
+    brain: {
+      /** The flag of the session-end message, kept with `lasts: "transcript"` (SPEC-010 R8.4). */
+      statuslineSessionEnd: "open" | "sent" | "compacted";
+    };
   }
 }

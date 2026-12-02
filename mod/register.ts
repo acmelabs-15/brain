@@ -4,7 +4,9 @@
 import type { On, PluginOptions } from "claude-code";
 
 import {
+  checkStatuslineSessionEnd,
   drawStatusline,
+  noteStatuslineCompaction,
   noteStatuslineFileChanged,
   noteStatuslineStep,
   noteStatuslineWelcome,
@@ -43,11 +45,22 @@ export function register(on: On, options: PluginOptions): void {
     }
     return next(e);
   });
+  // The one `turn.step` hook: a second one with no matcher refuses the full mod, as for
+  // `session.start`. It also checks the session-end message (SPEC-010 R8.2).
   on("turn.step", async function* noteStep($, e, next) {
     try {
       noteStatuslineStep(e);
     } catch (error) {
       $.ui.log(`statusline turn step: ${String(error)}`, { to: "debug" });
+    }
+    // Step 0 has the figures of the turn before, which `session.measure` checked already; after
+    // `/clear` they can be old. The step of a sub-agent does not change the main context.
+    if (e.agentId === undefined && e.index > 0) {
+      try {
+        await checkStatuslineSessionEnd($, options);
+      } catch (error) {
+        $.ui.log(`statusline session-end message: ${String(error)}`, { to: "debug" });
+      }
     }
     return yield* next(e);
   });
@@ -62,4 +75,16 @@ export function register(on: On, options: PluginOptions): void {
     }
     return next(e);
   });
+
+  // The session-end message (SPEC-010 R8): a check after each turn, beside the check of the
+  // `turn.step` hook above. A compaction makes the message ready again.
+  on("session.measure", async ($, e, next) => {
+    try {
+      await checkStatuslineSessionEnd($, options, e.context);
+    } catch (error) {
+      $.ui.log(`statusline session-end message: ${String(error)}`, { to: "debug" });
+    }
+    return next(e);
+  });
+  on("session.compact", ($, e, next) => noteStatuslineCompaction($, e, () => next(e), options));
 }
