@@ -205,7 +205,8 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
 /**
  * The text of the config file of Claude Code, `.claude.json` in `CLAUDE_CONFIG_DIR`, else in
  * `HOME` (R6.2), for the key `cachedExtraUsageDisabledReason` (R2.6). It rejects with no config
- * folder, with no file and for a file above 4 MiB; the draw takes each as an absent key.
+ * folder, with no file and for a file above 4 MiB. The draw then keeps the key of the read
+ * before, and takes a first read that fails as an absent key (`readAccountFacts`).
  */
 async function configText($: EngineInterface): Promise<string> {
   const path = configFilePath(await configFolders($));
