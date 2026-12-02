@@ -132,7 +132,7 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150, DEC-
 4. **The weekly limit of the model** (RES-294) **(agent's choice for the exact match)**:
    1. An entry of `limits` with `scope.model.id` as a text that equals `$.session.model()`: that entry.
    2. Else an entry with `group` `weekly` and a text `scope.model.display_name` whose lower-case form is one of the words of the model id split at `-` (`Fable` matches `claude-fable-5-2`).
-   3. Else no model entry: the progress icon shows the weekly limit for all models, as the script does (RES-294 part 4).
+   3. Else no model entry: the progress icon shows the weekly limit for all models, as the script does (RES-294 part 4). That limit has two sources, in the order of the script (`~/.claude/statusline.ts`, line 558): first `seven_day` of `rateLimits`, which Claude Code keeps current, then the account data, which a session in fast mode needs **(agent's choice 46)**.
    4. An entry of a `kind` that the mod does not know, and an entry whose `scope` has no `model`, are ignored.
    With no account data the progress icon shows the `seven_day` limit of `rateLimits`; with no limit at all, the robot icon (DEC-157, DEC-141 reading 8).
 5. **The shared file** (DEC-156) **(agent's choice for name and fields)**: `statusline-account.json` in the data folder of the plugin (`CLAUDE_PLUGIN_DATA`), written with `$.fs.write` and `ifVersion`.
@@ -140,7 +140,7 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150, DEC-
    - Absent, empty, part-written or not readable: the mod takes it as empty and writes a new file. The first write is the claim of a session before it asks, not the answer: without the claim, the sessions cannot share one rate (task 21).
    - Two sessions that write at one time: the write with the older version fails, and that session reads the file again before it asks.
 6. **Old data** (DEC-157): saved credits amounts show for 2 hours, saved usage figures for 9 hours. After that, the pills act as with no account data. No pill shows a mark for missing or old data.
-7. **No account data** (DEC-157): the pills act as the script does today; table in DEC-157.
+7. **No account data** (DEC-157): the pills act as the script does today; table in DEC-157. Two cases count as no account data at once, also while the shared file holds figures of another session: a session with no login, and `statuslineAccountData` `off` **(agent's choice 47)**.
 8. The README and the docs say which addresses the mod asks, how often, with which login, and how to turn it off (DEC-125).
 
 ### R7. Pull request number
@@ -409,6 +409,7 @@ mod/
     api.ts                     the only file that calls the mods API; turns API answers into plain inputs
     options.ts                 the option table: key, title, kind, values, default, definition (R9.4, R12)
     layout.ts, levels.ts, pill.ts, pills-left.ts, pills-right.ts, icons.ts, account.ts, account-file.ts,
+    account-facts.ts, account-pills.ts, settled.ts,
     pull-request.ts, session-end.ts, tree.ts, draw.ts, git.ts, start.ts
     cut.ts                     the fixed cut and the width cut of a name (R4)
     focus.ts                   the focus state, the keys, the dim pills and the pill hints (R15.1 to R15.4)
@@ -678,6 +679,8 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 43 | Reversed by Peter on 2026-12-02 ("Build both now"): `Select` gets its single and its multi form now | R15.8 |
 | 44 | The test dialog of the multi select: with the variable `BRAIN_STATUSLINE_TEST_DIALOG` set to `1`, the key `g` on the focused directory pill opens "Test: multi select" with the three items of the Directory dialog; no action runs, and the hint `g` shows only with the variable | R15.8 |
 | 45 | The width cut counts cells, as the fixed cut does, and does not split a character that takes two cells (task 39 asked; DEC-178 writes "8 characters and `…`, 9 cells") | R4.4 |
+| 46 | The weekly limit for all models comes first from `rateLimits` and then from the account data, in the order of the script (task 23 asked) | R6.4 |
+| 47 | A session with no login, or with `statuslineAccountData` `off`, shows no saved account data of the shared file | R6.7 |
 
 ## Open Questions
 
@@ -685,4 +688,4 @@ None that blocks the spec. Gaps for the domain-modeling skill, which the spec do
 
 Gaps of the amendment of 2026-12-02, with the words that R15 takes from DEC-183 to DEC-187 and RES-303: keyboard focus, focus stop, hint, hint row, key outline, dialog, band, pane, segment control, chosen value, select, item, fixed cut and width cut. Three words collide with glossary words: "label" is a part of a pill and also the text above a control; "option" is a setting of R9 and also, in RES-303 and DEC-184, an item of a select (R15 says "item"); "component" is a word to avoid for a part of a pill, and DEC-184 uses it for a function in `mod/ui/`.
 
-For Peter's review of the amendment: the agent's choices 25 to 42, 44 and 45, and choice 34 in particular, because the prototype logged all three calls of the Model dialog on each Enter.
+For Peter's review of the amendment: the agent's choices 25 to 42 and 44 to 47, and choice 34 in particular, because the prototype logged all three calls of the Model dialog on each Enter.
