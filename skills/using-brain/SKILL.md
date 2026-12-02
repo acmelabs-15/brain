@@ -28,6 +28,7 @@ An explicit skill request uses that skill within its supported scope. Otherwise 
 Current request
     ├── A fact answered by reading? → Read the owning source and answer directly
     ├── Missing or older workspace? → setup-brain
+    ├── The statusline on Claude Code? → setup-brain (its STATUSLINE.md)
     ├── Resume an idea? → interview-me (Resume before choosing a row)
     ├── Resume an approved spec task? → incremental-implementation
     ├── A behavior is broken? → debugging-and-error-recovery
@@ -119,7 +120,7 @@ Status is a workspace procedure, not a skill. Claude's `/brain:status`, Gemini's
 
 | Stage | Skill | One-Line Summary |
 |---|---|---|
-| Setup | setup-brain | Inspect and prepare workspace guidance; migrate only within approval |
+| Setup | setup-brain | Inspect and prepare workspace guidance; migrate only within approval; set up the statusline on Claude Code |
 | Define | interview-me | Define intent, recover saved answers and maintain the whole map |
 | Define | idea-refine | Explore alternatives for an unresolved idea |
 | Define | prototype | Build throwaway evidence for a design question |

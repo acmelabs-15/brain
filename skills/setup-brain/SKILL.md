@@ -1,6 +1,6 @@
 ---
 name: setup-brain
-description: "Prepare or refresh a consumer repo's Brain workspace, domain guidance and capabilities. Use on first setup, after a Brain update, for --check, for a reported workspace problem, or to migrate layout 1. Preserve consumer root instructions; configure Codex instruction blocks only when the user selects that adapter."
+description: "Prepare or refresh a consumer repo's Brain workspace, domain guidance and capabilities. Use on first setup, after a Brain update, for --check, for a reported workspace problem, or to migrate layout 1. Also the Brain statusline on Claude Code: set it up, turn it off, build its font again, answer an option question, or turn the old statusline on again. Preserve consumer root instructions; configure Codex instruction blocks only when the user selects that adapter."
 ---
 
 # Setup brain
@@ -8,6 +8,8 @@ description: "Prepare or refresh a consumer repo's Brain workspace, domain guida
 Setup prepares the consumer workspace. Brain's root AGENTS.md and CLAUDE.md govern development of Brain itself. Consumer Claude sessions get Brain's startup guidance from the enabled plugin hook; their root instruction files are not prerequisites and normal setup leaves them unchanged.
 
 Load ask-user-question before a decision. Reuse settled requirements and scoped authorization. An absent glossary is valid: domain-modeling creates it after the first resolved term.
+
+**For a statusline request on Claude Code, read [STATUSLINE.md](STATUSLINE.md) in full and follow it in place of the steps below:** set up the statusline, turn it off, build its font again, put the old statusline back, or a question about a statusline option. On another host, say that the statusline needs Claude Code.
 
 ## 1. Resolve the plugin and prerequisites
 
@@ -89,6 +91,6 @@ bun "${CLAUDE_PLUGIN_ROOT}/scripts/brain.ts" status
 
 Use the same selected adapter and layout flags for --check. It writes nothing. It covers the writer's files; capabilities dry-run covers its source comparisons. Run the toolchain and server checks the approved capabilities file requires.
 
-Report each created, updated, moved, unchanged or skipped file. Distinguish a passed check from an unresolved skip, declined capability, absent prerequisite or unverified host behavior. Setup is complete when required guidance is present, workspace checks pass, and remaining limitations are explicit. Return to using-brain with the original user request and current state.
+Report each created, updated, moved, unchanged or skipped file. On Claude Code, read the user settings, `settings.json` in `CLAUDE_CONFIG_DIR` or else `~/.claude`. When `pluginConfigs["brain@acmelabs"].options.statusline` is not `"on"`, or the file is absent, add one line: the Brain statusline is off, and "set up the statusline" starts its setup. Distinguish a passed check from an unresolved skip, declined capability, absent prerequisite or unverified host behavior. Setup is complete when required guidance is present, workspace checks pass, and remaining limitations are explicit. Return to using-brain with the original user request and current state.
 
 Root-instruction cleanup is a separate user request. **Only for that request, read [ROOT-CLEANUP.md](ROOT-CLEANUP.md) before reporting or changing overlap.** Cleanup is not part of ordinary setup or proof that startup works.
