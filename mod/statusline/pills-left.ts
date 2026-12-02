@@ -5,7 +5,7 @@
 // turns the pills into cells.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { copyCode } from "./copy-code";
-import { fixedCut } from "./cut";
+import { fixedCut, limitNoCellRuns } from "./cut";
 import { effortLevel } from "./effort";
 import type { EffortSources } from "./effort";
 import type { NameList } from "./icons";
@@ -13,7 +13,7 @@ import { statuslineOptions } from "./options";
 import { pillColors } from "./pill";
 import type { IconPart, LabelPart, Part, Pill, PillOf, Segment } from "./pill";
 import { fixedCutOf, iconValue } from "./values";
-import type { IconValue, OptionValues } from "./values";
+import type { CutSwitchKey, IconValue, OptionValues } from "./values";
 
 /**
  * A marker that git keeps in the git dir while an operation is not finished (R2, RES-272). `api.ts`
@@ -133,6 +133,15 @@ function lastName(path: string): string {
 }
 
 /**
+ * A name as its pill gives it to the layout (R4.1): at most 30 characters in a row that take no
+ * cell (the agent's choice 48), then the fixed cut of its two options. The limit comes first and
+ * holds while the cut is `off` too, so the cells of each name bound its characters.
+ */
+function shownName(name: string, options: OptionValues, cutSwitch: CutSwitchKey): string {
+  return fixedCut(limitNoCellRuns(name), fixedCutOf(options, cutSwitch));
+}
+
+/**
  * The directory pill: its icon, its label and the name of the directory, with its fixed cut
  * (R4.1). With no directory there is no pill, as in the script.
  */
@@ -140,10 +149,7 @@ export function directoryPill(input: LeftGroupInput): PillOf<"directory"> | unde
   if (!isOn(input.options, "statuslineDirectory") || input.directory === "") {
     return undefined;
   }
-  const name = fixedCut(
-    lastName(input.directory),
-    fixedCutOf(input.options, "statuslineDirectoryCut"),
-  );
+  const name = shownName(lastName(input.directory), input.options, "statuslineDirectoryCut");
   return {
     id: "directory",
     colors: pillColors.good,
@@ -303,9 +309,9 @@ export function repoPill(input: LeftGroupInput): PillOf<"repo"> | undefined {
   }
   const state = repoState(repo);
   const { name: fullName, onGitHub } = project(repo);
-  const name = fixedCut(fullName, fixedCutOf(options, "statuslineRepoCut"));
+  const name = shownName(fullName, options, "statuslineRepoCut");
   const stateIcon = icon(input, repoIconKey[state]);
-  const branch = fixedCut(branchName(repo, state), fixedCutOf(options, "statuslineRepoBranchCut"));
+  const branch = shownName(branchName(repo, state), options, "statuslineRepoBranchCut");
   const segments: Segment<"branch">[] = [];
   if (branch !== "" && isOn(options, "statuslineRepoBranch")) {
     segments.push({

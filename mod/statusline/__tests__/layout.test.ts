@@ -626,6 +626,93 @@ describe("the pull request number (R4.2, R7, the script's PR segment)", () => {
   });
 });
 
+describe("a name of characters that take no cell (R4.1, the agent's choice 48)", () => {
+  // The combining acute accent takes no cell: a letter with 100 000 of them takes one cell, so no
+  // cut to a number of cells shortens that name.
+  const mark = String.fromCodePoint(0x3_01);
+  const oneCell = `x${mark.repeat(100_000)}`;
+  const kept = `x${mark.repeat(30)}`;
+  const cutsOff = {
+    statuslineDirectoryCut: "off",
+    statuslineRepoCut: "off",
+    statuslineRepoBranchCut: "off",
+  };
+  const leftWith = (name: string, options: LeftGroupInput["options"] = {}): Pill[] =>
+    typicalLeft({
+      directory: `/Users/peter/Dev/${name}`,
+      repo: {
+        root: "/Users/peter/Dev/brain",
+        branch: name,
+        remote: `https://github.com/example/${name}.git`,
+        markers: [],
+      },
+      options,
+    });
+
+  test("gives a row of 136 cell entries: each of the three names keeps 30 marks", () => {
+    const [row = []] = statuslineRows({
+      left: leftWith(oneCell),
+      right: [],
+      columns: 200,
+      maxRows: 1,
+    });
+    expect(view(row)).toBe(`( * ${kept} )  ( * ${kept} ][ ${kept} )  ( @@Fable 5.2 ][ high )`);
+    // 46 entries of the row with the name `x`, and 3 times 30 marks.
+    expect(row).toHaveLength(136);
+  });
+
+  test("gives the same row of 136 cell entries while each cut is off", () => {
+    const [row = []] = statuslineRows({
+      left: leftWith(oneCell, cutsOff),
+      right: [],
+      columns: 200,
+      maxRows: 1,
+    });
+    expect(view(row)).toBe(`( * ${kept} )  ( * ${kept} ][ ${kept} )  ( @@Fable 5.2 ][ high )`);
+    expect(row).toHaveLength(136);
+  });
+
+  test("bounds the entries of a row of a wide name by its columns while each cut is off", () => {
+    // 200 letters, each with 500 marks: 200 cells and 100 200 characters. The hide order and the
+    // width cut make a row of 120 cells at most, and a cell keeps its character and 30 marks at
+    // most: 120 times 31 entries.
+    const wide = `x${mark.repeat(500)}`.repeat(200);
+    const rows = statuslineRows({
+      left: leftWith(wide, cutsOff),
+      right: [],
+      columns: 120,
+      maxRows: 1,
+    });
+    const entries = rows.reduce((count, row) => count + row.length, 0);
+    expect(entries).toBeLessThanOrEqual(120 * 31);
+  });
+
+  test("takes less than 50 ms for a draw", () => {
+    const start = performance.now();
+    statuslineRows({ left: leftWith(oneCell), right: typicalRight(), columns: 120, maxRows: 5 });
+    expect(performance.now() - start).toBeLessThan(50);
+  });
+
+  test("shows a real name as it is", () => {
+    // A Hangul syllable in its three parts, Vietnamese with two marks on a letter, and a Tibetan
+    // stack of three letters with a vowel sign.
+    const realNames = [
+      String.fromCodePoint(0x11_12, 0x11_61, 0x11_ab),
+      `Vi${String.fromCodePoint(0x65, 0x3_23, 0x3_02)}t-Nam`,
+      String.fromCodePoint(0xf_56, 0xf_66, 0xf_92, 0xf_b2, 0xf_74, 0xf_56, 0xf_66),
+    ];
+    for (const name of realNames) {
+      const [row = []] = statuslineRows({
+        left: leftWith(name),
+        right: [],
+        columns: 200,
+        maxRows: 1,
+      });
+      expect(view(row)).toBe(`( * ${name} )  ( * ${name} ][ ${name} )  ( @@Fable 5.2 ][ high )`);
+    }
+  });
+});
+
 describe("the text that the layout draws", () => {
   test("loses its terminal control characters", () => {
     const left = typicalLeft({
