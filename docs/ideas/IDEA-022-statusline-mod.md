@@ -63,6 +63,9 @@ Work happens in the worktree `~/Dev/ACMElabs/brain-statusline-mod` on branch `fe
 
 <!-- Save partial answers and pending questions here as they arrive, under Row NN: Settled, Source, Conditions, Open and Next. Link in-progress RES records and record waits with their retry condition. Replace settled notes with the resulting DEC/RES link. -->
 
+### Row 83 — in progress
+- A brain:researcher agent started on 2026-12-02; its record is the RES with `from: IDEA-022#83`.
+
 ## Map
 <!-- Write one row per question right under the table's header, numbered from 01: | 01 | <question> | <interview, prototype, ideate, research or task> | open | — | — | -->
 
@@ -146,13 +149,13 @@ Work happens in the worktree `~/Dev/ACMElabs/brain-statusline-mod` on branch `fe
 | 77 | Do, for the spec (DEC-170): one session with Peter's login and one request to the usage address. Which values do `kind`, `group` and `scope.model.display_name` have, and which keys do `scope` and `scope.model` have, for each entry of `limits`; and does the answer hold a model id that the mod can compare with `$.session.model()` (RES-284, follow-up 1)? | task | resolved | 76 | RES-294 |
 | 78 | Which code does each icon copy get in the statusline font: the code of the icon in the Nerd Font, or a code in U+100000 to U+10FFFF (DEC-159); and can an icon option take the code from the Nerd Fonts cheat sheet? | interview | resolved | — | DEC-172 |
 | 79 | Which platforms does the statusline setup of the first version support: macOS only, or macOS and Linux? | interview | resolved | — | DEC-173 |
-| 80 | Peter's items 1, 6 and 7 of 2026-12-02: is the directory name always cut at a set length with "…", with an option for the length and a switch for the cut? How does this fit the cut of DEC-150, which cuts a name only in a row that is too wide? | interview | open | — | — |
-| 81 | Peter's items 2, 6 and 7: the same for the repo name, the project on its host. | interview | open | 80 | — |
-| 82 | Peter's items 3, 6 and 7: the same for the branch name. | interview | open | 80 | — |
-| 83 | Can a mod get a click and a double click on a part of its tree at the `StatusLine` site, in both renderers and in the supported terminals; and can it open a folder in Finder on macOS and in the file manager on Linux? | research | open | — | — |
+| 80 | Peter's items 1, 6 and 7 of 2026-12-02: is the directory name always cut at a set length with "…", with an option for the length and a switch for the cut? How does this fit the cut of DEC-150, which cuts a name only in a row that is too wide? | interview | resolved | — | DEC-178 |
+| 81 | Peter's items 2, 6 and 7: the same for the repo name, the project on its host. | interview | resolved | 80 | DEC-179 |
+| 82 | Peter's items 3, 6 and 7: the same for the branch name. | interview | resolved | 80 | DEC-180 |
+| 83 | Can a mod get a click and a double click on a part of its tree at the `StatusLine` site, in both renderers and in the supported terminals; and can it open a folder in Finder on macOS and in the file manager on Linux? | research | in-progress | — | — |
 | 84 | Peter's item 4: a click on a cut name shows it in full for a short time (5 to 10 seconds), and a second click in that time cuts it again. Which time, and what shows in a row that is too narrow for the full name? | interview | open | 80, 81, 82, 83 | — |
 | 85 | Peter's item 5: a double click on the directory name opens the folder in Finder, and it does not change the cut. | interview | open | 83 | — |
-| 86 | Peter's item 8: the left group sits at the left edge and the right group at the right edge; in a narrow terminal with one row, the least gap between the two groups is the gap between two pills of one group, so that the two groups look like one row. How does this change DEC-133 and DEC-141? | interview | open | — | — |
+| 86 | Peter's item 8: the left group sits at the left edge and the right group at the right edge; in a narrow terminal with one row, the least gap between the two groups is the gap between two pills of one group, so that the two groups look like one row. How does this change DEC-133 and DEC-141? | interview | resolved | — | DEC-181 |
 | 87 | Do: add the answers of rows 80 to 86 to SPEC-010 (requirements, choices, success criteria) and to its plan as new tasks, so that the build of SPEC-010 builds them. | task | open | 80, 81, 82, 83, 84, 85, 86 | — |
 
 ## Not yet specified
