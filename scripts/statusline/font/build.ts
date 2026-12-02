@@ -4,7 +4,8 @@
 //
 // usage: bun run statusline:font -- TERMINAL.ttf ICONS.ttf FONT_FOLDER [DATA_FOLDER]
 //
-// Brain holds the shapes of R10.3 and a copy of each icon of the name list of Nerd Fonts (R5.3).
+// Brain holds the shapes of R10.3, the glyph sets of the keyboard focus and the dialogs (R15.9)
+// and a copy of each icon of the name list of Nerd Fonts (R5.3).
 // It goes to FONT_FOLDER/Brain.ttf; statusline-font.json goes to DATA_FOLDER, by default the data
 // folder of the plugin, CLAUDE_PLUGIN_DATA (R10.6). Brain Mono, for Apple Terminal, holds the
 // letters of the Mono file and each glyph of Brain (R10.5); it goes to FONT_FOLDER/BrainMono.ttf.
@@ -25,6 +26,7 @@ import {
   writeFont,
 } from "./tables";
 import type { Glyph, SourceFont } from "./tables";
+import { uiShapeGlyphs } from "./ui-glyphs";
 
 /** The fixed family name of the statusline font (DEC-158). */
 export const FAMILY = "Brain";
@@ -58,8 +60,8 @@ export type BuildSources = {
 };
 
 /**
- * The glyphs of the statusline font `Brain`: `.notdef`, the shapes of R10.3 and the given copies.
- * The full font `Brain Mono` holds them too (R10.5).
+ * The glyphs of the statusline font `Brain`: `.notdef`, the shapes of R10.3, the shape sets of
+ * R15.9 and the given copies. The full font `Brain Mono` holds them too (R10.5).
  */
 export function statuslineGlyphs({ terminal, icons, copies }: BuildSources): Glyph[] {
   checkIconSource(icons);
@@ -69,7 +71,12 @@ export function statuslineGlyphs({ terminal, icons, copies }: BuildSources): Gly
     );
   }
   const cell = cellOf(terminal);
-  return [{ cp: null, contours: [], advance: cell.width }, ...statuslineShapes(cell), ...copies];
+  return [
+    { cp: null, contours: [], advance: cell.width },
+    ...statuslineShapes(cell),
+    ...uiShapeGlyphs(terminal),
+    ...copies,
+  ];
 }
 
 /** The bytes of the statusline font `Brain` with the given glyphs of `statuslineGlyphs`. */

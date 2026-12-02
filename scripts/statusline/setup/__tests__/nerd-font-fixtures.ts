@@ -23,8 +23,11 @@ const SQUARE = [
   ],
 ];
 const NOTDEF: Glyph = { cp: null, contours: [], advance: 1200 };
-/** The capital F, whose advance is the cell, and the worktree icon of Nerd Fonts 3.5.0 (DEC-122). */
-const CODES = [0x46, 0xec_7d];
+/**
+ * The capital F, whose advance is the cell, the letter "e" and the mid dot that the glyph sets of
+ * the keyboard focus read (R15.9), and the worktree icon of Nerd Fonts 3.5.0 (DEC-122).
+ */
+const CODES = [0x46, 0x65, 0xb7, 0xec_7d];
 
 export type Variant = "normal" | "mono" | "propo";
 
