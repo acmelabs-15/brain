@@ -335,6 +335,54 @@ Version 4.5 compromises:
 3. The chip's pink is 0.31 px lower at the top and 0.45 px shorter at the bottom than in 4.4, to put its edges on whole pixels.
 4. UNVERIFIED: the plane-16 rule comes from two measures in one screenshot (the chip's corners 1.13 px higher, the outline's side 1.1 px lower). It fits both, and the outline's straight lines that stay inside the range sit exactly where designed.
 
+### Version 4.13: Peter's ten points on 4.12
+
+Peter gave ten points on version 4.12 (image 25, the model dialog with the `[-]` mark), and three more while the work ran. What changed, point by point:
+
+| Point | Peter | Version 4.13 |
+|---|---|---|
+| 1 | A pill at the level warning has the fill `#f58130` | Done in the prototype's pill colors (DEC-182). The agent's choice: text and used progress `#fff1e6`, a warm white as the pink level has; free progress `#b85f22`, the fill at about 75 %, as the old track was. The harness made no pill reach the warning level, so it is not checked on screen. |
+| 2 | Option titles white, selected or not | Done: `#ffffff` |
+| 3 | Segment values white, chosen or not | Done: `#ffffff` |
+| 4 | No `[-]` mark next to the dialog | Not possible at full size. See "The `[-]` mark and the floating dialog" below. |
+| 5 | The model pill shows its effort | Done. The cause: no source named the level. There was no turn yet, the `Welcome` text was only "Opus 5.5", and the throwaway settings held no saved level. DEC-151 then shows no effort segment. The prototype now falls back to `medium`, the default level of each model (RES-302). This changes DEC-151 and needs a decision. |
+| 6 | Fast mode as a segment control, if it can be used | Done: "on" and "off", the words of Claude Code's own `/fast on` and "Fast mode ON". It shows only when `$.config.list()` has the `fast` row. The launcher and the harness now set `CLAUDE_CODE_SKIP_FAST_MODE_ORG_CHECK=1`, so the throwaway window has that row (RES-302 run f2). |
+| 6a | While Haiku is chosen, fast mode is disabled | Done: the label, the values and the chosen value are dim gray (`#7f848e`), and the chosen value is a chip of the container gray `#393d46`, not pink. Up and Down skip the control. Enter makes no fast mode call. This also prevents the side effect in RES-302: fast mode on from Haiku moves the session to Opus 5.5. |
+| 7 | Labels above or to the left of the segment controls | Both are looks. Look 1 (the default) has the labels to the left. Look 2 has them above. Left is the default because it adds no rows. The model dialog with three controls takes 22 rows; labels above make 25. Peter's window gives the band 20 rows, so with labels above the dialog falls back to the one-row form. |
+| 8 | A title and a description that do not repeat the key hints | Model: "Model" / "The model, its effort and fast mode, from the next turn on." (with no `fast` row: "The model and its effort, from the next turn on."). Directory: "Open the folder" / "Where the folder `<name>` of this session opens."; "Directory pill" / "What the pill shows in this session." |
+| 9 | Enter applies, closes the dialog and gives the prompt its input | Done. Enter ends the focus mode. The next typed key goes into the prompt (`hello` then `helloY`). Esc still closes to the pill focus. |
+| 9a | No confirmation for anything chosen in a dialog | Each action logs the exact call that applies it with no question or dialog of Claude Code (table below). The prototype does not make the call. |
+| 10 | Left and Right go round | Done in each segment control: from the last value to the first, and back. |
+
+The calls that apply each choice with no confirmation (RES-302), as the prototype logs them:
+
+| Choice | Call | Side effect |
+|---|---|---|
+| Model | `$.config.set({ key: "model", value: "<alias>" })` | Also saves the model as the default for new sessions. Applies to the next request, also in a running turn. |
+| Effort | `$.command.run({ command: "effort", args: "<level>" })` | Saves the level as the default for that model (`max`: this session only). In a turn it waits for the turn end. |
+| Fast mode | `$.config.set({ key: "fast", value: true \| false })` | Writes `fastMode`. Not called while Haiku is chosen. |
+| Open in Finder, Cursor | `$.process.run(["/usr/bin/open", …])` (RES-299) | None |
+| Copy path | `$.ui.copy(path)` | None |
+| What the directory pill shows | `$.state.set` for this session | None |
+
+`/model` and a bare `/fast` are not used: they open Claude Code's dialogs (RES-302).
+
+**The `[-]` mark and the floating dialog.**
+
+- The band always has the mark. The docs say: "while the band is expanded, Claude Code draws this mark at the right end of its first row", and the type file says "of its own the engine draws a `[-]` beside the tree". No prop of `AbovePrompt` turns it off. Its props are `hasSurvey`, `isCollapsed`, `isWorking`, `maxRows`, `bodyColumns`, `scroll` and `view`. The mark appears only while a mod draws in the band.
+- A `Pane` also has a mark of the engine's: its close mark on the frame. The `Underlay` shows only where the interface is blank, so the transcript's text covers it. It takes no `Image` and hears no key. A `Placed` row is a row in the transcript and scrolls with it.
+- Peter chose the floating box. Only one site has it: a `BesidePrompt` cell whose outermost Box is `position: "absolute"` with `anchor: "above"`. That Box "moves nothing" and "paints over its own cell, the transcript and blank space", so the transcript is covered, not moved. The relation is kept "as its layout moves, with no hook run", so a scroll of the transcript does not move it. The site "never has the keys", so the keys still come through `ui.key` at the prompt, as before.
+- The limits: the site is raised only in the fullscreen layout. A cell holds only `Box`, `Text` and `Client`, with no `Image` and no `hover`. The floating Box reaches at most `floatRows` rows above the prompt and `floatColumns` columns in from the right edge. In Claude Code 2.1.334 these are `min(8, rows / 3)` and `min(40, columns)`. Peter's window of 210 by 60 gets 8 rows and 40 columns. The model dialog needs about 65 columns and 20 rows.
+- So the full dialog cannot float. Looks 1 and 2 float the dialog where it fits, and otherwise draw it in the band, with the mark. At the sizes tested, it never fits, so they draw in the band. Look 3 floats at the limit and is cut, so Peter can see the form. Look 4 is the band. In the classic layout every look draws in the band.
+- Mods in the wild: no mod found that hides the mark or floats a dialog. The band mods found draw rows in the band (hamzafer/claude-code-mods, the band-order spec).
+
+Version 4.13 compromises:
+
+1. The `[-]` mark stays in the default look. A dialog without it needs Claude Code to raise the float limits of 8 rows and 40 columns, or to add a band prop that hides the mark.
+2. The effort fallback `medium` departs from DEC-151.
+3. The test window now skips the fast mode org check. Only with that check skipped does it list the `fast` row.
+4. While checking the launcher, I ran `launch.zsh --dry`. That flag stands in for the API; it does not stop the window. So one test Ghostty window opened (run 20261202-054258-fullscreen-band, stand-in API, throwaway home, no model request). Closing it was refused by the session's permissions, so it is still open for Peter to close.
+
 ### Version 4.12: the directory dialog did not open in a wide window
 
 Peter on version 4.11, in Ghostty: Enter on the selected project pill (the directory pill) no longer opened its dialog.
@@ -565,6 +613,19 @@ The version 4.12 cause, build and checks:
 - `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 10839 glyphs, 176 new; a read back found every code. U+1010C4 (top-left, first cell) spans y -506 to 798 and U+1010C9 (bottom-left, first cell) y 830 to 1994; the middle line U+1010C8 spans y 627 to 814 and U+1010CD y 814 to 1002. Source: row89/font/build-r89.ts, verify-r89.ts and check43.ts output, checked 2026-12-02.
 - Run h42 (4.12, 210 by 60): "Open the folder" shows after Enter, and no tree is refused. Its unchosen boxes are glyphs: the top row is U+1010C4, U+1010C6, U+1010C8 …, the middle rows start with U+101096, and the bottom row is U+1010C9, U+1010CB, U+1010CD …, all in `#464a54` on `#2f3239`. The only option pictures are those of the chosen box with the cursor (`s=1900` and `s=1862`, `v=40`). Source: row89/out/h42-23-210x60-open-look1.txt and .cells.json rows 42 to 45, h42-all.raw.txt, checked 2026-12-02.
 - Rows and refusals: 17 and 19 of 23 (h42, full 210 by 60; h43, full 400 by 60), 17 and 19 of 40 (h44, classic 210 by 40), 15 and 8 of 15 (h45, full 160 by 44). No tree was refused, and the prompt kept `hello` until X in each run. Run h43 sent no option picture: the box with the cursor used the glyphs. Source: row89/log/h42 to h45/debug.log and r89-events.log, row89/out/h42 to h45-actions.txt and h43-all.raw.txt, made with row89/harness/run412.zsh, checked 2026-12-02.
+
+The version 4.13 sources and checks:
+
+- The band's mark: "**Click `[-]`**: while the band is expanded, Claude Code draws this mark at the right end of its first row. In fullscreen rendering, the user clicks it to collapse the band". The page was saved as row89/docs/interface.md (HTTP 200 on 2026-12-02 13:34 GMT). Source: https://code.claude.com/docs/en/plugins/mods/interface.md#when-the-user-collapses-the-band, checked 2026-12-02.
+- "The band directly above the prompt input, where the surveys draw; of its own the engine draws a `[-]` beside the tree, an `n more` row under it." `bodyColumns` is "its column's width less the engine's five at the right end … the five hold the `[-]`". Source: row89/plugin/.claude-plugin/types/claude-code/index.d.ts:15450-15451 and 15500-15505 (Claude Code 2.1.334), checked 2026-12-02.
+- The render sites and their props: `AbovePrompt` has `hasSurvey`, `isCollapsed`, `isWorking`, `maxRows`, `bodyColumns`, `scroll`, `view`; `BesidePrompt`, "a cell to the right of the prompt", has `maxColumns`, `floatRows`, `floatColumns`, `isWorking`, `view` and is rendered in the "Terminal in fullscreen rendering, Desktop". Source: https://code.claude.com/docs/en/plugins/mods/reference#render-sites, checked 2026-12-02.
+- The float: "A Box of it drawn `position: \"absolute\"` floats instead (see `floatRows`), and `anchor` keeps it above the prompt"; "The Box moves nothing … It paints over its own cell, the transcript and blank space, and is cut at the rest of the interface and at other plugins' cells"; `anchor: "above"` is "a relation the surface keeps as its layout moves, with no hook run"; a cell "never has the keys"; "A cell holds `Box`, `Text` and `Client` … with no `hover`; anything else refuses it". Source: index.d.ts:15586-15600, 15620-15640 and 1379-1397, checked 2026-12-02.
+- The float limits in the binary: `Wt=Math.min($7e,Math.floor(We.rows/3)),qt=Math.min(V7e,We.columns)` gives `{maxColumns:Vt,floatRows:Wt,floatColumns:qt,…}`, with `$7e=8` and `V7e=40`. Source: ~/.local/share/claude/versions/2.1.334, read with `grep -ao`, checked 2026-12-02.
+- Run h46 (full 210 by 60): the `BesidePrompt` hook got `"maxColumns":70,"floatRows":8,"floatColumns":40`. The floating model dialog showed 8 rows and 40 columns at the right end, cut. Source: row89/log/h46/r89-events.log and row89/out/h46-02-210x60-model-look1.txt, checked 2026-12-02.
+- Pane: "Placed by the surface (docked in fullscreen, else above the prompt) … who closes it from the engine's mark or ctrl+x x". Underlay: "one shows only where the interface left a blank with no background, never on text"; it holds `Box`, `Text`, `Raster` and `Client`. Source: index.d.ts:15848-15856 and 16018-16035, checked 2026-12-02.
+- Mods in the wild: a search for mods that use `AbovePrompt` or `BesidePrompt` found band mods and a band-order spec. None hides the mark or floats a dialog. Source: Firecrawl developer search on 2026-12-02 (github.com/hamzafer/claude-code-mods, docs/superpowers/specs/2026-10-15-band-order-design.md; github.com/anthropics/claude-code/issues/102480), checked 2026-12-02.
+- The effort source: the `Welcome` text was `"Opus 5.5"` with no "with … effort", and the type file says the text holds the effort only "where the logo names one". Source: row89/log/h47/r89-events.log (`welcome {"model":"Opus 5.5","isLive":true}`) and RES-272 (T:15242), checked 2026-12-02.
+- Runs h48 (full 210 by 60), h49 (full 160 by 44), h50 (classic 210 by 60), h51 (classic 160 by 44), with `R89_FAST=1`. Every run refused no tree. After Enter the prompt was `hello`, then `helloY` after Y, so the key went into the prompt. In the classic runs every look drew in the band. Values went round: model 2, 3, 0, 1 with Right and 0, 3 with Left. On Haiku, Down from the effort control kept the cursor on it. The pill showed `Opus 5.5  medium`. Enter logged `would call $.config.set({ key: "model", value: "sonnet" }); $.command.run({ command: "effort", args: "medium" }); $.config.set({ key: "fast", value: false })`. The model dialog took 22 of 23 rows (labels left) and 23 of 23 rows (labels above, without blank rows); at 160 by 44 it took the one-row form, 8 of 15 rows. Source: row89/log/h47 to h51/r89-events.log and debug.log, row89/out/h47 to h51-actions.txt, h47-07-210x60-model-down2-haiku.cells.json rows 46 and 47 (`#7f848e` on `#393d46`), h48-14-210x60-type-y.txt, made with row89/harness/run413.zsh, checked 2026-12-02.
 
 ## Follow-ups
 - After Peter's look: do the version 4 shapes meet without a seam or a step in Ghostty, and do the three fit numbers (110, 70, 62 units) need a change? This also decides whether the product's font build takes these shapes.
