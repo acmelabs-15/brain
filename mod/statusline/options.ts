@@ -1,7 +1,8 @@
 // The option table of the statusline: the one source of each option (SPEC-010 R9.4). The rows are
 // the 79 options of DEC-165, in its order, which is the order of R9.3: the 5 main switches, then
-// the pills in the order of the screen. `bun run statusline:options` writes three places from
-// this table: the `userConfig` block of `.claude-plugin/plugin.json`,
+// the pills in the order of the screen. The cut options of DEC-178 to DEC-180 come right after
+// the label of their pill or segment (R9.1, R9.3). `bun run statusline:options` writes three
+// places from this table: the `userConfig` block of `.claude-plugin/plugin.json`,
 // `skills/setup-brain/statusline/OPTIONS.md` and the option part of `docs/statusline.md`
 // (R12.1). `bun run check` fails when a place differs.
 //
@@ -54,7 +55,8 @@ export type TextOption = Row & {
 /** A free number, with no `min` and no `max` (DEC-134). */
 export type NumberOption = Row & {
   readonly kind: "number";
-  readonly unit: "tokens" | "percent";
+  /** `cells` is the unit of a cut length: the character places of the terminal (R4.1). */
+  readonly unit: "tokens" | "percent" | "cells";
   readonly default: number;
   /** On a warning limit: the key of the critical limit of the same pill and unit (R3.5). */
   readonly criticalLimit?: string;
@@ -97,6 +99,13 @@ function wrongValue(row: TableRow): string[] {
     const out = ["A number below 0 gives the default."];
     if (row.unit === "percent") {
       out.push("A number above 100 counts as 100.");
+    }
+    if (row.unit === "cells") {
+      // The rules of a cut length (R4.1, agent's choice 25).
+      out.push(
+        "A number from 0 to below 9 counts as 9.",
+        "A number that is not a whole number counts as the whole number below it.",
+      );
     }
     if (row.criticalLimit !== undefined) {
       out.push(
@@ -200,7 +209,7 @@ const table: readonly TableRow[] = [
     values: ["on", "off"],
     default: "off",
     about:
-      "Shows each statusline option in `/config`. With `off`, `/config` shows only the 5 main options: `statusline`, `statuslineAccountData`, `statuslinePullRequest`, `statuslineSessionEndMessage` and this option. With `on`, `/config` shows all 79 options. A hidden option still works: the mod reads it from `settings.json`, and `/config` still sets it by its key. The search of `/config` does not find a hidden option.",
+      "Shows each statusline option in `/config`. With `off`, `/config` shows only the 5 main options: `statusline`, `statuslineAccountData`, `statuslinePullRequest`, `statuslineSessionEndMessage` and this option. With `on`, `/config` shows all 81 options. A hidden option still works: the mod reads it from `settings.json`, and `/config` still sets it by its key. The search of `/config` does not find a hidden option.",
   },
   {
     key: "statuslineDirectory",
@@ -233,6 +242,28 @@ const table: readonly TableRow[] = [
     default: "none",
     about:
       "The label of the directory pill: a text after its icon and before the name of the directory.",
+  },
+  {
+    key: "statuslineDirectoryCut",
+    title: "Statusline directory cut",
+    group: "Directory pill",
+    visible: false,
+    kind: "pick",
+    values: ["on", "off"],
+    default: "on",
+    about:
+      "Turns the fixed cut of the name of the directory in the directory pill on or off. The fixed cut limits the name to the length that `statuslineDirectoryCutLength` sets. With `on`, a name that takes more cells than that length shows its first cells and the mark `…`. A name that does not take more cells shows in full. With `off`, the fixed cut does not cut the name. With each value, the width cut can still cut the name in a row that is too wide for the terminal.",
+  },
+  {
+    key: "statuslineDirectoryCutLength",
+    title: "Statusline directory cut length",
+    group: "Directory pill",
+    visible: false,
+    kind: "number",
+    unit: "cells",
+    default: 20,
+    about:
+      "The length of the fixed cut of the name of the directory in the directory pill. The unit is cells: the character places of the terminal. Most characters take one cell, and a wide character, such as an emoji, takes two cells. While `statuslineDirectoryCut` is `on`, a name that takes more cells than this length shows its first cells and the mark `…`. The mark takes one cell, and the name and the mark together take this length. With the default, a name of 21 cells shows its first 19 cells and `…`. The cut does not split a character that takes two cells, so the name can take one cell less than this length. The least length is 9 cells. In a row that is too wide for the terminal, the width cut can cut the name further: it keeps at least 8 characters and `…`. While `statuslineDirectoryCut` is `off`, this option changes nothing.",
   },
   {
     key: "statuslineRepo",

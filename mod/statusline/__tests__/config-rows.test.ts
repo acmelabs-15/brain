@@ -7,7 +7,7 @@ import { describeStatuslineRow } from "../config-rows";
 // asks the answer of the `config.describe` hook for each row, as Claude Code 2.1.334 does: each
 // built-in row, and each `userConfig` field of the manifest as `<plugin>.<field>` (RES-290). It
 // shows each row that the answer does not hide. The expected rows come from the column Visible of
-// DEC-165 and from DEC-152, not from the option table.
+// DEC-165, from DEC-152 and from R9.1 (each cut option is a detail row), not from the option table.
 
 const root = path.resolve(import.meta.dir, "../../..");
 const manifest = (await Bun.file(path.join(root, ".claude-plugin/plugin.json")).json()) as {
@@ -67,8 +67,8 @@ function brainKeys(keys: string[]): string[] {
 }
 
 describe("the /config rows of the statusline (R9.7)", () => {
-  test("the manifest has the 79 options of DEC-165", () => {
-    expect(Object.keys(manifest.userConfig)).toHaveLength(79);
+  test("the manifest has the 79 options of DEC-165 and the 2 cut options of R9.1", () => {
+    expect(Object.keys(manifest.userConfig)).toHaveLength(81);
   });
 
   test("shows the 5 visible rows while statuslineAllOptions is off", () => {
@@ -86,10 +86,22 @@ describe("the /config rows of the statusline (R9.7)", () => {
     expect(brainKeys(shownKeys({ statuslineAllOptions: true }))).toHaveLength(5);
   });
 
-  test("shows each of the 79 rows, in the order of the manifest, while the switch is on", () => {
-    expect(brainKeys(shownKeys({ statuslineAllOptions: "on" }))).toEqual(
+  test("shows each of the 81 rows, in the order of the manifest, while the switch is on", () => {
+    const shown = brainKeys(shownKeys({ statuslineAllOptions: "on" }));
+    expect(shown).toHaveLength(81);
+    expect(shown).toEqual(
       Object.keys(manifest.userConfig).map((field) => `${manifest.name}.${field}`),
     );
+  });
+
+  test("hides each cut option while the switch is off, and shows it while the switch is on (R9.1)", () => {
+    const cuts = ["statuslineDirectoryCut", "statuslineDirectoryCutLength"].map(
+      (field) => `${manifest.name}.${field}`,
+    );
+    const off = shownKeys({ statuslineAllOptions: "off" });
+    const on = shownKeys({ statuslineAllOptions: "on" });
+    expect(cuts.filter((key) => off.includes(key))).toEqual([]);
+    expect(cuts.filter((key) => on.includes(key))).toEqual(cuts);
   });
 
   test("leaves the built-in rows and the rows of another plugin alone", () => {
