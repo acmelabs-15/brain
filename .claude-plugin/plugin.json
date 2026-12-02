@@ -30,5 +30,607 @@
     "./agents/web-performance-auditor.md",
     "./claude/agents/researcher.md"
   ],
-  "hooks": "./scripts/hooks/claude-code.json"
+  "hooks": "./scripts/hooks/claude-code.json",
+  "userConfig": {
+    "statusline": {
+      "type": "string",
+      "title": "Statusline",
+      "description": "Values: on or off. Default: off.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "off"
+    },
+    "statuslineAccountData": {
+      "type": "string",
+      "title": "Statusline account data",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslinePullRequest": {
+      "type": "string",
+      "title": "Statusline pull request",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineSessionEndMessage": {
+      "type": "string",
+      "title": "Statusline session-end message",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineAllOptions": {
+      "type": "string",
+      "title": "Statusline all options",
+      "description": "Values: on or off. Default: off.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "off"
+    },
+    "statuslineDirectory": {
+      "type": "string",
+      "title": "Statusline directory",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineDirectoryIcon": {
+      "type": "string",
+      "title": "Statusline directory icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: nf-md-folder_outline.",
+      "default": "nf-md-folder_outline"
+    },
+    "statuslineDirectoryLabel": {
+      "type": "string",
+      "title": "Statusline directory label",
+      "description": "Values: a text or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineRepo": {
+      "type": "string",
+      "title": "Statusline repo",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineRepoIconMain": {
+      "type": "string",
+      "title": "Statusline repo icon main",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code, host or none. Default: host.",
+      "default": "host"
+    },
+    "statuslineRepoIconBranch": {
+      "type": "string",
+      "title": "Statusline repo icon branch",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: nf-dev-git_branch.",
+      "default": "nf-dev-git_branch"
+    },
+    "statuslineRepoIconWorktree": {
+      "type": "string",
+      "title": "Statusline repo icon worktree",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: nf-cod-worktree_small.",
+      "default": "nf-cod-worktree_small"
+    },
+    "statuslineRepoIconDetached": {
+      "type": "string",
+      "title": "Statusline repo icon detached",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: nf-dev-git_commit.",
+      "default": "nf-dev-git_commit"
+    },
+    "statuslineRepoIconMerge": {
+      "type": "string",
+      "title": "Statusline repo icon merge",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: nf-dev-git_merge.",
+      "default": "nf-dev-git_merge"
+    },
+    "statuslineRepoIconRebase": {
+      "type": "string",
+      "title": "Statusline repo icon rebase",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: nf-dev-git_compare.",
+      "default": "nf-dev-git_compare"
+    },
+    "statuslineRepoIconBisect": {
+      "type": "string",
+      "title": "Statusline repo icon bisect",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: nf-dev-git_compare.",
+      "default": "nf-dev-git_compare"
+    },
+    "statuslineRepoIconCherryPickRevert": {
+      "type": "string",
+      "title": "Statusline repo icon cherry-pick or revert",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: nf-dev-git_commit.",
+      "default": "nf-dev-git_commit"
+    },
+    "statuslineRepoLabel": {
+      "type": "string",
+      "title": "Statusline repo label",
+      "description": "Values: a text or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineRepoBranch": {
+      "type": "string",
+      "title": "Statusline repo branch",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineRepoBranchIcon": {
+      "type": "string",
+      "title": "Statusline repo branch icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineRepoBranchLabel": {
+      "type": "string",
+      "title": "Statusline repo branch label",
+      "description": "Values: a text or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineModel": {
+      "type": "string",
+      "title": "Statusline model",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineModelIcon": {
+      "type": "string",
+      "title": "Statusline model icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code, progress or none. Default: progress.",
+      "default": "progress"
+    },
+    "statuslineModelLabel": {
+      "type": "string",
+      "title": "Statusline model label",
+      "description": "Values: a text or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineModelEffort": {
+      "type": "string",
+      "title": "Statusline model effort",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineModelEffortIcon": {
+      "type": "string",
+      "title": "Statusline model effort icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineModelEffortLabel": {
+      "type": "string",
+      "title": "Statusline model effort label",
+      "description": "Values: a text or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineModelFast": {
+      "type": "string",
+      "title": "Statusline model fast",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineModelFastIcon": {
+      "type": "string",
+      "title": "Statusline model fast icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineModelFastLabel": {
+      "type": "string",
+      "title": "Statusline model fast label",
+      "description": "Values: a text or none. Default: fast.",
+      "default": "fast"
+    },
+    "statuslineContext": {
+      "type": "string",
+      "title": "Statusline context",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineContextIcon": {
+      "type": "string",
+      "title": "Statusline context icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code, progress or none. Default: progress.",
+      "default": "progress"
+    },
+    "statuslineContextLabel": {
+      "type": "string",
+      "title": "Statusline context label",
+      "description": "Values: a text or none. Default: ctx.",
+      "default": "ctx"
+    },
+    "statuslineContextProgressBar": {
+      "type": "string",
+      "title": "Statusline context progress bar",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineContextProgressValue": {
+      "type": "string",
+      "title": "Statusline context progress value",
+      "description": "Values: percentage, units or none. Default: units.",
+      "options": [
+        "percentage",
+        "units",
+        "none"
+      ],
+      "default": "units"
+    },
+    "statuslineContextLargeWindowWarningTokens": {
+      "type": "number",
+      "title": "Statusline context large window warning tokens",
+      "description": "A number, in tokens. Default: 200000.",
+      "default": 200000
+    },
+    "statuslineContextLargeWindowCriticalTokens": {
+      "type": "number",
+      "title": "Statusline context large window critical tokens",
+      "description": "A number, in tokens. Default: 400000.",
+      "default": 400000
+    },
+    "statuslineContextSmallWindowWarningPercent": {
+      "type": "number",
+      "title": "Statusline context small window warning percent",
+      "description": "A number, in percent. Default: 50.",
+      "default": 50
+    },
+    "statuslineContextSmallWindowCriticalPercent": {
+      "type": "number",
+      "title": "Statusline context small window critical percent",
+      "description": "A number, in percent. Default: 80.",
+      "default": 80
+    },
+    "statuslineUsage5h": {
+      "type": "string",
+      "title": "Statusline usage 5h",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineUsage5hIcon": {
+      "type": "string",
+      "title": "Statusline usage 5h icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code, progress or none. Default: progress.",
+      "default": "progress"
+    },
+    "statuslineUsage5hLabel": {
+      "type": "string",
+      "title": "Statusline usage 5h label",
+      "description": "Values: a text or none. Default: 5h.",
+      "default": "5h"
+    },
+    "statuslineUsage5hProgressBar": {
+      "type": "string",
+      "title": "Statusline usage 5h progress bar",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineUsage5hProgressValue": {
+      "type": "string",
+      "title": "Statusline usage 5h progress value",
+      "description": "Values: percentage or none. Default: percentage.",
+      "options": [
+        "percentage",
+        "none"
+      ],
+      "default": "percentage"
+    },
+    "statuslineUsage5hReset": {
+      "type": "string",
+      "title": "Statusline usage 5h reset",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineUsage5hResetIcon": {
+      "type": "string",
+      "title": "Statusline usage 5h reset icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineUsage5hResetLabel": {
+      "type": "string",
+      "title": "Statusline usage 5h reset label",
+      "description": "Values: a text or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineUsage5hWarningPercent": {
+      "type": "number",
+      "title": "Statusline usage 5h warning percent",
+      "description": "A number, in percent. Default: 75.",
+      "default": 75
+    },
+    "statuslineUsage7d": {
+      "type": "string",
+      "title": "Statusline usage 7d",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineUsage7dIcon": {
+      "type": "string",
+      "title": "Statusline usage 7d icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code, progress or none. Default: progress.",
+      "default": "progress"
+    },
+    "statuslineUsage7dLabel": {
+      "type": "string",
+      "title": "Statusline usage 7d label",
+      "description": "Values: a text or none. Default: 7d.",
+      "default": "7d"
+    },
+    "statuslineUsage7dProgressBar": {
+      "type": "string",
+      "title": "Statusline usage 7d progress bar",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineUsage7dProgressValue": {
+      "type": "string",
+      "title": "Statusline usage 7d progress value",
+      "description": "Values: percentage or none. Default: percentage.",
+      "options": [
+        "percentage",
+        "none"
+      ],
+      "default": "percentage"
+    },
+    "statuslineUsage7dReset": {
+      "type": "string",
+      "title": "Statusline usage 7d reset",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineUsage7dResetIcon": {
+      "type": "string",
+      "title": "Statusline usage 7d reset icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineUsage7dResetLabel": {
+      "type": "string",
+      "title": "Statusline usage 7d reset label",
+      "description": "Values: a text or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineUsage7dWarningPercent": {
+      "type": "number",
+      "title": "Statusline usage 7d warning percent",
+      "description": "A number, in percent. Default: 75.",
+      "default": 75
+    },
+    "statuslineUsageSpend": {
+      "type": "string",
+      "title": "Statusline usage spend",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineUsageSpendIcon": {
+      "type": "string",
+      "title": "Statusline usage spend icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code, progress or none. Default: progress.",
+      "default": "progress"
+    },
+    "statuslineUsageSpendLabel": {
+      "type": "string",
+      "title": "Statusline usage spend label",
+      "description": "Values: a text or none. Default: spend.",
+      "default": "spend"
+    },
+    "statuslineUsageSpendProgressBar": {
+      "type": "string",
+      "title": "Statusline usage spend progress bar",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineUsageSpendProgressValue": {
+      "type": "string",
+      "title": "Statusline usage spend progress value",
+      "description": "Values: percentage or none. Default: percentage.",
+      "options": [
+        "percentage",
+        "none"
+      ],
+      "default": "percentage"
+    },
+    "statuslineUsageSpendReset": {
+      "type": "string",
+      "title": "Statusline usage spend reset",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineUsageSpendResetIcon": {
+      "type": "string",
+      "title": "Statusline usage spend reset icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineUsageSpendResetLabel": {
+      "type": "string",
+      "title": "Statusline usage spend reset label",
+      "description": "Values: a text or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineUsageSpendWarningPercent": {
+      "type": "number",
+      "title": "Statusline usage spend warning percent",
+      "description": "A number, in percent. Default: 75.",
+      "default": 75
+    },
+    "statuslineUsageCredits": {
+      "type": "string",
+      "title": "Statusline usage credits",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineUsageCreditsIcon": {
+      "type": "string",
+      "title": "Statusline usage credits icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code, progress or none. Default: progress.",
+      "default": "progress"
+    },
+    "statuslineUsageCreditsLabel": {
+      "type": "string",
+      "title": "Statusline usage credits label",
+      "description": "Values: a text or none. Default: credits.",
+      "default": "credits"
+    },
+    "statuslineUsageCreditsProgressBar": {
+      "type": "string",
+      "title": "Statusline usage credits progress bar",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineUsageCreditsProgressValue": {
+      "type": "string",
+      "title": "Statusline usage credits progress value",
+      "description": "Values: percentage, units or none. Default: units.",
+      "options": [
+        "percentage",
+        "units",
+        "none"
+      ],
+      "default": "units"
+    },
+    "statuslineUsageCreditsTotal": {
+      "type": "string",
+      "title": "Statusline usage credits total",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineUsageCreditsTotalIcon": {
+      "type": "string",
+      "title": "Statusline usage credits total icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineUsageCreditsTotalLabel": {
+      "type": "string",
+      "title": "Statusline usage credits total label",
+      "description": "Values: a text or none. Default: total.",
+      "default": "total"
+    },
+    "statuslineUsageCreditsReloads": {
+      "type": "string",
+      "title": "Statusline usage credits reloads",
+      "description": "Values: on or off. Default: on.",
+      "options": [
+        "on",
+        "off"
+      ],
+      "default": "on"
+    },
+    "statuslineUsageCreditsReloadsIcon": {
+      "type": "string",
+      "title": "Statusline usage credits reloads icon",
+      "description": "Values: a Nerd Fonts name, a Nerd Fonts code or none. Default: none.",
+      "default": "none"
+    },
+    "statuslineUsageCreditsReloadsLabel": {
+      "type": "string",
+      "title": "Statusline usage credits reloads label",
+      "description": "Values: a text or none. Default: reloads.",
+      "default": "reloads"
+    },
+    "statuslineUsageCreditsWarningPercent": {
+      "type": "number",
+      "title": "Statusline usage credits warning percent",
+      "description": "A number, in percent. Default: 75.",
+      "default": 75
+    },
+    "statuslineUsageCreditsCriticalPercent": {
+      "type": "number",
+      "title": "Statusline usage credits critical percent",
+      "description": "A number, in percent. Default: 90.",
+      "default": 90
+    }
+  }
 }
