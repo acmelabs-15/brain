@@ -95,7 +95,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 28 | The settings: the switch and the old `statusLine` command | task | resolved | 01 | a7682894 (merge of 0a28130e); `bun test scripts/statusline/setup`: 20 pass; `bun run check` on a7682894: 1180 tests, 0 fail |
 | 29 | `STATUSLINE.md` and the changes of setup-brain | task | open | 05, 09, 26, 27, 28 | — |
 | 30 | Checkpoint 3: the setup, Peter's switch, kitty, iTerm2 and Linux | checkpoint | open | 25, 26, 27, 28, 29 | — |
-| 31 | Peter's Apple Terminal test | task | open | — | — |
+| 31 | The Apple Terminal test (DEC-176) | task | open | — | — |
 | 32 | The full font `Brain Mono` | task | open | 08, 09, 31 | — |
 | 33 | The setup for Apple Terminal | task | open | 29, 30, 31, 32 | — |
 | 34 | Checkpoint 4: Apple Terminal | checkpoint | open | 30, 31, 32, 33 | — |

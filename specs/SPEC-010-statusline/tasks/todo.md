@@ -524,12 +524,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - [ ] With kitty and iTerm2 installed by Peter, he looks at the pills after the setup and after a restart (DEC-148, DEC-158). In iTerm2 he also checks the dividers U+E0D6 and U+E0D7: the statusline profile of task 27 keeps the parent's "Use built-in Powerline glyphs", and iTerm2 draws those codes itself when it is on.
 - [ ] With Peter's approval and a Linux desktop: the setup and a look in Ghostty and kitty on Linux (DEC-173). Without a desktop, the docs mark the look as not tested.
 
-## Task 31: Peter's Apple Terminal test
+## Task 31: The Apple Terminal test
 
-**Description:** The first task of the Apple Terminal part (DEC-160, DEC-170). Peter starts the test of RES-287 part 5 with the files in `~/Dev/ACMElabs/brain-statusline-scratch/session-3/row59/test/`. The agent gives him the exact steps and reads his report into one RES record. If the test fails, Peter decides again.
+**Description:** The first task of the Apple Terminal part (DEC-160, DEC-170, DEC-176). An agent runs the test of RES-287 part 5 with the files in `~/Dev/ACMElabs/brain-statusline-scratch/session-3/row59/test/`: AppleScript opens one window for each profile and runs `show.sh`, `screencapture` saves each window, and the agent judges each look from the screenshots into one RES record. If the test fails, Peter decides again.
 
 **Acceptance criteria:**
-- [ ] The RES record holds Peter's result for each look of profiles A to D, and the cleanup is done.
+- [ ] The RES record holds the result for each look of profiles A to D, with its screenshot, and the cleanup is done.
 
 **Verification:**
 - [ ] `brain check` passes for the record.

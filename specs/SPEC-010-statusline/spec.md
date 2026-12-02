@@ -258,7 +258,7 @@ DEC-170 left these tests to the spec and the plan. Each test with Peter's login,
 | kitty and iTerm2 on macOS: the font, the config, the look after a restart | DEC-148, DEC-158 | Checkpoint 3 | Peter, with the two terminals installed |
 | The setup on Linux: the font install and `fc-match`, in CI on Ubuntu | DEC-173 | Phase 4 | Nothing |
 | The pills in Ghostty and kitty on a Linux desktop | DEC-173 | Checkpoint 3 | A Linux desktop, and Peter's approval |
-| Apple Terminal: the test of RES-287 part 5 | DEC-160, DEC-170 | Phase 5, first task. If it fails, Peter decides again. | Peter starts it |
+| Apple Terminal: the test of RES-287 part 5 | DEC-160, DEC-170, DEC-176 | Phase 5, first task. If it fails, Peter decides again. | An agent runs it with screenshots (DEC-176) |
 | A Claude Code session in Apple Terminal: the colors and characters pass unchanged | DEC-160 | Checkpoint 4 | Peter starts it |
 
 ## Tech Stack
