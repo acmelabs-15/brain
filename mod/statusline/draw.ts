@@ -3,8 +3,9 @@
 // a stand-in. When a gate fails, the draw gives what `next(e)` gives, so a person's own command
 // shows unchanged (R1.3).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { accountFacts, accountPillInputs, newAccountFactsState } from "./account-pills";
-import type { AccountFactCalls, AccountFactsState } from "./account-pills";
+import { accountFacts, markStale, newAccountFactsState } from "./account-facts";
+import type { AccountFactCalls, AccountFactsState } from "./account-facts";
+import { accountPillInputs } from "./account-pills";
 import { readRepo } from "./git";
 import type { GitCalls } from "./git";
 import { parseFontRecord, parseNameList } from "./icons";
@@ -17,6 +18,7 @@ import { rightPills } from "./pills-right";
 import type { RateLimit } from "./pills-right";
 import { newPullRequestState, pullRequestOf } from "./pull-request";
 import type { PullRequestCalls, PullRequestState } from "./pull-request";
+import { settled } from "./settled";
 import { statuslineTree } from "./tree";
 import type { TreeElements } from "./tree";
 import { isStatuslineOn } from "./values";
@@ -154,16 +156,7 @@ export function forgetSlowFacts(state: DrawState): void {
  */
 export function noteAccountRound(state: DrawState): void {
   if (state.account !== undefined) {
-    state.account.stale = true;
-  }
-}
-
-/** The answer of a call, or `fallback` when it fails. */
-async function settled<T>(read: () => Promise<T>, fallback: T): Promise<T> {
-  try {
-    return await read();
-  } catch {
-    return fallback;
+    markStale(state.account);
   }
 }
 
@@ -303,7 +296,7 @@ async function drawRows(
   }
   // The account facts come after the gates, so a draw that gives `next(e)` starts no read of them.
   state.account ??= newAccountFactsState();
-  const [usage, fast, icon, account] = await Promise.all([
+  const [usage, fast, icon, facts] = await Promise.all([
     settled(calls.usage, NO_USAGE),
     settled(calls.fastMode, false),
     icons(state, calls),
@@ -315,10 +308,10 @@ async function drawRows(
     ...(resetsAt === undefined ? {} : { resetsAt }),
   }));
   // The age limits of R6.6 hold at each draw: the facts are a minute old at most, the clock is new.
-  const { account: figures, weeklyPercent } = accountPillInputs({
-    ...(account.data === undefined ? {} : { data: account.data }),
+  const { account, weeklyPercent } = accountPillInputs({
+    ...(facts.data === undefined ? {} : { data: facts.data }),
     options,
-    hasLogin: account.hasLogin,
+    hasLogin: facts.hasLogin,
     rateLimits,
     ...(modelId === undefined ? {} : { modelId }),
     now,
@@ -344,11 +337,11 @@ async function drawRows(
   const right = rightPills({
     context: usage.context,
     rateLimits,
-    ...(figures === undefined ? {} : { account: figures }),
-    ...(account.extraUsageDisabledReason === undefined
+    ...(account === undefined ? {} : { account }),
+    ...(facts.extraUsageDisabledReason === undefined
       ? {}
-      : { extraUsageDisabledReason: account.extraUsageDisabledReason }),
-    hasLogin: account.hasLogin,
+      : { extraUsageDisabledReason: facts.extraUsageDisabledReason }),
+    hasLogin: facts.hasLogin,
     now,
     options,
     ...icon,

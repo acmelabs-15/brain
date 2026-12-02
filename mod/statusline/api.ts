@@ -196,22 +196,15 @@ async function configText($: EngineInterface): Promise<string> {
   return $.fs.read(path);
 }
 
-/** The shared account file for the draws of this copy of the mod, opened at the first read. */
-let drawAccountFile: Promise<AccountFile | undefined> | undefined;
-
 /**
  * The data of the shared account file for the pills (R6.5), or `undefined` with no file: below
- * the version gate and with no data folder, where the next read looks again. The draw applies the
- * age limits of R6.6.
+ * the version gate and with no data folder. The draw reads it once a minute, so each read opens
+ * the file again (4 API calls) and this file keeps no second state. The draw applies the age
+ * limits of R6.6.
  */
 async function sharedAccountData($: EngineInterface): Promise<AccountFileData | undefined> {
-  drawAccountFile ??= openAccountFile($);
-  const file = await drawAccountFile;
-  if (file === undefined) {
-    drawAccountFile = undefined;
-    return undefined;
-  }
-  return readAccountData(file);
+  const file = await openAccountFile($);
+  return file === undefined ? undefined : readAccountData(file);
 }
 
 /** The text of a file, or `undefined` when the file does not exist. */

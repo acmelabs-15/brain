@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import path from "node:path";
 
 import type { AccountFileData, UsageFigures } from "../account-file";
-import { accountPillInputs, extraUsageDisabledReasonOf } from "../account-pills";
+import { accountPillInputs } from "../account-pills";
 import { drawAtSite, newDrawState, noteAccountRound } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
 import { parseNameList } from "../icons";
@@ -55,15 +55,7 @@ const haiku = { ...fable, modelId: "claude-haiku-5-5" };
 
 describe("the pill inputs with no account data (R6.7, DEC-157)", () => {
   test("the progress icon of the model pill gets the seven_day limit of rateLimits", () => {
-    expect(
-      accountPillInputs({
-        options: {},
-        hasLogin: true,
-        rateLimits,
-        modelId: "claude-fable-5-2",
-        now: NOW,
-      }),
-    ).toEqual({ weeklyPercent: 12 });
+    expect(accountPillInputs(fable)).toEqual({ weeklyPercent: 12 });
   });
 
   test("with no limit at all there is no percent: the robot icon shows", () => {
@@ -99,6 +91,13 @@ describe("the pill inputs from new account data (R6.4)", () => {
     expect(accountPillInputs({ ...haiku, rateLimits: [], data: fileData() }).weeklyPercent).toBe(
       54,
     );
+  });
+
+  test("with no entry for all models, that model gets the 7-day limit of the account data", () => {
+    const data = fileData();
+    const { allModels: _, ...noAll } = usage;
+    const part: AccountFileData = { ...data, usage: { ...data.usage, figures: noAll } };
+    expect(accountPillInputs({ ...haiku, rateLimits: [], data: part }).weeklyPercent).toBe(55);
   });
 
   test("with usage credits off in the usage answer there are no credits amounts", () => {
@@ -161,33 +160,6 @@ describe("saved account data that the session does not show (DEC-157)", () => {
     expect(accountPillInputs({ ...fable, hasLogin: false, data: fileData() })).toEqual({
       weeklyPercent: 12,
     });
-  });
-});
-
-describe("cachedExtraUsageDisabledReason of the config file of Claude Code (R2.6)", () => {
-  test("a text says why extra usage is off", () => {
-    const config = JSON.stringify({ cachedExtraUsageDisabledReason: "org_level_disabled" });
-    expect(extraUsageDisabledReasonOf(config)).toBe("org_level_disabled");
-  });
-
-  test("null says that extra usage is not off", () => {
-    expect(extraUsageDisabledReasonOf('{"cachedExtraUsageDisabledReason":null}')).toBeNull();
-  });
-
-  test("the key is absent in a config file without it, and in one that is not readable", () => {
-    expect(extraUsageDisabledReasonOf('{"oauthAccount":{}}')).toBeUndefined();
-    expect(extraUsageDisabledReasonOf('{"cachedExtraUsageDisabledReason":')).toBeUndefined();
-    expect(extraUsageDisabledReasonOf("[]")).toBeUndefined();
-    expect(extraUsageDisabledReasonOf()).toBeUndefined();
-  });
-
-  test("a value that is not a text counts as an absent key", () => {
-    expect(extraUsageDisabledReasonOf('{"cachedExtraUsageDisabledReason":7}')).toBeUndefined();
-  });
-
-  test("a key of that name deeper in the file does not count", () => {
-    const config = JSON.stringify({ projects: { cachedExtraUsageDisabledReason: "x" } });
-    expect(extraUsageDisabledReasonOf(config)).toBeUndefined();
   });
 });
 
@@ -349,21 +321,29 @@ const accountUsage: AccountFigures = {
 };
 
 describe("no account data: each pill acts as the script (DEC-157, point 1)", () => {
-  test("the model pill shows the 7-day limit of Claude Code, the usage pills its data, and the usage credits pill has no amounts", async () => {
-    const tree = await draw(standIn(session));
-    expect(tree).toEqual(treeOf({ weeklyPercent: 12 }));
-    const text = textOf(tree);
+  test("the progress icon of the model pill shows the 7-day limit that Claude Code gives", async () => {
+    expect(await draw(standIn(session))).toEqual(treeOf({ weeklyPercent: 12 }));
+  });
+
+  test("the usage pills show the data of Claude Code", async () => {
+    const text = textOf(await draw(standIn(session)));
     expect(text).toContain("5h");
     expect(text).toContain("42%");
     expect(text).toContain("7d");
+  });
+
+  test("the usage credits pill shows its label with no amounts", async () => {
+    const text = textOf(await draw(standIn(session)));
     expect(text).toContain("credits");
     expect(text).not.toContain("$");
   });
 
-  test("fast mode: the robot icon shows, and no usage pill", async () => {
-    const tree = await draw(standIn(fastSession));
-    expect(tree).toEqual(treeOf({ fast: true, rateLimits: [] }));
-    const text = textOf(tree);
+  test("fast mode: Claude Code gives no limit, so the robot icon shows", async () => {
+    expect(await draw(standIn(fastSession))).toEqual(treeOf({ fast: true, rateLimits: [] }));
+  });
+
+  test("fast mode: no usage pill shows", async () => {
+    const text = textOf(await draw(standIn(fastSession)));
     expect(text).not.toContain("5h");
     expect(text).not.toContain("7d");
     expect(text).toContain("credits");
@@ -378,9 +358,9 @@ describe("no account data: each pill acts as the script (DEC-157, point 1)", () 
     expect(textOf(tree)).not.toContain("credits");
   });
 
-  test("no pill shows a mark for missing data: an absent key of the config file changes nothing", async () => {
+  test("a key of the config file with the value null shows the usage credits pill", async () => {
     const withKey = standIn({ ...session, config: '{"cachedExtraUsageDisabledReason":null}' });
-    expect(await draw(withKey)).toEqual(await draw(standIn(session)));
+    expect(await draw(withKey)).toEqual(treeOf({ weeklyPercent: 12 }));
   });
 });
 
@@ -388,7 +368,7 @@ describe("a person with no login (DEC-157, point 2)", () => {
   /** An API key: Claude Code gives no limits, and `authorize` gives no handle of the kind bearer. */
   const apiKey: Session = { ...session, hasLogin: false, rateLimits: [] };
 
-  test("gets no usage credits pill, and the robot icon", async () => {
+  test("gets no usage credits pill", async () => {
     const tree = await draw(standIn(apiKey));
     expect(tree).toEqual(treeOf({ hasLogin: false, rateLimits: [] }));
     expect(textOf(tree)).not.toContain("credits");
@@ -397,19 +377,24 @@ describe("a person with no login (DEC-157, point 2)", () => {
   test("gets no account data that another session of the config folder saved", async () => {
     const calls = standIn({ ...apiKey, data: fileData() });
     expect(await draw(calls)).toEqual(treeOf({ hasLogin: false, rateLimits: [] }));
-    expect(calls.asked).toEqual(["session.authorize"]);
   });
 });
 
 describe("the account data in the pills (R2, R6.4)", () => {
-  test("the weekly limit of the model on the progress icon, and the credits amounts", async () => {
+  test("the progress icon of the model pill shows the weekly limit of the model", async () => {
     const tree = await draw(standIn({ ...session, data: fileData() }));
     expect(tree).toEqual(treeOf({ weeklyPercent: 63, account: { ...accountUsage, credits } }));
-    const text = textOf(tree);
+  });
+
+  test("the usage credits pill shows the credits amounts", async () => {
+    const text = textOf(await draw(standIn({ ...session, data: fileData() })));
     expect(text).toContain("$30/$100");
     expect(text).toContain("total $170");
     expect(text).toContain("reloads $50");
-    // Not in fast mode: the usage pills show the data of Claude Code.
+  });
+
+  test("outside fast mode the usage pills keep the data of Claude Code", async () => {
+    const text = textOf(await draw(standIn({ ...session, data: fileData() })));
     expect(text).toContain("42%");
     expect(text).not.toContain("31%");
   });
@@ -432,7 +417,7 @@ describe("the account data in the pills (R2, R6.4)", () => {
 });
 
 describe("old account data (DEC-157, point 4)", () => {
-  test("after 2 hours the usage credits pill loses its amounts, and the usage figures stay", async () => {
+  test("after 2 hours only the usage credits pill loses its amounts", async () => {
     const tree = await draw(standIn({ ...fastSession, data: fileData(3 * HOUR, 3 * HOUR) }));
     expect(tree).toEqual(
       treeOf({ fast: true, rateLimits: [], weeklyPercent: 63, account: accountUsage }),
@@ -461,38 +446,22 @@ describe("old account data (DEC-157, point 4)", () => {
 });
 
 describe("the option statuslineAccountData off (R6.1, DEC-157)", () => {
-  test("the pills act as with no account data, and the mod does not read the shared file", async () => {
+  test("the pills act as with no account data", async () => {
     const options = { ...ON, statuslineAccountData: "off" };
     const calls = standIn({ ...session, data: fileData() });
     expect(await draw(calls, options)).toEqual(treeOf({ weeklyPercent: 12, options }));
-    expect(calls.asked).toEqual(["session.authorize", "fs.read .claude.json"]);
   });
 });
 
-describe("the reads of the account facts", () => {
-  test("they are read at the first draw and again after one minute, not at each draw", async () => {
+// `account-facts.test.ts` has the rules of the read; these cases are the draw's part.
+describe("the read of the account facts at the site", () => {
+  test("the draws of one minute make one read", async () => {
     const calls = standIn({ ...session, data: fileData() });
     const state = newDrawState();
     await draw(calls, ON, state);
     calls.time += 59_000;
     await draw(calls, ON, state);
     expect(calls.asked).toEqual(["session.authorize", "fs.read .claude.json", "account file"]);
-    calls.time += 1000;
-    await draw(calls, ON, state);
-    expect(calls.asked.filter((name) => name === "account file")).toHaveLength(2);
-  });
-
-  test("the read after a minute runs beside the draw: the draw takes the last answer", async () => {
-    const calls = standIn(session);
-    const state = newDrawState();
-    await draw(calls, ON, state);
-    calls.facts = { ...session, data: fileData() };
-    calls.time += 60_000;
-    expect(textOf(await draw(calls, ON, state))).not.toContain("$30/$100");
-    // The read beside the draw ends before the next tick, a second later.
-    await Bun.sleep(1);
-    calls.time += 1000;
-    expect(textOf(await draw(calls, ON, state))).toContain("$30/$100");
   });
 
   test("after a round of the account data the next draw reads the shared file again", async () => {
@@ -515,31 +484,17 @@ describe("the reads of the account facts", () => {
     expect(state).toEqual(newDrawState());
   });
 
-  test("with the usage credits pill off the mod does not read the config file", async () => {
-    const calls = standIn({ ...session, data: fileData() });
-    await draw(calls, { ...ON, statuslineUsageCredits: "off" });
-    expect(calls.asked).toEqual(["session.authorize", "account file"]);
-  });
-
   test("a gate of R1.2 that fails starts no read", async () => {
     const calls = standIn(session, { isScreenReader: () => Promise.resolve(true) });
     expect(await draw(calls)).toBe(ENGINE);
     expect(calls.asked).toEqual([]);
   });
 
-  test("a failed authorize counts as no login", async () => {
+  test("a failed authorize draws the pills of a person with no login", async () => {
     const calls = standIn(
       { ...session, data: fileData() },
       { hasLogin: () => Promise.reject(new Error("no host")) },
     );
     expect(await draw(calls)).toEqual(treeOf({ hasLogin: false, weeklyPercent: 12 }));
-  });
-
-  test("a config file that cannot be read counts as an absent key, and a shared file that cannot be read as no account data", async () => {
-    const calls = standIn(session, {
-      configText: () => Promise.reject(new Error("no file")),
-      accountData: () => Promise.reject(new Error("no file")),
-    });
-    expect(await draw(calls)).toEqual(treeOf({ weeklyPercent: 12 }));
   });
 });

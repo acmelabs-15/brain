@@ -233,12 +233,12 @@ export function modelLimitOf(usage: UsageFigures, modelId?: string): UsageLimit 
 }
 
 /**
- * The weekly limit of the model of the session in the usage answer (R6.4): the entry of the model
- * (`modelLimitOf`), else the weekly limit for all models: the entry of kind `weekly_all`, else
- * `seven_day` of the same answer, as the script does (RES-294 part 4).
+ * The weekly limit for all models in the usage answer (R6.4.3): the entry of kind `weekly_all`,
+ * else `seven_day` of the same answer, as the script does (RES-294 part 4). A model with no entry
+ * of its own falls under this limit; `accountPillInputs` puts the three sources in their order.
  */
-export function weeklyLimitOfModel(usage: UsageFigures, modelId?: string): UsageLimit | undefined {
-  return modelLimitOf(usage, modelId) ?? usageLimitOf(usage.allModels ?? usage.sevenDay);
+export function allModelsLimitOf(usage: UsageFigures): UsageLimit | undefined {
+  return usageLimitOf(usage.allModels ?? usage.sevenDay);
 }
 
 /** The usage address (RES-275). It needs no organization id. */
