@@ -87,6 +87,10 @@ function standIn(change: Partial<DrawCalls> = {}): StandIn {
     read: (file) => Promise.reject(new Error(`no file ${file}`)),
     // No git process in the stand-in: the pull request read fails and shows no number (R7.4).
     run: () => Promise.reject(new Error("no git in the stand-in")),
+    // A person with no login and no account data; `account-pills.test.ts` has the other cases.
+    hasLogin: answer("session.authorize", false),
+    configText: answer("fs.read .claude.json", "{}"),
+    accountData: () => Promise.reject(new Error("no shared account file")),
     now: () => Promise.resolve(calls.time),
     log: (text) => {
       asked.push(`log ${text}`);

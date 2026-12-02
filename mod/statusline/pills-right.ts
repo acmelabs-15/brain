@@ -39,8 +39,8 @@ export type AccountCredits = {
 };
 
 /**
- * The account data that the pills may show (R6). Task 23 fills it; the age limits of R6.6 apply
- * before: a figure that is too old is absent here.
+ * The account data that the pills may show (R6). `accountPillInputs` of `account-pills.ts` fills
+ * it; the age limits of R6.6 apply before: a figure that is too old is absent here.
  */
 export type AccountFigures = {
   readonly fiveHour?: AccountUsage;
@@ -48,7 +48,7 @@ export type AccountFigures = {
   readonly credits?: AccountCredits;
 };
 
-/** The plain inputs of the right group. Task 15 and task 23 fill them. */
+/** The plain inputs of the right group. `draw.ts` fills them. */
 export type RightGroupInput = {
   /** `$.session.usage().context`: `tokens` and `percent` are absent before the first answer. */
   readonly context: {

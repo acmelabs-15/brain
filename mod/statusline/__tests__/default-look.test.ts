@@ -14,9 +14,8 @@ import { goldenCases, offsetMs } from "../../../scripts/statusline/golden/cases"
 import type { CaseLimit, GoldenCase } from "../../../scripts/statusline/golden/cases";
 import { decodeRow, encodeRow } from "../../../scripts/statusline/golden/golden-file";
 import type { GoldenCell, GoldenFile } from "../../../scripts/statusline/golden/golden-file";
-import { accountCredits, weeklyLimitOfModel } from "../account";
-import { freshFigures } from "../account-file";
 import type { AccountFileData, UsageLimit } from "../account-file";
+import { accountPillInputs } from "../account-pills";
 import type { EffortSources } from "../effort";
 import { parseNameList } from "../icons";
 import { statuslineRows } from "../layout";
@@ -24,7 +23,7 @@ import type { Cell } from "../layout";
 import { leftPills } from "../pills-left";
 import type { RepoInput } from "../pills-left";
 import { rightPills } from "../pills-right";
-import type { AccountFigures, RateLimit } from "../pills-right";
+import type { RateLimit } from "../pills-right";
 import {
   applyStep,
   contextBreak,
@@ -297,6 +296,14 @@ const editsOfCase: Readonly<Record<string, readonly Edit[]>> = {
   // The script drops all account data after 1 hour; the mod shows the usage figures as the
   // script does when they are new, and no credits amounts (they are older than 2 hours).
   "account-usage-3-hours-fast": [{ op: "freshUsage", golden: "fast-mode-no-credits" }],
+  // The account data in the pills (task 23). Each source of a figure is the script's (R6.4).
+  "account-figures-fast": [reloads],
+  "model-no-weekly-limit": [reloads],
+  "model-no-weekly-limit-fast": [reloads],
+  // The script shows the 7-day limit of Claude Code after 1 hour; the mod keeps the weekly limit
+  // of the model for 9 hours, and no credits amounts (they are older than 2 hours).
+  "model-weekly-limit-3-hours": [{ op: "freshUsage", golden: "model-weekly-limit-no-credits" }],
+  "no-login-api-key": [{ op: "noUsageCreditsPill" }],
   "width-pull-request-goes": [reloads],
   "width-step-1": [reloads, { op: "oneRow" }, { op: "step", step: 1 }],
   "width-step-2": [reloads, { op: "oneRow" }, { op: "step", step: 2 }],
@@ -480,22 +487,16 @@ function modCell(cell: Cell): GoldenCell {
 
 /** The rows that the mod draws for the case, with each option at its default. */
 function modRows(entry: GoldenCase, golden: GoldenFile): GoldenCell[][] {
-  const data = accountFile(entry);
-  const usage = freshFigures(data, "usage", NOW);
-  const credits = freshFigures(data, "credits", NOW);
   const limits = rateLimits(entry);
-  const account: AccountFigures | undefined =
-    entry.account === undefined
-      ? undefined
-      : {
-          fiveHour: usage?.fiveHour,
-          sevenDay: usage?.sevenDay,
-          credits: accountCredits(usage, credits),
-        };
-  // R6.4: the weekly limit of the model from the account data, else `seven_day` of `rateLimits`.
-  const weekly =
-    (usage === undefined ? undefined : weeklyLimitOfModel(usage, entry.model.id)) ??
-    limits.find((limit) => limit.kind === "seven_day");
+  // The account data goes through the function that the draw of the mod uses (R6.4, R6.6, R6.7).
+  const { account, weeklyPercent } = accountPillInputs({
+    data: accountFile(entry),
+    options: {},
+    hasLogin: entry.hasLogin ?? true,
+    rateLimits: limits,
+    modelId: entry.model.id,
+    now: NOW,
+  });
   const left = leftPills({
     directory: `/work/${entry.directory}`,
     repo: repoInput(entry, golden),
@@ -504,7 +505,7 @@ function modRows(entry: GoldenCase, golden: GoldenFile): GoldenCell[][] {
       name: entry.model.name,
       effort: effortSources(entry),
       fast: entry.model.fast === true,
-      ...(weekly === undefined ? {} : { weeklyPercent: weekly.percentUsed }),
+      ...(weeklyPercent === undefined ? {} : { weeklyPercent }),
     },
     options: {},
     names,

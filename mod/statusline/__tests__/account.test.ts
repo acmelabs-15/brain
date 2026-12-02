@@ -4,6 +4,7 @@ import type { AccountCalls, AccountFetchInit, FetchAnswer } from "../account";
 import {
   USAGE_URL,
   accountCredits,
+  allModelsLimitOf,
   answerOutcome,
   askAccountData,
   configFilePath,
@@ -11,9 +12,9 @@ import {
   creditsUrl,
   isAccountDataOn,
   isVariableSet,
+  modelLimitOf,
   organizationIdOf,
   usageAnswerFigures,
-  weeklyLimitOfModel,
 } from "../account";
 import type { AccountFileCalls, UsageFigures } from "../account-file";
 import { accountFileAt, parseAccountFile } from "../account-file";
@@ -185,7 +186,7 @@ describe("the weekly limit of the model (R6.4)", () => {
   const figures = usageAnswerFigures(usageAnswer) as UsageFigures;
 
   test("finds the entry Fable for claude-fable-5-2", () => {
-    expect(weeklyLimitOfModel(figures, "claude-fable-5-2")).toEqual({
+    expect(modelLimitOf(figures, "claude-fable-5-2")).toEqual({
       percentUsed: 30,
       resetsAt: RESET_7D,
     });
@@ -198,42 +199,45 @@ describe("the weekly limit of the model (R6.4)", () => {
         { modelId: "claude-fable-5-2", modelName: "Fable", percentUsed: 55 },
       ],
     };
-    expect(weeklyLimitOfModel(both, "claude-fable-5-2")).toEqual({ percentUsed: 55 });
+    expect(modelLimitOf(both, "claude-fable-5-2")).toEqual({ percentUsed: 55 });
   });
 
   test("an id of another model does not match by id; the name still matches", () => {
     const other: UsageFigures = {
       models: [{ modelId: "claude-fable-5-1", modelName: "Fable", percentUsed: 30 }],
     };
-    expect(weeklyLimitOfModel(other, "claude-fable-5-2")).toEqual({ percentUsed: 30 });
+    expect(modelLimitOf(other, "claude-fable-5-2")).toEqual({ percentUsed: 30 });
   });
 
   test("a name matches only a whole word of the model id", () => {
-    const part: UsageFigures = {
-      models: [{ modelName: "Fab", percentUsed: 30 }],
-      allModels: { percentUsed: 12 },
-    };
-    expect(weeklyLimitOfModel(part, "claude-fable-5-2")).toEqual({ percentUsed: 12 });
+    const part: UsageFigures = { models: [{ modelName: "Fab", percentUsed: 30 }] };
+    expect(modelLimitOf(part, "claude-fable-5-2")).toBeUndefined();
   });
 
-  test("a model with no entry of its own falls back to the limit for all models", () => {
-    expect(weeklyLimitOfModel(figures, "claude-haiku-5-5")).toEqual({
-      percentUsed: 12,
-      resetsAt: RESET_7D,
-    });
+  test("a model with no entry of its own has no limit of its own", () => {
+    expect(modelLimitOf(figures, "claude-haiku-5-5")).toBeUndefined();
   });
 
-  test("with no model known, the limit for all models shows", () => {
-    expect(weeklyLimitOfModel(figures)).toEqual({ percentUsed: 12, resetsAt: RESET_7D });
+  test("with no model known, there is no limit of the model", () => {
+    expect(modelLimitOf(figures)).toBeUndefined();
+  });
+});
+
+// A model with no entry of its own falls back to this limit; `account-pills.test.ts` has the
+// order of the sources.
+describe("the weekly limit for all models (R6.4.3)", () => {
+  test("is the entry of kind weekly_all of the answer", () => {
+    const figures = usageAnswerFigures(usageAnswer) as UsageFigures;
+    expect(allModelsLimitOf(figures)).toEqual({ percentUsed: 12, resetsAt: RESET_7D });
   });
 
-  test("with no entry for all models, the 7-day limit of the answer shows", () => {
+  test("with no such entry, the 7-day limit of the answer", () => {
     const noAll: UsageFigures = { sevenDay: { percentUsed: 14 }, models: [] };
-    expect(weeklyLimitOfModel(noAll, "claude-haiku-5-5")).toEqual({ percentUsed: 14 });
+    expect(allModelsLimitOf(noAll)).toEqual({ percentUsed: 14 });
   });
 
   test("with no weekly limit at all, there is none", () => {
-    expect(weeklyLimitOfModel({ models: [] }, "claude-fable-5-2")).toBeUndefined();
+    expect(allModelsLimitOf({ models: [] })).toBeUndefined();
   });
 });
 

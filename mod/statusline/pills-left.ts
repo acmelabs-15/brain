@@ -63,8 +63,8 @@ export type ModelInput = {
   readonly fast: boolean;
   /**
    * The used share of the weekly limit of the model, in percent (R6.4): the model entry of the
-   * account data, else the limit for all models, else `seven_day` of `rateLimits`. Absent with no
-   * limit at all.
+   * account data, else `seven_day` of `rateLimits`, else the limit for all models of the account
+   * data (`accountPillInputs` of `account-pills.ts`). Absent with no limit at all.
    */
   readonly weeklyPercent?: number;
 };

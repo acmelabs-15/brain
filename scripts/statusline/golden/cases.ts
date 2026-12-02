@@ -113,9 +113,8 @@ const github = { state: "branch", branch: "feature/pills", host: "github" } as c
 
 /**
  * The account data of most cases: credits with a monthly spend limit and auto reload, and the
- * weekly limit of the model at the same share as `seven_day`. The script takes the weekly limit
- * of the model before `rate_limits`, the mod before the account `seven_day` (R6.4); with equal
- * figures both show the same progress icon.
+ * weekly limit of the model at the same share as `seven_day`. With equal figures a case does not
+ * show which source a pill takes; the cases with `otherAccount` show it.
  */
 const account: CaseAccount = {
   ageMinutes: 2,
@@ -124,6 +123,21 @@ const account: CaseAccount = {
   sevenDay,
   models: [{ name: "Fable", ...sevenDay }],
 };
+
+/**
+ * Account data whose figures all differ from `rate_limits`, so that a case shows which source a
+ * pill takes (R6.4): the weekly limit of the model family Fable, then `seven_day` of
+ * `rate_limits`, then `seven_day` of the account data.
+ */
+const otherAccount: CaseAccount = {
+  ...account,
+  fiveHour: { percent: 27, resetMinutes: 95 },
+  sevenDay: { percent: 55, resetMinutes: 2 * DAY + 6 * 60 },
+  models: [{ name: "Fable", percent: 63, resetMinutes: 3 * DAY }],
+};
+
+/** A model with no weekly limit of its own in the account data. */
+const haiku = { ...model, name: "Haiku 5.5", id: "claude-haiku-5-5" } as const;
 
 /**
  * The full statusline: each pill and each segment, on one row. The left group is 84 cells and the
@@ -399,6 +413,61 @@ export const goldenCases: readonly GoldenCase[] = [
     model: { ...model, fast: true },
     rateLimits: undefined,
     account: { ...account, credits: undefined },
+  },
+
+  // Which source each pill takes for its figures (R6.4, DEC-157): the figures all differ.
+  {
+    ...full,
+    id: "account-figures-fast",
+    title: "fast mode: the weekly limit of the model, and the usage pills from the account data",
+    model: { ...model, fast: true },
+    rateLimits: undefined,
+    account: otherAccount,
+  },
+  {
+    ...full,
+    id: "model-no-weekly-limit",
+    title: "a model with no weekly limit of its own: the 7-day limit that Claude Code gives",
+    model: haiku,
+    account: otherAccount,
+  },
+  {
+    ...full,
+    id: "model-no-weekly-limit-fast",
+    title:
+      "fast mode, a model with no weekly limit of its own: the 7-day limit of the account data",
+    model: { ...haiku, fast: true },
+    rateLimits: undefined,
+    account: otherAccount,
+  },
+  {
+    ...full,
+    id: "model-weekly-limit-3-hours",
+    title: "the weekly limit of the model 3 hours old: the usage figures stay up to 9 hours",
+    account: { ...otherAccount, ageMinutes: 180 },
+  },
+  {
+    // The look that the mod keeps for the case above: the weekly limit of the model, no amounts.
+    ...full,
+    id: "model-weekly-limit-no-credits",
+    title: "the weekly limit of the model with no credits amounts",
+    account: { ...otherAccount, credits: undefined },
+  },
+  {
+    ...full,
+    id: "account-usage-10-hours-fast",
+    title: "fast mode with account data 10 hours old: the pills act as with no account data",
+    model: { ...model, fast: true },
+    rateLimits: undefined,
+    account: { ...otherAccount, ageMinutes: 600 },
+  },
+  {
+    ...full,
+    id: "no-login-api-key",
+    title: "a person with an API key: no limits of Claude Code, no account data and no login",
+    rateLimits: undefined,
+    account: undefined,
+    hasLogin: false,
   },
 
   // Each width step of one row (R4.2). The columns are the script's: the mod uses 4 cells less.
