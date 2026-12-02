@@ -11,6 +11,7 @@ import {
   startStatusline,
   watchStatuslineGit,
 } from "./statusline/api";
+import { describeStatuslineRow } from "./statusline/config-rows";
 
 export function register(on: On, options: PluginOptions): void {
   // The one `session.start` hook: a second one with no matcher refuses the full mod (RES-288).
@@ -61,5 +62,17 @@ export function register(on: On, options: PluginOptions): void {
       $.ui.log(`statusline file changed: ${String(error)}`, { to: "debug" });
     }
     return next(e);
+  });
+
+  // `/config` hides the detail rows of the statusline while `statuslineAllOptions` is `off`
+  // (SPEC-010 R9.7, DEC-152). An error passes the row through.
+  on("config.describe", ($, e, next) => {
+    let row = e;
+    try {
+      row = describeStatuslineRow($.plugin.name, e, options);
+    } catch (error) {
+      $.ui.log(`statusline config row: ${String(error)}`, { to: "debug" });
+    }
+    return next(row);
   });
 }
