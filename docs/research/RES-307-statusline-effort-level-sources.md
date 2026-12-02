@@ -24,7 +24,9 @@ The five points:
 ## Answer
 The done condition: each of the five points has an answer with a source, and each claim that is not verified has that mark. All five have an answer. The sources are the type file of Claude Code 2.1.334, the Claude Code docs, and 14 dry sessions of Claude Code 2.1.334 with two throwaway probe mods and a local stand-in for the API. No session used a login, and no request went to a model.
 
-Two additions of the same day check the claims of two texts from a web search, about the mods "Effortless" and "Effort Cycle" and about a watch of files and `/login`. They are the part "The claims of two texts about other mods", before "Options", with 8 more dry sessions, the type file of Claude Code 2.1.335, and the public source of the two mods. They add option E. The recommendation does not change.
+Two additions of the same day check the claims of two texts from a web search, about the mods "Effortless" and "Effort Cycle" and about a watch of files and `/login`. They are the part "The claims of two texts about other mods", before "Options", with 9 more dry sessions, the type file of Claude Code 2.1.335, and the public source of the two mods. They add option E. The recommendation does not change.
+
+A third addition gives facts on `$.state`, `$.store` and atoms, for Peter's third text. It is the part "State values, atoms and the store", after "Options", with 5 more dry sessions. It has no recommendation.
 
 The short answer:
 
@@ -250,6 +252,31 @@ The additions, the claims of the two texts (P and T as above; N = P/next/re-copy
 - Run v1: `classic.Stop` and `classic.PostToolUse` had `effort: { level }` in each of four events. `classic.SessionStart`, `classic.UserPromptSubmit`, `classic.ConfigChange` and the two model events had the key with no value. Source: P/out/v1-timeline.txt, checked 2026-12-02.
 - Run l1 (`full login`): the typed `/login` showed "Select login method" with the choices "Claude account with subscription", "Anthropic Console account" and "3rd-party platform". Esc gave "Login interrupted". The `command.run` hook heard `{ command: "login", args: "" }` at 6754 ms and its `next(e)` resolved at 9282 ms with `{ ref: 1 }`. Source: P/out/l1-timeline.txt, P/out/l1-02-160x34-login-open.txt, checked 2026-12-02.
 
+- Run v2 (`full watch2`): after the typed `/effort high`, the made-up file changed at 10229 ms and the settings file at 13232 ms; after the typed `/effort max`, at 20342 ms and at 23346 ms. Each of the 5 `classic.FileChanged` events and the 2 `classic.ConfigChange` events had `typeof e.effort` `undefined`. `classic.Stop` of the next turn had `{ level: "max" }`. Source: P/out/v2-timeline.txt, checked 2026-12-02.
+- The reasons of a session end are `clear`, `resume`, `logout`, `prompt_input_exit` and `other`, and `unload` for a mod. `$.session.identity()`: "Returns how the session is signed in, the signed-in account's id and creation date"; "No request is made". Source: T:7331, T:16942-16950, T:4011-4023, https://code.claude.com/docs/en/hooks.md#sessionend, checked 2026-12-02.
+- "If you run `/login` while the variable is set, Claude Code switches the current session to the new login". Source: https://code.claude.com/docs/en/authentication.md#authentication-precedence, checked 2026-12-02.
+
+The part on state values (ST = P/market/st/hooks/mod.tsx, the third probe; R = the repo at `d46b4620`):
+
+- `$.store`: "This plugin's own key-value store, kept between sessions and hot reloads; values are JSON data." "A JSON file of the plugin's own under the user's Claude Code configuration directory, which sessions share." A store over 4 MiB of JSON text is rejected. Source: T:4733-4781, checked 2026-12-02.
+- `$.state`: "Named values held by the host for the session, each with a version: plain data that survives a hot reload of the plugin's code." "A `get` made while a `ui.render` hook draws subscribes that instance". "Any plugin reads any value; its owner alone writes it". Source: T:4782-4791, checked 2026-12-02.
+- `$.state.set`: "Refused while a `ui.render` hook draws (write from `onPress` or another event) and for another plugin's value". "JSON data, as `$.store.set` takes; never `undefined`". Source: T:4809-4826, checked 2026-12-02.
+- `lasts: "transcript"`: "a resume or a fork brings it back, a rewind puts back what stood there, a compaction carries it, `/clear` starts without it". "At most 100,000 characters a value; 256 values and 400,000 characters a plugin." "The model can read the transcript file with its own tools, this value included". Source: T:18715-18738, checked 2026-12-02.
+- `Atom`: "Plain frozen data, the plugin's own". "The engine knows nothing of it." `atom` is "Pure: it builds a frozen description and calls nothing". Source: T:1072-1102, T:23630-23638, checked 2026-12-02.
+- `read`: "one `$.state.get` per value". `update`: "reads the value, applies `fn` here in the plugin's environment, writes with `ifVersion`, and tries again on a miss". `Derived`: "It holds nothing on the host: the cache is the plugin's own, lost with a reload of its code". Source: T:14113-14127, T:23065-23080, T:5402-5418, checked 2026-12-02.
+- `StateFamily` holds "one value of type `T` per `id`". `Shaped`: "a reload whose code names another tag reads the value as absent". `PluginState` is where a plugin declares its values, "inside `declare module \"claude-code\"`". Source: T:18639-18652, T:18326-18339, T:11597-11610, checked 2026-12-02.
+- `EngineState` has the keys `mode`, `rules`, `servers`, `plugins` and `focus`. "The engine raises `state.set` once a change has landed". The redraw rate of `$.ui.invalidate` is "ten a second at most, thirty in the terminal for a shown pane, expanded band and prompt hint". Source: T:7113-7180, T:3098-3103, checked 2026-12-02.
+- `claude plugin validate` failed the probe while its state values were not in a `PluginState` contract, with one error for each value, and passed with `types/index.d.ts`. It listed "state writes", "state reads" and "state kept: st.kept". Source: P/out/validate-st.txt, P/market/st/types/index.d.ts, checked 2026-12-02.
+- Method of runs s1 and s2: the harness `state.ts` with the probe `st`, Claude Code 2.1.334, a throwaway config folder with no `statusLine` command, the stand-in, fullscreen rendering. Run s1 is four sessions on one config folder: A writes, B is a new session in the same project, C has `--continue`, D is in a second project folder. Run s2 is one session with `/clear` and no reload. Source: P/harness/state.ts, ST, checked 2026-12-02.
+- Run s1, the write from the `Welcome` hook: at the typed `/effort high` the draw was at 24365 ms; the direct write and the promise were refused; the write after `$.clock.sleep(0)` and the write from `$.clock.after(0, fn)` each landed 10 ms after the draw, at version 2; the `StatusLine` hook read the new value at 24403 ms. At the typed `/effort max`: 6 ms and 7 ms, and the `StatusLine` hook at 27959 ms, 3 ms after the write. At the four starts of a copy of the probe: 28 to 60 ms. Source: P/out/s1-timeline.txt, checked 2026-12-02.
+- Run s1, the four kinds of state: after the write of `A1` and one turn, each of the four held `A1`. After the reload: the two state values `A1` at version 1, the store `A1`, the module variable `null`. After `/clear`: both state values at version 0, the store `A1`. Session B: both state values at version 0, the store `A2`. Session C: the engine raised `state.set` for `kept` with `A2`; `plain` at version 0. Session D, in `proj2`: both state values at version 0, the store `A2`. Source: P/out/s1-timeline.txt, checked 2026-12-02.
+- Run s2: after `/clear` in the same copy of the probe, the module variable held `K1`, both state values were at version 0, and the store held `K1`. The probe heard `session.end` with `reason: "clear"` and no `session.start` after it. Source: P/out/s2-timeline.txt, checked 2026-12-02.
+- Run s1, the store file: `plugins/store/st_re-market-0d0b473ac45d.json` in the config folder, with the content `{ "stored": "A2" }`. Source: P/cfg-s1/plugins/store/st_re-market-0d0b473ac45d.json, checked 2026-12-02.
+- Run s1, the 16 logged `StatusLine` draws: one `$.state.get` took 0.132 to 9.805 ms; twenty in a row took 2.235 to 47.481 ms. The probe measured with `performance.now()`. Source: P/out/s1-timeline.txt, checked 2026-12-02.
+- Run r1: after the reload at 9054 ms the probe `re` heard `register` and `session.start`, and no `classic.SessionStart`. Source: P/out/r1-timeline.txt, checked 2026-12-02.
+- The mod has two `$.state` values: `statuslineSessionDirectoryCut`, with no `lasts`, and `statuslineSessionEnd`, written with `lasts: "transcript"`. It calls no `$.store` and imports no atom. Source: R/mod/statusline/api.ts:294, R/mod/statusline/api.ts:563-574, R/types/index.d.ts, checked 2026-12-02.
+- Each other value of the mod is in the module variable `drawState`: the keyboard focus, `turnStep`, `welcomeText`, `icons`, `slow`, `pullRequest` and `account`. The timer is in `starter`. Source: R/mod/statusline/api.ts:161, R/mod/statusline/api.ts:187, R/mod/statusline/draw.ts:116-130, R/mod/statusline/focus.ts:71-104, checked 2026-12-02.
+- `watchesGit` is a module variable. Only the `classic.SessionStart` hook sets it to `true`, and `noteStatuslineFileChanged` does nothing while it is `false`. Source: R/mod/statusline/api.ts:650-688, R/mod/register.ts:132-133, checked 2026-12-02.
 Side effects of the runs:
 
 - No run changed a file of Peter. `~/.claude/settings.json` has the change time 11:52:22 and `~/.claude/statusline.ts` 2026-12-01 13:41:53; the first run started at 13:37. Each settings write went to a throwaway `cfg-<run>/settings.json`. No window opened. Source: `stat` of the two files, checked 2026-12-02.
@@ -257,11 +284,12 @@ Side effects of the runs:
 - The stand-in got 68 requests: 56 in the 14 runs, and 12 in three runs with a wrong label, whose output is removed. No request went to Anthropic: `ANTHROPIC_BASE_URL` was the stand-in and nonessential traffic was off. Source: P/log/stub-log.txt, checked 2026-12-02.
 - The addition made 6 more runs (n1 to n4, w1, w2) with 19 more requests to the stand-in. Claude Code 2.1.335 is only in P/next, from `bun add` in that folder; the package cache of Bun in Peter's home got a copy. `claude --version` of Peter's install still gives 2.1.334, and his two files have the same change times. Source: P/log/stub-log.txt, `stat` of the two files, checked 2026-12-02.
 - The addition read public data with Peter's `gh` login: two issues, a repo search and two repo lists. It cloned the two public repos into P/sources and ran no file of them. Source: P/sources/effort-cycle, P/sources/effortless, checked 2026-12-02.
-- The second addition made 2 more runs (v1, l1) with 5 more requests to the stand-in. The made-up credentials file is in the throwaway home of the probe folder and holds no credentials. Run l1 opened the login dialog of a session with a throwaway config folder and closed it with Esc; it made no login. Source: P/home/.claude/.credentials.json, P/out/l1-timeline.txt, checked 2026-12-02.
+- The second addition made 2 more runs (v1, l1) with 5 more requests to the stand-in. A third run, v2, made 2 more requests. The made-up credentials file is in the throwaway home of the probe folder and holds no credentials. Run l1 opened the login dialog of a session with a throwaway config folder and closed it with Esc; it made no login. Source: P/home/.claude/.credentials.json, P/out/l1-timeline.txt, checked 2026-12-02.
+- The third addition made 2 more runs (s1 with four sessions, s2 with one) and 6 more requests to the stand-in, 100 in all. It wrote only in the probe folder. No run used the built mod. Source: P/log/stub-log.txt, P/out/s1-timeline.txt, checked 2026-12-02.
 
 ## The claims of two texts about other mods
 
-Peter sent two texts from a web search. The first is about the mods "Effortless" (HeyCubit) and "Effort Cycle" (Anerco). The second is about a watch of the credentials file and about `/login`. This part treats each statement as a claim and marks it **true**, **false** or **not verified**. The evidence is 8 more dry sessions (n1 to n4, w1, w2, v1, l1), the type files of Claude Code 2.1.334 and 2.1.335, the docs, two GitHub issues, and the public source of the two mods. Each source is in the part "Findings".
+Peter sent two texts from a web search. The first is about the mods "Effortless" (HeyCubit) and "Effort Cycle" (Anerco). The second is about a watch of the credentials file and about `/login`. This part treats each statement as a claim and marks it **true**, **false** or **not verified**. The evidence is 9 more dry sessions (n1 to n4, w1, w2, v1, v2, l1), the type files of Claude Code 2.1.334 and 2.1.335, the docs, two GitHub issues, and the public source of the two mods. Each source is in the part "Findings".
 
 The newest Claude Code that a scratch folder could get is 2.1.335, the `next` tag of the npm package; `latest` is 2.1.334. Peter's install did not change.
 
@@ -310,7 +338,7 @@ The newest Claude Code that a scratch folder could get is 2.1.335, the `next` ta
 | Claim | Result | Evidence |
 |---|---|---|
 | A mod can watch `~/.claude/.credentials.json` to see a new login | **Not verified.** A watch of a file works. But on macOS the docs put the credentials in the Keychain, and that file is only a fallback. With `CLAUDE_CONFIG_DIR` the file is in that folder. | A made-up file in the throwaway home: `classic.FileChanged` came 0.6 s after each write (v1). The docs page on authentication. |
-| `FileChanged` gets the standard hook input, "including effort.level" | **False.** The key `effort` is there, and its value is `undefined`. | 7 `classic.FileChanged` events in run v1, at idle and in a running turn, for the settings file and for the made-up file: none had an effort level. The type file says "absent for session-lifecycle hooks". |
+| `FileChanged` gets the standard hook input, "including effort.level" | **False.** The key `effort` is there, and its value is `undefined`. | 12 `classic.FileChanged` events in runs v1 and v2, at idle and in a running turn, for the settings file and for the made-up file: none had an effort level. In run v2 each file changed after `/effort high` and after `/effort max`, and `typeof e.effort` was `undefined` each time. The type file says "absent for session-lifecycle hooks". |
 | After `/login`, Claude Code checks the account again and draws the interface again | **Not verified.** It needs a login. | A dry session shows only the dialog (l1). |
 | A mod can catch the state after a login with `settings.read` | **Not verified** for a login. And `settings.read` gives the settings, not the effort level of the session (claim c). | i2, n1, o1, e1 |
 | ... or on the next `StatusLine` render, as `e.props?.effort?.level` | **False.** The site has no such prop. | Claim (b) |
@@ -337,6 +365,11 @@ The newest Claude Code that a scratch folder could get is 2.1.335, the `next` ta
 - The typed `/login` opened the dialog "Select login method" with three choices. Esc closed it with the answer "Login interrupted". No login was made.
 - The `command.run` hook heard `{ command: "login", args: "" }` when the dialog opened. Its `next(e)` resolved when the dialog closed, 2.5 s later. `session.state` went to `waiting`, `dialog open`.
 - No `Welcome` draw, no engine `settings.read` and no classic event came, because nothing changed.
+- **What the type file and the docs say of a login:**
+  - No event is named for a login. `session.end` and the settings hook `SessionEnd` have the reason `logout`, and no reason for a login.
+  - `$.session.identity()` reads how the session is signed in, with the account's id. It makes no request. It is a read, not an event.
+  - The docs say that `/login` with `CLAUDE_CODE_OAUTH_TOKEN` set "switches the current session to the new login". So a login can change the account of a session that runs.
+  - Nothing in the type file or the docs says that the `Welcome` site draws again after a login. Its props `plan` and `model` are the text that the logo shows.
 - **Not verified, because it needs a login:** what a mod hears after a finished login; if the `Welcome` site draws again with a new `plan` or `model` text; if the effort level changes.
 
 **Does the `Welcome` draw of option A also come after a change of the account or of the default model?**
@@ -378,10 +411,112 @@ Today the chain is: the last `turn.step`; before the first one, the `Welcome` te
   - For `max` none of them fired. A watch of the settings file came 0.66 s after a saved change, against 9 ms for the `Welcome` draw.
   - `classic.Stop` and `classic.PostToolUse` have an effort level, but only in a turn, not before `turn.step`, and not the one of the request body.
   - Each of them does not run where the built-in guard loads (docs).
+  - **As a trigger they add nothing to option A either.** A trigger is of use only when a read gives the effort level at that time, and no call does (point 1). The `Welcome` draw is the trigger and the value in one event. A watch of the credentials file could tell a mod of a login on Linux; for the effort level it has the same gap.
 
 **Does the recommendation change? No.** The two texts gave three more kinds of source: a prop of the `StatusLine` site, the settings events and the classic events, and the pattern of a mod that owns the effort level. The first does not exist. The second and third carry no effort level of the session, or only a saved one, and they miss `max`. The fourth works, but it gives the model pill a value that Claude Code can lower with no sign to the mod, and it puts a second effort level beside the one that Claude Code shows. The source of both mods confirms the gap that option A closes: neither has an event for a change between two requests.
 
 **Recommendation: option A.** With no `statusLine` command, the `Welcome` draw is the only event that comes at each kind of change and carries the effort level that Claude Code set. It covered each of the four cases in the runs, in both renderers. The mod has the hook already, the reference test does not change, and no new call shows in `claude plugin validate`. The model pill then never shows what the mod only asked for: in a running turn it keeps the old effort level until Claude Code runs the command. Option E does the opposite: under a limit its model pill shows what the mod asked for, and Claude Code shows a second effort level beside it. Peter decides.
+
+## State values, atoms and the store
+
+Peter's third text is about `$.state`, `$.store` and the atoms of `claude-code` (`atom`, `read`, `update`). His idea: a render hook reads atoms; each atom has a named list of the events that update it; the store brings a value back where that makes sense, for example after `/clear` or in a worktree. This part gives facts only. It does not design the mod, and it has no recommendation. The evidence is the type file of Claude Code 2.1.334, the code of the mod at `d46b4620`, and 5 more dry sessions with a third throwaway probe mod, `st` (runs s1 and s2).
+
+### What each one is, by the type file
+
+| Thing | What it is | Scope | Limits |
+|---|---|---|---|
+| `$.state` | Named values that the host holds, each with a version | The session. A value stays through a reload of the mod. Any plugin reads any value. | Only the owner writes. JSON data, never `undefined`. `plugin` and `key` are literals in the source. |
+| `$.state.set` with `lasts: "transcript"` | The same value, kept with the conversation | A resume or a fork brings it back; a rewind puts back what stood there; a compaction carries it; `/clear` starts with no value | At most 100,000 characters a value, and 256 values and 400,000 characters a plugin. The value is in the transcript file, where the model can read it. |
+| `$.store` | The plugin's own key-value store | Between sessions and reloads: one JSON file of the plugin in the config folder, "which sessions share" | 4 MiB of JSON text in all. A write holds a lock and can reject. The type file names no subscription for it. |
+| `atom(ref, initial)` | A description of one `$.state` value with its initial value | That of its `$.state` value | "The engine knows nothing of it." It holds nothing itself. |
+| `read($, source)` | One `$.state.get` for each value; for an atom, the initial value while nothing is written | – | In a draw it subscribes, as `$.state.get` does. |
+| `update($, target, fn)` | A read, `fn` in the mod, a write with `ifVersion`, and a new try on each miss | – | It is a `$.state.set`, so the limits of that call hold. |
+| `derive(sources, fn)`, `Derived` | A value computed from atoms; it runs `fn` again only when a version moved | The cache is in the mod's code | The cache is lost at a reload. |
+| `StateFamily<T>`, `memberOf` | One value for each `id`, such as one for each drawn row | As `$.state` | A reference with no `id` does not compile. |
+| `Shaped<T>`, `atom(ref, initial, { shape })` | A value kept with a tag | As `$.state` | Code that names another tag reads the value as absent. |
+| `EngineState` | Claude Code's own values, read-only under `plugin: "engine"` | The main conversation | Five keys: `mode`, `rules`, `servers`, `plugins`, `focus`. No effort level and no model. |
+
+The facts that the team lead read are each confirmed:
+
+- A `$.state.get` made while a `ui.render` hook draws subscribes that instance, and a later `set` draws it again, "at the redraw rate". The text of `$.ui.invalidate` gives that rate: ten a second at most.
+- A `$.state.set` is refused while a `ui.render` hook draws. Run s1 gives the error text (below).
+- Any plugin reads any value, and only its owner writes it. Another plugin changes a value only with a `state.set` hook that rewrites `e.value`.
+- `plugin` and `key` must be literals, and `claude plugin validate` lists them as "state writes", "state reads" and "state kept".
+- `lasts: "transcript"` keeps a value with the conversation.
+- `EngineState` has the five keys, with no effort level and no model. The engine raises `state.set` when one of them changes.
+
+Three more facts:
+
+- A state value must be in the plugin's `PluginState` contract, in `types/index.d.ts`. Without it `claude plugin validate` failed: "st.kept is not declared: the manifest's types contract must name it in interface PluginState".
+- **An atom has no list of events.** Nothing in the type file ties an atom to an event. A value changes when the code of a hook or of a timer writes it. A list of "the events that update this atom" would be a rule of the mod's own code.
+- **The store is not reactive in the type file.** Only `$.state.get` and `read` are said to subscribe a draw. Not tested: a `$.store.get` in a draw.
+
+### What the probe showed
+
+**(a) A write from the `Welcome` render hook** (run s1; the hook wants to note the text with the effort level):
+
+| Way to write | Result | Time after the draw |
+|---|---|---|
+| `await $.state.set(...)` in the hook | Refused | – |
+| A promise that the hook starts and does not wait for | Refused, with the same error | – |
+| The same, after `await $.clock.sleep(0)` | The write landed | 6 to 10 ms; 28 to 60 ms at the start of a session |
+| A timer: `$.clock.after(0, fn)` | The write landed | 7 to 10 ms; 28 to 60 ms at the start of a session |
+
+- The error text: "state.set: denied: it was made while ui.render is being dispatched, and drawing is pure (a render hook reads state and returns a tree; write from a handler such as onPress, or from another event) (host check)".
+- So the least step is a write that waits for one `$.clock` call. A write from another event, such as `turn.step` or `command.run`, is not refused by this rule.
+- The `StatusLine` hook read the value in its draw. It ran again with the new value 3 to 28 ms after the write. The run cannot tell this draw from the one that the `isWorking` prop causes.
+- After `/clear` the written value was gone. The probe writes only at a new `Welcome` text, so the value stayed absent until the next change of the effort level.
+
+**(b) What each kind of state holds** (runs s1 and s2; "A1", "A2" and "K1" are the test values):
+
+| Kind | After a reload of the mod | After `/clear` | New session, same project | Continued session (`--continue`) | New session, second project folder |
+|---|---|---|---|---|---|
+| State value, no `lasts` | Stays, at the same version | **Gone** | Absent | Absent | Absent |
+| State value, `lasts: "transcript"` | Stays | **Gone** | Absent | **Back**, at version 1 | Absent |
+| Store value | Stays | Stays | Stays | Stays | **The same value** |
+| Module variable | **Lost** | Stays | Lost | Lost | Lost |
+
+- The reload was a change of a plugin option. `register` and `session.start` ran again; `classic.SessionStart` did not (run r1).
+- At `/clear` the probe heard `session.end` with the reason `clear`. It heard no new `session.start`. The session kept its effort level `max` through `/clear`: the next request carried `max`.
+- In the continued session the engine raised `state.set` for the kept value, with `origin: { plugin: "engine", tier: "core" }`, before `session.start`.
+- A new session is a new process, so a module variable is always new there.
+
+**(c) The time of `$.state.get` in a `StatusLine` draw** (run s1, 16 logged draws):
+
+- One call: 0.13 to 9.8 ms, with the median at 0.9 ms.
+- Twenty calls one after the other: 2.2 to 47 ms, with the median at 5.9 ms, which is 0.3 ms for each call.
+- The slow draws were the first draw of each copy of the mod and the draws at the start of a turn: 1.5 to 9.8 ms for one call. The other draws took 0.13 to 0.29 ms for one call.
+
+**(d) Two sessions in two project folders read the same store.** The store of the probe is one file in the config folder: `plugins/store/st_re-market-0d0b473ac45d.json`. The session in the second project folder read the value that the session in the first one wrote. A git worktree is another project folder, so it reads the same store. The file name has the plugin, the marketplace and a code, and no project.
+
+### The state that the mod keeps today
+
+The mod uses two `$.state` values, no `$.store` and no atom. Each other value is a module variable, in `drawState`. "Seen" means: a person can see the effect. The last column is from the code and the probe runs; no run used the built mod.
+
+| Value | Where | A reload | `/clear` | A new session | Seen by a person |
+|---|---|---|---|---|---|
+| The effort level of the last `turn.step` | Module, `drawState.turnStep` | Lost | Stays | New | **Yes, today:** the model pill keeps this effort level after a change, until the next turn (the subject of this record). After a reload the chain goes on to the `Welcome` text, which the new copy gets again. |
+| The `Welcome` text | Module, `drawState.welcomeText` | Lost, and given again 16 ms after `register` (r1) | Stays | New | No |
+| The effort level that the Model dialog asked for | Module, `drawState.focus.effortSet` | Lost | Stays | New | Only in the dialog (task 51) |
+| The keyboard focus and the open dialog | Module, `drawState.focus` | Lost: the focus ends and a dialog closes | Stays | New | Yes, at a reload. A reload comes from a change of a Brain option. |
+| The cut of the directory name for this session (key `t`) | `$.state`, `statuslineSessionDirectoryCut`, no `lasts` | Stays | **Gone** | Absent | **Yes:** after `/clear` the directory name is drawn by the option again, and the choice of the person is lost. The comment in the contract says that the value "ends with the session". |
+| The flag of the session-end message | `$.state`, `statuslineSessionEnd`, `lasts: "transcript"` | Stays | Gone | Absent; back in a continued session | No: after `/clear` the context is new, and the message can go again |
+| "This copy watches git files" | Module, `watchesGit` | **Lost**, and not set again: `classic.SessionStart` does not run at a reload | Stays | New | **Yes, small:** after a reload a change of the branch shows at the next read of each 5 seconds, not at once |
+| The git facts, the model name, the saved settings (read each 5 seconds) | Module, `drawState.slow` | Lost, read again | Stays | New | Not tested: the first draws after a reload |
+| The pull request number | Module, `drawState.pullRequest` | Lost, read again (about 1 second) | Stays | New | Not tested |
+| The account facts | Module, `drawState.account`, from the shared file | Lost, read again from the file | Stays | New | No |
+| The name list and the font record | Module, `drawState.icons` | Lost, read again | Stays | New | No |
+| The shared account file, the font record | Files in `CLAUDE_PLUGIN_DATA` | Stay | Stay | Stay, for each session | No |
+| The 1-second timer | Module, `starter` | Stops; the new copy starts one in `session.start` | Runs on | New | No |
+
+### Open questions for Peter
+
+1. Which values must stay through `/clear`? Today the cut of the directory name "for this session" ends at `/clear`. Is `/clear` the end of the session for you, or not?
+2. Which values must come back in a continued session, and which in each new session? `lasts: "transcript"` gives the first, and only the store gives the second.
+3. The store is one file for each plugin, for each project and each worktree. Is one value for all projects what you want, or one value for each project? The second needs a key that the mod makes.
+4. A value with `lasts: "transcript"` is in the transcript file, where the model can read it. Which values may be there?
+5. Any other plugin can read each state value of the mod. Is that acceptable for each value that you want as an atom?
+6. A value that follows an event needs that event. The effort level has the `Welcome` draw and `turn.step`. For which other values of the statusline do you want an event in the place of the 1-second timer, and is a list of events for each atom a rule that you want the code to check?
 
 ## Follow-ups
 - For Peter, with option A: should the mod also read `CLAUDE_CODE_EFFORT_LEVEL` before the first turn?
