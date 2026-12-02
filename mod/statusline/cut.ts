@@ -138,19 +138,19 @@ export function cellsOf(text: string): number {
 }
 
 /**
- * A name that takes `cells` cells at most. A name that takes more shows its first cells and the
- * mark. The cut does not split a character that takes two cells: that character goes too, and the
- * name and the mark then take one cell less (the agent's choices 26 and 45). The work depends on
- * the length of the name only, so a very large `cells` costs nothing. The fixed cut gives 9 cells
- * or more (`leastCutLength`); the width cut can give 8, the cells of a cut before a character of
- * two cells. Below 1 cell the result is the mark alone, which takes 1 cell.
+ * A name that takes `cutLength` cells at most. A name that takes more shows its first cells and
+ * the mark. The cut does not split a character that takes two cells: that character goes too, and
+ * the name and the mark then take one cell less (the agent's choices 26 and 45). The work depends
+ * on the length of the name only, so a very large `cutLength` costs nothing. The fixed cut gives
+ * 9 cells or more (`leastCutLength`); the width cut can give 8, the cells of a cut before a
+ * character of two cells. Below 1 cell the result is the mark alone, which takes 1 cell.
  */
-export function cutToCells(name: string, cells: number): string {
-  // Written as "not more", so that a `cells` that is not a number cuts nothing.
-  if (!(cellsOf(name) > cells)) {
+export function cutToCells(name: string, cutLength: number): string {
+  // Written as "not more", so that a `cutLength` that is not a number cuts nothing.
+  if (!(cellsOf(name) > cutLength)) {
     return name;
   }
-  const room = cells - cellsOf(CUT_MARK);
+  const room = cutLength - cellsOf(CUT_MARK);
   let kept = "";
   let taken = 0;
   for (const character of name) {
