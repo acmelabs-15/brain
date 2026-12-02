@@ -123,42 +123,40 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 40 | The fixed cut and the mark `…` in the pills and the layout | task | resolved | 13, 20, 39 | e3542f04 (merge of dacc94a7); `bun test mod/statusline`: 682 pass on the branch, the default look test included; `bun run check` on e3542f04: 2027 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning |
 | 41 | The colors of the level warning and the effort `medium` | task | resolved | 11, 12, 14, 20 | 8fb90541 (merge of 9452cc49); `bun test mod/statusline`: 553 pass on the branch; `bun run check` on 8fb90541: 1893 tests pass, 0 fail, 4 skip |
 | 42 | The focus reference in the repo: the import and the golden data | task | resolved | 14, 20, 23, 25 | 8e2019f1 (merge of 7ef65da2); 174 states, 656 glyph hashes and 4 pictures, 1.10 MB; the frozen folder is equal before and after; `bun test scripts/statusline/golden`: 68 pass; `bun run check` on 8e2019f1: 2184 tests pass, 0 fail; the five-axis review found no defect |
-| 43 | `mod/ui`: the glyph codes, the labels and `Hints` | task | open | 20, 23, 25, 42 | — |
+| 43 | `mod/ui`: the glyph codes, the labels and `Hints` | task | resolved | 20, 23, 25, 42 | 4c289999 (merge of 8e03f7db); the four hint rows and the three labels draw the cells of the golden states; `bun test mod/ui`: 9 pass; `bun run check` on 4c289999: 2200 tests pass, 0 fail; the wave review has not run (Open questions) |
 | 44 | `mod/ui`: `SegmentControl` and `Select` | task | open | 20, 23, 25, 43 | — |
 | 45 | `mod/ui`: `Dialog` and the corner pictures | task | open | 20, 23, 25, 43, 44 | — |
 | 46 | The font build: the shape sets of the reference | task | open | 08, 09, 20, 23, 25, 42, 43 | — |
 | 47 | The font build: the letter sets of the reference | task | open | 09, 20, 23, 25, 46 | — |
-| 48 | The focus: the command, the focus stops, the keys and the dim pills | task | open | 15, 20, 23, 25, 42 | — |
+| 48 | The focus: the command, the focus stops, the keys and the dim pills | task | resolved | 15, 20, 23, 25, 42 | 217c0691 (merge of 3dfe642f); the pill rows of `focus-directory`, `focus-model` and `focus-esc-idle` equal the golden states at the three screens; `bun run check` on 217c0691: 2225 tests pass, 0 fail; `bun run validate`: accepted with one approved warning, the `ui.key` hook adds notes only; `bun run statusline:screen`: 68 checks pass; the wave review has not run (Open questions) |
 | 49 | The pill hints and the keys `c`, `t` and `f` | task | open | 20, 25, 40, 41, 43, 48 | — |
 | 50 | The Directory dialog and its actions | task | open | 20, 25, 45, 49 | — |
 | 51 | The Model dialog and its actions | task | open | 20, 25, 45, 49, 50 | — |
 | 52 | The collapse of the band and the pane | task | open | 20, 25, 51 | — |
 | 53 | The replay of the 174 golden states, and the focus plan of the screen test | task | open | 16, 20, 25, 52 | — |
 | 54 | The setup: the Ctrl+X S binding and the four new code ranges | task | resolved | 23, 25 | b1bb83b2 (merge of fda683d3), then a3e8ece0 (the two defects of the five-axis review); `bun test scripts/statusline/setup`: 141 pass, 3 skip; `bun run check` on a3e8ece0: 2191 tests pass, 0 fail; Peter's real config files have the same SHA-256 before and after |
-| 55 | `STATUSLINE.md`, the docs and the evaluation for the cuts and the focus | task | open | 20, 25, 39, 54 | — |
+| 55 | `STATUSLINE.md`, the docs and the evaluation for the cuts and the focus | task | resolved | 20, 25, 39, 54 | 10dd7334 (merge of fe7f4c53); evaluation on Peter's login, with his approval: `setup/statusline-setup` and `setup/statusline-off`, 2 runs each on Opus 5.5, each grader passes, $1.50; `bun run check` on 10dd7334: 2204 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; the wave review has not run (Open questions) |
 | 56 | Checkpoint 5: the focus and the dialogs beside the frozen prototype | checkpoint | open | 25, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55 | — |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 36, 43, 48, 55 |
-| 2 | 44, 46, 49 |
-| 3 | 45, 47 |
-| 4 | 50 |
-| 5 | 51 |
-| 6 | 52 |
-| 7 | 53 |
-| 8 | 56 (checkpoint) |
-| 9 | 30 (checkpoint) |
-| 10 | 33, 35 |
-| 11 | 34 (checkpoint) |
-| 12 | 37 |
-| 13 | 38 (checkpoint) |
+| 1 | 36, 44, 46, 49 |
+| 2 | 45, 47 |
+| 3 | 50 |
+| 4 | 51 |
+| 5 | 52 |
+| 6 | 53 |
+| 7 | 56 (checkpoint) |
+| 8 | 30 (checkpoint) |
+| 9 | 33, 35 |
+| 10 | 34 (checkpoint) |
+| 11 | 37 |
+| 12 | 38 (checkpoint) |
 
-Critical path, 13 rows: 43, 44, 45, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
+Critical path, 12 rows: 44, 45, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
 
-Files that more than one task in a wave touches:
-- Wave 1: `docs/statusline.md` (36, 55)
+Files that more than one task in a wave touches: none.
 
 Phases that share a wave: none.
 
@@ -182,3 +180,5 @@ Phases that share a wave: none.
 ## Open questions
 - None for rows 01 to 38. Peter approved the spec and this plan on 2026-12-01: the task size ("Size is correct"), the blocking edges ("Edges are correct") and the task boundaries ("Keep the boundaries"). The build starts when Peter asks.
 - Rows 39 to 56 (row 87 of IDEA-022): Peter chose their place on 2026-12-02, option B: rows 39 to 41 before checkpoint 25, rows 42 to 56 after checkpoint 25 and before checkpoint 30. He also reversed choice 43: `Select` gets its multi form now (task 44). He has not reviewed the size and the boundaries of the new rows.
+- The review of tasks 43, 44, 46, 48 and 55: by Peter's rule of 2026-12-02 the main session runs one review for a wave on the merged change, and a task agent runs none. That review has not run for these five tasks. The next session runs it one time on the merged change of all five (fixed point `9b7fca13`), fixes only a required finding or a defect, and puts each suggestion into the notes of task 37. One defect is already known for that fix: the note of task 55 in the block of task 37.
+- Row 36 needs another person's seat or a Console API key, and Peter's approval. Without them the docs mark the case as not tested (R14).

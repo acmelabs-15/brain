@@ -635,6 +635,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 **Notes from task 23:** (1) The credits amounts need usage figures that are not older than 9 hours, because `accountCredits` of task 22 takes the used amount from the usage answer; R6.6 gives the credits amounts 2 hours of their own. Check this against R6.6. (2) `account-file.ts` has no range check of a saved figure; the mod alone writes the file. (3) With a token variable set, a session saves the usage figures of that token in the shared file, and another session of the config folder shows them. (4) The definition of `statuslineAccountData` does not say that `off` hides saved account data at once.
 
+**Notes from task 48:** (1) A Claude Code version below 2.1.334 is not tested with the hooks `ui.key` and `command.run`. With the option `statusline` on, such a version can fail to load the mod, against R1.3 (nothing shows and no error). Check it with the versions of RES-295, or name it in the docs. (2) The review of tasks 43, 44, 46, 48 and 55 has not run; see the plan's part "Open questions".
+
 **Note from task 55:** `keybinding.ts` reads a file as absent when the system refuses the read of its folder (`Bun.file(path).exists()` gives false; a probe with `sandbox-exec` showed it). Where such a file can be written, `bind` writes a new file over it, against the agent's choice 50. Fix: a path that exists and cannot be read stops the script. `T55-result.md`, part 9, has the probe.
 
 **Notes from the review of tasks 42 and 54:** the five reports are `W30-<axis>.md` in the build results folder; the two defects are fixed (merge `a3e8ece0`). The suggestions that are not done: (1) `keybinding.ts` replaces a broken symlink with a regular file, and replaces a read-only file with no notice; (2) `jsonText`, `isObject`, the name of the copy, the copy before a removal and the config folder rule exist two times in `scripts/statusline/setup/`; (3) `focusText` in `focus-file.ts` copies the JSON layout of oxfmt in its own code, so an oxfmt update can break `format:check` or the check mode of the import; (4) the import does not stop at log text in a dialog row; (5) no repo test checks that the 656 glyph codes are inside the seven ranges of `STATUSLINE_RANGES`; (6) the word "mark" has three meanings in `focus-file.ts` and `import-focus.ts`, one test name of `keybinding.test.ts` says "written" for the result `unchanged`, and three comments are not exact (`W30-readability.md`).
@@ -748,12 +750,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Start the shared folder of DEC-184 with the glyph code table of R15.9, the label in small capitals, and the `Hints` component with its fixed table of known hints, their keys, words and order (RES-303, "Hints"). A caller lists the hints to show. Test at seam 2 against the hint rows and labels of the golden states of task 42.
 
 **Acceptance criteria:**
-- [ ] `Hints` draws the four hint rows of RES-303 (two pill rows, two dialog rows) with the same cells as the golden states.
-- [ ] A label draws "MODEL", "EFFORT" and "FAST MODE" with the same cells as the golden states.
-- [ ] No file in `mod/ui/` calls the mods API.
+- [x] `Hints` draws the four hint rows of RES-303 (two pill rows, two dialog rows) with the same cells as the golden states.
+- [x] A label draws "MODEL", "EFFORT" and "FAST MODE" with the same cells as the golden states.
+- [x] No file in `mod/ui/` calls the mods API.
 
 **Verification:**
-- [ ] `bun test mod/ui`; `bun run typecheck`.
+- [x] `bun test mod/ui`; `bun run typecheck`.
 
 **Files likely touched:**
 - `mod/ui/glyphs.ts`
@@ -845,12 +847,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R15.1 to R15.3: the command `statusline-focus`, the `ui.key` hook, the two focus stops with Left and Right, Esc and the other keys that end the focus, and the dim pills. The focus state is plain logic in `focus.ts`; only `api.ts` and `register.ts` call the mods API. Run `bun run validate` first and report a new warning (see the risks of the plan).
 
 **Acceptance criteria:**
-- [ ] With the stand-in, the golden states `focus-directory`, `focus-model` and `focus-esc-idle` draw the same pill rows, with the dim pills.
-- [ ] Esc and each other key end the focus; a key other than the focus keys goes on to the prompt.
-- [ ] The command does nothing while the mod does not draw (R1.2).
+- [x] With the stand-in, the golden states `focus-directory`, `focus-model` and `focus-esc-idle` draw the same pill rows, with the dim pills.
+- [x] Esc and each other key end the focus; a key other than the focus keys goes on to the prompt.
+- [x] The command does nothing while the mod does not draw (R1.2).
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate`.
+- [x] `bun test mod/statusline`; `bun run validate`.
 
 **Files likely touched:**
 - `mod/statusline/focus.ts`
@@ -862,6 +864,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Task 49: The pill hints and the keys `c`, `t` and `f`
+
+**Notes from tasks 42, 43 and 48:** (1) Task 49 declares the action call type of the mod with its first action (`c`) and types `scripts/statusline/golden/focus-stand-in.ts` against it, as `DrawCalls` and `draw-stand-in.ts` do; the stand-in's `process.run(argv)` takes one argument, and `api.ts` passes two. (2) `T43-result.md` has the interface of `Hints` (`hintCells`, `HintName`); a caller lists the hints, and the table gives the order. (3) `T48-result.md` has the focus state of `focus.ts` (`focusKey`, `focusRows`). (4) The prototype takes Ctrl+F as `f` and Ctrl+T as `t`, and the build does the same (DEC-185); Peter can look at it at checkpoint 56.
 
 **Note (DEC-190, 2026-12-02):** this task also builds the rule of SPEC-010 R15.7 "When the account cannot run fast mode": the hint `f` does not show, and the key `f` does nothing, while the account cannot run fast mode. The condition is one plain function on the account facts (the agent's choice 54), with one test for each of the three cases and one for no account data.
 
@@ -985,11 +989,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Follow `docs/maintainers/changes.md`. Load skill-creator and writing-for-agents. Add to `skills/setup-brain/STATUSLINE.md` the question and the write of the binding, the note of R15.10 before the write of the terminal config, and the line of R11.9 for the last message. Add to `docs/statusline.md` the focus keys, the two dialogs and the known limits of R15.13. Run the evaluation of the setup branches again, with Peter's approval at that time.
 
 **Acceptance criteria:**
-- [ ] The evaluation shows that the setup asks before it writes the binding, and that "turn it off" removes it.
-- [ ] Each known limit of R15.13 is in `docs/statusline.md`, in ASD-STE100 and the glossary's words.
+- [x] The evaluation shows that the setup asks before it writes the binding, and that "turn it off" removes it.
+- [x] Each known limit of R15.13 is in `docs/statusline.md`, in ASD-STE100 and the glossary's words.
 
 **Verification:**
-- [ ] The evaluation report; `bun run check`; `bun run validate`.
+- [x] The evaluation report; `bun run check`; `bun run validate`.
 
 **Files likely touched:**
 - `skills/setup-brain/STATUSLINE.md`
