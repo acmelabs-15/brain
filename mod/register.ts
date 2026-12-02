@@ -3,7 +3,12 @@
 // `node:`, no `Bun`, no `setTimeout`, no `require`, and static imports only (RES-288).
 import type { On, PluginOptions } from "claude-code";
 
-import { startAccountData } from "./statusline/api";
+import {
+  drawStatusline,
+  noteStatuslineStep,
+  noteStatuslineWelcome,
+  startAccountData,
+} from "./statusline/api";
 
 export function register(on: On, options: PluginOptions): void {
   // The one `session.start` hook: a second one with no matcher refuses the full mod (RES-288).
@@ -18,5 +23,29 @@ export function register(on: On, options: PluginOptions): void {
       $.ui.log(`statusline account data: ${String(error)}`, { to: "debug" });
     }
     return next(e);
+  });
+
+  // The statusline draws at its site, or gives `next(e)` when a gate of R1.2 fails (SPEC-010 R1).
+  on("ui.render", { component: "StatusLine" }, ($, e, next) =>
+    drawStatusline($, e, () => next(e), options),
+  );
+
+  // The two sources of the effort level of the model pill (SPEC-010 R2.3). Each only notes a
+  // value and passes the event on unchanged.
+  on("ui.render", { component: "Welcome" }, ($, e, next) => {
+    try {
+      noteStatuslineWelcome(e.props);
+    } catch (error) {
+      $.ui.log(`statusline welcome: ${String(error)}`, { to: "debug" });
+    }
+    return next(e);
+  });
+  on("turn.step", async function* noteStep($, e, next) {
+    try {
+      noteStatuslineStep(e);
+    } catch (error) {
+      $.ui.log(`statusline turn step: ${String(error)}`, { to: "debug" });
+    }
+    return yield* next(e);
   });
 }

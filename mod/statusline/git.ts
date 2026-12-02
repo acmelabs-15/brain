@@ -21,7 +21,7 @@ export type GitWorkingCopy = {
 export type GitCalls = {
   /** `$.vcs.detect({ path })`. */
   readonly detect: (path: string) => Promise<GitWorkingCopy | null>;
-  /** `kind` of `$.fs.stat(path)`, or `undefined` when the path does not exist. */
+  /** `kind` of `$.fs.stat(path)`: `undefined`, or a rejection, when the path does not exist. */
   readonly kind: (path: string) => Promise<"file" | "dir" | "other" | undefined>;
   /** `$.fs.exists(path)`. */
   readonly exists: (path: string) => Promise<boolean>;
