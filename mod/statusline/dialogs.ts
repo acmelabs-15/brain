@@ -14,6 +14,7 @@
 import type { Elements } from "../ui/cells";
 import { Dialog } from "../ui/dialog";
 import type { DialogProps, DialogSegmentControl } from "../ui/dialog";
+import { valueAfter } from "../ui/segment-control";
 import { itemAfter, toggled } from "../ui/select";
 import type { SelectItem } from "../ui/select";
 import type { Action } from "./actions";
@@ -239,9 +240,38 @@ function appliedActions(dialog: DialogState, facts: FocusFacts): Action[] {
 }
 
 /**
+ * The Model dialog after a key (R15.7; RES-303, "Keys, actions and hint words"): the same object
+ * when the key changed nothing.
+ * - Up and Down move the focus to the control before or after. They skip a disabled control and
+ *   stop at the ends.
+ * - Left and Right choose the value before or after in the control with the focus, and go round.
+ *   A control that is disabled or does not show keeps its value.
+ */
+function changedModelDialog(dialog: ModelDialog, key: string, facts: FocusFacts): ModelDialog {
+  const controls = modelControls(dialog, facts);
+  const at = controls.findIndex(({ id }) => id === dialog.focused);
+  if (key === "up" || key === "down") {
+    const step = key === "down" ? 1 : -1;
+    let next = at + step;
+    while (controls[next]?.disabled === true) {
+      next += step;
+    }
+    const control = controls[next];
+    return control === undefined ? dialog : { ...dialog, focused: control.id };
+  }
+  const control = controls[at];
+  if ((key !== "left" && key !== "right") || control === undefined || control.disabled) {
+    return dialog;
+  }
+  const value = valueAfter(dialog.chosen[control.id], control.values.length, key);
+  return { ...dialog, chosen: { ...dialog.chosen, [control.id]: value } };
+}
+
+/**
  * The dialog after a key that is not Enter and not Esc: the same object when the key changed
  * nothing.
  * - The Directory dialog: Up and Down move the chosen item and stop at the ends (R15.6).
+ * - The Model dialog: `changedModelDialog`.
  * - The test dialog: Up and Down move the cursor and stop at the ends (agent's choice 59), and
  *   Space turns the choice of the item at the cursor on or off (R15.8).
  */
@@ -254,7 +284,7 @@ function changedDialog(dialog: DialogState, key: string, facts: FocusFacts): Dia
       return chosen === dialog.chosen ? dialog : { ...dialog, chosen };
     }
     case "model": {
-      return dialog;
+      return changedModelDialog(dialog, key, facts);
     }
     default: {
       if (key === "space") {
