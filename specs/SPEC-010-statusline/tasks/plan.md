@@ -118,7 +118,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 38 | Checkpoint: the release is ready | checkpoint | open | 37 | — |
 | 39 | The six cut options in the option table | task | open | 04, 05, 17, 20 | — |
 | 40 | The fixed cut and the mark `…` in the pills and the layout | task | open | 13, 20, 39 | — |
-| 41 | The colors of the level warning and the effort `medium` | task | open | 11, 12, 14, 20 | — |
+| 41 | The colors of the level warning and the effort `medium` | task | resolved | 11, 12, 14, 20 | 8fb90541 (merge of 9452cc49); `bun test mod/statusline`: 553 pass on the branch; `bun run check` on 8fb90541: 1893 tests pass, 0 fail, 4 skip |
 | 42 | The focus reference in the repo: the import and the golden data | task | open | 14, 20, 23, 25 | — |
 | 43 | `mod/ui`: the glyph codes, the labels and `Hints` | task | open | 20, 23, 25, 42 | — |
 | 44 | `mod/ui`: `SegmentControl` and `Select` | task | open | 20, 23, 25, 43 | — |
@@ -138,7 +138,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 23, 39, 41 |
+| 1 | 23, 39 |
 | 2 | 40 |
 | 3 | 25 (checkpoint) |
 | 4 | 36, 42, 54 |

@@ -697,12 +697,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R3.6: the fill `#f58130`, the text and used progress `#fff1e6` and the free progress `#b85f22` of the level warning (DEC-182). Write the last step of the effort chain of R2.3: `medium` when no other source gives a level (DEC-187). Add both exceptions to the default look test of R13.
 
 **Acceptance criteria:**
-- [ ] Each pill with a level draws the new warning colors; good and critical do not change.
-- [ ] Before the first turn, with no Welcome text and no saved level, the model pill shows `medium`.
-- [ ] The default look test passes, with each new exception named with its decision.
+- [x] Each pill with a level draws the new warning colors; good and critical do not change.
+- [x] Before the first turn, with no Welcome text and no saved level, the model pill shows `medium`.
+- [x] The default look test passes, with each new exception named with its decision.
 
 **Verification:**
-- [ ] `bun test mod/statusline`.
+- [x] `bun test mod/statusline`.
 
 **Files likely touched:**
 - `mod/statusline/pill.ts`
