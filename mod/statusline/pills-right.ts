@@ -5,11 +5,11 @@
 // `~/.claude/statusline.ts`; an option only permits a part (DEC-135, DEC-165, DEC-166).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import type { NameList } from "./icons";
-import { contextLevel } from "./levels";
+import { contextLevel, usageLevel } from "./levels";
 import { statuslineOptions } from "./options";
 import { pillColors } from "./pill";
-import type { Part, PillOf } from "./pill";
-import { contextLimits, iconValue } from "./values";
+import type { Part, PillOf, Segment } from "./pill";
+import { contextLimits, iconValue, numberValue } from "./values";
 import type { OptionValues } from "./values";
 
 /** A usage limit as `$.session.usage().rateLimits` gives it (RES-272, RES-271). */
@@ -188,4 +188,99 @@ export function contextPill(input: RightGroupInput): PillOf<"context"> | undefin
     return undefined;
   }
   return { id: "context", level, colors: pillColors[level], parts, segments: [] };
+}
+
+/** The name of a usage pill. */
+export type UsagePillId = "usage5h" | "usage7d" | "usageSpend";
+
+/** The kind in `rateLimits`, the account figure and the word of the option keys of each usage pill. */
+const usageSources = {
+  usage5h: { kind: "five_hour", account: "fiveHour", word: "Usage5h" },
+  usage7d: { kind: "seven_day", account: "sevenDay", word: "Usage7d" },
+  usageSpend: { kind: "spend_limit", account: undefined, word: "UsageSpend" },
+} as const;
+
+/**
+ * The time to a reset as the script writes it (`untilReset`): `5d 19h`, `2h 30m` or `45m`. A time
+ * that is less than one minute away, past or not readable gives `undefined`.
+ */
+function resetText(resetsAt: string | undefined, now: number): string | undefined {
+  const at = resetsAt === undefined ? Number.NaN : Date.parse(resetsAt);
+  const minutes = Math.floor((at - now) / 60_000);
+  if (!(minutes > 0)) {
+    return undefined;
+  }
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  if (days > 0) {
+    return `${days}d ${hours}h`;
+  }
+  return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
+}
+
+/**
+ * A segment with data (R2.5, DEC-166): it shows while its switch is on and its data is there, with
+ * or without an icon and a label. The icon and the label come before the data.
+ */
+function dataSegment<Id extends Segment["id"]>(
+  input: RightGroupInput,
+  id: Id,
+  key: string,
+  data: string | undefined,
+): Segment<Id> | undefined {
+  if (data === undefined || pickValue(input.options, key) === "off") {
+    return undefined;
+  }
+  return {
+    id,
+    parts: [
+      ...iconParts(input, `${key}Icon`, 0),
+      ...labelParts(input, `${key}Label`),
+      { kind: "text", text: data },
+    ],
+  };
+}
+
+/**
+ * A usage pill (R2, R3.3): the share of its limit, from `rateLimits`, else for `5h` and `7d` from
+ * the account data, as the script does. The pill has warning from its warning limit and no level
+ * critical; the progress bar breaks at the warning limit.
+ */
+export function usagePill<Id extends UsagePillId>(
+  input: RightGroupInput,
+  id: Id,
+): PillOf<Id> | undefined {
+  const { options } = input;
+  const source = usageSources[id];
+  const key = `statusline${source.word}`;
+  if (pickValue(options, key) === "off") {
+    return undefined;
+  }
+  const figure =
+    input.rateLimits.find((limit) => limit.kind === source.kind) ??
+    (source.account === undefined ? undefined : input.account?.[source.account]);
+  if (figure === undefined || !Number.isFinite(figure.percentUsed)) {
+    return undefined;
+  }
+  const percent = figure.percentUsed;
+  const warningPercent = numberValue(options, `${key}WarningPercent`);
+  const level = usageLevel(percent, warningPercent);
+  const fraction = percent / 100;
+
+  const parts: Part[] = [
+    ...iconParts(input, `${key}Icon`, fraction),
+    ...labelParts(input, `${key}Label`),
+  ];
+  if (pickValue(options, `${key}ProgressBar`) === "on") {
+    parts.push({ kind: "progressBar", fraction, breaks: barBreaks([warningPercent / 100]) });
+  }
+  if (pickValue(options, `${key}ProgressValue`) === "percentage") {
+    parts.push({ kind: "progressValue", text: percentText(percent) });
+  }
+  const reset = dataSegment(input, "reset", `${key}Reset`, resetText(figure.resetsAt, input.now));
+  const segments = reset === undefined ? [] : [reset];
+  if (parts.length === 0 && segments.length === 0) {
+    return undefined;
+  }
+  return { id, level, colors: pillColors[level], parts, segments } as PillOf<Id>;
 }

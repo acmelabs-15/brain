@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { parseNameList } from "../icons";
 import { pillColors } from "../pill";
-import { contextPill } from "../pills-right";
+import { contextPill, usagePill } from "../pills-right";
 import type { RightGroupInput } from "../pills-right";
 
 // The expected values come from `~/.claude/statusline.ts` (the context pill in the form `zones`,
@@ -199,6 +199,303 @@ describe("the options of the context pill (DEC-165 rows 31 to 35)", () => {
           statuslineContextProgressValue: "none",
         },
       }),
+    );
+    expect(pill).toBeUndefined();
+  });
+});
+
+// The usage pills: the loop over `five_hour`, `seven_day` and `spend_limit` of the script, with
+// `untilReset` for the reset segment and one break at the warning limit.
+describe("a usage pill with each option at its default", () => {
+  test("shows the progress icon, its label, the progress bar, the percent and the reset time", () => {
+    const pill = usagePill(
+      input({
+        rateLimits: [{ kind: "seven_day", percentUsed: 6, resetsAt: "2026-12-07T07:00:00.000Z" }],
+      }),
+      "usage7d",
+    );
+    expect(pill).toEqual({
+      id: "usage7d",
+      level: "good",
+      colors: pillColors.good,
+      parts: [
+        { kind: "progressIcon", fraction: 0.06 },
+        { kind: "label", text: "7d" },
+        { kind: "progressBar", fraction: 0.06, breaks: [0.75] },
+        { kind: "progressValue", text: " 6%" },
+      ],
+      segments: [{ id: "reset", parts: [{ kind: "text", text: "5d 19h" }] }],
+    });
+  });
+
+  test("the 5h pill takes five_hour and the label 5h", () => {
+    const pill = usagePill(
+      input({ rateLimits: [{ kind: "five_hour", percentUsed: 42.5 }] }),
+      "usage5h",
+    );
+    expect(pill?.parts).toEqual([
+      { kind: "progressIcon", fraction: 0.425 },
+      { kind: "label", text: "5h" },
+      { kind: "progressBar", fraction: 0.425, breaks: [0.75] },
+      { kind: "progressValue", text: "43%" },
+    ]);
+  });
+
+  test("the spend pill takes spend_limit and the label spend", () => {
+    const pill = usagePill(
+      input({ rateLimits: [{ kind: "spend_limit", percentUsed: 105 }] }),
+      "usageSpend",
+    );
+    expect(pill?.parts.slice(1)).toEqual([
+      { kind: "label", text: "spend" },
+      { kind: "progressBar", fraction: 1.05, breaks: [0.75] },
+      { kind: "progressValue", text: "105%" },
+    ]);
+  });
+
+  test("does not show when its limit is not in the list", () => {
+    const limits = [{ kind: "seven_day", percentUsed: 6 }];
+    expect(usagePill(input({ rateLimits: limits }), "usage5h")).toBeUndefined();
+    expect(usagePill(input({ rateLimits: limits }), "usageSpend")).toBeUndefined();
+  });
+
+  test("does not show when its percent is not a finite number", () => {
+    const limits = [{ kind: "five_hour", percentUsed: Number.NaN }];
+    expect(usagePill(input({ rateLimits: limits }), "usage5h")).toBeUndefined();
+  });
+});
+
+describe("the level of a usage pill (R3.3)", () => {
+  const table = [
+    [74, "good"],
+    [75, "warning"],
+    [90, "warning"],
+    [100, "warning"],
+  ] as const;
+
+  for (const [percentUsed, level] of table) {
+    test(`${percentUsed} % is ${level}: a usage pill has no level critical`, () => {
+      const pill = usagePill(
+        input({ rateLimits: [{ kind: "five_hour", percentUsed }] }),
+        "usage5h",
+      );
+      expect(pill?.level).toBe(level);
+      expect(pill?.colors).toEqual(pillColors[level]);
+    });
+  }
+
+  test("each pill takes its own warning limit, and the break moves with it", () => {
+    const rateLimits = [
+      { kind: "five_hour", percentUsed: 60 },
+      { kind: "seven_day", percentUsed: 60 },
+      { kind: "spend_limit", percentUsed: 60 },
+    ];
+    const options = {
+      statuslineUsage5hWarningPercent: 50,
+      statuslineUsage7dWarningPercent: 70,
+      statuslineUsageSpendWarningPercent: 60,
+    };
+    const pill5h = usagePill(input({ rateLimits, options }), "usage5h");
+    const pill7d = usagePill(input({ rateLimits, options }), "usage7d");
+    const pillSpend = usagePill(input({ rateLimits, options }), "usageSpend");
+    expect(pill5h?.level).toBe("warning");
+    expect(pill5h?.parts).toContainEqual({ kind: "progressBar", fraction: 0.6, breaks: [0.5] });
+    expect(pill7d?.level).toBe("good");
+    expect(pill7d?.parts).toContainEqual({ kind: "progressBar", fraction: 0.6, breaks: [0.7] });
+    expect(pillSpend?.level).toBe("warning");
+  });
+
+  test("a warning limit of 0 or 100 puts no break in the bar", () => {
+    const rateLimits = [{ kind: "five_hour", percentUsed: 0 }];
+    const at0 = usagePill(
+      input({ rateLimits, options: { statuslineUsage5hWarningPercent: 0 } }),
+      "usage5h",
+    );
+    expect(at0?.level).toBe("warning");
+    expect(at0?.parts).toContainEqual({ kind: "progressBar", fraction: 0, breaks: [] });
+    const at100 = usagePill(
+      input({ rateLimits, options: { statuslineUsage5hWarningPercent: 100 } }),
+      "usage5h",
+    );
+    expect(at100?.parts).toContainEqual({ kind: "progressBar", fraction: 0, breaks: [] });
+  });
+});
+
+describe("the reset segment of a usage pill", () => {
+  function resetOf(resetsAt?: string) {
+    const pill = usagePill(
+      input({ rateLimits: [{ kind: "five_hour", percentUsed: 10, resetsAt }] }),
+      "usage5h",
+    );
+    return pill?.segments;
+  }
+
+  test("tells hours and minutes under one day", () => {
+    expect(resetOf("2026-12-01T14:30:59Z")).toEqual([
+      { id: "reset", parts: [{ kind: "text", text: "2h 30m" }] },
+    ]);
+  });
+
+  test("tells minutes under one hour", () => {
+    expect(resetOf("2026-12-01T12:45:00Z")).toEqual([
+      { id: "reset", parts: [{ kind: "text", text: "45m" }] },
+    ]);
+  });
+
+  test("tells days and hours from one day", () => {
+    expect(resetOf("2026-12-02T12:00:00Z")).toEqual([
+      { id: "reset", parts: [{ kind: "text", text: "1d 0h" }] },
+    ]);
+  });
+
+  test("does not show under one minute, after the reset, with no time or a wrong time", () => {
+    expect(resetOf("2026-12-01T12:00:59Z")).toEqual([]);
+    expect(resetOf("2026-12-01T11:00:00Z")).toEqual([]);
+    expect(resetOf()).toEqual([]);
+    expect(resetOf("soon")).toEqual([]);
+  });
+});
+
+describe("the account data in a usage pill (R2, DEC-157)", () => {
+  const account = {
+    fiveHour: { percentUsed: 20, resetsAt: "2026-12-01T13:00:00Z" },
+    sevenDay: { percentUsed: 80 },
+  };
+
+  test("the 5h and 7d pills take the account figure when the list has no entry", () => {
+    const pill5h = usagePill(input({ account }), "usage5h");
+    expect(pill5h?.parts).toContainEqual({ kind: "progressValue", text: "20%" });
+    expect(pill5h?.segments).toEqual([{ id: "reset", parts: [{ kind: "text", text: "1h 0m" }] }]);
+    expect(usagePill(input({ account }), "usage7d")?.level).toBe("warning");
+  });
+
+  test("the entry of the list wins over the account figure", () => {
+    const pill = usagePill(
+      input({ account, rateLimits: [{ kind: "seven_day", percentUsed: 6 }] }),
+      "usage7d",
+    );
+    expect(pill?.parts).toContainEqual({ kind: "progressValue", text: " 6%" });
+  });
+
+  test("the spend pill takes no account figure", () => {
+    expect(usagePill(input({ account }), "usageSpend")).toBeUndefined();
+  });
+});
+
+describe("the options of a usage pill (DEC-165 rows 40 to 66)", () => {
+  const rateLimits = [{ kind: "seven_day", percentUsed: 6, resetsAt: "2026-12-01T14:30:00Z" }];
+
+  test("statuslineUsage7d off hides the pill", () => {
+    expect(
+      usagePill(input({ rateLimits, options: { statuslineUsage7d: "off" } }), "usage7d"),
+    ).toBeUndefined();
+  });
+
+  test("the switch of one pill does not hide another", () => {
+    const limits = [...rateLimits, { kind: "spend_limit", percentUsed: 1 }];
+    const options = { statuslineUsage7d: "off" };
+    expect(usagePill(input({ rateLimits: limits, options }), "usageSpend")?.id).toBe("usageSpend");
+  });
+
+  test("the icon option takes none and a code", () => {
+    const none = usagePill(
+      input({ rateLimits, options: { statuslineUsage7dIcon: "none" } }),
+      "usage7d",
+    );
+    expect(none?.parts[0]).toEqual({ kind: "label", text: "7d" });
+    const coded = usagePill(
+      input({ rateLimits, options: { statuslineUsage7dIcon: "e725" } }),
+      "usage7d",
+    );
+    expect(coded?.parts[0]).toEqual({ kind: "icon", source: 0xe7_25, copy: 0x10_e7_25 });
+  });
+
+  test("the label option sets the label, and none leaves it out", () => {
+    const named = usagePill(
+      input({ rateLimits, options: { statuslineUsage7dLabel: "week" } }),
+      "usage7d",
+    );
+    expect(named?.parts[1]).toEqual({ kind: "label", text: "week" });
+    const none = usagePill(
+      input({ rateLimits, options: { statuslineUsage7dLabel: "none" } }),
+      "usage7d",
+    );
+    expect(none?.parts.map((part) => part.kind)).toEqual([
+      "progressIcon",
+      "progressBar",
+      "progressValue",
+    ]);
+  });
+
+  test("the progress bar option off leaves the progress bar out", () => {
+    const pill = usagePill(
+      input({ rateLimits, options: { statuslineUsage7dProgressBar: "off" } }),
+      "usage7d",
+    );
+    expect(pill?.parts.map((part) => part.kind)).toEqual([
+      "progressIcon",
+      "label",
+      "progressValue",
+    ]);
+  });
+
+  test("the progress value option none leaves the percent out, and units is not a value", () => {
+    const none = usagePill(
+      input({ rateLimits, options: { statuslineUsage7dProgressValue: "none" } }),
+      "usage7d",
+    );
+    expect(none?.parts.map((part) => part.kind)).toEqual(["progressIcon", "label", "progressBar"]);
+    const units = usagePill(
+      input({ rateLimits, options: { statuslineUsage7dProgressValue: "units" } }),
+      "usage7d",
+    );
+    expect(units?.parts.at(-1)).toEqual({ kind: "progressValue", text: " 6%" });
+  });
+
+  test("the reset option off hides the reset segment", () => {
+    const pill = usagePill(
+      input({ rateLimits, options: { statuslineUsage7dReset: "off" } }),
+      "usage7d",
+    );
+    expect(pill?.segments).toEqual([]);
+  });
+
+  test("the reset icon and the reset label come before the reset time", () => {
+    const pill = usagePill(
+      input({
+        rateLimits,
+        options: {
+          statuslineUsage7dResetIcon: "nf-dev-git_branch",
+          statuslineUsage7dResetLabel: "resets in",
+        },
+      }),
+      "usage7d",
+    );
+    expect(pill?.segments).toEqual([
+      {
+        id: "reset",
+        parts: [
+          { kind: "icon", source: 0xe7_25, copy: 0x10_e7_25 },
+          { kind: "label", text: "resets in" },
+          { kind: "text", text: "2h 30m" },
+        ],
+      },
+    ]);
+  });
+
+  test("a pill with no part and no segment does not show", () => {
+    const pill = usagePill(
+      input({
+        rateLimits,
+        options: {
+          statuslineUsage7dIcon: "none",
+          statuslineUsage7dLabel: "none",
+          statuslineUsage7dProgressBar: "off",
+          statuslineUsage7dProgressValue: "none",
+          statuslineUsage7dReset: "off",
+        },
+      }),
+      "usage7d",
     );
     expect(pill).toBeUndefined();
   });
