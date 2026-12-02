@@ -7,6 +7,7 @@ import { accountFacts, markStale, newAccountFactsState } from "./account-facts";
 import type { AccountFactCalls, AccountFactsState } from "./account-facts";
 import { accountPillInputs } from "./account-pills";
 import type { CutSwitch } from "./actions";
+import { accountCanRunFastMode } from "./fast-mode";
 import { focusRows, newFocusState, noteDraw, noteNoDraw } from "./focus";
 import type { FocusFacts, FocusState } from "./focus";
 import { readRepo } from "./git";
@@ -340,6 +341,7 @@ async function drawRows(
       directoryCutOn: fixedCutOf(leftOptions, "statuslineDirectoryCut").on,
       ...(fastRow === undefined ? {} : { fastRow }),
       ...(modelId === undefined ? {} : { modelId }),
+      accountCanRunFastMode: accountCanRunFastMode({ facts, options, now }),
     },
   };
 }

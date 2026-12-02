@@ -10,8 +10,8 @@ import type { HintName } from "../../ui/hints";
 import { newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
 import { focusKey, toggleFocus } from "../focus";
-import { draw, standIn, working } from "./draw-stand-in";
-import type { Node, StandIn } from "./draw-stand-in";
+import { NOW, draw, standIn, typicalFacts, working } from "./draw-stand-in";
+import type { Node, SessionFacts, StandIn } from "./draw-stand-in";
 
 // SPEC-010 R15.4, R15.6 and R15.7: the hint row of the focused pill, and the keys `c`, `t` and
 // `f`. The rows are the rows that the mod returns with the stand-in for the mods API (Testing
@@ -35,11 +35,11 @@ type Session = {
  * A session as the runs of the focus reference have it: a git repo with no remote, a model with
  * no effort level from a source, an empty context of 1M tokens, no usage limit and no login.
  */
-function session(change: Session = {}, calls: Partial<DrawCalls> = {}): StandIn {
+function session(change: Session = {}, facts: SessionFacts = typicalFacts): StandIn {
   const project = `${ROOT}/${change.directory ?? "proj"}`;
   const [modelId, modelLabel] = change.model ?? ["claude-opus-5-5", "Opus 5.5"];
   const { fastRow = false } = change;
-  return standIn({
+  const calls: Partial<DrawCalls> = {
     cwd: () => Promise.resolve(project),
     model: () => Promise.resolve(modelId),
     modelLabel: () => Promise.resolve(modelLabel),
@@ -55,8 +55,8 @@ function session(change: Session = {}, calls: Partial<DrawCalls> = {}): StandIn 
         remote: null,
       }),
     kind: (file) => Promise.resolve(file === `${project}/.git` ? "dir" : undefined),
-    ...calls,
-  });
+  };
+  return standIn(calls, facts);
 }
 
 /** The option `statusline` alone: each other option has its default, so the fixed cuts are on. */
@@ -262,6 +262,47 @@ describe("the key t on the directory pill (R15.6, agent's choices 31 and 42)", (
     // 21 cells are more than the cut length, and 20 cells are not.
     expect(await hintRowFor("a-directory-21-cells-")).toBe(withT);
     expect(await hintRowFor("a-directory-20-cells")).toBe(withoutT);
+  });
+});
+
+describe("the key f on the model pill (R15.4, R15.7, DEC-190)", () => {
+  /** The hint row of the focused model pill in a session, and what the key `f` gives there. */
+  async function modelPillIn(calls: StandIn): Promise<{ hints: string; key: unknown }> {
+    const state = newDrawState();
+    const tree = await drawAfter(calls, ["statusline-focus", "right"], {}, state);
+    return { hints: hintRowText(tree), key: focusKey(state.focus, "f") };
+  }
+
+  test("turns fast mode on, and off while it is on, with the fast row of /config", async () => {
+    const off = await modelPillIn(session({ fastRow: false }));
+    const on = await modelPillIn(session({ fastRow: true }));
+
+    const f = { taken: true, changed: false };
+    expect(off.key).toEqual({ ...f, action: { call: "config.set", key: "fast", value: true } });
+    expect(on.key).toEqual({ ...f, action: { call: "config.set", key: "fast", value: false } });
+  });
+
+  test("its hint shows only where it can act, and the key does nothing where its hint does not show", async () => {
+    const withF = hintText(["open", "fastMode", "close", "toggle"]);
+    // The mod takes the key, so the prompt does not get it, and it gives no action.
+    const nothing = {
+      hints: hintText(["open", "close", "toggle"]),
+      key: { taken: true, changed: false },
+    };
+    // An account with a login whose usage credits are all used (R15.7, DEC-190).
+    const noCreditsLeft: SessionFacts = {
+      ...typicalFacts,
+      hasLogin: true,
+      data: { usage: {}, credits: { answeredAt: NOW, figures: { leftUsd: 0 } } },
+    };
+
+    const usable = await modelPillIn(session());
+    expect(usable.hints).toBe(withF);
+    expect(await modelPillIn(session({ fastRow: null }))).toEqual(nothing);
+    expect(await modelPillIn(session({ model: ["claude-haiku-5-5", "Haiku 5.5"] }))).toEqual(
+      nothing,
+    );
+    expect(await modelPillIn(session({}, noCreditsLeft))).toEqual(nothing);
   });
 });
 

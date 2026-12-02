@@ -4,8 +4,9 @@
 // facts that it answers stay as the state of the reference gives them. The replay compares the
 // recorded calls with the table of RES-303.
 // The stand-in is typed against `ActionCalls`, the action calls of the mod, as the stand-in of
-// the draw is typed against `DrawCalls`. So `runAction` of the mod runs with it. `command.run`
-// and `process.run` are not in `ActionCalls` yet: the tasks of the dialogs declare them there.
+// the draw is typed against `DrawCalls`. So `runAction` of the mod runs with it: `copy`,
+// `setSessionDirectoryCut`, `setConfig` and `log` are its calls. `command.run` and `process.run`
+// are not in `ActionCalls` yet: the tasks of the dialogs declare them there.
 import type { ActionCalls } from "../../../mod/statusline/actions";
 import type { FocusStateFile } from "./focus-file";
 
@@ -36,7 +37,6 @@ export type FocusStandIn = ActionCalls & {
   readonly logged: readonly string[];
   readonly config: {
     readonly list: () => Promise<StandInConfigRow[]>;
-    readonly set: (change: { key: string; value: unknown }) => Promise<void>;
   };
   readonly command: {
     readonly run: (call: { command: string; args?: string }) => Promise<{ text: string }>;
@@ -71,14 +71,12 @@ export function focusStandIn(session: FocusSession): FocusStandIn {
         isSet: true,
         version: 1,
       }),
+    setConfig: (change) => record("config.set", [change], {}),
     log: (text) => {
       logged.push(text);
     },
     config: {
       list: () => Promise.resolve(session.fastRow ? [{ key: "fast", value: false }] : []),
-      set: async (change) => {
-        await record("config.set", [change], null);
-      },
     },
     command: {
       run: (call) => record("command.run", [call], { text: "" }),

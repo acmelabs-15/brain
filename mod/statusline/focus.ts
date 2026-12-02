@@ -45,6 +45,8 @@ export type FocusFacts = {
   readonly fastRow?: boolean;
   /** `$.session.model()`. */
   readonly modelId?: string;
+  /** The account can run fast mode, by the account data (R15.7, `accountCanRunFastMode`). */
+  readonly accountCanRunFastMode: boolean;
 };
 
 /** The focus of one copy of the mod. A reload of the mod ends the focus. */
@@ -111,11 +113,22 @@ const keptKeys: Readonly<Record<FocusStop, readonly string[]>> = {
 };
 
 /**
+ * Whether the key `f` of the model pill can act, so that its hint shows (R15.4, R15.7):
+ * `$.config.list()` has the `fast` row, the session model is not Haiku, and the account can run
+ * fast mode (DEC-190).
+ */
+function canSwitchFastMode(facts: FocusFacts): boolean {
+  return facts.fastRow !== undefined && !isHaiku(facts.modelId) && facts.accountCanRunFastMode;
+}
+
+/**
  * The action of a hint key of the focused pill (RES-303, "Keys, actions and hint words"), or
  * `undefined` for a key that does nothing now.
  * - `c` on the directory pill copies the path of the directory (R15.6).
  * - `t` on the directory pill turns the fixed cut of the directory name on or off for this
  *   session only (R15.6). As in the prototype, it acts also while its hint does not show.
+ * - `f` on the model pill turns fast mode on or off (R15.7). It follows its hint: it does nothing
+ *   while its hint does not show.
  */
 function hintKeyAction(stop: FocusStop, key: string, facts: FocusFacts): Action | undefined {
   if (stop === "directory" && key === "c") {
@@ -127,6 +140,9 @@ function hintKeyAction(stop: FocusStop, key: string, facts: FocusFacts): Action 
       key: "statuslineSessionDirectoryCut",
       value: facts.directoryCutOn ? "off" : "on",
     };
+  }
+  if (stop === "model" && key === "f" && canSwitchFastMode(facts)) {
+    return { call: "config.set", key: "fast", value: facts.fastRow !== true };
   }
   return undefined;
 }
@@ -207,14 +223,6 @@ export function noteDraw(
     rows.some((row) => row.some((cell) => cell.pill === stop)),
   );
   state.facts = facts;
-}
-
-/**
- * Whether the key `f` of the model pill can act, so that its hint shows (R15.4): `$.config.list()`
- * has the `fast` row, and the session model is not Haiku.
- */
-function canSwitchFastMode(facts: FocusFacts): boolean {
-  return facts.fastRow !== undefined && !isHaiku(facts.modelId);
 }
 
 /**

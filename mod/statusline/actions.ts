@@ -19,7 +19,9 @@ export type Action =
       readonly call: "state.set";
       readonly key: "statuslineSessionDirectoryCut";
       readonly value: CutSwitch;
-    };
+    }
+  /** Changes a row of `/config`: the key `f` of the model pill turns fast mode on or off. */
+  | { readonly call: "config.set"; readonly key: "fast"; readonly value: boolean };
 
 /** The mods API calls of the actions, each as `api.ts` spells it. */
 export type ActionCalls = {
@@ -32,6 +34,14 @@ export type ActionCalls = {
    * the value stays through a reload of the mod, and `settings.json` does not change (R15.6).
    */
   readonly setSessionDirectoryCut: (value: CutSwitch) => Promise<unknown>;
+  /**
+   * `$.config.set({ key, value })`: the row changes as if the person changed it in `/config`. The
+   * answer has `deny` with the reason when the row did not change.
+   */
+  readonly setConfig: (change: {
+    readonly key: string;
+    readonly value: boolean | string;
+  }) => Promise<{ readonly deny?: string }>;
   /** `$.ui.log(text, { to: "debug" })`. */
   readonly log: (text: string) => void;
 };
@@ -43,9 +53,13 @@ async function failureOf(calls: ActionCalls, action: Action): Promise<string | u
       const answer = await calls.copy({ text: action.text });
       return answer.isCopied ? undefined : (answer.reason ?? "not copied");
     }
-    default: {
+    case "state.set": {
       await calls.setSessionDirectoryCut(action.value);
       return undefined;
+    }
+    default: {
+      const answer = await calls.setConfig({ key: action.key, value: action.value });
+      return answer.deny;
     }
   }
 }

@@ -20,6 +20,10 @@ function standIn(change: Partial<ActionCalls> = {}): ActionCalls & { readonly as
       asked.push(["state.set statuslineSessionDirectoryCut", value]);
       return Promise.resolve({ isSet: true, version: 1 });
     },
+    setConfig: (row) => {
+      asked.push(["config.set", row]);
+      return Promise.resolve({});
+    },
     log: (text) => {
       asked.push(["ui.log", text]);
     },
@@ -37,10 +41,12 @@ describe("runAction", () => {
       key: "statuslineSessionDirectoryCut",
       value: "off",
     });
+    await runAction(calls, { call: "config.set", key: "fast", value: true });
 
     expect(calls.asked).toEqual([
       ["ui.copy", { text: "/work/proj" }],
       ["state.set statuslineSessionDirectoryCut", "off"],
+      ["config.set", { key: "fast", value: true }],
     ]);
   });
 
@@ -49,11 +55,14 @@ describe("runAction", () => {
     const refused = standIn({
       copy: () => Promise.resolve({ isCopied: false, reason: "no-clipboard" }),
     });
+    const denied = standIn({ setConfig: () => Promise.resolve({ deny: "a hook refused" }) });
 
     await runAction(rejected, { call: "ui.copy", text: "/work/proj" });
     await runAction(refused, { call: "ui.copy", text: "/work/proj" });
+    await runAction(denied, { call: "config.set", key: "fast", value: true });
 
     expect(rejected.asked).toEqual([["ui.log", "statusline action ui.copy: Error: no surface"]]);
     expect(refused.asked).toEqual([["ui.log", "statusline action ui.copy: no-clipboard"]]);
+    expect(denied.asked).toEqual([["ui.log", "statusline action config.set: a hook refused"]]);
   });
 });
