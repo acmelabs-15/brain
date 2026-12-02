@@ -100,7 +100,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 20 | Checkpoint 1: the pills without the account data | checkpoint | resolved | 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 | Peter's yes on 2026-12-02: pills "Looks right" in both renderers; model test passed with the note of DEC-177 (RES-300, after RES-298); `bun run check` on df5e4a14: 1895 tests, 0 fail; CI screen test run 46841780279: success |
 | 21 | The shared account file, the rates and the age limits | task | resolved | 03 | a3b0861d (merge of cdb1e69e); `bun test mod/statusline`: 139 pass on the branch; `bun run check`: 1503 tests, 0 fail |
 | 22 | The requests to the two addresses and the model match | task | resolved | 21 | cd2bd362 (merge of 10c1bdb8), then 943ccdff (fixture trimmed); `bun test mod/statusline`: 373 pass; `bun run check`: 1656 tests, 0 fail; `bun run validate` lists `$.session.authorize` and `$.http.fetch` |
-| 23 | The account data in the pills | task | open | 12, 20, 22 | — |
+| 23 | The account data in the pills | task | resolved | 12, 20, 22 | 1d7f16cd (merge of 7f77dfd7); each row of the DEC-157 table has a seam 2 test and a default look case, 7 new golden cases; `bun test mod/statusline`: 625 pass on the branch; `bun run check` on 1d7f16cd: 1970 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning |
 | 24 | The login tests of RES-284, each with Peter's approval | task | resolved | 22 | cefabb11 (merge of d2f47f60): RES-297; tests 1 and 2 skipped by Peter; test 3: handle `bearer` with a custom base URL on a stored login, 0 model requests; no constant of DEC-156 or DEC-157 changes; `brain check`: no finding |
 | 25 | Checkpoint 2: the account data | checkpoint | open | 20, 21, 22, 23, 24, 39, 40, 41 | — |
 | 26 | The setup scripts for the platform, the Nerd Font and the font install | task | resolved | 08, 09 | 63fdec6f (merge of 906abac9); CI on Ubuntu https://github.com/acmelabs-15/brain/actions/runs/46826938664: success, `fc-match` finds `Brain`; `bun run check`: 1549 tests, 0 fail |
@@ -138,7 +138,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 23, 40 |
+| 1 | 40 |
 | 2 | 25 (checkpoint) |
 | 3 | 36, 42, 54 |
 | 4 | 43, 48, 55 |
@@ -155,10 +155,9 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 15 | 37 |
 | 16 | 38 (checkpoint) |
 
-Critical path, 16 rows: 23, 25, 42, 43, 44, 45, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
+Critical path, 16 rows: 40, 25, 42, 43, 44, 45, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
 
-Files that more than one task in a wave touches:
-- Wave 1: `mod/statusline/pills-left.ts` (23, 40)
+Files that more than one task in a wave touches: none.
 
 Phases that share a wave: none.
 

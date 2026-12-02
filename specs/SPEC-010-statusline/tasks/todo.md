@@ -417,11 +417,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Feed the account data into the pills: the usage pills in fast mode, the progress icon of the model pill, the usage credits pill, and the rules of DEC-157 with no account data and with old data. Extend the default look cases of task 14 with account data.
 
 **Acceptance criteria:**
-- [ ] Each case of the table of DEC-157 gives its look; a person with no login gets no usage credits pill.
-- [ ] The default look test passes with the account cases.
+- [x] Each case of the table of DEC-157 gives its look; a person with no login gets no usage credits pill.
+- [x] The default look test passes with the account cases.
 
 **Verification:**
-- [ ] `bun test mod/statusline`.
+- [x] `bun test mod/statusline`.
 
 **Files likely touched:**
 - `mod/statusline/pills-right.ts`
@@ -630,6 +630,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Note from tasks 11 and 12:** `pills-left.ts` and `pills-right.ts` each have small helpers for a switch, a label and an icon (`pickValue`, `labelValue`); move them into one shared file.
 
 **Note from row 87 (DEC-184):** the `mod/ui` tasks 43 to 45 do not cover this move. The helpers read the options of the pills, so they belong to the statusline, not to the shared components. Move them into `mod/statusline/values.ts`, which already holds `iconValue` and `numberValue` (SPEC-010, agent's choice 39).
+
+**Notes from task 23:** (1) The credits amounts need usage figures that are not older than 9 hours, because `accountCredits` of task 22 takes the used amount from the usage answer; R6.6 gives the credits amounts 2 hours of their own. Check this against R6.6. (2) `account-file.ts` has no range check of a saved figure; the mod alone writes the file. (3) With a token variable set, a session saves the usage figures of that token in the shared file, and another session of the config folder shows them. (4) The definition of `statuslineAccountData` does not say that `off` hides saved account data at once.
 
 **Note from task 29:** in the `claude plugin eval` sandbox on macOS, `/usr/bin/git` (the Xcode shim) fails with `couldn't create cache file ... xcrun_db` and `xcode-select: Failed to locate 'git'`, so the case `setup/migrate-08` stops before its migration in most runs. Give the eval a usable git, or run these cases on the Ubuntu CI. The graders `overlap-ran` (migrate-08) and `reports-unchanged` (second-run) and the second-run scaffold failed before task 29 too; update them.
 
