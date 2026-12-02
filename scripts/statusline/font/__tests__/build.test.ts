@@ -32,15 +32,20 @@ const SQUARE = [
 ];
 const NOTDEF: Glyph = { cp: null, contours: [], advance: 1200 };
 
+/** The characters that the letter sets of R15.9 read: "!" to "~" and the four arrows. */
+const LETTER_CODES = [
+  ...Array.from({ length: 94 }, (_, index) => 0x21 + index),
+  ...Array.from({ length: 4 }, (_, index) => 0x21_90 + index),
+];
+
 /**
- * A Mono source with the capital F, the letter "e" and the mid dot that the glyph sets of R15.9
- * read, and the pill caps and the spacer that Brain Mono needs.
+ * A Mono source with the characters and the mid dot that the glyph sets of R15.9 read, the
+ * capital F among them, and the pill caps and the spacer that Brain Mono needs.
  */
 function terminalFont(): Uint8Array {
   const glyphs = [
     NOTDEF,
-    { cp: 0x46, contours: SQUARE, advance: 1200 },
-    { cp: 0x65, contours: SQUARE, advance: 1200 },
+    ...LETTER_CODES.map((cp) => ({ cp, contours: SQUARE, advance: 1200 })),
     { cp: 0xb7, contours: SQUARE, advance: 1200 },
     { cp: 0x28_00, contours: [], advance: 1200 },
     { cp: 0xe0_b4, contours: SQUARE, advance: 1200 },

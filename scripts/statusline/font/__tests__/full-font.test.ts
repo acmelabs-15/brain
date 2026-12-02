@@ -63,17 +63,26 @@ const CAP = [
 ];
 const NOTDEF: Glyph = { cp: null, contours: [], advance: 1200 };
 
+/** The characters that the letter sets of R15.9 read: "!" to "~" and the four arrows. */
+const LETTER_CODES = [
+  ...Array.from({ length: 94 }, (_, index) => 0x21 + index),
+  ...Array.from({ length: 4 }, (_, index) => 0x21_90 + index),
+];
+
 /**
- * A Mono source: letters, the mid dot, the two pill caps, the spacer, and a divider of its own at
- * U+E0D6. The glyph sets of R15.9 read the letter "e" and the mid dot.
+ * A Mono source: the characters and the mid dot that the glyph sets of R15.9 read, the two pill
+ * caps, the spacer, and a divider of its own at U+E0D6. The capital A is a triangle, and each
+ * other character a square.
  */
 function monoFont(leave: number[] = []): Uint8Array {
   const glyphs: Glyph[] = [
     NOTDEF,
     { cp: 0x20, contours: [], advance: 1200 },
-    { cp: 0x41, contours: TRIANGLE, advance: 1200 },
-    { cp: 0x46, contours: SQUARE, advance: 1200 },
-    { cp: 0x65, contours: SQUARE, advance: 1200 },
+    ...LETTER_CODES.map((cp) => ({
+      cp,
+      contours: cp === 0x41 ? TRIANGLE : SQUARE,
+      advance: 1200,
+    })),
     { cp: 0xb7, contours: SQUARE, advance: 1200 },
     { cp: 0x28_00, contours: [], advance: 1200 },
     { cp: 0xe0_b4, contours: CAP, advance: 1200 },
@@ -155,8 +164,8 @@ describe("buildFullFont (R10.5)", () => {
         (g) => JSON.stringify(font.outline(g.cp ?? 0).contours) !== JSON.stringify(g.contours),
       )
       .map((g) => g.cp);
-    // 46 shapes of R10.3, 56 glyphs of the shape sets of R15.9 and 2 icon copies.
-    expect(brain.length).toBe(104);
+    // 46 shapes of R10.3, 656 glyphs of the glyph sets of R15.9 and 2 icon copies.
+    expect(brain.length).toBe(704);
     expect(differ).toEqual(DIVIDERS);
   });
 
@@ -297,7 +306,7 @@ describe.skipIf(!(MONO && ICONS))(
         "BrainMono.ttf",
       );
       const brainCodes = brain.codes();
-      expect(brainCodes).toHaveLength(46 + 56 + 10_616);
+      expect(brainCodes).toHaveLength(46 + 656 + 10_616);
       const differ = brainCodes.filter(
         (cp) =>
           !full.has(cp) ||

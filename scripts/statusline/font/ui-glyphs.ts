@@ -1,9 +1,11 @@
 // The glyph sets of the keyboard focus and the dialogs (SPEC-010 R15.9; RES-303, "Every value the
-// font defines" and "The codes and why they were chosen"). This file holds the shape sets: the sets
-// that the build draws from its own geometry. Each glyph equals the glyph at the same code of the
-// frozen font of the focus prototype (DEC-185); a test compares their hashes (R15.11).
+// font defines" and "The codes and why they were chosen"). This file holds the shape sets, which
+// the build draws from its own geometry, and the letter sets, which it cuts from the letters of
+// the terminal style. Each glyph equals the glyph at the same code of the frozen font of the focus
+// prototype (DEC-185); a test compares their hashes (R15.11).
 // The measures are those of the reference, and so is the order of each step: a point is rounded
-// to a whole unit, a contour is turned clockwise, and a mirror image starts from rounded points.
+// to a whole unit, a contour of a shape is turned clockwise, and a mirror image starts from
+// rounded points. A letter keeps the direction of its contours.
 // The repo holds no outline point (DEC-124).
 
 import { cellOf } from "./shapes";
@@ -145,8 +147,13 @@ const CHIP_BOTTOM = CELL_TOP - 32 * PIXEL;
 const ITEM_BOX_EDGE = CELL_TOP - 20 * PIXEL;
 /** The corner radius of a key outline: 10.1 px. */
 const KEY_RADIUS = 630;
-/** A hint row under an item box sits 9 px lower. */
-const LOW_SHIFT = 9 * PIXEL;
+/**
+ * A row beside an item box moves 9 px: the description above the box sits higher, and the hint
+ * row and the label under the box sit lower.
+ */
+const SHIFT = 9 * PIXEL;
+/** The top of a capital of a label: 29 px below the top of its row. */
+const LABEL_TOP = CELL_TOP - 29 * PIXEL;
 /** The glyphs of the terminal style that the shapes read: the letter "e" and the mid dot. */
 const LETTER_E = 0x65;
 const SOURCE_MID_DOT = 0xb7;
@@ -450,10 +457,15 @@ function sourceOutline(terminal: SourceFont, cp: number): { box: Box; contours: 
     : { box: null, contours: [] };
   if (box === null) {
     throw new FontBuildError(
-      `${terminal.label} has no outline at ${codeText(cp)}: the glyph sets of the keyboard focus need the letter "e" and the mid dot U+00B7 of Google Sans Code Nerd Font Mono`,
+      `${terminal.label} has no outline at ${codeText(cp)}: the glyph sets of the keyboard focus need the characters "!" to "~", the mid dot U+00B7 and the arrows U+2190 to U+2193 of Google Sans Code Nerd Font Mono`,
     );
   }
   return { box, contours };
+}
+
+/** The baseline of a text of the size `scale` whose x-height is centered on the middle of the cell. */
+function centeredBaseline(xHeight: number, scale: number): number {
+  return Math.round(CELL_CENTER - (xHeight * scale) / 2);
 }
 
 /**
@@ -463,7 +475,7 @@ function sourceOutline(terminal: SourceFont, cp: number): { box: Box; contours: 
  */
 function keySide(terminal: SourceFont, width: number, scale: number): number {
   const { xHeight } = terminal.metrics();
-  const baseline = Math.round(CELL_CENTER - (xHeight * scale) / 2);
+  const baseline = centeredBaseline(xHeight, scale);
   const space = CELL_TOP - LINE - (baseline + xHeight * scale);
   const ink = width / 2 + (sourceOutline(terminal, LETTER_E).box.xMin - width / 2) * scale;
   return CELL_LEFT + Math.round((PITCH_X + ink - space - LINE - CELL_LEFT) / PIXEL) * PIXEL;
@@ -505,6 +517,13 @@ function midDot(terminal: SourceFont, width: number, scale: number): Contour[] {
   );
 }
 
+/** One glyph for each code of each set: the code at `index` gets the contours at `index`. */
+function glyphsOf(sets: [readonly number[], Contour[][]][], width: number): Glyph[] {
+  return sets.flatMap(([codes, shapes]) =>
+    codes.map((cp, index) => ({ cp, contours: shapes[index] ?? [], advance: width })),
+  );
+}
+
 /**
  * The glyphs of the shape sets, at the codes of `UI_SHAPE_SETS`. The key ends and the mid dot
  * follow the terminal style: the key text and the hint text have the size x-height / cap height
@@ -517,18 +536,179 @@ export function uiShapeGlyphs(terminal: SourceFont): Glyph[] {
   const textScale = xHeight / capHeight;
   const keyEnds = leftAndRight([keyEndOpen(width, keySide(terminal, width, textScale))]);
   const dot = midDot(terminal, width, textScale);
-  const sets: [readonly number[], Contour[][]][] = [
-    [UI_SHAPE_SETS["runic-key-ends"], keyEnds],
-    [UI_SHAPE_SETS["runic-panel-edges"], panelEdges()],
-    [UI_SHAPE_SETS["p16-segment-outline"], segmentOutline(width)],
-    [UI_SHAPE_SETS["p16-chip"], chip(width)],
-    [UI_SHAPE_SETS["p16-option-box-selected"], itemBoxFill(width)],
-    [UI_SHAPE_SETS["p16-option-box-outline"], itemBoxOutline(width)],
-    [UI_SHAPE_SETS["p16-mid-dot"], [dot]],
-    [UI_SHAPE_SETS["canadian-low-key-ends"], keyEnds.map((end) => lowered(end, LOW_SHIFT))],
-    [UI_SHAPE_SETS["canadian-low-mid-dot"], [lowered(dot, LOW_SHIFT)]],
+  return glyphsOf(
+    [
+      [UI_SHAPE_SETS["runic-key-ends"], keyEnds],
+      [UI_SHAPE_SETS["runic-panel-edges"], panelEdges()],
+      [UI_SHAPE_SETS["p16-segment-outline"], segmentOutline(width)],
+      [UI_SHAPE_SETS["p16-chip"], chip(width)],
+      [UI_SHAPE_SETS["p16-option-box-selected"], itemBoxFill(width)],
+      [UI_SHAPE_SETS["p16-option-box-outline"], itemBoxOutline(width)],
+      [UI_SHAPE_SETS["p16-mid-dot"], [dot]],
+      [UI_SHAPE_SETS["canadian-low-key-ends"], keyEnds.map((end) => lowered(end, SHIFT))],
+      [UI_SHAPE_SETS["canadian-low-mid-dot"], [lowered(dot, SHIFT)]],
+    ],
+    width,
+  );
+}
+
+// ---------------------------------------------------------- the letters --
+
+/** The terminal style and its measures that the letter sets read. */
+type LetterFrame = { terminal: SourceFont; width: number; capHeight: number };
+
+/**
+ * A character of the terminal style at the size `scale`, round the middle of the cell across,
+ * with its baseline on y `baseline`.
+ */
+function letter(frame: LetterFrame, cp: number, scale: number, baseline: number): Contour[] {
+  const { terminal, width } = frame;
+  return sourceOutline(terminal, cp).contours.map((contour) =>
+    contour.map((p) => ({
+      x: Math.round(width / 2 + (p.x - width / 2) * scale),
+      y: Math.round(baseline + p.y * scale),
+      on: p.on,
+    })),
+  );
+}
+
+/**
+ * The top line and the bottom line of a key outline in the cell of a key letter: 3 px at the
+ * edges of the cell, 1 px past it on each side.
+ */
+function keyLines(width: number): Contour[] {
+  return [
+    rectangle(-OVERLAP, CELL_TOP - LINE, width + OVERLAP, CELL_TOP),
+    rectangle(-OVERLAP, CELL_BOTTOM, width + OVERLAP, CELL_BOTTOM + LINE),
   ];
-  return sets.flatMap(([codes, shapes]) =>
-    codes.map((cp, index) => ({ cp, contours: shapes[index] ?? [], advance: width })),
+}
+
+/** The small capitals of a label at the size `scale`, the top of a capital on y `top`. */
+function labels(frame: LetterFrame, scale: number, top: number): Contour[][] {
+  const baseline = top - frame.capHeight * scale;
+  return [...LABEL_CHARACTERS].map((character) =>
+    letter(frame, character.codePointAt(0) ?? 0, scale, baseline),
+  );
+}
+
+/** The point between two points. */
+function between(a: Spot, b: Spot): Spot {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+/**
+ * A contour of the terminal style as straight pieces, in its own direction: each curve becomes
+ * 12 pieces. It starts at the first point on the curve, and its last point repeats the first.
+ */
+function straightened(contour: Contour): Spot[] {
+  const count = contour.length;
+  if (count === 0) {
+    return [];
+  }
+  const at = (index: number): Point => contour[index % count] ?? on(0, 0);
+  const firstOn = contour.findIndex((p) => p.on);
+  const start = Math.max(firstOn, 0);
+  // With no point on the curve, the contour starts between its first two control points.
+  let current: Spot = firstOn === -1 ? between(at(0), at(1)) : { x: at(start).x, y: at(start).y };
+  const spots = [current];
+  let step = 1;
+  while (step <= count) {
+    const p = at(start + step);
+    if (p.on) {
+      current = { x: p.x, y: p.y };
+      spots.push(current);
+      step += 1;
+    } else {
+      const next = at(start + step + 1);
+      const end: Spot = next.on ? { x: next.x, y: next.y } : between(p, next);
+      for (let piece = 1; piece <= 12; piece += 1) {
+        const u = piece / 12;
+        spots.push({
+          x: (1 - u) * (1 - u) * current.x + 2 * (1 - u) * u * p.x + u * u * end.x,
+          y: (1 - u) * (1 - u) * current.y + 2 * (1 - u) * u * p.y + u * u * end.y,
+        });
+      }
+      current = end;
+      step += next.on ? 2 : 1;
+    }
+  }
+  return spots;
+}
+
+/**
+ * The cells of one 1.5x title: those of its top row, then those of its bottom row. At 1.5 times
+ * the text size a cell holds parts of two letters, so the whole title is drawn one time, with
+ * its capitals centered on the seam of the two rows, and cut into cells. Each cell runs 1 px past
+ * its edges, so no seam opens. The cut keeps the direction of each contour: a counter of a letter
+ * (the hole of "o") stays open.
+ */
+function titleCells(frame: LetterFrame, title: string): Contour[][] {
+  const { terminal, width, capHeight } = frame;
+  // In the frame of the bottom row.
+  const baseline = CELL_TOP - (capHeight * TITLE_SCALE) / 2;
+  const outlines = [...title].flatMap((character, index) => {
+    const left = CELL_LEFT + index * TITLE_SCALE * PITCH_X;
+    return sourceOutline(terminal, character.codePointAt(0) ?? 0).contours.map((contour) =>
+      straightened(contour).map((p) => ({
+        x: left + p.x * TITLE_SCALE * (PITCH_X / width),
+        y: baseline + p.y * TITLE_SCALE,
+      })),
+    );
+  });
+  const rows = [
+    { up: PITCH_Y, yMin: CELL_TOP, yMax: CELL_TOP + PITCH_Y },
+    { up: 0, yMin: CELL_BOTTOM, yMax: CELL_TOP },
+  ];
+  return rows.flatMap((row) =>
+    run(0, titleColumns(title)).map((column) => {
+      const box = {
+        xMin: CELL_LEFT + column * PITCH_X - OVERLAP,
+        yMin: row.yMin - OVERLAP,
+        xMax: CELL_RIGHT + column * PITCH_X + OVERLAP,
+        yMax: row.yMax + OVERLAP,
+      };
+      return outlines
+        .map((outline) => clip(outline, box))
+        .filter((part) => part.length >= 3)
+        .map((part) =>
+          part.map((p) => on(Math.round(p.x - column * PITCH_X), Math.round(p.y - row.up))),
+        );
+    }),
+  );
+}
+
+/**
+ * The glyphs of the letter sets, at the codes of `UI_LETTER_SETS`. Each is cut from the letters of
+ * the terminal style, so it follows the weight that the person chose. The key letters, the hint
+ * words and the labels have the size x-height / cap height (0.733). The build stops with a
+ * message when the Mono file has no outline at a character that a set reads.
+ */
+export function uiLetterGlyphs(terminal: SourceFont): Glyph[] {
+  const { width } = cellOf(terminal);
+  const { capHeight, xHeight } = terminal.metrics();
+  const frame = { terminal, width, capHeight };
+  const scale = xHeight / capHeight;
+  const baseline = centeredBaseline(xHeight, scale);
+  const lines = keyLines(width);
+  const hint = (cp: number): Contour[] => letter(frame, cp, scale, baseline);
+  const key = (cp: number): Contour[] => [...hint(cp), ...lines];
+  const low = (contours: Contour[]): Contour[] => lowered(contours, SHIFT);
+  return glyphsOf(
+    [
+      [UI_LETTER_SETS["canadian-titles-1.5x"], TITLES.flatMap((title) => titleCells(frame, title))],
+      [
+        UI_LETTER_SETS["canadian-raised-description"],
+        ASCII.map((cp) => letter(frame, cp, 1, SHIFT)),
+      ],
+      [UI_LETTER_SETS["canadian-low-key-letters"], ASCII.map((cp) => low(key(cp)))],
+      [UI_LETTER_SETS["canadian-low-small-hint-text"], ASCII.map((cp) => low(hint(cp)))],
+      [UI_LETTER_SETS["canadian-low-labels"], labels(frame, scale, LABEL_TOP - SHIFT)],
+      [UI_LETTER_SETS["canadian-low-arrow-key-letters"], ARROWS.map((cp) => low(key(cp)))],
+      [UI_LETTER_SETS["cyrillic-labels"], labels(frame, scale, LABEL_TOP)],
+      [UI_LETTER_SETS["glagolitic-key-letters"], ASCII.map((cp) => key(cp))],
+      [UI_LETTER_SETS["coptic-arrow-key-letters"], ARROWS.map((cp) => key(cp))],
+      [UI_LETTER_SETS["p16-small-hint-text"], ASCII.map((cp) => hint(cp))],
+    ],
+    width,
   );
 }

@@ -9,7 +9,13 @@ import { buildStatuslineFont, statuslineGlyphs } from "../build";
 import { buildFullFont } from "../full-font";
 import { codeText, readSourceFont, writeFont } from "../tables";
 import type { Glyph, SourceFont } from "../tables";
-import { UI_LETTER_SETS, UI_SHAPE_SETS, uiGlyphCodes, uiShapeGlyphs } from "../ui-glyphs";
+import {
+  UI_LETTER_SETS,
+  UI_SHAPE_SETS,
+  uiGlyphCodes,
+  uiLetterGlyphs,
+  uiShapeGlyphs,
+} from "../ui-glyphs";
 
 // The glyph sets of the keyboard focus and the dialogs that the font build draws from its own
 // geometry (SPEC-010 R15.9). The names are those of the font golden of RES-303.
@@ -70,35 +76,48 @@ describe("the code table of the glyph sets (R15.8, R15.9)", () => {
   });
 });
 
-describe("uiShapeGlyphs", () => {
-  test("stops with a message for a terminal style with no mid dot", () => {
-    // A small Mono source built inside the test: the capital F and the letter "e", no U+00B7.
-    const square = [
-      [
-        { x: 100, y: 0, on: true },
-        { x: 100, y: 1050, on: true },
-        { x: 1100, y: 1050, on: true },
-        { x: 1100, y: 0, on: true },
-      ],
-    ];
-    const glyphs: Glyph[] = [
-      { cp: null, contours: [], advance: 1200 },
-      { cp: 0x46, contours: square, advance: 1200 },
-      { cp: 0x65, contours: square, advance: 1200 },
-    ];
-    const metrics = {
-      unitsPerEm: 2000,
-      ascent: 1932,
-      descent: -572,
-      lineGap: 0,
-      capHeight: 1432,
-      xHeight: 1050,
-      underlinePosition: -320,
-      underlineThickness: 168,
-    };
-    const terminal = readSourceFont(writeFont(glyphs, metrics, new Map()), "mono.ttf");
-    expect(() => uiShapeGlyphs(terminal)).toThrow(
-      'mono.ttf has no outline at U+00B7: the glyph sets of the keyboard focus need the letter "e" and the mid dot U+00B7 of Google Sans Code Nerd Font Mono',
+// A small Mono source built inside the test: the capital F and the letter "e", no U+00B7 and
+// no other letter.
+function smallTerminal(): SourceFont {
+  const square = [
+    [
+      { x: 100, y: 0, on: true },
+      { x: 100, y: 1050, on: true },
+      { x: 1100, y: 1050, on: true },
+      { x: 1100, y: 0, on: true },
+    ],
+  ];
+  const glyphs: Glyph[] = [
+    { cp: null, contours: [], advance: 1200 },
+    { cp: 0x46, contours: square, advance: 1200 },
+    { cp: 0x65, contours: square, advance: 1200 },
+  ];
+  const metrics = {
+    unitsPerEm: 2000,
+    ascent: 1932,
+    descent: -572,
+    lineGap: 0,
+    capHeight: 1432,
+    xHeight: 1050,
+    underlinePosition: -320,
+    underlineThickness: 168,
+  };
+  return readSourceFont(writeFont(glyphs, metrics, new Map()), "mono.ttf");
+}
+const NEEDS =
+  'the glyph sets of the keyboard focus need the characters "!" to "~", the mid dot U+00B7 and the arrows U+2190 to U+2193 of Google Sans Code Nerd Font Mono';
+
+describe("a terminal style that lacks a glyph that the glyph sets read", () => {
+  test("uiShapeGlyphs stops with a message for a terminal style with no mid dot", () => {
+    expect(() => uiShapeGlyphs(smallTerminal())).toThrow(
+      `mono.ttf has no outline at U+00B7: ${NEEDS}`,
+    );
+  });
+
+  test("uiLetterGlyphs stops with a message for a terminal style with no letter M", () => {
+    // The first letter that a set reads is the M of the title "Model".
+    expect(() => uiLetterGlyphs(smallTerminal())).toThrow(
+      `mono.ttf has no outline at U+004D: ${NEEDS}`,
     );
   });
 });
@@ -119,13 +138,16 @@ const ICONS = installed("GoogleSansCodeNerdFont-SemiBold.ttf");
 
 type HashFile = { sets: Record<string, Record<string, string>> };
 
-/** Each code of the shape sets whose glyph in `font` does not have the hash of the frozen font. */
-async function wrongGlyphs(font: SourceFont): Promise<{ checked: number; wrong: string[] }> {
+/** Each code of the sets `names` whose glyph in `font` does not have the hash of the frozen font. */
+async function wrongGlyphs(
+  font: SourceFont,
+  names: string[],
+): Promise<{ checked: number; wrong: string[] }> {
   const file = path.join(import.meta.dir, "fixtures/ui-glyph-hashes.json");
   const hashes = (await Bun.file(file).json()) as HashFile;
   const wrong: string[] = [];
   let checked = 0;
-  for (const name of SHAPE_SET_NAMES) {
+  for (const name of names) {
     for (const code of GLYPH_SETS[name] ?? []) {
       checked += 1;
       const hash = font.has(code) ? glyphSha256(glyphFactsOf(font, code)) : "no glyph";
@@ -153,20 +175,29 @@ describe.skipIf(!(MONO && ICONS))(
 
     test("each glyph of the shape sets in Brain has the hash of the frozen font's glyph (R15.9)", async () => {
       const brain = buildStatuslineFont({ ...(await sources()), copies: [] });
-      expect(await wrongGlyphs(readSourceFont(brain, "Brain.ttf"))).toEqual({
+      expect(await wrongGlyphs(readSourceFont(brain, "Brain.ttf"), SHAPE_SET_NAMES)).toEqual({
         checked: 56,
         wrong: [],
       });
     });
 
-    test("Brain Mono holds each glyph of the shape sets, with the same hash (R10.5)", async () => {
+    test("each glyph of the letter sets in Brain has the hash of the frozen font's glyph (R15.9)", async () => {
+      const brain = buildStatuslineFont({ ...(await sources()), copies: [] });
+      expect(await wrongGlyphs(readSourceFont(brain, "Brain.ttf"), LETTER_SET_NAMES)).toEqual({
+        checked: 600,
+        wrong: [],
+      });
+    });
+
+    test("Brain Mono holds each glyph of the 19 glyph sets, with the same hash (R10.5)", async () => {
       const { terminal, icons } = await sources();
       const full = buildFullFont({
         terminal,
         statusline: statuslineGlyphs({ terminal, icons, copies: [] }),
       });
-      expect(await wrongGlyphs(readSourceFont(full, "BrainMono.ttf"))).toEqual({
-        checked: 56,
+      const names = [...SHAPE_SET_NAMES, ...LETTER_SET_NAMES];
+      expect(await wrongGlyphs(readSourceFont(full, "BrainMono.ttf"), names)).toEqual({
+        checked: 656,
         wrong: [],
       });
     });

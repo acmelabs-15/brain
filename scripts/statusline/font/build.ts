@@ -26,7 +26,7 @@ import {
   writeFont,
 } from "./tables";
 import type { Glyph, SourceFont } from "./tables";
-import { uiShapeGlyphs } from "./ui-glyphs";
+import { uiLetterGlyphs, uiShapeGlyphs } from "./ui-glyphs";
 
 /** The fixed family name of the statusline font (DEC-158). */
 export const FAMILY = "Brain";
@@ -60,7 +60,7 @@ export type BuildSources = {
 };
 
 /**
- * The glyphs of the statusline font `Brain`: `.notdef`, the shapes of R10.3, the shape sets of
+ * The glyphs of the statusline font `Brain`: `.notdef`, the shapes of R10.3, the glyph sets of
  * R15.9 and the given copies. The full font `Brain Mono` holds them too (R10.5).
  */
 export function statuslineGlyphs({ terminal, icons, copies }: BuildSources): Glyph[] {
@@ -75,6 +75,7 @@ export function statuslineGlyphs({ terminal, icons, copies }: BuildSources): Gly
     { cp: null, contours: [], advance: cell.width },
     ...statuslineShapes(cell),
     ...uiShapeGlyphs(terminal),
+    ...uiLetterGlyphs(terminal),
     ...copies,
   ];
 }
