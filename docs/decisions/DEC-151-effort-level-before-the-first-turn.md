@@ -21,3 +21,4 @@ The model pill shows the effort level of the model. From the first model request
 - From the first turn the typed value wins over each other source.
 - Before the first turn the value can be wrong in a rare case, when the saved setting is not what the session uses.
 - A later Claude Code version can change the words of the display text. The mod must check the text against a strict pattern and go to the next source when it does not match. The spec names the tested version (DEC-147).
+- Changed by DEC-187 on 2026-12-02: with no Welcome text and no saved level, the effort segment shows `medium`, the default of each model.
