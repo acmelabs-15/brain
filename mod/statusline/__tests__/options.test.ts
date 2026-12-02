@@ -26,14 +26,14 @@ function takes(form: string): string[] {
 }
 
 describe("the option table", () => {
-  test("has the 79 options of DEC-165 and the cut options of R9.1: 32 picks, 39 free texts and 10 numbers", () => {
-    expect(statuslineOptions).toHaveLength(81);
-    expect([count("pick"), count("text"), count("number")]).toEqual([32, 39, 10]);
+  test("has the 79 options of DEC-165 and the cut options of R9.1: 33 picks, 39 free texts and 11 numbers", () => {
+    expect(statuslineOptions).toHaveLength(83);
+    expect([count("pick"), count("text"), count("number")]).toEqual([33, 39, 11]);
   });
 
   test("has no two equal keys and no two equal titles", () => {
-    expect(new Set(keys).size).toBe(81);
-    expect(new Set(statuslineOptions.map((each) => each.title)).size).toBe(81);
+    expect(new Set(keys).size).toBe(83);
+    expect(new Set(statuslineOptions.map((each) => each.title)).size).toBe(83);
   });
 
   test("starts with the 5 main switches, which alone stay visible in /config (DEC-152)", () => {
@@ -146,12 +146,34 @@ describe("the option table", () => {
     });
   });
 
+  test("holds the cut switch and the cut length of the repo name (R9.1, DEC-179)", () => {
+    expect(option("statuslineRepoCut")).toMatchObject({
+      title: "Statusline repo cut",
+      group: "Repo pill",
+      kind: "pick",
+      values: ["on", "off"],
+      default: "on",
+    });
+    expect(option("statuslineRepoCutLength")).toMatchObject({
+      title: "Statusline repo cut length",
+      group: "Repo pill",
+      kind: "number",
+      unit: "cells",
+      default: 20,
+    });
+  });
+
   test("puts each cut switch and its length right after the label of its pill or segment (R9.3)", () => {
     const after = (label: string) => keys.slice(keys.indexOf(label), keys.indexOf(label) + 3);
     expect(after("statuslineDirectoryLabel")).toEqual([
       "statuslineDirectoryLabel",
       "statuslineDirectoryCut",
       "statuslineDirectoryCutLength",
+    ]);
+    expect(after("statuslineRepoLabel")).toEqual([
+      "statuslineRepoLabel",
+      "statuslineRepoCut",
+      "statuslineRepoCutLength",
     ]);
   });
 });

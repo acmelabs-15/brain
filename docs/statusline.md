@@ -47,7 +47,7 @@ Lets the mod send the session-end message. With `on`, the mod sends a message to
 
 Title in `/config`: Statusline all options. Kind: pick. `/config` shows it also while `statuslineAllOptions` is `off`.
 
-Shows each statusline option in `/config`. With `off`, `/config` shows only the 5 main options: `statusline`, `statuslineAccountData`, `statuslinePullRequest`, `statuslineSessionEndMessage` and this option. With `on`, `/config` shows all 81 options. A hidden option still works: the mod reads it from `settings.json`, and `/config` still sets it by its key. The search of `/config` does not find a hidden option. The default is `off`. When `settings.json` does not have this option, the mod uses the default. A value that is not in the list gives the default. The session then shows one line that names the option.
+Shows each statusline option in `/config`. With `off`, `/config` shows only the 5 main options: `statusline`, `statuslineAccountData`, `statuslinePullRequest`, `statuslineSessionEndMessage` and this option. With `on`, `/config` shows all 83 options. A hidden option still works: the mod reads it from `settings.json`, and `/config` still sets it by its key. The search of `/config` does not find a hidden option. The default is `off`. When `settings.json` does not have this option, the mod uses the default. A value that is not in the list gives the default. The session then shows one line that names the option.
 
 ### Directory pill
 
@@ -142,6 +142,18 @@ The icon of the repo pill while a cherry-pick or a revert is not finished. The v
 Title in `/config`: Statusline repo label. Kind: free text.
 
 The label of the repo pill: a text after its icon and before the name of the project. The value is a text. `none` shows no label. The default is `none`. When `settings.json` does not have this option, the mod uses the default. This option only permits what it names. The logic of the pill still decides if it shows. A number or a list in the place of a text stops the full Brain mod at the next session start. Only a hand edit of `settings.json` can store such a value, because `/config` refuses it.
+
+#### `statuslineRepoCut`
+
+Title in `/config`: Statusline repo cut. Kind: pick.
+
+Turns the fixed cut of the name of the project in the repo pill on or off. The fixed cut limits the name to the length that `statuslineRepoCutLength` sets. With `on`, a name that takes more cells than that length shows its first cells and the mark `…`. A name that does not take more cells shows in full. With `off`, the fixed cut does not cut the name. The width cut does not cut the name of the project, so with `off` the mod does not cut this name. The default is `on`. When `settings.json` does not have this option, the mod uses the default. This option only permits what it names. The logic of the pill still decides if it shows. A value that is not in the list gives the default. The session then shows one line that names the option.
+
+#### `statuslineRepoCutLength`
+
+Title in `/config`: Statusline repo cut length. Kind: number.
+
+The length of the fixed cut of the name of the project in the repo pill. The unit is cells: the character places of the terminal. Most characters take one cell, and a wide character, such as an emoji, takes two cells. While `statuslineRepoCut` is `on`, a name that takes more cells than this length shows its first cells and the mark `…`. The mark takes one cell, and the name and the mark together take this length. With the default, a name of 21 cells shows its first 19 cells and `…`. The cut does not split a character that takes two cells, so the name can take one cell less than this length. The least length is 9 cells. In a row that is too wide for the terminal, the width cut cuts the name of the directory and the name of the branch further, but not the name of the project. While `statuslineRepoCut` is `off`, this option changes nothing. The default is `20`. When `settings.json` does not have this option, the mod uses the default. A number below 0 gives the default. A number from 0 to below 9 counts as 9. A number that is not a whole number counts as the whole number below it. A text in the place of a number stops the full Brain mod at the next session start. Only a hand edit of `settings.json` can store such a value, because `/config` refuses it.
 
 ### Repo pill, branch segment
 

@@ -209,7 +209,7 @@ const table: readonly TableRow[] = [
     values: ["on", "off"],
     default: "off",
     about:
-      "Shows each statusline option in `/config`. With `off`, `/config` shows only the 5 main options: `statusline`, `statuslineAccountData`, `statuslinePullRequest`, `statuslineSessionEndMessage` and this option. With `on`, `/config` shows all 81 options. A hidden option still works: the mod reads it from `settings.json`, and `/config` still sets it by its key. The search of `/config` does not find a hidden option.",
+      "Shows each statusline option in `/config`. With `off`, `/config` shows only the 5 main options: `statusline`, `statuslineAccountData`, `statuslinePullRequest`, `statuslineSessionEndMessage` and this option. With `on`, `/config` shows all 83 options. A hidden option still works: the mod reads it from `settings.json`, and `/config` still sets it by its key. The search of `/config` does not find a hidden option.",
   },
   {
     key: "statuslineDirectory",
@@ -367,6 +367,28 @@ const table: readonly TableRow[] = [
     values: ["text", "none"],
     default: "none",
     about: "The label of the repo pill: a text after its icon and before the name of the project.",
+  },
+  {
+    key: "statuslineRepoCut",
+    title: "Statusline repo cut",
+    group: "Repo pill",
+    visible: false,
+    kind: "pick",
+    values: ["on", "off"],
+    default: "on",
+    about:
+      "Turns the fixed cut of the name of the project in the repo pill on or off. The fixed cut limits the name to the length that `statuslineRepoCutLength` sets. With `on`, a name that takes more cells than that length shows its first cells and the mark `…`. A name that does not take more cells shows in full. With `off`, the fixed cut does not cut the name. The width cut does not cut the name of the project, so with `off` the mod does not cut this name.",
+  },
+  {
+    key: "statuslineRepoCutLength",
+    title: "Statusline repo cut length",
+    group: "Repo pill",
+    visible: false,
+    kind: "number",
+    unit: "cells",
+    default: 20,
+    about:
+      "The length of the fixed cut of the name of the project in the repo pill. The unit is cells: the character places of the terminal. Most characters take one cell, and a wide character, such as an emoji, takes two cells. While `statuslineRepoCut` is `on`, a name that takes more cells than this length shows its first cells and the mark `…`. The mark takes one cell, and the name and the mark together take this length. With the default, a name of 21 cells shows its first 19 cells and `…`. The cut does not split a character that takes two cells, so the name can take one cell less than this length. The least length is 9 cells. In a row that is too wide for the terminal, the width cut cuts the name of the directory and the name of the branch further, but not the name of the project. While `statuslineRepoCut` is `off`, this option changes nothing.",
   },
   {
     key: "statuslineRepoBranch",

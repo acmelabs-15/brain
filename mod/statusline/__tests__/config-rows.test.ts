@@ -67,8 +67,8 @@ function brainKeys(keys: string[]): string[] {
 }
 
 describe("the /config rows of the statusline (R9.7)", () => {
-  test("the manifest has the 79 options of DEC-165 and the 2 cut options of R9.1", () => {
-    expect(Object.keys(manifest.userConfig)).toHaveLength(81);
+  test("the manifest has the 79 options of DEC-165 and the 4 cut options of R9.1", () => {
+    expect(Object.keys(manifest.userConfig)).toHaveLength(83);
   });
 
   test("shows the 5 visible rows while statuslineAllOptions is off", () => {
@@ -86,18 +86,21 @@ describe("the /config rows of the statusline (R9.7)", () => {
     expect(brainKeys(shownKeys({ statuslineAllOptions: true }))).toHaveLength(5);
   });
 
-  test("shows each of the 81 rows, in the order of the manifest, while the switch is on", () => {
+  test("shows each of the 83 rows, in the order of the manifest, while the switch is on", () => {
     const shown = brainKeys(shownKeys({ statuslineAllOptions: "on" }));
-    expect(shown).toHaveLength(81);
+    expect(shown).toHaveLength(83);
     expect(shown).toEqual(
       Object.keys(manifest.userConfig).map((field) => `${manifest.name}.${field}`),
     );
   });
 
   test("hides each cut option while the switch is off, and shows it while the switch is on (R9.1)", () => {
-    const cuts = ["statuslineDirectoryCut", "statuslineDirectoryCutLength"].map(
-      (field) => `${manifest.name}.${field}`,
-    );
+    const cuts = [
+      "statuslineDirectoryCut",
+      "statuslineDirectoryCutLength",
+      "statuslineRepoCut",
+      "statuslineRepoCutLength",
+    ].map((field) => `${manifest.name}.${field}`);
     const off = shownKeys({ statuslineAllOptions: "off" });
     const on = shownKeys({ statuslineAllOptions: "on" });
     expect(cuts.filter((key) => off.includes(key))).toEqual([]);
