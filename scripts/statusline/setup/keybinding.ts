@@ -60,7 +60,11 @@ export type BindResult = {
    * so a binding of ctrl+x alone stops where the chord is active.
    */
   notChanged: Binding[];
-  /** True when the write changes more of the file than the binding: its indent or its line ends. */
+  /**
+   * True when the write changes more of the file than the binding. The write keeps the indent and
+   * the end of the file. It changes each other form to the form of JSON.stringify, and JSON puts a
+   * key that is a whole number, such as "1", before the other keys of its block.
+   */
   reformatted: boolean;
 };
 export type UnbindResult = {
@@ -72,7 +76,7 @@ export type UnbindResult = {
   removed: Binding[];
   /** True when the write removes the file, because it held nothing but the binding of the setup. */
   fileRemoved: boolean;
-  /** True when the write changes more of the file than the binding: its indent or its line ends. */
+  /** True when the write changes more of the file than the binding, as in BindResult. */
   reformatted: boolean;
 };
 export type WriteOptions = { dryRun?: boolean; now?: Date };
@@ -93,12 +97,10 @@ type Keybindings = { text: string | null; root: JsonObject; blocks: Block[] };
 
 /** A keybindings file that the script cannot read as the docs give it. The script writes nothing. */
 export class KeybindingsError extends Error {
-  readonly file: string;
+  override name = "KeybindingsError";
 
-  constructor(file: string, message: string) {
-    super(`${file}: ${message}`);
-    this.name = "KeybindingsError";
-    this.file = file;
+  constructor(file: string, problem: string) {
+    super(`${file}: ${problem}`);
   }
 }
 

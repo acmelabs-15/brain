@@ -373,6 +373,26 @@ describe("a binding of ctrl+x s to another action", () => {
   });
 });
 
+describe("a key order that JSON does not keep", () => {
+  test("says reformatted when a key that is a whole number moves to the front", async () => {
+    await Bun.write(
+      file,
+      chatFile(`        "ctrl+e": "chat:externalEditor",
+        "1": "command:compact"`),
+    );
+
+    const plan = await bindFocusKey(file, { dryRun: true });
+    await bindFocusKey(file, { now: firstWrite });
+
+    expect(plan.reformatted).toBe(true);
+    expect(await Bun.file(file).text()).toBe(
+      chatFile(`        "1": "command:compact",
+        "ctrl+e": "chat:externalEditor",
+        "ctrl+x s": "command:statusline-focus"`),
+    );
+  });
+});
+
 describe("a binding that the write does not change", () => {
   test("the binding of the setup in another spelling of the keys counts as written", async () => {
     const spelled = chatFile(`        "Ctrl+X S": "command:statusline-focus"`);
