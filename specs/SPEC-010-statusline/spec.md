@@ -376,6 +376,113 @@ The final focus prototype, version 5.0, is the exact reference (DEC-185). It is 
    - The model list is fixed to four aliases. On another provider an alias can name another model (RES-302 point 2).
    - The checks that need Peter are rows of R14.
 
+### R16. State and events
+
+This requirement is a draft of 2026-12-02 for Peter's review. No task builds it before Peter approves it.
+
+Peter gave the direction on 2026-12-02. For each value of the statusline, the mod names the events that change it. The draw reads the value, and it does not ask Claude Code for it again where an event tells the change. Each thing uses native mods events; only the git changes keep the classic file watch. The statusline shows what Claude Code holds, never what the mod only asked for. RES-308 holds the inventory of each value, with its source today, its events and the evidence. RES-307 holds the facts for the effort level, for the places of a value and for the events of the session. This requirement gives the rules and cites both; it does not copy their tables.
+
+R16 changes how the mod gets its values. It changes what a person sees only as R16.6 lists.
+
+1. **The rule.**
+   - Each value has one place, and a named list of the events that update it: the table of R16.2. A value changes only in the hook of one of its events, in a read that the table names, or after an action of the mod.
+   - The draw of each site reads the values. It makes no mods API call for a value that the table keeps in memory. Its only calls are `$.ui.resolve` for the elements of its tree, the clock, and the `$.state` value of R15.6.
+   - An event or a read that changes a value asks for one draw with `$.ui.invalidate("ui.render")`. With no change it asks for none. The call works from the hook of the `Welcome` site (RES-308, run d1).
+   - The mod shows a value of Claude Code only after an event of Claude Code or a read gave it. After its own call the mod reads the value again: its own `config.set` hook does not hear its own call, and Claude Code asks for no draw then (RES-308, run a1).
+   - A hook notes what its event carries, starts a read where the table names one, and passes the event on at once. It does not wait for the read: `turn.step` comes before each model request, and a `ui.key` hook has 50 ms (R15.3).
+   - **The session read** is one read of four values: `$.session.cwd()`, `$.session.model()`, `$.session.usage()` and the `fast` row of `$.config.list()`. The model name is read again only at a new model id. The mod makes this one read at each event that names it, not one read for each value **(agent's choice 67)**. The reads of a hook took 6 to 51 ms in the runs (RES-308).
+   - **The timer.** The 1-second repaint of R1.4 goes. One timer with a period of 5 seconds stays **(agent's choice 68)**. At each tick it starts the reads that are due: the session read, the git read and the two gates; each minute the account facts and the round of the account data (R6); each 5 minutes the pull request read (R7.3). At the first tick of each clock minute it asks for one draw, for the reset times and the age limits of R6.6.
+   - The first draw of a copy of the mod waits for the first read of each value, as today.
+2. **The values, their places and their events.** "Memory" is the memory of one copy of the mod. It stays through `/clear`, and a reload of the mod loses it (RES-307). "The read that stays" is for each change that no event tells.
+
+   | Value | Place | Events that update it | The read that stays |
+   |---|---|---|---|
+   | The directory of the session | Memory | `session.start`, which carries it. The session read at `turn.step` of the main conversation, at `session.state` `idle`, and after `session.load`. | The session read, each 5 seconds |
+   | The model id and the model name | Memory | `session.start`. The session read at a draw of the `Welcome` site with a new text. | The session read |
+   | The effort level | Memory | R16.3 | None. The saved setting: each 5 seconds, as today. |
+   | Fast mode | Memory | `session.start`. The session read after a `config.set` for `fast` resolved, and after the mod's own fast mode call resolved. | The session read |
+   | The context tokens and the window | Memory | `session.measure`, which carries them. The session read at `turn.step` and after `session.load`. `session.compact` (R16.4). | The session read |
+   | The usage limits | Memory | `session.measure`, which carries them. The session read at `turn.step`. | The session read |
+   | The git facts | Memory | `session.start`; a new directory; `classic.FileChanged` (R16.5) | The git read, each 5 seconds (R2.1) |
+   | The pull request number | Memory | A new branch, remote or working tree in the git facts | Each 5 minutes (R7.3) |
+   | The account facts and the account data | Memory, and the shared file of R6.5 | The end of a round of the account data of this session | Each minute, as today |
+   | The gates "no `statusLine` command" and "not in screen reader mode" (R1.2) | Memory. `props.text` and `props.isManaged` come with each draw. | None | Each 5 seconds, as today. The type file says of the screen reader fact: "read it at each use, and do not keep it". |
+   | The version of Claude Code, the platform, the variable of the test dialog, the name list, the font record | Memory | `session.start` only: each one is fixed for a process | None |
+   | The options | The second argument of `register` (R9.5) | A change reloads the mod (R9.6) | None |
+   | The fixed cut of the directory name for this session (R15.6) | A `$.state` value with no `lasts` | The key `t` | None |
+   | The flag of the session-end message (R8.4) | A `$.state` value with `lasts: "transcript"` | The events of R8 | None |
+   | The keyboard focus, the open dialog and its values, the band and the pane (R15) | Memory | The command `statusline-focus`, `ui.key`, the draw of the band, `ui.close`, and a draw that gives `next(e)` | None |
+   | The props of a site: `columns`, `maxRows`, `bodyColumns`, `isCollapsed`, `hasSurvey` | Not kept | Each draw carries them | None |
+
+   - **A value that Claude Code owns is in memory, not in a `$.state` value (agent's choice 65).** Peter leans to state values and atoms. The facts are against them for this kind of value:
+     - `/clear` removes each state value, and the session keeps its directory, its model, its effort level and its fast mode. No `session.start` comes after `/clear` (RES-307, runs s2 and h1). The mod must then write each value again in a hook. The memory stays through `/clear`.
+     - A reload loses the memory, and `session.start` and the `Welcome` draw give each value again 60 to 70 ms after `register` (RES-308, run c1). A state value stays through the reload, and that stored copy can be old.
+     - A `$.state.set` is refused while a render hook draws, and it lands 6 to 10 ms later through `$.clock` (RES-307, run s1). The effort level and the model come from the draw of the `Welcome` site.
+     - Each plugin can read each state value. The account facts hold the login fact and the credits figures.
+     - A state value holds JSON only. The name list is a map of about 250 KB, and a read that runs is a promise.
+   - **The focus and the dialog are in memory.** A `ui.key` hook must answer in 50 ms with its `$` calls included, and one `$.state.get` took 0.13 to 9.8 ms (RES-307). A key that misses the 50 ms goes on to the prompt.
+   - **Where a state value is the correct place:** a value that the person set for the session and that no read gives back, and a value that must come back with the conversation. The mod has one of each today, and both stay as they are. It needs no atom: an atom describes one `$.state` value (RES-307), and each of the two is read at one place and written at one place.
+   - **The store holds no value of the statusline (agent's choice 66).** No value must come back in each new session, and the store is one file for all projects (RES-307, run s1). The shared account file stays a file: it is built and tested.
+3. **The effort level** (option A of RES-307; this rule changes R2.3 and R15.7).
+   - The mod keeps two notes: the effort level of the last `turn.step` of the main conversation, and the text of the last draw of the live `Welcome` site. The newer note gives the effort level.
+   - A draw of the `Welcome` site is a new note only when its text differs from the text of the note before **(agent's choice 69)**. Claude Code draws that site again for other causes, such as `/cd`.
+   - When the newer note is a `Welcome` text that names no effort level, the chain of R2.3 goes on: the saved setting, then `medium`. An older `turn.step` note counts for nothing then.
+   - The model pill and the Model dialog read this one value. The dialog keeps no effort level of its own: `FocusState.effortSet` goes **(agent's choice 73, which replaces the agent's choice 64)**.
+   - What the rule does:
+
+     | Case | What the model pill shows |
+     |---|---|
+     | A typed `/effort`, the slider, the `/model` picker, a model change | The new effort level 4 to 24 ms after the change, in a running turn too. A tool request of a running turn can still carry the old one (RES-307, point 5). |
+     | The effort call of the Model dialog, at idle | The new effort level 19 to 24 ms after the call |
+     | The effort call of the Model dialog, in a running turn | The old effort level until the turn ends. Claude Code runs the command only then, so the old effort level is what the session holds. |
+     | A limit (`maxEffortLevel`) | The effort level that Claude Code set, not the one that was asked for. When the effort level does not change, no draw comes, and the pill stays. |
+     | `CLAUDE_CODE_EFFORT_LEVEL` | Before the first turn the `Welcome` text names no effort level. The saved setting or `medium` then shows, and it can be wrong. From the first `turn.step` the pill is correct. "Open for Peter" has the question. |
+     | A turn with `ultrathink` | The effort level of that turn, until the next `turn.step` or the next new `Welcome` text. "Open for Peter" has the question. |
+     | A reload of the mod | The `Welcome` text comes again 16 to 60 ms after `register`. The `turn.step` note is lost. |
+     | `/clear` | Both notes stay, as the session keeps its effort level. |
+
+   - **The reference test.** The stand-in of R15.11 changes no session, so no `Welcome` draw follows the effort call of state 21. In the states `main` 32, 34 and 37, on each of the three screens, the reference has `max` chosen in the EFFORT control. The build has `medium` there, the effort level of the model pill. These 9 states become one named exception of the replay, with this rule as its reason. The recorded calls do not change.
+4. **The events of the session** (RES-307, part "The session events"; RES-308). The mod uses three native events for them.
+
+   | Case | Event | What the mod does |
+   |---|---|---|
+   | A new session; a start with `--continue` or `--resume` | `session.start` | It reads each value one time and starts the timer. Claude Code gives the kept flag back before `session.start`. |
+   | A reload of the mod | `session.start` in the new copy | The same. The memory is new, the two state values stay, the focus ends, and the `Welcome` draw comes again. |
+   | `/clear`, a resume, a branch, a rewind | `session.load`, after `next(e)` resolves | The session read. Each other value in memory stays. Claude Code removes the two state values at `/clear`, and it gives the flag of a resumed conversation back. |
+   | A compaction of the main conversation | `session.compact`, after `next(e)` resolves with no `skip` | The token count is absent until a new count comes **(agent's choice 70)**. The flag changes as R8.4 says. |
+
+   - `session.start` does not come at `/clear`: `session.load` is the one event for each swap of the conversation (RES-307). The mod needs no `session.end` hook.
+   - No event tells the new token count of a compaction. No `session.measure` came, and a read of `$.session.usage()` gave the old count for 8 ms or more after `session.compact` resolved, and no count from 56 ms on (RES-308, runs b1 and b2). The type file says that the count is absent for a session "just compacted, until its next response". So the mod takes the count as absent, with no read.
+   - Where the built-in guard loads, the docs say that a `session.compact` hook does not run (RES-307). The session read of the timer then gives the absent count after at most 5 seconds.
+5. **Git.**
+   - The classic file watch stays. The `classic.SessionStart` hook names `HEAD` and the six marker files of the directory of the session in `watchPaths` (R2.1), each time it runs.
+   - The module flag `watchesGit` goes. The `classic.FileChanged` hook acts while the option `statusline` is `on`. Claude Code keeps the watch list through a reload and through `/clear`, and the events reach the new copy of the mod 0.6 s after a change (RES-307, runs f1 and f2; RES-308, run c1). Today the new copy ignores them: `classic.SessionStart` does not come at a reload, so its flag stays `false`.
+   - The hook does not compare the path. It marks the git facts as old, and one git read then runs beside the draws; no draw waits for it **(agent's choice 71)**. A mod hears each `classic.FileChanged`, also for a path that another plugin named (RES-307). Today the hook removes the facts, and the next draw waits for the new read.
+   - The git read of each 5 seconds stays (R2.1). It is the only source where the built-in guard loads, and after a move to another repo, where the watch paths are still those of the start.
+   - This is way (a) of RES-307, part "Git: the classic watch". Way (b), the flag as a `$.state` value, is not taken: `/clear` removes that value, and the hook must set it again.
+6. **What changes for a person.**
+   - Sooner:
+     - The effort level of the model pill shows at once after each change. Today it shows at the next turn.
+     - The Model dialog opens with the effort level of the model pill.
+     - The model, fast mode and the context pill follow their event. Today they show after up to 1 second.
+     - A change of the branch shows 0.6 s after it, also after a reload of the mod. Today it shows after up to 5 seconds then.
+   - No more on the 1-second timer: each pill. A draw comes when a value changes, and one time each minute for the reset times.
+   - Later: a change that no event tells shows after up to 5 seconds, not 1 second. The runs found no such change of the directory, the model, fast mode or the context. A change that Claude Code makes itself, such as a fallback model, is not verified (RES-308).
+   - As it is: the look of each pill (R13); the focus and the dialogs (R15), with the one exception of R16.3; the git read each 5 seconds, the pull request read each 5 minutes and the rates of the account data; the cut of the key `t`, which ends at `/clear`.
+7. **Tests** (seam 2) **(agent's choice 72)**:
+   - One test fails when a draw makes a call of the stand-in other than `$.clock.now()` and the `$.state.get` of R15.6.
+   - One test for each event of the table of R16.2: the stand-in raises the event, the value changes, and the mod asks for one draw.
+   - The default look check of R13 and the replay of R15.11 pass after each task of the build.
+8. The hooks `session.state`, `session.load` and `config.set` are new. The mod registers them only while the option `statusline` is `on`, as the hooks of the focus **(agent's choice 74)**.
+9. **The rules that R16 changes.** When Peter approves R16, an amendment changes these texts, and until then each one holds: R1.4 (the 1-second repaint); the column "Source in the mod" of the table of R2 (a read at each tick); R2.1 (the git read after a reload); R2.3 (which source wins); R15.7 (the effort level that the Model dialog opens with); R15.11 (the new exception); the agent's choice 64; "Testing Strategy" (the tests of R16.7); and the list `sources` of this file, which gets RES-307 and RES-308.
+10. **Open for Peter.** Each point is one question, with the facts and a recommendation.
+    1. **The place of a value that Claude Code owns.** You lean to state values and atoms. R16 keeps these values in the memory of the mod, for the five facts of R16.2, and it keeps the two state values of today. The other way costs a hook that writes about 8 values again after each `/clear`, and a `$.clock` step for each write from the draw of the `Welcome` site. Do you accept memory for these values? Recommendation: yes.
+    2. **`/clear` and the key `t`.** The cut "for this session" ends at `/clear`, because Claude Code removes each state value there. Is `/clear` the end of the session for this value? To keep the value, the mod must hold a second copy in memory and write it again after `session.load`. Recommendation: it ends at `/clear`, as today. One key gives it back.
+    3. **`CLAUDE_CODE_EFFORT_LEVEL`.** In a session with this variable, the model pill can show a wrong effort level before the first turn. One read of the variable at the start closes this: the variable then comes after the `Welcome` text and before the saved setting. It costs one `$.env.get`, and one more name in the list of `claude plugin validate`. Should the mod read it? Recommendation: yes.
+    4. **A turn with `ultrathink`.** After such a turn the model pill shows `xhigh` until the next turn. Should it go back to the effort level of the session when the turn ends? Recommendation: no. In a session with no pick, only `turn.step` gives the typed effort level. Without that note the pill shows `medium`, which is a guess for a model with another default.
+    5. **The 5-second timer.** The repaint of each second goes. A change that no event tells then shows after up to 5 seconds. The other way keeps a session read of 4 calls each second beside the events. Do you accept 5 seconds? Recommendation: yes.
+    6. **A value that comes back.** RES-307 asked which values must come back in a continued session or in each new session. R16 brings back only the flag of the session-end message, with its conversation, as today, and it puts no value into the store. Each plugin can read the two state values, which hold only `on` or `off` and the flag. Do you want another value to come back? Recommendation: no. The option `statuslineDirectoryCut` is the lasting form of the key `t`.
+
 ## Tech Stack
 
 - The mod: TypeScript modules that Claude Code loads with no build step (DEC-164). The mods API of Claude Code, tested on 2.1.334; the API is early access and "may change between releases without notice" (RES-290). No Node and no Bun inside the mod.
@@ -704,6 +811,16 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 62 | A survey that holds the band acts as a collapse of the band: the `AbovePrompt` hook yields to it, as the mods API types say, an open dialog closes, and Enter opens the dialog in the pane. The prototype does not read `hasSurvey`: its dialog then takes each key and does not show (task 50 asked; task 52 builds it). A band that is collapsed and has a survey at the same time still gets the one row of DEC-192 while the focus is on: nothing of the row is on the screen, and without it the band cannot expand (the fix round asked) | R15.5 |
 | 63 | "The session's value" of DEC-189 is the value that the Model dialog opens with. So a session model that is none of the four opens as Opus 5.5, and Enter with no change makes no model call and saves no default; the same holds for an effort level that is none of the five, which opens as `medium` (task 51 asked) | R15.7 |
 | 64 | The Model dialog opens with the effort level that its last effort call set, until the next `turn.step` of the main conversation. The model pill learns a new level only at that `turn.step` (R2.3); the golden state `main` 32 has `max` in the dialog and `medium` on the pill (task 51) | R15.7 |
+| 65 | A value that Claude Code owns is in the memory of the mod, not in a `$.state` value: `/clear` removes each state value while the session keeps the value, and a write is refused in a render hook (RES-307, RES-308). A draft for Peter's review, as each choice from 65 to 74 | R16.2 |
+| 66 | The store holds no value of the statusline, and the shared account file stays a file | R16.2 |
+| 67 | One session read of four values, at each event that names it, not one read for each value | R16.1 |
+| 68 | The 1-second repaint goes. One timer of 5 seconds starts the reads that stay, and asks for one draw each clock minute | R16.1 |
+| 69 | A draw of the `Welcome` site is a new note for the effort level only when its text differs from the text of the note before | R16.3 |
+| 70 | After a compaction of the main conversation the mod takes the token count as absent, with no read: a read at that event gives the old count (RES-308) | R16.4 |
+| 71 | The `classic.FileChanged` hook has no flag and compares no path. It marks the git facts as old, and one git read runs beside the draws | R16.5 |
+| 72 | The tests of the rule: no call in a draw but the clock and the state value of the key `t`; one test for each event of the table | R16.7 |
+| 73 | The Model dialog opens with the effort level of the model pill, and `FocusState.effortSet` goes. It replaces choice 64; the states `main` 32, 34 and 37 become a named exception of the replay | R16.3 |
+| 74 | The new hooks `session.state`, `session.load` and `config.set` are registered only while the option `statusline` is `on`, as choice 57 does for the focus | R16.8 |
 
 ## Open Questions
 
