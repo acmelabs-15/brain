@@ -11,7 +11,8 @@
  *              { result: "moved" | "none" | "managed" | "previous-exists", file, stillSet }
  *   move-back  puts the previous entry back at its old place: { result: "moved" | "none" | "conflict" }
  *   enable     sets only pluginConfigs["brain@acmelabs"].options.statusline to "on" (DEC-153)
- *   disable    sets the same option to "off": { result: "set" | "unchanged", file, value }
+ *   disable    sets the same option to "off"
+ *              enable and disable answer { result: "set" | "unchanged", file, value }
  * Exit 0 after a write or no change; exit 1 when the step refuses (managed, previous-exists,
  * conflict) or a settings file is not a JSON object (result "error"), with nothing written; exit 2
  * for a usage error. "Put the old statusline back" is move-back, then disable.
@@ -31,7 +32,7 @@
  * old place. The bytes stay the same when the file has the form of JSON.stringify with its own
  * indent; else the answer says `reformatted: true`.
  */
-import { chmod, realpath, rename, rm, stat } from "node:fs/promises";
+import { chmod, mkdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -145,11 +146,16 @@ async function readPlist(file: string): Promise<Source | null> {
   if (!(await Bun.file(file).exists())) {
     return null;
   }
-  const converted = Bun.spawnSync(["plutil", "-convert", "json", "-o", "-", file]);
-  if (!converted.success) {
-    throw new SettingsError(file, "plutil cannot read it");
+  let value: unknown;
+  try {
+    const converted = Bun.spawnSync(["/usr/bin/plutil", "-convert", "json", "-o", "-", file]);
+    if (!converted.success) {
+      throw new Error(converted.stderr.toString().trim());
+    }
+    value = JSON.parse(converted.stdout.toString());
+  } catch (error) {
+    throw new SettingsError(file, `plutil cannot read it (${(error as Error).message})`);
   }
-  const value: unknown = JSON.parse(converted.stdout.toString());
   if (!isObject(value)) {
     throw new SettingsError(file, "not a dictionary");
   }
@@ -196,13 +202,51 @@ function previousFile(paths: SettingsPaths): string {
   return path.join(paths.configDir, PREVIOUS_FILE);
 }
 
+/** The path of `file` with each symlink followed, or the path itself when it is absent. */
+function resolved(file: string): Promise<string> {
+  return realpath(file).catch(() => path.resolve(file));
+}
+
+/**
+ * The project or local settings file, or null when it is the user settings file: with the home
+ * folder as the project folder, .claude/settings.json is the user settings file.
+ */
+async function projectSource(paths: SettingsPaths, name: string): Promise<Source | null> {
+  const file = path.join(paths.projectDir, ".claude", name);
+  const same = (await resolved(file)) === (await resolved(userSettingsFile(paths)));
+  return same ? null : readSource(file);
+}
+
+/**
+ * The previous entry, or null when there is none. It must name the user settings file of the
+ * config folder, so that move-back writes no other file.
+ */
+async function readPrevious(paths: SettingsPaths): Promise<PreviousEntry | null> {
+  const file = previousFile(paths);
+  const settings = await readSettings(file);
+  if (!settings) {
+    return null;
+  }
+  const { value } = settings;
+  if (value.statusLine === undefined) {
+    throw new SettingsError(file, "has no statusLine");
+  }
+  if (
+    typeof value.file !== "string" ||
+    (await resolved(value.file)) !== (await resolved(userSettingsFile(paths)))
+  ) {
+    throw new SettingsError(file, `${String(value.file)} is not the user settings file`);
+  }
+  return value as PreviousEntry;
+}
+
 /** Each statusLine entry with its scope, the highest scope first, and the previous entry. */
 export async function readStatusLine(paths: SettingsPaths): Promise<StatusLineReport> {
   const managed = await managedSources(paths);
   const scoped: [Scope, Source | null][] = managed.map((source) => ["managed", source]);
   scoped.push(
-    ["local", await readSource(path.join(paths.projectDir, ".claude", "settings.local.json"))],
-    ["project", await readSource(path.join(paths.projectDir, ".claude", "settings.json"))],
+    ["local", await projectSource(paths, "settings.local.json")],
+    ["project", await projectSource(paths, "settings.json")],
     ["user", await readSource(userSettingsFile(paths))],
   );
   const entries: StatusLineEntry[] = [];
@@ -211,8 +255,7 @@ export async function readStatusLine(paths: SettingsPaths): Promise<StatusLineRe
       entries.push({ scope, file: source.file, statusLine: source.value.statusLine });
     }
   }
-  const previous = await readSettings(previousFile(paths));
-  return { entries, previous: previous ? (previous.value as PreviousEntry) : null };
+  return { entries, previous: await readPrevious(paths) };
 }
 
 /** The text of `value` in the indent and the end of line of `like`. */
@@ -222,19 +265,35 @@ function format(value: JsonObject, like: string | null): string {
   return JSON.stringify(value, null, indent) + end;
 }
 
-/** Writes `text` through a temporary file and a rename, into the target of a symlink. */
+/** True when a write of `value` changes more of `text` than its keys and values. */
+function isReformatted(value: JsonObject, text: string): boolean {
+  return format(value, text) !== text;
+}
+
+/** The permission bits of a mode: the low 12 bits, as a remainder of 2^12. */
+const PERMISSION_BITS = 4096;
+
+/**
+ * Writes `text` through a temporary file and a rename, into the target of a symlink. The new file
+ * keeps the mode of the old one; a file that did not exist gets 0600, because settings can hold
+ * tokens. The temporary file is made with that mode, and never through a file of the same name.
+ */
 async function writeAtomic(file: string, text: string): Promise<void> {
   const target = await realpath(file).catch(() => file);
   const mode = await stat(target).then(
-    (found) => found.mode % 0o7777,
-    () => null,
+    (found) => found.mode % PERMISSION_BITS,
+    () => 0o600,
   );
+  await mkdir(path.dirname(target), { recursive: true });
   const temporary = `${target}.brain-${process.pid}.tmp`;
-  await Bun.write(temporary, text);
-  if (mode !== null) {
+  try {
+    await writeFile(temporary, text, { mode, flag: "wx" });
     await chmod(temporary, mode);
+    await rename(temporary, target);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
   }
-  await rename(temporary, target);
 }
 
 /** Moves the statusLine entry of the user settings to the previous file. */
@@ -272,19 +331,19 @@ export async function moveOut(paths: SettingsPaths, now: Date = new Date()): Pro
   return {
     result: "moved",
     file,
-    reformatted: format(settings.value, settings.text) !== settings.text,
+    reformatted: isReformatted(settings.value, settings.text),
     stillSet: report.entries.filter((entry) => entry.scope !== "user"),
   };
 }
 
-/** Puts the previous entry back at its old place in its settings file, and removes the previous file. */
+/**
+ * Puts the previous entry back at its old place in the user settings, and removes the previous
+ * file. It reads no other settings file, so a broken project file does not stop it.
+ */
 export async function moveBack(paths: SettingsPaths): Promise<MoveResult> {
-  const { previous } = await readStatusLine(paths);
+  const previous = await readPrevious(paths);
   if (!previous) {
     return { result: "none" };
-  }
-  if (typeof previous.file !== "string" || previous.statusLine === undefined) {
-    throw new SettingsError(previousFile(paths), "has no file or no statusLine");
   }
   const settings = await readSettings(previous.file);
   const current = settings?.value ?? {};
@@ -303,7 +362,7 @@ export async function moveBack(paths: SettingsPaths): Promise<MoveResult> {
   return {
     result: "moved",
     file: previous.file,
-    reformatted: settings !== null && format(current, settings.text) !== settings.text,
+    reformatted: settings !== null && isReformatted(current, settings.text),
     stillSet: [],
   };
 }
@@ -329,14 +388,13 @@ export async function setStatusline(
   const file = userSettingsFile(paths);
   const settings = await readSettings(file);
   const root = settings?.value ?? {};
+  const reformatted = settings !== null && isReformatted(root, settings.text);
   const pluginConfigs = objectAt(root, "pluginConfigs", file);
   const plugin = objectAt(pluginConfigs, PLUGIN_ID, file);
   const options = objectAt(plugin, "options", file);
   if (settings && options[SWITCH_OPTION] === value) {
     return { result: "unchanged", file, value, reformatted: false };
   }
-  const reformatted =
-    settings !== null && format(JSON.parse(settings.text), settings.text) !== settings.text;
   options[SWITCH_OPTION] = value;
   await writeAtomic(file, format(root, settings?.text ?? null));
   return { result: "set", file, value, reformatted };

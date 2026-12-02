@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, rm, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -139,6 +139,97 @@ describe("a statusLine command from managed settings", () => {
       file: cache,
       statusLine: { type: "command", command: "remote" },
     });
+  });
+});
+
+describe("no statusLine command is lost", () => {
+  test("move-out refuses while a previous entry exists, and writes nothing", async () => {
+    const settingsFile = path.join(paths.configDir, "settings.json");
+    const previousFile = path.join(paths.configDir, "brain-statusline-previous.json");
+    await Bun.write(settingsFile, userSettingsText);
+    const previousText = `{"file":"${settingsFile}","position":0,"statusLine":{"type":"command","command":"old"}}`;
+    await Bun.write(previousFile, previousText);
+
+    expect(await moveOut(paths)).toEqual({ result: "previous-exists", file: previousFile });
+    expect(await Bun.file(settingsFile).text()).toBe(userSettingsText);
+    expect(await Bun.file(previousFile).text()).toBe(previousText);
+  });
+
+  test("move-back refuses when the user settings have a new statusLine entry", async () => {
+    const settingsFile = path.join(paths.configDir, "settings.json");
+    await Bun.write(settingsFile, userSettingsText);
+    await moveOut(paths);
+    const newText = '{\n  "statusLine": {\n    "type": "command",\n    "command": "new"\n  }\n}\n';
+    await Bun.write(settingsFile, newText);
+
+    expect(await moveBack(paths)).toEqual({ result: "conflict", file: settingsFile });
+    expect(await Bun.file(settingsFile).text()).toBe(newText);
+    expect(
+      await Bun.file(path.join(paths.configDir, "brain-statusline-previous.json")).exists(),
+    ).toBe(true);
+  });
+
+  test("move-back writes only the user settings file of the config folder", async () => {
+    const elsewhere = path.join(work, "elsewhere.json");
+    await Bun.write(
+      path.join(paths.configDir, "brain-statusline-previous.json"),
+      JSON.stringify({ file: elsewhere, position: 0, statusLine: { type: "command" } }),
+    );
+
+    await expect(moveBack(paths)).rejects.toThrow("is not the user settings file");
+    expect(await Bun.file(elsewhere).exists()).toBe(false);
+  });
+
+  test("move-back does not need the project settings to be valid", async () => {
+    await Bun.write(path.join(paths.configDir, "settings.json"), userSettingsText);
+    await moveOut(paths);
+    await Bun.write(path.join(paths.projectDir, ".claude", "settings.json"), "{ broken");
+
+    const back = await moveBack(paths);
+
+    expect(back.result).toBe("moved");
+  });
+});
+
+describe("a write of the user settings", () => {
+  test("keeps the mode of the file", async () => {
+    const settingsFile = path.join(paths.configDir, "settings.json");
+    await Bun.write(settingsFile, userSettingsText);
+    await chmod(settingsFile, 0o600);
+
+    await moveOut(paths);
+    await setStatusline(paths, "on");
+
+    const settingsStat = await stat(settingsFile);
+    const previousStat = await stat(path.join(paths.configDir, "brain-statusline-previous.json"));
+    expect(settingsStat.mode % 0o1000).toBe(0o600);
+    expect(previousStat.mode % 0o1000).toBe(0o600);
+  });
+
+  test("writes into the target of a symlinked settings file and keeps the link", async () => {
+    const target = path.join(work, "dotfiles-settings.json");
+    const settingsFile = path.join(paths.configDir, "settings.json");
+    await Bun.write(target, userSettingsText);
+    await symlink(target, settingsFile);
+
+    await moveOut(paths);
+    await moveBack(paths);
+
+    const link = await lstat(settingsFile);
+    expect(link.isSymbolicLink()).toBe(true);
+    expect(await Bun.file(target).text()).toBe(userSettingsText);
+  });
+});
+
+describe("a project folder that is the home folder", () => {
+  test("does not report the user settings again as project settings", async () => {
+    const home = path.join(work, "home");
+    const homePaths = { ...paths, configDir: path.join(home, ".claude"), projectDir: home };
+    await Bun.write(path.join(home, ".claude", "settings.json"), userSettingsText);
+
+    const report = await readStatusLine(homePaths);
+
+    expect(report.entries.map((entry) => entry.scope)).toEqual(["user"]);
   });
 });
 
