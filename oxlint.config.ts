@@ -30,4 +30,12 @@ export default defineConfig({
     // The spec's code style uses `type` for object shapes.
     "typescript/consistent-type-definitions": ["error", "type"],
   },
+  overrides: [
+    {
+      // The state declaration of the mod adds keys to an interface of the mods API, and only an
+      // `interface` merges with it (RES-288).
+      files: ["types/index.d.ts"],
+      rules: { "typescript/consistent-type-definitions": "off" },
+    },
+  ],
 });

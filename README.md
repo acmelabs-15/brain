@@ -46,6 +46,7 @@ Root-instruction cleanup is a separate explicit request with exact change review
 | `references/`, `agents/`, `hooks/` | agent-skills' checklists, personas and hook scripts, and brain's own references in `references/brain/` | vendored, except `references/brain/` |
 | `claude/agents/` | the Claude-only `researcher` agent, which runs a research row from interview-me's brief | brain |
 | `scripts/hooks/` | the Claude-only `SessionStart` hook, which gives every session current protocol/router paths and the computed workspace report | brain |
+| `mod/`, `types/` | the Claude-only Brain mod: its one entry file `mod/register.ts`, one folder for each feature, and its state declaration | brain |
 | `.claude/commands/`, `commands/` | lifecycle commands and a thin `status` shortcut: ten for Claude Code, Gemini and Antigravity | brain; all but `status` seeded from agent-skills |
 | `output-styles/`, `GEMINI.md`, `rules/`, `plain-talk/`, `protocol/` | canonical plain talk and consumer protocol, rendered for host delivery; maintainer `AGENTS.md` shares plain talk only | brain |
 | `upstream.json`, `upstream.lock.json` | which commit of each upstream is vendored, and a hash per file | brain |
