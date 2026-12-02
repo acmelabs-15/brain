@@ -72,9 +72,9 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 05 | The definition of each option in the three places | task | open | 04 | — |
 | 06 | The name list file and the copy code rule | task | resolved | 01 | 95757ee9 (merge of 72ab181e); `bun test mod/statusline scripts/statusline/font`: 56 pass; `bun run check` on a7682894: 1180 tests, 0 fail |
 | 07 | The font tables and the shapes of the statusline font | task | resolved | — | ac324451 (merge of 80c31db5); `bun test scripts/statusline/font`: 33 pass; `bun run check`: 1120 tests, 0 fail |
-| 08 | The icon copies in the statusline font | task | open | 06, 07 | — |
+| 08 | The icon copies in the statusline font | task | resolved | 06, 07 | dd866713 (merge of 76316b83); `bun test scripts/statusline/font`: 69 pass; `bun run statusline:font` into a throwaway folder: 10,616 copies in 0.23 s; `bun run check`: 1278 tests, 0 fail |
 | 09 | Checkpoint F: the statusline font in Ghostty | checkpoint | open | 07, 08 | — |
-| 10 | The levels and the option values | task | open | 04, 06 | — |
+| 10 | The levels and the option values | task | resolved | 04, 06 | ffdd3f2b (merge of 40c00b88); `bun test mod/statusline`: 83 pass; `bun run check`: 1251 tests, 0 fail |
 | 11 | The directory pill, the repo pill and the model pill | task | open | 10 | — |
 | 12 | The context pill, the usage pills and the usage credits pill | task | open | 10 | — |
 | 13 | The layout of the pill rows | task | open | 11, 12 | — |
@@ -107,35 +107,32 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 03, 05, 08, 10, 27, 31 |
-| 2 | 09 (checkpoint), 11, 12, 21 |
-| 3 | 13, 22, 26, 32 |
-| 4 | 14, 15, 24, 29 |
-| 5 | 16, 17, 18, 19 |
-| 6 | 20 (checkpoint) |
-| 7 | 23 |
-| 8 | 25 (checkpoint) |
-| 9 | 30 (checkpoint), 36 |
-| 10 | 33, 35 |
-| 11 | 34 (checkpoint) |
-| 12 | 37 |
-| 13 | 38 (checkpoint) |
+| 1 | 03, 05, 09 (checkpoint), 11, 12, 27, 31 |
+| 2 | 13, 21, 26, 32 |
+| 3 | 14, 15, 22, 29 |
+| 4 | 16, 17, 18, 19, 24 |
+| 5 | 20 (checkpoint) |
+| 6 | 23 |
+| 7 | 25 (checkpoint) |
+| 8 | 30 (checkpoint), 36 |
+| 9 | 33, 35 |
+| 10 | 34 (checkpoint) |
+| 11 | 37 |
+| 12 | 38 (checkpoint) |
 
-Critical path, 13 rows: 10, 11, 13, 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
+Critical path, 12 rows: 11, 13, 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
-- Wave 5: `mod/register.ts` (17, 19)
+- Wave 3: `mod/statusline/api.ts` (15, 22)
+- Wave 4: `mod/register.ts` (17, 19)
 
 Phases that share a wave, each named by its checkpoint row:
-- 09 and 20: wave 1
-- 09 and 30: wave 1
-- 09 and 34: wave 1
 - 20 and 25: waves 2, 3, 4
-- 20 and 30: waves 1, 3, 4
-- 20 and 34: waves 1, 3
-- 25 and 30: waves 3, 4
-- 25 and 34: wave 3
-- 30 and 34: waves 1, 3
+- 20 and 30: waves 1, 2, 3
+- 20 and 34: waves 1, 2
+- 25 and 30: waves 2, 3
+- 25 and 34: wave 2
+- 30 and 34: waves 1, 2
 
 ## Risks
 | Risk | Impact | Mitigation |

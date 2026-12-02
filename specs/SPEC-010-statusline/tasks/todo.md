@@ -153,12 +153,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Copy each icon of the Nerd Font into `Brain` at its copy code (R5.3), scaled and centered by R10.4. Write the font to a temporary name and rename it; remove older files of the same family; write `statusline-font.json` with the source release and the copied codes (R10.6). Add `bun run statusline:font`.
 
 **Acceptance criteria:**
-- [ ] The build makes `Brain` with 10,616 copies from Google Sans Code Nerd Font 3.5.1 in under 5 seconds.
-- [ ] Each copy is as high as a capital letter, or limited by the width rule of DEC-136.
-- [ ] A second build leaves one file of the family `Brain`.
+- [x] The build makes `Brain` with 10,616 copies from Google Sans Code Nerd Font 3.5.1 in under 5 seconds.
+- [x] Each copy is as high as a capital letter, or limited by the width rule of DEC-136.
+- [x] A second build leaves one file of the family `Brain`.
 
 **Verification:**
-- [ ] `bun test scripts/statusline/font`; one run of `bun run statusline:font` into a throwaway folder.
+- [x] `bun test scripts/statusline/font`; one run of `bun run statusline:font` into a throwaway folder.
 
 **Files likely touched:**
 - `scripts/statusline/font/icons.ts`
@@ -179,11 +179,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write the plain functions for the levels of R3 (the context pill, the usage pills, the usage credits pill) and for the option values: the numbers of R3.5 and the icon values of R5.1 and R5.4, with the lookup in the name list file and the check against `statusline-font.json`.
 
 **Acceptance criteria:**
-- [ ] The context levels match the table of DEC-138 for windows of 100K to 1M, with the default limits and with changed limits.
-- [ ] Each wrong value of R3.5 and R5.4 gets its rule; `nf-dev-git_compare`, `e725`, `U+E725` and `0xe725` give the same copy code.
+- [x] The context levels match the table of DEC-138 for windows of 100K to 1M, with the default limits and with changed limits.
+- [x] Each wrong value of R3.5 and R5.4 gets its rule; `nf-dev-git_branch`, `e725`, `U+E725` and `0xe725` give the same copy code (corrected from `nf-dev-git_compare`, which is U+E728, at the close of the task).
 
 **Verification:**
-- [ ] `bun test mod/statusline`.
+- [x] `bun test mod/statusline`.
 
 **Files likely touched:**
 - `mod/statusline/levels.ts`
