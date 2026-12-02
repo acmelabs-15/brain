@@ -1,6 +1,6 @@
 ---
 spec: SPEC-010
-sources: [IDEA-022, DEC-122, DEC-123, DEC-124, DEC-125, DEC-126, DEC-127, DEC-128, DEC-129, DEC-130, DEC-131, DEC-132, DEC-133, DEC-134, DEC-135, DEC-136, DEC-137, DEC-138, DEC-139, DEC-140, DEC-141, DEC-142, DEC-143, DEC-144, DEC-145, DEC-146, DEC-147, DEC-148, DEC-149, DEC-150, DEC-151, DEC-152, DEC-153, DEC-154, DEC-155, DEC-156, DEC-157, DEC-158, DEC-159, DEC-160, DEC-161, DEC-162, DEC-163, DEC-164, DEC-165, DEC-166, DEC-167, DEC-168, DEC-169, DEC-170, DEC-171, DEC-172, DEC-173, DEC-177, DEC-178, DEC-179, DEC-180, DEC-181, DEC-182, DEC-183, DEC-184, DEC-185, DEC-186, DEC-187, RES-267, RES-268, RES-269, RES-270, RES-271, RES-272, RES-273, RES-274, RES-275, RES-276, RES-278, RES-279, RES-280, RES-281, RES-282, RES-283, RES-284, RES-285, RES-286, RES-287, RES-288, RES-289, RES-290, RES-291, RES-292, RES-293, RES-294, RES-299, RES-300, RES-301, RES-302, RES-303] # the IDEA, DEC and RES files this spec comes from
+sources: [IDEA-022, DEC-122, DEC-123, DEC-124, DEC-125, DEC-126, DEC-127, DEC-128, DEC-129, DEC-130, DEC-131, DEC-132, DEC-133, DEC-134, DEC-135, DEC-136, DEC-137, DEC-138, DEC-139, DEC-140, DEC-141, DEC-142, DEC-143, DEC-144, DEC-145, DEC-146, DEC-147, DEC-148, DEC-149, DEC-150, DEC-151, DEC-152, DEC-153, DEC-154, DEC-155, DEC-156, DEC-157, DEC-158, DEC-159, DEC-160, DEC-161, DEC-162, DEC-163, DEC-164, DEC-165, DEC-166, DEC-167, DEC-168, DEC-169, DEC-170, DEC-171, DEC-172, DEC-173, DEC-177, DEC-178, DEC-179, DEC-180, DEC-181, DEC-182, DEC-183, DEC-184, DEC-185, DEC-186, DEC-187, DEC-188, RES-267, RES-268, RES-269, RES-270, RES-271, RES-272, RES-273, RES-274, RES-275, RES-276, RES-278, RES-279, RES-280, RES-281, RES-282, RES-283, RES-284, RES-285, RES-286, RES-287, RES-288, RES-289, RES-290, RES-291, RES-292, RES-293, RES-294, RES-299, RES-300, RES-301, RES-302, RES-303] # the IDEA, DEC and RES files this spec comes from
 ---
 # SPEC-010: The statusline feature of the Brain mod
 
@@ -76,6 +76,7 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150, DEC-
 1. The mod measures at each draw from `e.props.columns` and `e.props.maxRows` (RES-279).
    - **The fixed cuts** (DEC-178, DEC-179, DEC-180) apply before the mod measures. The directory name, the repo name (the project on its host) and the branch name each have a switch and a length (R9). While the switch is `on`, a name that takes more cells than its length shows its first cells and `…` (U+2026, one cell), so that the name and the mark take exactly the length. The defaults are `on` and 20 cells.
    - The length counts cells. The cut does not split a character that takes two cells; that character goes too, and the name can take one cell less than the length **(agent's choice 26)**.
+   - Before the cuts, a name keeps at most 30 characters that take no cell in a row; the characters after the 30th of such a run go. 30 is the limit of the Stream-Safe Text Format of Unicode (UAX #15). A real name has no such run, so it shows unchanged. Without this rule a name of combining marks takes no cell, and no cut and no step of R4.4 bounds it **(agent's choice 48)**.
    - A length that makes no sense **(agent's choice 25, from DEC-178)**: below 9, the cut takes 9, so the fixed cut never cuts shorter than the width cut (R4.4); not finite or below 0, the default; not a whole number, the whole number below it.
    - While the directory pill has the keyboard focus, `t` turns the fixed cut of the directory name on or off for this session only (R15.6).
 2. One row while possible. Before the right group moves to a second row, these steps apply, each to all pills with a progress bar at one time (DEC-133):
@@ -127,7 +128,7 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150, DEC-
    ```
    - The request: `$.http.fetch(url, { auth: handle, headers, timeoutMs: 15000, redirect: "manual" })`, with `anthropic-beta: oauth-2025-04-20` and `user-agent: brain-statusline/<version>`. No request sends the client name of Claude Code (IDEA-022 Constraint).
    - The organization id comes from `oauthAccount.organizationUuid` in `.claude.json` of the config folder (`CLAUDE_CONFIG_DIR`, else `HOME`) (RES-284 §1).
-   - When `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set, the token can belong to another account than `.claude.json`. The mod then does not ask the credits address **(agent's choice)**.
+   - When `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set, the token can belong to another account than `.claude.json`. Such a session takes no part in the account data (DEC-188): it asks neither address, it reads and writes no shared file (R6.5), and its pills act as with no account data (R6.7).
 3. **Rates** (DEC-156): the usage address one time each 30 minutes; the credits address one time each 5 minutes; after a status 429, a wait of 1 hour for that address. All sessions of one config folder share one file (R6.5). The rates are constants.
 4. **The weekly limit of the model** (RES-294) **(agent's choice for the exact match)**:
    1. An entry of `limits` with `scope.model.id` as a text that equals `$.session.model()`: that entry.
@@ -140,7 +141,7 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150, DEC-
    - Absent, empty, part-written or not readable: the mod takes it as empty and writes a new file. The first write is the claim of a session before it asks, not the answer: without the claim, the sessions cannot share one rate (task 21).
    - Two sessions that write at one time: the write with the older version fails, and that session reads the file again before it asks.
 6. **Old data** (DEC-157): saved credits amounts show for 2 hours, saved usage figures for 9 hours. After that, the pills act as with no account data. No pill shows a mark for missing or old data.
-7. **No account data** (DEC-157): the pills act as the script does today; table in DEC-157. Two cases count as no account data at once, also while the shared file holds figures of another session: a session with no login, and `statuslineAccountData` `off` **(agent's choice 47)**.
+7. **No account data** (DEC-157): the pills act as the script does today; table in DEC-157. Three cases count as no account data at once, also while the shared file holds figures of another session: a session with no login and `statuslineAccountData` `off` **(agent's choice 47)**, and a session with a token variable (R6.2, DEC-188).
 8. The README and the docs say which addresses the mod asks, how often, with which login, and how to turn it off (DEC-125).
 
 ### R7. Pull request number
@@ -641,7 +642,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 5 | The rules for a number that makes no sense | R3.5 |
 | 6 | An empty row when no pill fits | R4.5 |
 | 7 | The code form of an icon value, the copy code rule, and the fallback to the default for a value that the mod cannot use | R5 |
-| 8 | No credits request while a token variable is set | R6.2 |
+| 8 | Replaced by DEC-188 on 2026-12-02: a session with a token variable takes no part in the account data. Before: no credits request while a token variable is set | R6.2 |
 | 9 | The exact model match | R6.4 |
 | 10 | The name and the fields of the shared account file | R6.5 |
 | 11 | The pull request read each 5 minutes and at a branch change | R7.3 |
@@ -681,6 +682,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 45 | The width cut counts cells, as the fixed cut does, and does not split a character that takes two cells (task 39 asked; DEC-178 writes "8 characters and `…`, 9 cells") | R4.4 |
 | 46 | The weekly limit for all models comes first from `rateLimits` and then from the account data, in the order of the script (task 23 asked) | R6.4 |
 | 47 | A session with no login, or with `statuslineAccountData` `off`, shows no saved account data of the shared file | R6.7 |
+| 48 | A name keeps at most 30 characters with no cell in a row, the limit of UAX #15, so that a cut bounds its characters (the review before checkpoint 25) | R4.1 |
 
 ## Open Questions
 
@@ -688,4 +690,4 @@ None that blocks the spec. Gaps for the domain-modeling skill, which the spec do
 
 Gaps of the amendment of 2026-12-02, with the words that R15 takes from DEC-183 to DEC-187 and RES-303: keyboard focus, focus stop, hint, hint row, key outline, dialog, band, pane, segment control, chosen value, select, item, fixed cut and width cut. Three words collide with glossary words: "label" is a part of a pill and also the text above a control; "option" is a setting of R9 and also, in RES-303 and DEC-184, an item of a select (R15 says "item"); "component" is a word to avoid for a part of a pill, and DEC-184 uses it for a function in `mod/ui/`.
 
-For Peter's review of the amendment: the agent's choices 25 to 42 and 44 to 47, and choice 34 in particular, because the prototype logged all three calls of the Model dialog on each Enter.
+For Peter's review of the amendment: the agent's choices 25 to 42 and 44 to 48, and choice 34 in particular, because the prototype logged all three calls of the Model dialog on each Enter.
