@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { readRepo } from "../git";
+import { gitWatchPaths, readRepo } from "../git";
 import type { GitCalls, GitWorkingCopy } from "../git";
 
 // SPEC-010 R2 and R2.1, RES-272 rows 2 and 3: `$.vcs.detect` gives the branch, a linked worktree
@@ -186,5 +186,32 @@ describe("the git reads of the repo pill (R2.1)", () => {
     const stand = calls(copy(), {}, []);
     const repo = await readRepo(stand, ROOT);
     expect(repo?.markers).toEqual([]);
+  });
+});
+
+describe("the paths that the mod watches (R2.1)", () => {
+  test("HEAD and each marker in the git dir of the main working tree", async () => {
+    expect(await gitWatchPaths(calls(copy()), `${ROOT}/src`)).toEqual([
+      `${ROOT}/.git/HEAD`,
+      `${ROOT}/.git/rebase-merge`,
+      `${ROOT}/.git/rebase-apply`,
+      `${ROOT}/.git/MERGE_HEAD`,
+      `${ROOT}/.git/CHERRY_PICK_HEAD`,
+      `${ROOT}/.git/REVERT_HEAD`,
+      `${ROOT}/.git/BISECT_LOG`,
+    ]);
+  });
+
+  test("in a linked worktree, the paths are in the git dir that its .git file names", async () => {
+    const tree = "/work/brain-wt";
+    const gitDir = `${ROOT}/.git/worktrees/brain-wt`;
+    const stand = calls(copy({ root: tree }), { [`${tree}/.git`]: `gitdir: ${gitDir}\n` });
+    const paths = await gitWatchPaths(stand, tree);
+    expect(paths[0]).toBe(`${gitDir}/HEAD`);
+    expect(paths).toHaveLength(7);
+  });
+
+  test("outside a git working copy there is nothing to watch", async () => {
+    expect(await gitWatchPaths(calls(null), "/tmp")).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path";
 
-import { drawAtSite, newDrawState, noteTurnStep, noteWelcome } from "../draw";
+import { drawAtSite, forgetSlowFacts, newDrawState, noteTurnStep, noteWelcome } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
 import type { GitWorkingCopy } from "../git";
 import { parseNameList } from "../icons";
@@ -292,6 +292,17 @@ describe("the reads of the inputs (R2, R2.1)", () => {
     const text = textOf(await draw(calls, ON, PROPS, state));
     expect(text).toContain("Haiku 5.5");
     expect(text).toContain("low");
+  });
+
+  test("after a change of a watched git file the next draw reads git at once", async () => {
+    let branch = "feat/statusline-mod";
+    const calls = standIn({ detect: () => Promise.resolve({ ...working, branch }) });
+    const state = newDrawState();
+    await draw(calls, ON, PROPS, state);
+    branch = "fix/new-branch";
+    forgetSlowFacts(state);
+    calls.time += 1000;
+    expect(textOf(await draw(calls, ON, PROPS, state))).toContain("fix/new-branch");
   });
 
   test("a failed read of the name list is tried again at the next draw", async () => {

@@ -2,17 +2,19 @@
 // turns the answers of the API into plain inputs for the plain functions. Each call here catches
 // its own error, because one error stops the full mod (DEC-164).
 // Mod code: no `node:`, no `Bun`, no `setTimeout`, static imports with no extension (RES-295).
-import type { EngineInterface, RenderElement, RenderInput } from "claude-code";
+import type { ClassicResultOf, EngineInterface, RenderElement, RenderInput } from "claude-code";
 
 import { askAccountData, isAccountDataOn, isVariableSet } from "./account";
 import type { AccountCalls, AccountEnvironment } from "./account";
 import type { AccountFile } from "./account-file";
 import { accountFileAt, accountFilePath } from "./account-file";
-import { drawAtSite, newDrawState, noteTurnStep, noteWelcome } from "./draw";
+import { drawAtSite, forgetSlowFacts, newDrawState, noteTurnStep, noteWelcome } from "./draw";
 import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
+import { gitWatchPaths } from "./git";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
 import type { TreeElements } from "./tree";
+import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
 import { meetsVersionGate } from "./version-gate";
 
@@ -245,4 +247,47 @@ export function noteStatuslineStep(step: TurnStep): void {
 /** A draw of the `Welcome` site: its text names the effort before the first turn (R2.3). */
 export function noteStatuslineWelcome(props: WelcomeProps): void {
   noteWelcome(drawState, props);
+}
+
+/** Whether this copy of the mod watches git files: it named some in `watchPaths`. */
+let watchesGit = false;
+
+/**
+ * The answer to `classic.SessionStart` (R2.1): what `next(e)` gives, with `HEAD` and the markers
+ * of the directory of the session added to `watchPaths`. Nothing is added while the option
+ * `statusline` is off. An error goes to the debug log, and the answer of `next(e)` stays.
+ */
+export async function watchStatuslineGit(
+  $: EngineInterface,
+  options: OptionValues,
+  pass: () => Promise<ClassicResultOf["classic.SessionStart"]>,
+): Promise<ClassicResultOf["classic.SessionStart"]> {
+  const result = await pass();
+  if (!isStatuslineOn(options)) {
+    return result;
+  }
+  try {
+    const paths = await gitWatchPaths(drawCalls($), await $.session.cwd());
+    if (paths.length === 0) {
+      return result;
+    }
+    watchesGit = true;
+    return { ...result, watchPaths: [...(result.watchPaths ?? []), ...paths] };
+  } catch (error) {
+    $.ui.log(`statusline watch: ${String(error)}`, { to: "debug" });
+    return result;
+  }
+}
+
+/**
+ * A watched file changed (`classic.FileChanged`): the next draw reads git again, and the site
+ * repaints now (R2.1). The path is not compared, because Claude Code can write it in another form;
+ * a change of a file that another plugin watches costs one more read.
+ */
+export function noteStatuslineFileChanged($: EngineInterface): void {
+  if (!watchesGit) {
+    return;
+  }
+  forgetSlowFacts(drawState);
+  $.ui.invalidate("ui.render");
 }

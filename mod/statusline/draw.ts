@@ -128,6 +128,14 @@ export function noteWelcome(state: DrawState, props: WelcomeProps): void {
   }
 }
 
+/**
+ * A watched git file changed (`classic.FileChanged`, R2.1): the next draw waits for a new read of
+ * the slow facts, so a checkout shows at the next tick and not up to 5 s later.
+ */
+export function forgetSlowFacts(state: DrawState): void {
+  state.slow = undefined;
+}
+
 /** The answer of a call, or `fallback` when it fails. */
 async function settled<T>(read: () => Promise<T>, fallback: T): Promise<T> {
   try {

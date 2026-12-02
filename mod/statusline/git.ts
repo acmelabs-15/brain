@@ -120,18 +120,38 @@ async function savedHeadOf(
   return await firstLineOf(calls, `${gitDir}/${file}`);
 }
 
+/** The git working copy of a directory, or `undefined` outside one and when the detect fails. */
+async function gitWorkingCopy(
+  calls: GitCalls,
+  directory: string,
+): Promise<GitWorkingCopy | undefined> {
+  try {
+    const working = await calls.detect(directory);
+    return working?.vcs === "git" ? working : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The files that change when the state of the working tree changes: `HEAD` for a checkout and
+ * each marker (RES-272 rows 3a and 3d). The mod names them in `watchPaths` at the start of the
+ * session, so `classic.FileChanged` tells it of a change in about 1.5 s (R2.1). Outside a git
+ * working copy there are none. It never rejects.
+ */
+export async function gitWatchPaths(calls: GitCalls, directory: string): Promise<string[]> {
+  const working = await gitWorkingCopy(calls, directory);
+  const gitDir = working === undefined ? undefined : await gitDirOf(calls, working.root);
+  return gitDir === undefined ? [] : ["HEAD", ...MARKERS].map((name) => `${gitDir}/${name}`);
+}
+
 /**
  * The git facts of a directory for the repo pill, or `undefined` outside a git working copy and
  * when `$.vcs.detect` fails. It never rejects: a failed read leaves its fact out.
  */
 export async function readRepo(calls: GitCalls, directory: string): Promise<RepoInput | undefined> {
-  let working: GitWorkingCopy | null;
-  try {
-    working = await calls.detect(directory);
-  } catch {
-    return undefined;
-  }
-  if (working === null || working.vcs !== "git") {
+  const working = await gitWorkingCopy(calls, directory);
+  if (working === undefined) {
     return undefined;
   }
   const gitDir = await gitDirOf(calls, working.root);

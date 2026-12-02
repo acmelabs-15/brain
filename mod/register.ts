@@ -5,9 +5,11 @@ import type { On, PluginOptions } from "claude-code";
 
 import {
   drawStatusline,
+  noteStatuslineFileChanged,
   noteStatuslineStep,
   noteStatuslineWelcome,
   startStatusline,
+  watchStatuslineGit,
 } from "./statusline/api";
 
 export function register(on: On, options: PluginOptions): void {
@@ -48,5 +50,16 @@ export function register(on: On, options: PluginOptions): void {
       $.ui.log(`statusline turn step: ${String(error)}`, { to: "debug" });
     }
     return yield* next(e);
+  });
+
+  // The git state is read again at a change of a watched git file (SPEC-010 R2.1, RES-272).
+  on("classic.SessionStart", ($, e, next) => watchStatuslineGit($, options, () => next(e)));
+  on("classic.FileChanged", ($, e, next) => {
+    try {
+      noteStatuslineFileChanged($);
+    } catch (error) {
+      $.ui.log(`statusline file changed: ${String(error)}`, { to: "debug" });
+    }
+    return next(e);
   });
 }
