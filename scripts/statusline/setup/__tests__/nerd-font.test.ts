@@ -1,9 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { findNerdFont, nerdFontFolders } from "../nerd-font";
+import {
+  archiveMembers,
+  downloadNerdFont,
+  findNerdFont,
+  NERD_FONTS_DOWNLOAD,
+  NerdFontDownloadError,
+  nerdFontFolders,
+} from "../nerd-font";
 import { nerdFontBytes, nerdFontFileName } from "./nerd-font-fixtures";
 import type { Variant } from "./nerd-font-fixtures";
 
@@ -17,6 +24,16 @@ beforeEach(async () => {
 afterEach(async () => {
   await rm(work, { recursive: true, force: true });
 });
+
+/** The error with which `promise` stops. */
+async function failure(promise: Promise<unknown>): Promise<Error> {
+  try {
+    await promise;
+  } catch (error) {
+    return error as Error;
+  }
+  throw new Error("the promise did not stop with an error");
+}
 
 /** Writes one stand-in file of the Nerd Font into `folder` and gives its path. */
 async function put(folder: string, variant: Variant, style: string, release = "3.5.1") {
@@ -134,5 +151,196 @@ describe("findNerdFont (R11.5)", () => {
     const before = await readdir(fonts);
     await findNerdFont({ folders: [fonts] });
     expect(await readdir(fonts)).toEqual(before);
+  });
+});
+
+describe("archiveMembers: the safe members of the archive", () => {
+  test("keeps the Mono and normal fonts and the license files, skips the rest", () => {
+    expect(
+      archiveMembers([
+        "GoogleSansCodeNerdFont-Regular.ttf",
+        "GoogleSansCodeNerdFontMono-SemiBoldItalic.ttf",
+        "GoogleSansCodeNerdFontPropo-Regular.ttf",
+        "OFL.txt",
+        "README.md",
+        "other.txt",
+        "",
+      ]),
+    ).toEqual([
+      "GoogleSansCodeNerdFont-Regular.ttf",
+      "GoogleSansCodeNerdFontMono-SemiBoldItalic.ttf",
+      "OFL.txt",
+      "README.md",
+    ]);
+  });
+
+  test("refuses an absolute name, a parent folder and a member in a subfolder", () => {
+    for (const name of ["/etc/passwd", "../OFL.txt", "a/../../OFL.txt", "fonts/OFL.txt"]) {
+      expect(() => archiveMembers(["OFL.txt", name])).toThrow(NerdFontDownloadError);
+    }
+  });
+
+  test("refuses an archive with no font", () => {
+    expect(() => archiveMembers(["OFL.txt"])).toThrow("no font file");
+  });
+});
+
+describe("downloadNerdFont (R11.5)", () => {
+  let server: ReturnType<typeof Bun.serve>;
+  let requests: number;
+  let archive: Uint8Array;
+  let archiveStatus: number;
+
+  beforeEach(() => {
+    requests = 0;
+    archiveStatus = 200;
+    server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch() {
+        requests += 1;
+        return new Response(archive, { status: archiveStatus });
+      },
+    });
+  });
+
+  afterEach(async () => {
+    await server.stop(true);
+  });
+
+  /** A .tar.xz of the given members, made with the tar of the system. */
+  async function makeArchive(build: (folder: string) => Promise<string[]>): Promise<Uint8Array> {
+    const members = path.join(work, "archive-source");
+    await mkdir(members, { recursive: true });
+    const names = await build(members);
+    const file = path.join(work, "GoogleSansCode.tar.xz");
+    const tar = Bun.spawnSync(["tar", "-cJf", file, "-C", members, ...names]);
+    expect(tar.exitCode).toBe(0);
+    const bytes = await Bun.file(file).bytes();
+    await rm(members, { recursive: true });
+    await rm(file);
+    return bytes;
+  }
+
+  /** The archive of Nerd Fonts in small: two styles of each variant and the license. */
+  function release(): Promise<Uint8Array> {
+    return makeArchive(async (folder) => {
+      const names: string[] = [];
+      for (const variant of ["normal", "mono", "propo"] as const) {
+        for (const style of ["Regular", "SemiBold"]) {
+          const name = nerdFontFileName(variant, style);
+          await writeFile(path.join(folder, name), nerdFontBytes(variant, style, "3.5.1"));
+          names.push(name);
+        }
+      }
+      await writeFile(path.join(folder, "OFL.txt"), "SIL Open Font License 1.1");
+      return [...names, "OFL.txt"];
+    });
+  }
+
+  function source(sha256?: string) {
+    return {
+      release: "3.5.1",
+      url: `http://127.0.0.1:${server.port}/GoogleSansCode.tar.xz`,
+      sha256: sha256 ?? new Bun.CryptoHasher("sha256").update(archive).digest("hex"),
+    };
+  }
+
+  test("pins release 3.5.1 and the SHA-256 of its archive (RES-274 part 5)", () => {
+    expect(NERD_FONTS_DOWNLOAD).toEqual({
+      release: "3.5.1",
+      url: "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/GoogleSansCode.tar.xz",
+      sha256: "b5a2a79b6ac0f021049c63b67bb42a1dcf81d5bc4e447fc6205c79d969605f42",
+    });
+  });
+
+  test("downloads, checks the SHA-256, extracts the Mono and normal fonts", async () => {
+    archive = await release();
+    const folder = path.join(work, "data", "nerd-fonts", "3.5.1");
+    const answer = await downloadNerdFont(folder, { source: source() });
+    expect(answer.result).toBe("downloaded");
+    expect(answer.styles.map((style) => [style.style, style.terminal])).toEqual([
+      ["Regular", path.join(folder, "GoogleSansCodeNerdFontMono-Regular.ttf")],
+      ["SemiBold", path.join(folder, "GoogleSansCodeNerdFontMono-SemiBold.ttf")],
+    ]);
+    const extracted = await readdir(folder);
+    expect(extracted.toSorted()).toEqual([
+      "GoogleSansCodeNerdFont-Regular.ttf",
+      "GoogleSansCodeNerdFont-SemiBold.ttf",
+      "GoogleSansCodeNerdFontMono-Regular.ttf",
+      "GoogleSansCodeNerdFontMono-SemiBold.ttf",
+      "OFL.txt",
+    ]);
+    // No archive and no temporary folder stay beside the folder.
+    expect(await readdir(path.dirname(folder))).toEqual(["3.5.1"]);
+  });
+
+  test("a second run finds the fonts and downloads nothing", async () => {
+    archive = await release();
+    const folder = path.join(work, "fonts-3.5.1");
+    await downloadNerdFont(folder, { source: source() });
+    const again = await downloadNerdFont(folder, { source: source() });
+    expect(again.result).toBe("present");
+    expect(requests).toBe(1);
+  });
+
+  test("--dry-run makes no request and writes nothing", async () => {
+    archive = await release();
+    const before = await readdir(work);
+    const folder = path.join(work, "data", "nerd-fonts");
+    const answer = await downloadNerdFont(folder, { source: source(), dryRun: true });
+    expect(answer).toMatchObject({ result: "would-download", folder, styles: [] });
+    expect(requests).toBe(0);
+    expect(await readdir(work)).toEqual(before);
+  });
+
+  test("a wrong SHA-256 stops before the extract and leaves nothing", async () => {
+    archive = await release();
+    const folder = path.join(work, "data", "fonts");
+    const wrong = "0".repeat(64);
+    const error = await failure(downloadNerdFont(folder, { source: source(wrong) }));
+    expect(error).toBeInstanceOf(NerdFontDownloadError);
+    expect(error.message).toContain(`SHA-256 is not ${wrong}`);
+    expect(await readdir(path.join(work, "data"))).toEqual([]);
+  });
+
+  test("an archive larger than the limit stops the download", async () => {
+    archive = new Uint8Array(4096);
+    const folder = path.join(work, "fonts");
+    const error = await failure(downloadNerdFont(folder, { source: source(), maxBytes: 1024 }));
+    expect(error).toBeInstanceOf(NerdFontDownloadError);
+    expect(error.message).toContain("larger than");
+    expect(await readdir(work)).toEqual([]);
+  });
+
+  test("an HTTP error stops the download", async () => {
+    archive = new Uint8Array(0);
+    archiveStatus = 404;
+    const error = await failure(downloadNerdFont(path.join(work, "f"), { source: source() }));
+    expect(error.message).toContain("HTTP 404");
+  });
+
+  test("a symlink in the archive stops the extract", async () => {
+    archive = await makeArchive(async (folder) => {
+      const name = nerdFontFileName("mono", "Regular");
+      await symlink("/etc/hosts", path.join(folder, name));
+      return [name];
+    });
+    const folder = path.join(work, "data", "fonts");
+    const error = await failure(downloadNerdFont(folder, { source: source() }));
+    expect(error).toBeInstanceOf(NerdFontDownloadError);
+    expect(error.message).toContain("not a plain file");
+    expect(await readdir(path.join(work, "data"))).toEqual([]);
+  });
+
+  test("a folder with other files stops the download", async () => {
+    archive = await release();
+    const folder = path.join(work, "taken");
+    await mkdir(folder);
+    await writeFile(path.join(folder, "notes.txt"), "mine");
+    const error = await failure(downloadNerdFont(folder, { source: source() }));
+    expect(error.message).toContain("is not empty");
+    expect(await readdir(folder)).toEqual(["notes.txt"]);
+    expect(requests).toBe(0);
   });
 });

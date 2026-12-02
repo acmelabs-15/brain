@@ -11,9 +11,20 @@
  * release in the version string (5), such as "Version 7.001;Nerd Fonts 3.5.1" (RES-274 part 5).
  * It answers { result: "found" | "none", styles, older } and exits 0. Each style has its release
  * and the two files; older lists the files of a release before 3.5.0. find writes nothing.
+ *
+ *   bun scripts/statusline/setup/nerd-font.ts download <folder> [--dry-run]
+ *
+ * download gets GoogleSansCode.tar.xz of release 3.5.1 from the releases of Nerd Fonts on GitHub,
+ * checks its SHA-256 against the hash in this file before the extract, and extracts the normal and
+ * Mono files and OFL.txt with the tar of the system into <folder>, such as
+ * $CLAUDE_PLUGIN_DATA/nerd-fonts/3.5.1. It does not install them: the build reads them there. It
+ * answers { result, release, url, sha256, folder, styles }: "downloaded"; "present" (the folder
+ * holds the fonts of the release already; no download); or "would-download" (--dry-run: no
+ * request, nothing written). Exit 0 for these, 1 with result "error" when the download or the
+ * check stops (nothing stays behind), 2 for a usage error.
  */
 import type { Dirent } from "node:fs";
-import { readdir, realpath } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readdir, realpath, rename, rm, rmdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -171,41 +182,248 @@ export async function findNerdFont({ folders, fcList }: FindOptions): Promise<Fi
   };
 }
 
-const USAGE = "bun scripts/statusline/setup/nerd-font.ts find [--dir <folder>]... [--dry-run]";
+// ------------------------------------------------------------------------------- download --
 
-/** The --dir folders of the command line, or a usage message. */
-function dirsFromArgs(flags: string[]): string[] | string {
-  const dirs: string[] = [];
-  for (let index = 0; index < flags.length; index += 1) {
-    const flag = flags[index];
-    if (flag === "--dry-run") {
-      continue;
+export type DownloadSource = { release: string; url: string; sha256: string };
+
+/**
+ * The release that the setup downloads, the address of its archive and the SHA-256 of that archive
+ * (R11.5). The hash is the one in SHA-256.txt of the release and of the archive that RES-274 part 5
+ * downloaded; task 26 checked it again on 2026-12-01. A fixed hash in the code is a stronger check
+ * than SHA-256.txt from the same server as the archive.
+ */
+export const NERD_FONTS_DOWNLOAD: DownloadSource = {
+  release: "3.5.1",
+  url: "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/GoogleSansCode.tar.xz",
+  sha256: "b5a2a79b6ac0f021049c63b67bb42a1dcf81d5bc4e447fc6205c79d969605f42",
+};
+/** The largest archive that the download takes. The archive of 3.5.1 has 2894120 bytes. */
+const MAX_ARCHIVE_BYTES = 16 * 1024 * 1024;
+const DOWNLOAD_TIMEOUT_MS = 120_000;
+/**
+ * The members that the extract takes: the normal and Mono files of each style and the license
+ * files. The Propo files are not necessary for the build.
+ */
+const WANTED_MEMBER = /^(?:GoogleSansCodeNerdFont(?:Mono)?-[A-Za-z]+\.ttf|OFL\.txt|README\.md)$/u;
+
+/** A download or an extract that stopped. It leaves no file behind. */
+export class NerdFontDownloadError extends Error {
+  override name = "NerdFontDownloadError";
+}
+
+export type DownloadAnswer = DownloadSource & {
+  result: "downloaded" | "present" | "would-download";
+  folder: string;
+  styles: NerdFontStyle[];
+};
+export type DownloadOptions = {
+  source?: DownloadSource;
+  dryRun?: boolean;
+  maxBytes?: number;
+};
+
+/**
+ * The members of the archive that the extract takes. Each member of the archive of Nerd Fonts is in
+ * its top folder, so a member with a folder in its name stops the extract: an absolute path or a
+ * parent folder can write outside the target.
+ */
+export function archiveMembers(names: string[]): string[] {
+  const members: string[] = [];
+  for (const name of names.filter((line) => line !== "")) {
+    if (path.isAbsolute(name) || name.includes("/") || name.includes("\\")) {
+      throw new NerdFontDownloadError(
+        `the archive has the member "${name}" outside its top folder`,
+      );
     }
-    const value = flags[index + 1];
-    if (flag !== "--dir" || value === undefined) {
-      return `unknown flag or flag with no value: ${flag}`;
+    if (WANTED_MEMBER.test(name)) {
+      members.push(name);
+    }
+  }
+  if (!members.some((name) => name.endsWith(".ttf"))) {
+    throw new NerdFontDownloadError("the archive has no font file of Google Sans Code Nerd Font");
+  }
+  return members;
+}
+
+/** Runs the tar of the system with no shell, and gives its output. */
+async function tar(args: string[]): Promise<string> {
+  try {
+    const child = Bun.spawn(["tar", ...args], { stdout: "pipe", stderr: "pipe", stdin: "ignore" });
+    const [output, errors, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    if (code !== 0) {
+      throw new NerdFontDownloadError(`tar ${args[0]} stopped with code ${code}: ${errors.trim()}`);
+    }
+    return output;
+  } catch (error) {
+    if (error instanceof NerdFontDownloadError) {
+      throw error;
+    }
+    throw new NerdFontDownloadError(`the setup cannot start tar: ${(error as Error).message}`);
+  }
+}
+
+/** Downloads the archive into `file` and gives its SHA-256 in hex. */
+async function fetchArchive(source: DownloadSource, file: string, maxBytes: number) {
+  const response = await fetch(source.url, {
+    redirect: "follow",
+    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+  }).catch((error: Error) => {
+    throw new NerdFontDownloadError(`the download of ${source.url} failed: ${error.message}`);
+  });
+  if (!response.ok || !response.body) {
+    throw new NerdFontDownloadError(
+      `the download of ${source.url} failed: HTTP ${response.status}`,
+    );
+  }
+  const tooLarge = new NerdFontDownloadError(
+    `the archive at ${source.url} is larger than ${maxBytes} bytes`,
+  );
+  if (Number(response.headers.get("content-length") ?? 0) > maxBytes) {
+    await response.body.cancel();
+    throw tooLarge;
+  }
+  const hasher = new Bun.CryptoHasher("sha256");
+  const writer = Bun.file(file).writer();
+  let size = 0;
+  try {
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      if (size > maxBytes) {
+        throw tooLarge;
+      }
+      hasher.update(chunk);
+      writer.write(chunk);
+    }
+  } finally {
+    await writer.end();
+  }
+  return hasher.digest("hex");
+}
+
+/**
+ * Downloads the archive of Google Sans Code Nerd Font into a temporary folder beside `folder`,
+ * checks its SHA-256 before the extract, extracts the members of archiveMembers with the tar of the
+ * system (RES-274 part 5: Bun cannot read .tar.xz) and moves them to `folder`. A folder that
+ * already holds the fonts of the release gives "present" with no download.
+ */
+export async function downloadNerdFont(
+  folder: string,
+  options: DownloadOptions = {},
+): Promise<DownloadAnswer> {
+  const source = options.source ?? NERD_FONTS_DOWNLOAD;
+  const answer = { ...source, folder };
+  const existing = await readdir(folder).catch(() => null);
+  if (existing !== null && existing.length > 0) {
+    const { styles } = await findNerdFont({ folders: [folder] });
+    const present = styles.filter((style) => style.release === source.release);
+    if (present.length > 0) {
+      return { ...answer, result: "present", styles: present };
+    }
+    throw new NerdFontDownloadError(
+      `${folder} is not empty, and it holds no Google Sans Code Nerd Font ${source.release}`,
+    );
+  }
+  if (options.dryRun) {
+    return { ...answer, result: "would-download", styles: [] };
+  }
+  const parent = path.dirname(folder);
+  await mkdir(parent, { recursive: true });
+  // The temporary folder is on the volume of the target, so that the last step is a rename.
+  const work = await mkdtemp(path.join(parent, ".brain-nerd-font-"));
+  try {
+    const archive = path.join(work, path.basename(new URL(source.url).pathname));
+    const sha256 = await fetchArchive(source, archive, options.maxBytes ?? MAX_ARCHIVE_BYTES);
+    if (sha256 !== source.sha256) {
+      throw new NerdFontDownloadError(
+        `the archive from ${source.url} has the SHA-256 ${sha256}. Its SHA-256 is not ${source.sha256}, so the setup does not extract it`,
+      );
+    }
+    const listing = await tar(["-tJf", archive]);
+    const members = archiveMembers(listing.split("\n"));
+    const files = path.join(work, "files");
+    await mkdir(files);
+    await tar(["-xJf", archive, "--no-same-owner", "-C", files, ...members]);
+    for (const name of await readdir(files)) {
+      const info = await lstat(path.join(files, name));
+      if (!info.isFile() || !members.includes(name)) {
+        throw new NerdFontDownloadError(`the archive member ${name} is not a plain file`);
+      }
+    }
+    if (existing !== null) {
+      await rmdir(folder);
+    }
+    await rename(files, folder);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+  const { styles } = await findNerdFont({ folders: [folder] });
+  return { ...answer, result: "downloaded", styles };
+}
+
+// -------------------------------------------------------------------------------- command --
+
+const USAGE =
+  "bun scripts/statusline/setup/nerd-font.ts find [--dir <folder>]... [--dry-run] | download <folder> [--dry-run]";
+
+type Command =
+  | { name: "find"; dirs: string[] }
+  | { name: "download"; folder: string; dryRun: boolean };
+
+/** The command of the command line, or a usage message. */
+function parseArgs([name = "", ...flags]: string[]): Command | string {
+  const dryRun = flags.includes("--dry-run");
+  const rest = flags.filter((flag) => flag !== "--dry-run");
+  if (name === "download") {
+    const [folder] = rest;
+    return rest.length === 1 && folder && !folder.startsWith("-")
+      ? { name, folder: path.resolve(folder), dryRun }
+      : "download needs one folder";
+  }
+  if (name !== "find") {
+    return `unknown command: ${name}`;
+  }
+  const dirs: string[] = [];
+  for (let index = 0; index < rest.length; index += 2) {
+    const value = rest[index + 1];
+    if (rest[index] !== "--dir" || value === undefined) {
+      return `unknown flag or flag with no value: ${rest[index]}`;
     }
     dirs.push(path.resolve(value));
-    index += 1;
   }
-  return dirs;
+  return { name, dirs };
 }
 
 /** Runs one command, prints its JSON answer and gives the exit code. */
 export async function main(argv: string[]): Promise<number> {
-  const [command = "", ...flags] = argv;
-  const dirs = dirsFromArgs(flags);
-  if (command !== "find" || typeof dirs === "string") {
-    const message = typeof dirs === "string" ? dirs : `unknown command: ${command}`;
-    console.log(JSON.stringify({ result: "usage", message, usage: USAGE }));
+  const command = parseArgs(argv);
+  if (typeof command === "string") {
+    console.log(JSON.stringify({ result: "usage", message: command, usage: USAGE }));
     return 2;
   }
-  const answer = await findNerdFont({
-    folders: [...nerdFontFolders(process.platform, process.env, homedir()), ...dirs],
-    fcList: process.platform === "linux" ? fcListFiles : undefined,
-  });
-  console.log(JSON.stringify(answer, null, 2));
-  return 0;
+  if (command.name === "find") {
+    const answer = await findNerdFont({
+      folders: [...nerdFontFolders(process.platform, process.env, homedir()), ...command.dirs],
+      fcList: process.platform === "linux" ? fcListFiles : undefined,
+    });
+    console.log(JSON.stringify(answer, null, 2));
+    return 0;
+  }
+  try {
+    const answer = await downloadNerdFont(command.folder, { dryRun: command.dryRun });
+    console.log(JSON.stringify(answer, null, 2));
+    return 0;
+  } catch (error) {
+    if (!(error instanceof NerdFontDownloadError)) {
+      throw error;
+    }
+    const { message } = error;
+    console.log(JSON.stringify({ result: "error", folder: command.folder, message }, null, 2));
+    return 1;
+  }
 }
 
 if (import.meta.main) {
