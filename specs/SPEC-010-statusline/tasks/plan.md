@@ -75,7 +75,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 08 | The icon copies in the statusline font | task | resolved | 06, 07 | dd866713 (merge of 76316b83); `bun test scripts/statusline/font`: 69 pass; `bun run statusline:font` into a throwaway folder: 10,616 copies in 0.23 s; `bun run check`: 1278 tests, 0 fail |
 | 09 | Checkpoint F: the statusline font in Ghostty | checkpoint | resolved | 07, 08 | Peter's yes on 2026-12-02 ("everything looks great") for the worktree icon, the center line and the icon copies in a second Ghostty with `Brain`; A5 not run (DEC-175); `bun run check` on acaa9653: 1304 tests, 0 fail |
 | 10 | The levels and the option values | task | resolved | 04, 06 | ffdd3f2b (merge of 40c00b88); `bun test mod/statusline`: 83 pass; `bun run check`: 1251 tests, 0 fail |
-| 11 | The directory pill, the repo pill and the model pill | task | open | 10 | — |
+| 11 | The directory pill, the repo pill and the model pill | task | resolved | 10 | c252fcda (merge of 332f23b6); `bun test mod/statusline`: 132 pass on the branch; `bun run check`: 1369 tests, 0 fail |
 | 12 | The context pill, the usage pills and the usage credits pill | task | open | 10 | — |
 | 13 | The layout of the pill rows | task | open | 11, 12 | — |
 | 14 | The default look check against the script | task | open | 13 | — |
@@ -107,7 +107,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 11, 12, 21, 26, 31 |
+| 1 | 12, 21, 26, 31 |
 | 2 | 13, 22, 29, 32 |
 | 3 | 14, 15, 24 |
 | 4 | 16, 17, 18, 19 |
@@ -120,7 +120,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 11 | 37 |
 | 12 | 38 (checkpoint) |
 
-Critical path, 12 rows: 11, 13, 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
+Critical path, 12 rows: 12, 13, 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
 - Wave 4: `mod/register.ts` (17, 19)

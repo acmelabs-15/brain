@@ -199,11 +199,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write the plain functions that build the left group of pills from plain inputs: the directory pill; the repo pill with the host, the icon for each state of the working tree, `host` (DEC-165 point 3) and the branch segment; the model pill with the name, the effort segment by the chain of DEC-151, the fast segment by DEC-166 and the progress icon. The output is pills as cells, with no API call.
 
 **Acceptance criteria:**
-- [ ] Each option of these pills changes the pill as DEC-165 says; a segment with data shows by DEC-166.
-- [ ] The effort chain picks the `turn.step` value, then the `Welcome` text that matches the strict pattern, then the saved setting, then nothing.
+- [x] Each option of these pills changes the pill as DEC-165 says; a segment with data shows by DEC-166.
+- [x] The effort chain picks the `turn.step` value, then the `Welcome` text that matches the strict pattern, then the saved setting, then nothing.
 
 **Verification:**
-- [ ] `bun test mod/statusline`.
+- [x] `bun test mod/statusline`.
 
 **Files likely touched:**
 - `mod/statusline/pills-left.ts`
