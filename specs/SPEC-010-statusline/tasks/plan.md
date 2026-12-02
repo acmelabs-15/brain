@@ -68,9 +68,9 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 01 | Prefactor: an empty Brain mod loads, and the checks cover `mod/` | task | resolved | — | 1772738d (merge of 1e1bbb84); `bun run check`: 1087 tests, 0 fail; `bun run validate`: accepted with one approved warning |
 | 02 | The screen-test harness runs from the repo and in CI | task | open | 01 | — |
 | 03 | Probe the mod calls that the spec needs | task | open | 01, 02 | — |
-| 04 | The option table and the generated `userConfig` | task | open | 01 | — |
+| 04 | The option table and the generated `userConfig` | task | resolved | 01 | 953b01fe (merge of aa417381); `bun run check`: 1137 tests, 0 fail, "every output matches the option table"; `bun run validate`: accepted with one approved warning |
 | 05 | The definition of each option in the three places | task | open | 04 | — |
-| 06 | The name list file and the copy code rule | task | open | 01 | — |
+| 06 | The name list file and the copy code rule | task | resolved | 01 | 95757ee9 (merge of 72ab181e); `bun test mod/statusline scripts/statusline/font`: 56 pass; `bun run check` on a7682894: 1180 tests, 0 fail |
 | 07 | The font tables and the shapes of the statusline font | task | resolved | — | ac324451 (merge of 80c31db5); `bun test scripts/statusline/font`: 33 pass; `bun run check`: 1120 tests, 0 fail |
 | 08 | The icon copies in the statusline font | task | open | 06, 07 | — |
 | 09 | Checkpoint F: the statusline font in Ghostty | checkpoint | open | 07, 08 | — |
@@ -92,7 +92,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 25 | Checkpoint 2: the account data | checkpoint | open | 20, 21, 22, 23, 24 | — |
 | 26 | The setup scripts for the platform, the Nerd Font and the font install | task | open | 08, 09 | — |
 | 27 | The terminal config for Ghostty, kitty and iTerm2 | task | open | 06 | — |
-| 28 | The settings: the switch and the old `statusLine` command | task | open | 01 | — |
+| 28 | The settings: the switch and the old `statusLine` command | task | resolved | 01 | a7682894 (merge of 0a28130e); `bun test scripts/statusline/setup`: 20 pass; `bun run check` on a7682894: 1180 tests, 0 fail |
 | 29 | `STATUSLINE.md` and the changes of setup-brain | task | open | 05, 09, 26, 27, 28 | — |
 | 30 | Checkpoint 3: the setup, Peter's switch, kitty, iTerm2 and Linux | checkpoint | open | 25, 26, 27, 28, 29 | — |
 | 31 | Peter's Apple Terminal test | task | open | — | — |
@@ -107,36 +107,37 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 02, 04, 06, 28, 31 |
-| 2 | 03, 05, 08, 10, 27 |
-| 3 | 09 (checkpoint), 11, 12, 21 |
-| 4 | 13, 22, 26, 32 |
-| 5 | 14, 15, 24, 29 |
-| 6 | 16, 17, 18, 19 |
-| 7 | 20 (checkpoint) |
-| 8 | 23 |
-| 9 | 25 (checkpoint) |
-| 10 | 30 (checkpoint), 36 |
-| 11 | 33, 35 |
-| 12 | 34 (checkpoint) |
-| 13 | 37 |
-| 14 | 38 (checkpoint) |
+| 1 | 02, 05, 08, 10, 27, 31 |
+| 2 | 03, 09 (checkpoint), 11, 12 |
+| 3 | 13, 21, 26, 32 |
+| 4 | 14, 15, 22, 29 |
+| 5 | 16, 17, 18, 19, 24 |
+| 6 | 20 (checkpoint) |
+| 7 | 23 |
+| 8 | 25 (checkpoint) |
+| 9 | 30 (checkpoint), 36 |
+| 10 | 33, 35 |
+| 11 | 34 (checkpoint) |
+| 12 | 37 |
+| 13 | 38 (checkpoint) |
 
-Critical path, 14 rows: 04, 10, 11, 13, 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
+Critical path, 13 rows: 10, 11, 13, 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
-- Wave 1: `package.json` (02, 04)
-- Wave 6: `mod/register.ts` (17, 19)
+- Wave 1: `package.json` (02, 08)
+- Wave 4: `mod/statusline/api.ts` (15, 22)
+- Wave 5: `mod/register.ts` (17, 19)
 
 Phases that share a wave, each named by its checkpoint row:
-- 09 and 20: wave 2
-- 09 and 30: wave 2
+- 09 and 20: wave 1
+- 09 and 30: wave 1
+- 09 and 34: wave 1
 - 20 and 25: waves 3, 4, 5
-- 20 and 30: waves 2, 4, 5
-- 20 and 34: wave 4
-- 25 and 30: waves 4, 5
-- 25 and 34: wave 4
-- 30 and 34: waves 1, 4
+- 20 and 30: waves 1, 3, 4
+- 20 and 34: waves 1, 3
+- 25 and 30: waves 3, 4
+- 25 and 34: wave 3
+- 30 and 34: waves 1, 3
 
 ## Risks
 | Risk | Impact | Mitigation |

@@ -71,12 +71,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write `mod/statusline/options.ts` with the 79 options of DEC-165, each with its key, title, kind, values, default, group and the visible mark of DEC-152, in the order of R9.3. Add the code form of DEC-172 to each icon option's values. Write the generator `scripts/statusline/options/render.ts` that writes the `userConfig` block of `.claude-plugin/plugin.json`, with `--check` in `bun run check`. Add the manifest test of DEC-142 and DEC-155 (seam 3).
 
 **Acceptance criteria:**
-- [ ] `userConfig` has the 79 keys of DEC-165, with their titles, kinds and defaults; picks have `options`; numbers have no `min` and no `max`.
-- [ ] The manifest test passes: each default has the type of its field, each pick default is in its list.
-- [ ] `bun run statusline:options -- --check` fails when `plugin.json` differs from the table.
+- [x] `userConfig` has the 79 keys of DEC-165, with their titles, kinds and defaults; picks have `options`; numbers have no `min` and no `max`.
+- [x] The manifest test passes: each default has the type of its field, each pick default is in its list.
+- [x] `bun run statusline:options -- --check` fails when `plugin.json` differs from the table.
 
 **Verification:**
-- [ ] `bun test scripts/statusline/options mod/statusline`; `bun run check`; `bun run validate`.
+- [x] `bun test scripts/statusline/options mod/statusline`; `bun run check`; `bun run validate`.
 
 **Files likely touched:**
 - `mod/statusline/options.ts`
@@ -112,11 +112,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Add a script that turns `glyphnames.json` of Nerd Fonts 3.5.1 (SHA-256 of RES-291) into `mod/statusline/data/nerd-font-names.txt` as `name code` lines with the `nf-` prefix, and the MIT notice of Nerd Fonts in `licenses/`. Write the copy code rule of R5.3 as one plain module that the mod and the font build share, with the stop on a collision.
 
 **Acceptance criteria:**
-- [ ] The file has 10,995 names for 10,617 codes, about 250 KB.
-- [ ] The rule gives U+104001 to U+105AF0 for the `md` set and no code that collides with a shape code of R10.3; a test proves it over each code of the list.
+- [x] The file has 10,995 names for 10,617 codes, about 250 KB.
+- [x] The rule gives U+104001 to U+105AF0 for the `md` set and no code that collides with a shape code of R10.3; a test proves it over each code of the list.
 
 **Verification:**
-- [ ] `bun test mod/statusline scripts/statusline/font`.
+- [x] `bun test mod/statusline scripts/statusline/font`.
 
 **Files likely touched:**
 - `scripts/statusline/font/names.ts`
@@ -488,11 +488,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R11.3 and R11.8 as a Bun script: read the `statusLine` entry and its scope; move it to `brain-statusline-previous.json` in the config folder; move it back; set only `options.statusline` of `pluginConfigs["brain@acmelabs"]` to `on` or `off` (DEC-153).
 
 **Acceptance criteria:**
-- [ ] A test with a throwaway config folder moves an entry out and back, and the settings file is equal to the start.
-- [ ] A command from managed settings is reported and not moved.
+- [x] A test with a throwaway config folder moves an entry out and back, and the settings file is equal to the start.
+- [x] A command from managed settings is reported and not moved.
 
 **Verification:**
-- [ ] `bun test scripts/statusline/setup`.
+- [x] `bun test scripts/statusline/setup`.
 
 **Files likely touched:**
 - `scripts/statusline/setup/settings.ts`
