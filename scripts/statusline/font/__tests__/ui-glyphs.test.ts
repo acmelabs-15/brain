@@ -9,7 +9,7 @@ import { buildStatuslineFont, statuslineGlyphs } from "../build";
 import { buildFullFont } from "../full-font";
 import { codeText, readSourceFont, writeFont } from "../tables";
 import type { Glyph, SourceFont } from "../tables";
-import { UI_SHAPE_SETS, uiShapeGlyphs } from "../ui-glyphs";
+import { UI_LETTER_SETS, UI_SHAPE_SETS, uiGlyphCodes, uiShapeGlyphs } from "../ui-glyphs";
 
 // The glyph sets of the keyboard focus and the dialogs that the font build draws from its own
 // geometry (SPEC-010 R15.9). The names are those of the font golden of RES-303.
@@ -25,26 +25,48 @@ const SHAPE_SET_NAMES = [
   "p16-mid-dot",
 ];
 
+// The glyph sets that the font build cuts from the letters of the terminal style (R15.9).
+const LETTER_SET_NAMES = [
+  "canadian-titles-1.5x",
+  "canadian-raised-description",
+  "canadian-low-key-letters",
+  "canadian-low-small-hint-text",
+  "canadian-low-labels",
+  "canadian-low-arrow-key-letters",
+  "cyrillic-labels",
+  "glagolitic-key-letters",
+  "coptic-arrow-key-letters",
+  "p16-small-hint-text",
+];
+
 function sorted(codes: readonly number[] = []): number[] {
   return codes.toSorted((a, b) => a - b);
 }
 
-describe("the code table of the shape sets (R15.8, R15.9)", () => {
+/** Expects that `build` has the sets `names` and no other, each with the codes of the mod. */
+function expectCodesOfMod(build: Record<string, readonly number[]>, names: string[]): void {
+  expect(Object.keys(build).toSorted()).toEqual(names.toSorted());
+  for (const name of names) {
+    expect({ name, codes: sorted(build[name]) }).toEqual({
+      name,
+      codes: sorted(GLYPH_SETS[name]),
+    });
+  }
+}
+
+describe("the code table of the glyph sets (R15.8, R15.9)", () => {
   test("has the nine shape sets, each with the codes of mod/ui/glyphs.ts", () => {
-    const build: Record<string, readonly number[]> = UI_SHAPE_SETS;
-    expect(Object.keys(build).toSorted()).toEqual(SHAPE_SET_NAMES.toSorted());
-    for (const name of SHAPE_SET_NAMES) {
-      expect({ name, codes: sorted(build[name]) }).toEqual({
-        name,
-        codes: sorted(GLYPH_SETS[name]),
-      });
-    }
+    expectCodesOfMod(UI_SHAPE_SETS, SHAPE_SET_NAMES);
   });
 
-  test("has 56 codes, and no code two times", () => {
-    const codes = Object.values(UI_SHAPE_SETS).flat();
-    expect(codes).toHaveLength(56);
-    expect(new Set(codes).size).toBe(56);
+  test("has the ten letter sets, each with the codes of mod/ui/glyphs.ts", () => {
+    expectCodesOfMod(UI_LETTER_SETS, LETTER_SET_NAMES);
+  });
+
+  test("gives the copy code check 656 codes, and no code two times", () => {
+    const codes = uiGlyphCodes();
+    expect(codes).toHaveLength(656);
+    expect(new Set(codes).size).toBe(656);
   });
 });
 

@@ -40,9 +40,52 @@ export const UI_SHAPE_SETS = {
   "canadian-low-mid-dot": [0x16_20],
 } as const satisfies Record<string, readonly number[]>;
 
+/** Each ASCII character that shows, from "!" to "~": 94 codes. */
+const ASCII = run(0x21, 94);
+/** The four arrows of the terminal style: left, up, right, down. */
+const ARROWS = run(0x21_90, 4);
+/** The characters that a label can show, as small capitals. */
+const LABEL_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789&-/";
+/** The dialog titles that have 1.5x cells, in the order of their codes. */
+const TITLES = ["Model", "Directory"];
+/** A title is 1.5 times the text size, so a letter takes 1.5 cells. */
+const TITLE_SCALE = 1.5;
+
+/** The cells that a title takes in each of its two rows. */
+function titleColumns(title: string): number {
+  return Math.ceil(title.length * TITLE_SCALE);
+}
+
+/**
+ * The codes of the letter sets: the sets that the build cuts from the letters of the terminal
+ * style. In a set of letters the glyph of the character at `index` has the code `first + index`.
+ * The codes equal those of `mod/ui/glyphs.ts`, as those of the shape sets do.
+ */
+export const UI_LETTER_SETS = {
+  // The 1.5x titles: for each title the cells of its top row, then those of its bottom row.
+  "canadian-titles-1.5x": run(
+    0x14_00,
+    TITLES.reduce((cells, title) => cells + 2 * titleColumns(title), 0),
+  ),
+  // The letters of a description that sits 9 px higher.
+  "canadian-raised-description": run(0x15_00, ASCII.length),
+  // The key letters, the hint words, the labels and the arrow keys of a row that sits 9 px lower.
+  "canadian-low-key-letters": run(0x15_62, ASCII.length),
+  "canadian-low-small-hint-text": run(0x15_c2, ASCII.length),
+  "canadian-low-labels": run(0x16_21, LABEL_CHARACTERS.length),
+  "canadian-low-arrow-key-letters": run(0x16_48, ARROWS.length),
+  // The small capitals of a label.
+  "cyrillic-labels": run(0xa6_40, LABEL_CHARACTERS.length),
+  // The letters and the arrows in a key outline.
+  "glagolitic-key-letters": run(0x2c_01, ASCII.length),
+  "coptic-arrow-key-letters": run(0x2c_82, ARROWS.length),
+  // The small letters of a hint word.
+  "p16-small-hint-text": run(0x10_12_21, ASCII.length),
+} as const satisfies Record<string, readonly number[]>;
+
 /** Each code of the glyph sets that the build adds: no icon copy gets one of them (R5.3). */
 export function uiGlyphCodes(): number[] {
-  return Object.values(UI_SHAPE_SETS).flat();
+  return [...Object.values(UI_SHAPE_SETS), ...Object.values(UI_LETTER_SETS)].flat();
 }
 
 // ------------------------------------------------------------ the frame --
