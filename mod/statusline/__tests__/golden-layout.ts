@@ -367,17 +367,24 @@ export function fixedCutName(layout: Layout, name: CutName): Layout {
   return layout;
 }
 
-/** Cuts a name to as much as its row needs, at least 8 characters and `...` (DEC-141, DEC-150). */
+/**
+ * The width cut of R4.4: a name cut to as much as its row needs, at least 8 cells and `…`
+ * (DEC-141, DEC-150, DEC-178). A name that the fixed cut left with a mark loses that mark with
+ * the cells that go, so the name has one mark.
+ */
 export function cutName(layout: Layout, name: "branch" | "directory"): Layout {
   const { row, division, start } = namePlace(layout, name);
   const letters = division.cells.slice(start);
   const excess = rowWidth(row, layout.separator) - layout.usable;
-  const keep = Math.max(8, letters.length - excess - 3);
-  if (excess <= 0 || letters.length <= keep + 3) {
+  const keep = Math.max(8, letters.length - excess - 1);
+  if (excess <= 0 || letters.length <= keep + 1) {
     throw new Error(`the ${name} name needs no cut here`);
   }
-  const dots = Array.from({ length: 3 }, () => ({ ...(letters[0] as GoldenCell), char: "." }));
-  division.cells = [...division.cells.slice(0, start), ...letters.slice(0, keep), ...dots];
+  division.cells = [
+    ...division.cells.slice(0, start),
+    ...letters.slice(0, keep),
+    markCell(letters[0] as GoldenCell),
+  ];
   return layout;
 }
 

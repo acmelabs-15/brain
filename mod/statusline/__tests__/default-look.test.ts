@@ -104,8 +104,8 @@ const exceptionTable = {
     decisions: ["DEC-157"],
   },
   stepsAndHideOrder: {
-    text: "The steps and the hide order in a narrow row",
-    decisions: ["DEC-133", "DEC-140", "DEC-141", "DEC-150", "DEC-167"],
+    text: "The steps, the hide order and the width cut with … in a narrow row",
+    decisions: ["DEC-133", "DEC-140", "DEC-141", "DEC-150", "DEC-167", "DEC-178"],
   },
   fixedCut: {
     text: "The fixed cut: a directory name, a repo name or a branch name longer than 20 cells shows 19 cells and …",
@@ -207,7 +207,7 @@ const editRules: { readonly [Op in Edit["op"]]: EditRule<Op> } = {
     exception: "stepsAndHideOrder",
     apply: (layout, edit) => hidePill(layout, edit.pill),
   },
-  // A name cut with `...`, by as much as its row needs.
+  // The width cut: a name cut with `…`, by as much as its row needs (R4.4).
   cut: { exception: "stepsAndHideOrder", apply: (layout, edit) => cutName(layout, edit.name) },
   // A name longer than 20 cells shows 19 cells and `…`, before the row is measured (R4.1).
   fixedCut: { exception: "fixedCut", apply: (layout, edit) => fixedCutName(layout, edit.name) },
