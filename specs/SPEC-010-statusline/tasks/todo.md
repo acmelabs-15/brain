@@ -456,11 +456,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write the Bun scripts of R11.2, R11.5 and R11.6: the checks of the host, the Claude Code version and the platform; the search for Google Sans Code Nerd Font 3.5.0 or newer on macOS and Linux; the download of 3.5.1 with the SHA-256 check and the system `tar`; the font install, `fc-cache` on Linux, and the wait until Core Text or `fc-match` finds `Brain`.
 
 **Acceptance criteria:**
-- [ ] Each script has a dry mode that writes nothing, and tests with a throwaway home folder.
-- [ ] The Linux path passes in CI on Ubuntu (DEC-173).
+- [x] Each script has a dry mode that writes nothing, and tests with a throwaway home folder.
+- [x] The Linux path passes in CI on Ubuntu (DEC-173).
 
 **Verification:**
-- [ ] `bun test scripts/statusline/setup`; one CI run.
+- [x] `bun test scripts/statusline/setup`; one CI run.
 
 **Files likely touched:**
 - `scripts/statusline/setup/checks.ts`

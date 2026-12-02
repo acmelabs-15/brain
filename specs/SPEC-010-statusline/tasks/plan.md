@@ -90,7 +90,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 23 | The account data in the pills | task | open | 12, 20, 22 | — |
 | 24 | The login tests of RES-284, each with Peter's approval | task | open | 22 | — |
 | 25 | Checkpoint 2: the account data | checkpoint | open | 20, 21, 22, 23, 24 | — |
-| 26 | The setup scripts for the platform, the Nerd Font and the font install | task | open | 08, 09 | — |
+| 26 | The setup scripts for the platform, the Nerd Font and the font install | task | resolved | 08, 09 | 63fdec6f (merge of 906abac9); CI on Ubuntu https://github.com/acmelabs-15/brain/actions/runs/46826938664: success, `fc-match` finds `Brain`; `bun run check`: 1549 tests, 0 fail |
 | 27 | The terminal config for Ghostty, kitty and iTerm2 | task | resolved | 06 | acaa9653 (merge of b8868778); `bun test scripts/statusline/setup`: 46 pass; `bun run check`: 1304 tests, 0 fail; the Ghostty writer on a copy of Peter's config: 3 old lines out, 3 `Brain` lines in |
 | 28 | The settings: the switch and the old `statusLine` command | task | resolved | 01 | a7682894 (merge of 0a28130e); `bun test scripts/statusline/setup`: 20 pass; `bun run check` on a7682894: 1180 tests, 0 fail |
 | 29 | `STATUSLINE.md` and the changes of setup-brain | task | open | 05, 09, 26, 27, 28 | — |
@@ -107,8 +107,8 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 13, 22, 26, 32 |
-| 2 | 14, 15, 24, 29 |
+| 1 | 13, 22, 29, 32 |
+| 2 | 14, 15, 24 |
 | 3 | 16, 17, 18, 19 |
 | 4 | 20 (checkpoint) |
 | 5 | 23 |
@@ -126,9 +126,9 @@ Files that more than one task in a wave touches:
 
 Phases that share a wave, each named by its checkpoint row:
 - 20 and 25: waves 1, 2
-- 20 and 30: waves 1, 2
+- 20 and 30: wave 1
 - 20 and 34: wave 1
-- 25 and 30: waves 1, 2
+- 25 and 30: wave 1
 - 25 and 34: wave 1
 - 30 and 34: wave 1
 
