@@ -5,7 +5,7 @@
   "renderers": ["fullscreen", "classic"],
   "mods": [],
   "steps": [
-    { "waitFor": "❯", "timeoutMs": 60000 },
+    { "waitFor": "❯", "timeoutMs": 30000 },
     { "wait": 3000 },
     { "snap": "idle", "pills": false }
   ],
@@ -18,7 +18,7 @@
         "statusLine": { "type": "command", "command": "echo brain-screen-command" }
       },
       "steps": [
-        { "waitFor": "brain-screen-command", "timeoutMs": 60000 },
+        { "waitFor": "brain-screen-command", "timeoutMs": 30000 },
         { "wait": 3000 },
         { "snap": "idle", "pills": false, "holds": ["brain-screen-command"] }
       ]
@@ -28,7 +28,7 @@
       "settings": { "pluginConfigs": { "brain@inline": { "options": { "statusline": "on" } } } },
       "env": { "CLAUDE_AX_SCREEN_READER": "1" },
       "steps": [
-        { "waitFor": "Screen Reader Mode: on", "timeoutMs": 60000 },
+        { "waitFor": "Screen Reader Mode: on", "timeoutMs": 30000 },
         { "wait": 3000 },
         { "snap": "idle", "pills": false }
       ]

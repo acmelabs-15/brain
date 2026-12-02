@@ -6,7 +6,7 @@
   "mods": [],
   "settings": { "pluginConfigs": { "brain@inline": { "options": { "statusline": "on" } } } },
   "steps": [
-    { "waitFor": "ctx", "timeoutMs": 60000 },
+    { "waitFor": "ctx", "timeoutMs": 30000 },
     { "wait": 2500 },
     { "snap": "idle", "pills": { "texts": ["project", "ctx"] } }
   ]

@@ -11,22 +11,23 @@
  *
  * A plan:
  *   { cols, rows, renderers: ["fullscreen", "classic"], mods: ["site-mod"], site?: {...},
- *     settings?: {...}, env?: {...}, steps: [...], cases?: [{ name, settings?, env?, renderers?, steps? }] }
+ *     settings?: {...}, env?: {...}, steps: [...], cases?: [{ name, settings?, env?, steps? }] }
  *
  * `settings` go over the settings of the session: `pluginConfigs["brain@inline"].options` holds
  * the options of the Brain plugin, which `--plugin-dir` loads as `brain@inline`. A plan with
  * `cases` runs each case as its own sessions; a case merges its settings and variables over the
- * plan's. The steps:
+ * plan's. A plan cannot set the variables of the harness or a setting that can give a login, a
+ * key or other variables (`planCases` in lib.ts). The steps, as the type `Step` of lib.ts:
  *   {waitFor: "text", timeoutMs?}  wait until a row holds the text
  *   {wait: ms}                     wait
  *   {keys: "text"}                 type into the session
  *   {snap: "name", checkSite?: true, pills?: {texts: [...]} | false, holds?: [...]}
- *                                  save the screen and check the site mod, the pills of the Brain
- *                                  mod (or that no glyph of the statusline shows) and texts
- *   {watch: ms, sees?: [...]}      read the screen each 40 ms: each frame must hold a pill row, and
- *                                  each text must show in a frame
+ *                                  save the screen and check the site mod or the pills of the Brain
+ *                                  mod (or that no glyph of the statusline shows), and texts
+ *   {watch: ms, sees?: [...]}      read the screen each 40 ms: each frame must hold a pill row,
+ *                                  each text must show in a frame, and 1 s must follow the last
  *   {settings: {...}}              write over the user settings file, as a hand edit does
- *   {run: ["git", ...]}            run a command in the project
+ *   {run: ["git", ...]}            run git in the project, for 10 s at most
  *
  * It fails when a check fails, when the pill cells differ between the renderers, when the Brain
  * mod did not load, or when a request went to the model API.
@@ -36,7 +37,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { installedVersion, typeFile } from "../../mod/api-types";
-import type { Case, Cell, Plan, Renderer, Screen } from "./lib";
+import type { Case, Cell, Plan, Renderer, Screen, Step } from "./lib";
 import {
   checkFrames,
   checkPills,
@@ -56,6 +57,8 @@ import {
 const here = import.meta.dir;
 const root = path.resolve(here, "../../..");
 const defaultTimeoutMs = 30_000;
+/** A watch reads a frame each 40 ms, so 25 frames are 1 s after the last text of `sees`. */
+const framesAfterSees = 25;
 
 /** The failures of the whole run. */
 const failures: string[] = [];
@@ -95,14 +98,20 @@ async function save(out: string, name: string, screen: Screen): Promise<void> {
   await writeFile(path.join(out, `${name}.cells.json`), `${JSON.stringify(cells, null, 1)}\n`);
 }
 
-/** The checks of one snap. Returns the checked pill cells, or undefined when none were checked. */
+/**
+ * The checks of one snap. Returns the checked pill cells, or undefined when none were checked. A
+ * snap checks the pill of the site mod or the pills of the Brain mod, not both.
+ */
 function checkSnap(
   label: string,
-  step: Extract<Case["steps"][number], { snap: string }>,
+  step: Extract<Step, { snap: string }>,
   plan: Plan,
   renderer: Renderer,
   screen: Screen,
 ): Cell[] | undefined {
+  if (step.checkSite === true && step.pills !== undefined) {
+    throw new Error(`${label}: a snap has checkSite or pills, not both`);
+  }
   let cells: Cell[] | undefined;
   if (step.checkSite === true) {
     if (plan.site === undefined) {
@@ -122,11 +131,13 @@ function checkSnap(
     for (const failure of result.failures) {
       fail(`${label}: ${failure}`);
     }
-    if (result.failures.length === 0 && step.pills === false) {
-      pass(`${label}: no glyph of the statusline shows`);
-    } else if (result.failures.length === 0) {
-      pass(`${label}: the Brain mod drew the pills, rows ${result.pillRows.join(", ")}`);
-      cells = result.pillRows.flatMap((y) => screen.cells[y] ?? []);
+    if (result.failures.length === 0) {
+      if (step.pills === false) {
+        pass(`${label}: no glyph of the statusline shows`);
+      } else {
+        pass(`${label}: the Brain mod drew the pills, rows ${result.pillRows.join(", ")}`);
+        cells = result.pillRows.flatMap((y) => screen.cells[y] ?? []);
+      }
     }
   }
   for (const text of step.holds ?? []) {
@@ -190,11 +201,11 @@ async function runSession(
         }
       } else if ("watch" in step) {
         const frames = await session.watch(step.watch);
-        const found = checkFrames(frames, step.sees ?? []);
-        for (const failure of found) {
+        const frameFailures = checkFrames(frames, step.sees ?? [], framesAfterSees);
+        for (const failure of frameFailures) {
           fail(`${label}-watch: ${failure}`);
         }
-        if (found.length === 0) {
+        if (frameFailures.length === 0) {
           pass(`${label}-watch: each of ${frames.length} frames held a pill row`);
         }
       } else if ("settings" in step) {

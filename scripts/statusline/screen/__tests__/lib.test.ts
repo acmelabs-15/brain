@@ -204,8 +204,17 @@ describe("the check of the statusline of the Brain mod", () => {
   test("with false, fails at each row that holds a glyph of the statusline, colored or not", () => {
     const shot = screen(["> ", `  ${leftCap} project ${rightCap}`, "  \u{16D8}\u{16DA}"], {});
     expect(checkPills(shot, false).failures).toEqual([
-      "the statusline shows: row 1 holds a glyph of the statusline",
-      "the statusline shows: row 2 holds a glyph of the statusline",
+      "row 1 holds a glyph of the statusline",
+      "row 2 holds a glyph of the statusline",
+    ]);
+  });
+
+  test("fails when the text is on the screen but not in a pill row", () => {
+    const shot = screen(["  ctx in the transcript", `  ${leftCap}project${rightCap}`], {
+      1: brainPillCells(),
+    });
+    expect(checkPills(shot, { texts: ["ctx"] }).failures).toEqual([
+      'the pill rows do not hold "ctx"',
     ]);
   });
 });
@@ -235,6 +244,17 @@ describe("the frames of a watch", () => {
 
   test("fails when the watch read no frame", () => {
     expect(checkFrames([], [])).toEqual(["the watch read no frame"]);
+  });
+
+  test("fails when too few frames follow the last text, so a late reload is not checked", () => {
+    const before = Array.from({ length: 30 }, () => ["> ", pillLine]);
+    const reloaded = ["brain: options changed — reloaded", pillLine.replace("project", "rld")];
+    const late = [...before, reloaded, ["> ", pillLine]];
+    expect(checkFrames(late, ["options changed", "rld"], 25)).toEqual([
+      "only 1 frames followed the frame where each text had shown, not 25",
+    ]);
+    const enough = [...before, reloaded, ...Array.from({ length: 25 }, () => reloaded)];
+    expect(checkFrames(enough, ["options changed", "rld"], 25)).toEqual([]);
   });
 });
 

@@ -9,7 +9,7 @@
     "permissions": { "defaultMode": "default" }
   },
   "steps": [
-    { "waitFor": "ctx", "timeoutMs": 60000 },
+    { "waitFor": "ctx", "timeoutMs": 30000 },
     { "wait": 1500 },
     { "snap": "before", "pills": { "texts": ["project", "ctx"] } },
     { "keys": "run the screen test" },

@@ -1,7 +1,8 @@
 // The turn mod: a test mod that only the screen test loads, beside the Brain plugin. It is not a
 // part of the shipped mod. It answers each step of a turn itself and never calls `next`, so the
 // bottom of the chain, which sends the request to the model, does not run: "yielding without
-// `next` answers alone" (the type file of 2.1.334, `StreamHook`). This is the stand-in of RES-285.
+// `next` answers alone" (the type file of 2.1.334, `StreamHook`). RES-285 used a test mod of this
+// kind.
 //
 // The first step of each turn asks for one Bash call. With no allow rule, Claude Code opens its
 // permission dialog for it (RES-285 part 4). Each later step ends the turn with a text.

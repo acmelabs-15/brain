@@ -76,7 +76,7 @@ export type Plan = {
 
 /**
  * A glyph of the statusline: the pill caps U+E0B4 and U+E0B6, the dividers U+E0D6 and U+E0D7, the
- * ring and bar glyphs U+16A0 to U+16DF and the icons U+100000 to U+10001F of the statusline font.
+ * glyphs of the progress icon and the progress bar U+16A0 to U+16DF and the icons U+100000 to U+10001F of the statusline font.
  */
 export const statuslineGlyph =
   /[\u{E0B4}\u{E0B6}\u{E0D6}\u{E0D7}\u{16A0}-\u{16DF}\u{100000}-\u{10001F}]/u;
@@ -108,9 +108,7 @@ export function checkPills(
 ): { pillRows: number[]; failures: string[] } {
   if (expected === false) {
     const failures = screen.lines.flatMap((line, y) =>
-      statuslineGlyph.test(line)
-        ? [`the statusline shows: row ${y} holds a glyph of the statusline`]
-        : [],
+      statuslineGlyph.test(line) ? [`row ${y} holds a glyph of the statusline`] : [],
     );
     return { pillRows: [], failures };
   }
@@ -120,33 +118,46 @@ export function checkPills(
   if (pillRows.length === 0) {
     return { pillRows, failures: ["no row holds a pill of the statusline"] };
   }
-  const text = pillRows.map((y) => screen.lines[y] ?? "").join("\n");
+  const pillText = pillRows.map((y) => screen.lines[y] ?? "").join("\n");
   const failures = expected.texts.flatMap((t) =>
-    text.includes(t) ? [] : [`the pill rows do not hold "${t}"`],
+    pillText.includes(t) ? [] : [`the pill rows do not hold "${t}"`],
   );
   return { pillRows, failures };
 }
 
 /**
- * Checks the frames of a watch: each frame holds a pill row (a row with a left cap), and each text
- * of `sees` shows in at least one frame. A frame is the text of each row.
+ * Checks the frames of a watch: each frame holds a pill row, each text of `sees` shows in at least
+ * one frame, and at least `framesAfter` frames follow the frame where the last of them first showed,
+ * so a late change is checked too. A frame is the text of each row, with no colors, so here a pill
+ * row is a row with a left cap.
  */
-export function checkFrames(frames: string[][], sees: string[]): string[] {
+export function checkFrames(frames: string[][], sees: string[], framesAfter = 0): string[] {
   if (frames.length === 0) {
     return ["the watch read no frame"];
   }
   const failures: string[] = [];
-  const without = frames.flatMap((rows, i) =>
+  const framesWithoutPill = frames.flatMap((rows, i) =>
     rows.some((line) => line.includes(leftCap)) ? [] : [i + 1],
   );
-  if (without.length > 0) {
+  if (framesWithoutPill.length > 0) {
     failures.push(
-      `${without.length} of ${frames.length} frames held no pill row, the first is frame ${without[0]}`,
+      `${framesWithoutPill.length} of ${frames.length} frames held no pill row, the first is frame ${framesWithoutPill[0]}`,
     );
   }
-  for (const text of sees) {
-    if (!frames.some((rows) => rows.some((line) => line.includes(text)))) {
+  const firstShown = sees.map((text) =>
+    frames.findIndex((rows) => rows.some((line) => line.includes(text))),
+  );
+  for (const [i, text] of sees.entries()) {
+    if (firstShown[i] === -1) {
       failures.push(`no frame held "${text}"`);
+    }
+  }
+  if (sees.length > 0 && !firstShown.includes(-1)) {
+    const following = frames.length - 1 - Math.max(...firstShown);
+    if (following < framesAfter) {
+      failures.push(
+        `only ${following} frames followed the frame where each text had shown, not ${framesAfter}`,
+      );
     }
   }
   return failures;
