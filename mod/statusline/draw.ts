@@ -6,7 +6,7 @@
 import { accountFacts, markStale, newAccountFactsState } from "./account-facts";
 import type { AccountFactCalls, AccountFactsState } from "./account-facts";
 import { accountPillInputs } from "./account-pills";
-import { focusRows, newFocusState, noteNoDraw } from "./focus";
+import { focusRows, newFocusState, noteDraw, noteNoDraw } from "./focus";
 import type { FocusState } from "./focus";
 import { readRepo } from "./git";
 import type { GitCalls } from "./git";
@@ -350,5 +350,6 @@ export async function drawAtSite<Tree>(input: {
     noteNoDraw(state.focus);
     return pass();
   }
+  noteDraw(state.focus, rows);
   return statuslineTree(focusRows(state.focus, rows), elements);
 }

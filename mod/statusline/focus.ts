@@ -139,18 +139,22 @@ export function noteNoDraw(state: FocusState): void {
   state.stop = undefined;
 }
 
-/**
- * The rows of a draw with the focus (R15.2): the focused pill keeps its colors, and each other
- * cell with a color is dim. No outline marks the focus. While the focus is off, the rows stay as
- * they are. The draw also notes the focus stops that its rows show. When the rows do not show the
- * focused pill, the first focus stop that shows is drawn as the focused one; when they show no
- * focus stop, no pill is dim (the prototype's `drawFocus` and `focusRows`).
- */
-export function focusRows(state: FocusState, rows: Cell[][]): Cell[][] {
+/** A draw of the site with the rows of the mod: the focus stops that the rows show. */
+export function noteDraw(state: FocusState, rows: readonly (readonly Cell[])[]): void {
   state.draws = true;
   state.shown = focusStops.filter((stop) =>
     rows.some((row) => row.some((cell) => cell.pill === stop)),
   );
+}
+
+/**
+ * The rows of a draw with the focus (R15.2), after `noteDraw`: the focused pill keeps its colors,
+ * and each other cell with a color is dim. No outline marks the focus. While the focus is off, the
+ * rows stay as they are. When the rows do not show the focused pill, the first focus stop that
+ * shows is drawn as the focused one; when they show no focus stop, no pill is dim (the
+ * prototype's `drawFocus` and `focusRows`).
+ */
+export function focusRows(state: Readonly<FocusState>, rows: Cell[][]): Cell[][] {
   const focus =
     state.stop !== undefined && state.shown.includes(state.stop) ? state.stop : state.shown[0];
   if (state.stop === undefined || focus === undefined) {

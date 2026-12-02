@@ -17,6 +17,7 @@ import {
 } from "./statusline/api";
 import { describeStatuslineRow } from "./statusline/config-rows";
 import type { focusCommand } from "./statusline/focus";
+import { isStatuslineOn } from "./statusline/values";
 
 export function register(on: On, options: PluginOptions): void {
   // The one `session.start` hook: a second one with no matcher refuses the full mod (RES-288).
@@ -39,29 +40,35 @@ export function register(on: On, options: PluginOptions): void {
     drawStatusline($, e, () => next(e), options),
   );
 
-  // The keyboard focus of the statusline (SPEC-010 R15.1 to R15.3). The command starts the focus,
-  // and its second run ends it. The answer has no text, so the transcript gets no row.
-  // `claude plugin validate` reads the name only as a literal; `satisfies` holds it to `focus.ts`.
-  on("command.run", { command: "statusline-focus" satisfies typeof focusCommand }, ($) => {
-    try {
-      toggleStatuslineFocus($);
-    } catch (error) {
-      $.ui.log(`statusline focus command: ${String(error)}`, { to: "debug" });
-    }
-    return {};
-  });
-  // While the focus is on, the mod takes its keys: `{}` takes a key, and `next(e)` lets it go on
-  // to the prompt (RES-301 point 2). While the focus is off, each key goes on.
-  on("ui.key", ($, e, next) => {
-    try {
-      if (takeStatuslineKey($, e)) {
-        return {};
+  // The keyboard focus of the statusline (SPEC-010 R15.1 to R15.3). Its two hooks are there only
+  // while the option `statusline` is on: a `ui.key` hook hears each key at the prompt, and with
+  // the option off the mod hears none. A change of the option reloads the mod, and this function
+  // runs again (R9.6).
+  if (isStatuslineOn(options)) {
+    // The command starts the focus, and its second run ends it. The answer has no text, so the
+    // transcript gets no row. `claude plugin validate` reads the name only as a literal;
+    // `satisfies` holds it to `focus.ts`.
+    on("command.run", { command: "statusline-focus" satisfies typeof focusCommand }, ($) => {
+      try {
+        toggleStatuslineFocus($);
+      } catch (error) {
+        $.ui.log(`statusline focus command: ${String(error)}`, { to: "debug" });
       }
-    } catch (error) {
-      $.ui.log(`statusline key: ${String(error)}`, { to: "debug" });
-    }
-    return next(e);
-  });
+      return {};
+    });
+    // While the focus is on, the mod takes its keys: `{}` takes a key, and `next(e)` lets it go
+    // on to the prompt (RES-301 point 2). While the focus is off, each key goes on.
+    on("ui.key", ($, e, next) => {
+      try {
+        if (takeStatuslineKey($, e)) {
+          return {};
+        }
+      } catch (error) {
+        $.ui.log(`statusline key: ${String(error)}`, { to: "debug" });
+      }
+      return next(e);
+    });
+  }
 
   // The two sources of the effort level of the model pill (SPEC-010 R2.3). Each only notes a
   // value and passes the event on unchanged.
