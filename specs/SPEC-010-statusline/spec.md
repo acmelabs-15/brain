@@ -690,4 +690,4 @@ None that blocks the spec. Gaps for the domain-modeling skill, which the spec do
 
 Gaps of the amendment of 2026-12-02, with the words that R15 takes from DEC-183 to DEC-187 and RES-303: keyboard focus, focus stop, hint, hint row, key outline, dialog, band, pane, segment control, chosen value, select, item, fixed cut and width cut. Three words collide with glossary words: "label" is a part of a pill and also the text above a control; "option" is a setting of R9 and also, in RES-303 and DEC-184, an item of a select (R15 says "item"); "component" is a word to avoid for a part of a pill, and DEC-184 uses it for a function in `mod/ui/`.
 
-For Peter's review of the amendment: the agent's choices 25 to 42 and 44 to 48, and choice 34 in particular, because the prototype logged all three calls of the Model dialog on each Enter.
+Peter reviewed the agent's choices of the amendment at checkpoint 25, on 2026-12-02, in the question dialog: choice 34 is confirmed (DEC-189), and the choices 25 to 33, 35 to 42 and 44 to 48 stand ("They stand").
