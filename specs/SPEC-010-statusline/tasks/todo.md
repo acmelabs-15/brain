@@ -317,10 +317,10 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Add the `config.describe` hook of R9.7: while `statuslineAllOptions` is `off`, each statusline row except the 5 visible rows of DEC-165 is hidden.
 
 **Acceptance criteria:**
-- [ ] A stand-in test and a screen test show 5 statusline rows with the switch `off` and 79 with it `on`.
+- [x] A stand-in test and a screen test show 5 statusline rows with the switch `off` and 79 with it `on`.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run statusline:screen`.
+- [x] `bun test mod/statusline`; `bun run statusline:screen`.
 
 **Files likely touched:**
 - `mod/statusline/config-rows.ts`
@@ -335,11 +335,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R7: the read of `git ls-remote origin 'refs/pull/*/head' 'refs/pull/*/merge'` with `$.process.run`, the match against the commit of the remote branch, the open rule, and the reads at the start, at a branch change and each 5 minutes, while `statuslinePullRequest` is `on`.
 
 **Acceptance criteria:**
-- [ ] With made-up `ls-remote` output, the number shows only for an open pull request whose `head` is the remote branch commit.
-- [ ] A host that is not GitHub, a failed read or the switch `off` shows no number and runs no read.
+- [x] With made-up `ls-remote` output, the number shows only for an open pull request whose `head` is the remote branch commit.
+- [x] A host that is not GitHub, a failed read or the switch `off` shows no number and runs no read.
 
 **Verification:**
-- [ ] `bun test mod/statusline`.
+- [x] `bun test mod/statusline`.
 
 **Files likely touched:**
 - `mod/statusline/pull-request.ts`
@@ -353,11 +353,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R8: the check in `turn.step` and `session.measure`, the note with the text of DEC-146 through `$.session.append` with no name, the flag with `lasts: "transcript"`, and its clear at `session.compact`.
 
 **Acceptance criteria:**
-- [ ] With a stand-in API, the note goes one time at critical, again after a compaction, never with either switch `off`, and also in screen reader mode.
-- [ ] The text equals DEC-146 with `{used}` and `{window}` filled.
+- [x] With a stand-in API, the note goes one time at critical, again after a compaction, never with either switch `off`, and also in screen reader mode.
+- [x] The text equals DEC-146 with `{used}` and `{window}` filled.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate` lists `$.session.append`.
+- [x] `bun test mod/statusline`; `bun run validate` lists `$.session.append`.
 
 **Files likely touched:**
 - `mod/statusline/session-end.ts`
