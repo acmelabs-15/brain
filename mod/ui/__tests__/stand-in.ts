@@ -1,9 +1,18 @@
 // The stand-in for the elements of the mods API, and the cells of the golden states of the focus
 // reference, for the tests of `mod/ui` at seam 2 (SPEC-010 Testing Strategy, R15.11). This file
 // is a helper, not a test file.
-import { loadFocusState } from "../../../scripts/statusline/golden/focus-file";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import {
+  FOCUS_DATA,
+  loadFocusState,
+  pictureOf,
+} from "../../../scripts/statusline/golden/focus-file";
 import type {
   FocusCell,
+  FocusCorner,
   FocusRowCell,
   FocusSite,
 } from "../../../scripts/statusline/golden/focus-file";
@@ -121,4 +130,59 @@ export function goldenRuns(id: string, site: FocusSite, color: string): FocusCel
     }
   }
   return runs;
+}
+
+/** A cell under a corner picture of the panel of a dialog: the corner, and the column in it. */
+export type PictureCell = { readonly picture: FocusCorner; readonly column: number };
+
+type PictureList = {
+  readonly pictures: readonly { readonly picture: FocusCorner; readonly rgbaSha256: string }[];
+};
+
+/** The corner pictures of the frozen prototype (task 42), each with the SHA-256 of its pixels. */
+function cornerPictures(): PictureList["pictures"] {
+  const file = path.resolve(import.meta.dir, "../../..", FOCUS_DATA, "pictures/index.json");
+  return (JSON.parse(readFileSync(file, "utf-8")) as PictureList).pictures;
+}
+
+/**
+ * The cells that each row of a dialog draws. A `Text` gives one cell for each character. An
+ * `Image` gives one cell for each of its columns, with the corner picture of the prototype that
+ * has the same pixels, byte for byte; an `Image` with other pixels is an error.
+ */
+export function dialogCellsOf(column: Node): (FocusCell | PictureCell)[][] {
+  const corners = cornerPictures();
+  return rowNodes(column).map((row) =>
+    (row.props.children as Node[]).flatMap((child): (FocusCell | PictureCell)[] => {
+      if (child.type !== "Image") {
+        return textCells(child);
+      }
+      const { source, columns } = child.props as { source: { rgba: string }; columns: number };
+      const sha256 = createHash("sha256").update(Buffer.from(source.rgba, "base64")).digest("hex");
+      const corner = corners.find((entry) => entry.rgbaSha256 === sha256);
+      if (corner === undefined) {
+        throw new Error(`a picture of the row is no corner picture of the prototype: ${sha256}`);
+      }
+      return Array.from({ length: columns }, (_, index) => ({
+        picture: corner.picture,
+        column: index,
+      }));
+    }),
+  );
+}
+
+/**
+ * The rows of a golden state at a site, as `dialogCellsOf` gives the rows of a dialog. Each cell
+ * is a compared cell.
+ */
+export function goldenDialogCells(id: string, site: FocusSite): (FocusCell | PictureCell)[][] {
+  const state = loadFocusState(id);
+  return goldenRows(id, site).map((row) =>
+    row.map((cell) => {
+      if (cell === null) {
+        throw new Error(`${id}: a row at the site ${site} has a cell that is not compared`);
+      }
+      return pictureOf(state, cell) ?? cell;
+    }),
+  );
 }

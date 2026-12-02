@@ -1,0 +1,338 @@
+// The dialog (SPEC-010 R15.5, R15.8; RES-303, "Dialog"): a panel with a title, a description,
+// its controls and a hint row. It draws in the band above the prompt, or in a pane (DEC-183).
+//
+// The panel is `columns - 1` cells wide, and each row ends with U+2800. Its line of 3 px lies at
+// the edges of its cells, its four corners are pictures, and its content has 2 cells of padding
+// at each side. The rows, top to bottom: the title, the description (at most 2 lines), a blank
+// row, the children, a blank row, the hint row.
+//
+// A child is data, not a tree: the dialog draws each child in the form that fits the site. The
+// forms are tried roomiest first (RES-303, "Fitting the band"): blank rows with the 1.5x title,
+// then the plain title, then two controls side by side, then no blank rows, then one row for
+// each control and each item. The blank rows make the 69 px above the first child and below the
+// last one; a form without them does not have these spaces (R15.13).
+// Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import {
+  DESCRIPTION_GRAY,
+  PANEL_FILL,
+  PANEL_LINE,
+  TITLE_GRAY,
+  blankCell,
+  columnTree,
+  fitCells,
+  safeBlanks,
+  textCells,
+} from "./cells";
+import type { Elements, UiCell } from "./cells";
+import { BLANK, PANEL_EDGES, RAISED_LETTERS, TITLE_CELLS, letterGlyph } from "./glyphs";
+import type { TitleCells } from "./glyphs";
+import { hintCells } from "./hints";
+import type { HintName } from "./hints";
+import { panelCornerPicture } from "./picture";
+import type { PanelCorner } from "./picture";
+import { segmentControlRows } from "./segment-control";
+import type { SegmentControlProps } from "./segment-control";
+import { selectRows } from "./select";
+import type { MultiSelectProps, SingleSelectProps } from "./select";
+
+/** A segment control of a dialog. The dialog gives it its form. */
+export type DialogSegmentControl = { readonly type: "segmentControl" } & Omit<
+  SegmentControlProps,
+  "oneRow" | "labelWidth"
+>;
+
+/** A select of a dialog. The dialog gives it its form and its width. */
+export type DialogSelect = { readonly type: "select" } & (
+  | Omit<SingleSelectProps, "oneRow" | "width">
+  | Omit<MultiSelectProps, "oneRow" | "width">
+);
+
+/**
+ * Two segment controls that sit side by side, 3 cells apart, in a form that says so. In each
+ * other form the second one is under the first one.
+ */
+export type DialogSideBySide = {
+  readonly type: "sideBySide";
+  readonly children: readonly [DialogSegmentControl, DialogSegmentControl];
+};
+
+/** One child of a dialog, top to bottom. */
+export type DialogChild = DialogSegmentControl | DialogSelect | DialogSideBySide;
+
+export type DialogProps = {
+  /** "Model" and "Directory" have 1.5x cells; each other title is plain bold text (R15.13). */
+  readonly title: string;
+  readonly description: string;
+  /** The hints of the hint row. The table of `Hints` gives their order. */
+  readonly hints: readonly HintName[];
+  readonly children: readonly DialogChild[];
+  /** The columns of the site: `bodyColumns` of the band or of the pane. */
+  readonly columns: number;
+  /** The most rows that the site gives: `maxRows` of the band. */
+  readonly maxRows: number;
+};
+
+/** How the rows of a dialog use the rows of the site. */
+export type DialogForm = {
+  /** A blank row above the first child, and one below the last child. */
+  readonly blankRows: boolean;
+  /** The title at 1.5 times the text size, in two rows. */
+  readonly largeTitle: boolean;
+  /** The two controls of a `sideBySide` child sit side by side. */
+  readonly sideBySide: boolean;
+  /** One row for each control and each item (the prop `oneRow` of the controls). */
+  readonly oneRow: boolean;
+};
+
+export type DialogLayout = {
+  /** The first form that fits `maxRows`; the one-row form when no form fits. */
+  readonly form: DialogForm;
+  /** The rows of the dialog as cells, each `columns` cells. */
+  readonly rows: UiCell[][];
+  /** The site has the rows of the dialog, and no row of the content is cut at the width. */
+  readonly fits: boolean;
+};
+
+const ONE_ROW_FORM: DialogForm = {
+  blankRows: false,
+  largeTitle: false,
+  sideBySide: false,
+  oneRow: true,
+};
+
+/** The forms, roomiest first (the order of `cellDialogRows` of the prototype). */
+const FORMS: readonly DialogForm[] = [
+  { blankRows: true, sideBySide: false, largeTitle: true, oneRow: false },
+  { blankRows: true, sideBySide: false, largeTitle: false, oneRow: false },
+  { blankRows: true, sideBySide: true, largeTitle: true, oneRow: false },
+  { blankRows: true, sideBySide: true, largeTitle: false, oneRow: false },
+  { blankRows: false, sideBySide: false, largeTitle: true, oneRow: false },
+  { blankRows: false, sideBySide: false, largeTitle: false, oneRow: false },
+  { blankRows: false, sideBySide: true, largeTitle: true, oneRow: false },
+  { blankRows: false, sideBySide: true, largeTitle: false, oneRow: false },
+  ONE_ROW_FORM,
+];
+
+/** The dialog is this many columns wide or more, also in a site with fewer columns. */
+const MIN_COLUMNS = 30;
+/** The blank cells between the line of the panel and the content, at each side. */
+const PADDING = 2;
+/** The description takes this many lines or fewer. */
+const DESCRIPTION_LINES = 2;
+/** The cells after the left one of two controls side by side; with its last blank cell: 3. */
+const SIDE_BY_SIDE_GAP = 2;
+/** The top row and the bottom row of the panel. */
+const PANEL_ROWS = 2;
+
+/** The 1.5x cells of a title, or `undefined` for a title that has none. */
+function largeTitleOf(title: string): TitleCells | undefined {
+  return Object.hasOwn(TITLE_CELLS, title) ? TITLE_CELLS[title] : undefined;
+}
+
+/** The rows of the title: two rows of 1.5x cells in a form with the large title, else one bold row. */
+function titleRows(title: string, form: DialogForm): UiCell[][] {
+  const cells = form.largeTitle ? largeTitleOf(title) : undefined;
+  if (cells === undefined) {
+    return [textCells(title, TITLE_GRAY, PANEL_FILL, true)];
+  }
+  const row = (first: number): UiCell[] =>
+    Array.from({ length: cells.columns }, (_, index) => ({
+      char: String.fromCodePoint(first + index),
+      fg: TITLE_GRAY,
+      bg: PANEL_FILL,
+    }));
+  return [row(cells.first), row(cells.first + cells.columns)];
+}
+
+/** A text as lines of `width` characters or fewer, cut between words, `lines` lines at most. */
+function wrapped(text: string, width: number, lines: number): string[] {
+  const all: string[] = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    if (line === "") {
+      line = word;
+    } else if ([...line].length + 1 + [...word].length <= width) {
+      line += ` ${word}`;
+    } else {
+      all.push(line);
+      line = word;
+    }
+  }
+  return [...all, ...(line === "" ? [] : [line])].slice(0, lines);
+}
+
+/**
+ * The rows of the description. A raised description sits 9 px higher, so that it is 69 px above
+ * an item box, as it is above a label. A character with no raised glyph is a blank cell.
+ */
+function descriptionRows(text: string, width: number, raised: boolean): UiCell[][] {
+  return wrapped(text, width, DESCRIPTION_LINES).map((line) =>
+    raised
+      ? [...line].map((character) => ({
+          char: letterGlyph(RAISED_LETTERS, character) ?? " ",
+          fg: DESCRIPTION_GRAY,
+          bg: PANEL_FILL,
+        }))
+      : textCells(line, DESCRIPTION_GRAY, PANEL_FILL),
+  );
+}
+
+/** Each segment control of the children, top to bottom. */
+function segmentControlsOf(children: readonly DialogChild[]): DialogSegmentControl[] {
+  return children.flatMap((child) => {
+    if (child.type === "sideBySide") {
+      return [...child.children];
+    }
+    return child.type === "segmentControl" ? [child] : [];
+  });
+}
+
+/**
+ * The children with one cursor at most: that of the first multi select that has one. The item
+ * at the cursor can be two pictures of 1,500,000 bytes together, and Claude Code refuses a tree
+ * with more than 2,097,152 bytes of `Image` source (R15.13). The pictures of two selects also
+ * have the same keys.
+ */
+function withOneCursor(children: readonly DialogChild[]): DialogChild[] {
+  const first = children.findIndex(
+    (child) => child.type === "select" && child.form === "multi" && child.cursor !== undefined,
+  );
+  return children.map((child, index) =>
+    index !== first && child.type === "select" && child.form === "multi"
+      ? { ...child, cursor: undefined }
+      : child,
+  );
+}
+
+/** What a child needs from its dialog. */
+type ChildFrame = {
+  readonly form: DialogForm;
+  /** The cells of the content of the dialog. */
+  readonly width: number;
+  /** The cells of the label column of the one-row form: the longest label and 2 cells. */
+  readonly labelWidth: number;
+};
+
+/** The rows of one child. */
+function childRows(child: DialogChild, frame: ChildFrame): UiCell[][] {
+  const { oneRow } = frame.form;
+  if (child.type === "select") {
+    return selectRows({ ...child, width: frame.width, oneRow });
+  }
+  if (child.type === "segmentControl") {
+    return segmentControlRows({ ...child, oneRow, labelWidth: frame.labelWidth });
+  }
+  const [left, right] = child.children;
+  if (!frame.form.sideBySide) {
+    return [...childRows(left, frame), ...childRows(right, frame)];
+  }
+  const leftRows = segmentControlRows(left);
+  const rightRows = segmentControlRows(right);
+  // The left control is as wide as the first row of its outline, which is longer than its label.
+  const leftWidth = (leftRows[1]?.length ?? 0) + SIDE_BY_SIDE_GAP;
+  return leftRows.map((row, index) => [
+    ...fitCells(row, leftWidth, PANEL_FILL),
+    ...(rightRows[index] ?? []),
+  ]);
+}
+
+/** A select with no label starts with an item box, and each select ends with one. */
+function isItemBox(child: DialogChild | undefined, edge: "top" | "bottom"): boolean {
+  return child?.type === "select" && (edge === "bottom" || child.label === undefined);
+}
+
+/**
+ * The rows inside the panel in a form, each as long as its content. An item box has its edge
+ * 20 px into its row, and a label or a segment control has 29 px free. So in a form with blank
+ * rows the description sits 9 px higher above an item box, and the hint row 9 px lower below
+ * one: 69 px at each end of the children.
+ */
+function contentRows(props: DialogProps, form: DialogForm, width: number): UiCell[][] {
+  const children = withOneCursor(props.children);
+  const labels = segmentControlsOf(children).map((control) => [...control.label].length);
+  const frame = { form, width, labelWidth: Math.max(0, ...labels) + 2 };
+  const blankRow = form.blankRows ? [[]] : [];
+  return [
+    ...titleRows(props.title, form),
+    ...descriptionRows(props.description, width, form.blankRows && isItemBox(children[0], "top")),
+    ...blankRow,
+    ...children.flatMap((child) => childRows(child, frame)),
+    ...blankRow,
+    hintCells({
+      hints: props.hints,
+      backgroundColor: PANEL_FILL,
+      low: form.blankRows && isItemBox(children.at(-1), "bottom"),
+    }),
+  ];
+}
+
+/** The forms that differ for a dialog: with no 1.5x cells and no pair, each row count shows once. */
+function formsOf(props: DialogProps): DialogForm[] {
+  const hasLargeTitle = largeTitleOf(props.title) !== undefined;
+  const hasPair = props.children.some((child) => child.type === "sideBySide");
+  return FORMS.filter(
+    (form) => (hasLargeTitle || !form.largeTitle) && (hasPair || !form.sideBySide),
+  );
+}
+
+/** A cell of the 3 px line of the panel, at an edge of its cell. */
+function lineCell(char: string): UiCell {
+  return { char, fg: PANEL_LINE, bg: PANEL_FILL };
+}
+
+/** The two cells of a corner of the panel: its picture, and the cell that the picture covers. */
+function cornerCells(corner: PanelCorner): UiCell[] {
+  return [
+    { char: " ", picture: panelCornerPicture(corner) },
+    { char: " ", covered: true },
+  ];
+}
+
+/**
+ * The panel round the rows of the content, which is `width` cells wide: the line at the edges
+ * of its cells, the four corner pictures, and the padding. Each row ends with U+2800, so the
+ * cell after the panel is no space.
+ */
+function panelRows(content: readonly (readonly UiCell[])[], width: number): UiCell[][] {
+  const padding = Array.from({ length: PADDING }, () => blankCell(PANEL_FILL));
+  const edgeRow = (edge: string, left: PanelCorner, right: PanelCorner): UiCell[] => [
+    ...cornerCells(left),
+    ...Array.from({ length: width + 2 * PADDING - 2 }, () => lineCell(edge)),
+    ...cornerCells(right),
+  ];
+  return [
+    edgeRow(PANEL_EDGES.top, "top-left", "top-right"),
+    ...content.map((row) => [
+      lineCell(PANEL_EDGES.left),
+      ...safeBlanks([...padding, ...fitCells(row, width, PANEL_FILL), ...padding]),
+      lineCell(PANEL_EDGES.right),
+    ]),
+    edgeRow(PANEL_EDGES.bottom, "bottom-left", "bottom-right"),
+  ].map((row) => [...row, { char: BLANK }]);
+}
+
+/**
+ * The dialog in the first form that fits the rows of the site, roomiest first. A caller gives
+ * the size of the site (`columns`, `maxRows`) and gets the form, the rows and whether they fit.
+ * When no form fits, the rows are those of the one-row form.
+ */
+export function dialogLayout(props: DialogProps): DialogLayout {
+  // The cells of the content: the columns without U+2800, the two lines and the padding.
+  const width = Math.max(MIN_COLUMNS, props.columns) - 1 - 2 - 2 * PADDING;
+  const rowsOf = (form: DialogForm): UiCell[][] => contentRows(props, form, width);
+  const form =
+    formsOf(props).find((entry) => rowsOf(entry).length + PANEL_ROWS <= props.maxRows) ??
+    ONE_ROW_FORM;
+  const content = rowsOf(form);
+  return {
+    form,
+    rows: panelRows(content, width),
+    fits:
+      content.length + PANEL_ROWS <= props.maxRows && content.every((row) => row.length <= width),
+  };
+}
+
+/** A dialog as a column of rows of the tree, in the first form that fits the site. */
+export function Dialog<Tree>(props: DialogProps, elements: Elements<Tree>): Tree {
+  return columnTree(dialogLayout(props).rows, elements);
+}

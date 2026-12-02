@@ -19,6 +19,9 @@ export const PINK: Color = "#ff6b80";
 /** The description of a chosen item, on pink. */
 export const TEXT_ON_PINK: Color = "#ffe8ee";
 
+/** The title of a dialog. */
+export const TITLE_GRAY: Color = "#e6e6e6";
+
 /** The description of a dialog, and of an item that is not chosen. */
 export const DESCRIPTION_GRAY: Color = "#abb2bf";
 
@@ -27,6 +30,9 @@ export const DIM_GRAY: Color = "#7f848e";
 
 /** The fill of the dialog panel. */
 export const PANEL_FILL: Color = "#2f3239";
+
+/** The 3 px line of the dialog panel. */
+export const PANEL_LINE: Color = "#41454e";
 
 /** The outline of a control without the focus, and of an item that is not chosen. */
 export const OUTLINE_GRAY: Color = "#464a54";
