@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
-import { buildStatuslineFont, FAMILY } from "../build";
+import { buildStatuslineFont, buildStatuslineFontWithIcons, FAMILY } from "../build";
+import { NAME_LIST, nameListCodes } from "../names";
+import { familyOf, FONT_INFO } from "../output";
 import { statuslineShapes } from "../shapes";
 import { FontBuildError, readSourceFont, writeFont } from "../tables";
 import type { FontMetrics, Glyph } from "../tables";
@@ -37,7 +39,14 @@ function terminalFont(): Uint8Array {
 
 function iconFont(codes: number[]): Uint8Array {
   const glyphs = [NOTDEF, ...codes.map((cp) => ({ cp, contours: SQUARE, advance: 1200 }))];
-  return writeFont(glyphs, TERMINAL_METRICS, new Map([[1, "Icons Test"]]));
+  return writeFont(
+    glyphs,
+    TERMINAL_METRICS,
+    new Map([
+      [1, "Icons Test"],
+      [5, "Version 7.001;Nerd Fonts 3.5.1"],
+    ]),
+  );
 }
 
 /** The icon font with U+EC7D as a composite glyph: its contour count set to -1. */
@@ -160,6 +169,80 @@ describe("buildStatuslineFont", () => {
   });
 });
 
+describe("buildStatuslineFontWithIcons (R10.3)", () => {
+  test("holds a copy of each icon at its copy code, and names the copied codes", () => {
+    const built = buildStatuslineFontWithIcons({
+      terminal: readSourceFont(terminalFont(), "terminal.ttf"),
+      icons: readSourceFont(iconFont([0xec_7d, 0xf_02_56]), "icons.ttf"),
+      sources: [0xf_02_56, 0xe7_25, 0xec_7d],
+    });
+    expect(built.nerdFonts).toBe("3.5.1");
+    expect(built.sourceCodes).toEqual([0xec_7d, 0xf_02_56]);
+    expect(built.skipped).toEqual([
+      { code: 0xe7_25, reason: "the font has no glyph at this code" },
+    ]);
+    const font = readSourceFont(built.bytes, "Brain.ttf");
+    expect([0x10_ec_7d, 0x10_42_56, 0x10_e7_25].map((cp) => font.has(cp))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(SHAPE_CODES.filter((cp) => !font.has(cp))).toEqual([]);
+  });
+});
+
+describe("the command bun run statusline:font", () => {
+  const BUILD = path.join(import.meta.dir, "../build.ts");
+
+  async function sources(): Promise<[string, string]> {
+    const terminal = path.join(work, "terminal.ttf");
+    const icons = path.join(work, "icons.ttf");
+    await Bun.write(terminal, terminalFont());
+    await Bun.write(icons, iconFont([0xec_7d, 0xe7_25]));
+    return [terminal, icons];
+  }
+
+  function run(args: string[], env: Record<string, string | undefined> = {}) {
+    const result = Bun.spawnSync(["bun", BUILD, ...args], {
+      env: { ...process.env, CLAUDE_PLUGIN_DATA: undefined, ...env },
+    });
+    return { code: result.exitCode, out: result.stdout.toString(), err: result.stderr.toString() };
+  }
+
+  test("a second build leaves one file of the family Brain, and writes statusline-font.json", async () => {
+    const [terminal, icons] = await sources();
+    const fonts = path.join(work, "cli-fonts");
+    const data = path.join(work, "cli-data");
+    expect(run([terminal, icons, fonts, data]).code).toBe(0);
+    const second = run([terminal, icons, fonts], { CLAUDE_PLUGIN_DATA: data });
+    expect(second).toMatchObject({ code: 0, err: "" });
+    expect(second.out).toContain(`saved ${path.join(fonts, "Brain.ttf")}: the font Brain`);
+    const files = await readdir(fonts);
+    const families = await Promise.all(files.map((f) => familyOf(path.join(fonts, f))));
+    expect(families).toEqual(["Brain"]);
+    expect(await Bun.file(path.join(data, FONT_INFO)).json()).toEqual({
+      family: "Brain",
+      nerdFonts: "3.5.1",
+      sourceCodes: [0xe7_25, 0xec_7d],
+    });
+  });
+
+  test("asks for the data folder when CLAUDE_PLUGIN_DATA is not set", async () => {
+    const [terminal, icons] = await sources();
+    const result = run([terminal, icons, path.join(work, "no-data-fonts")]);
+    expect(result.code).toBe(2);
+    expect(result.err).toContain("usage:");
+  });
+
+  test("stops with a message for a font file that does not exist", () => {
+    const result = run(["missing.ttf", "missing.ttf", work, work]);
+    expect(result).toMatchObject({
+      code: 1,
+      err: "The font build stopped: no font file at missing.ttf\n",
+    });
+  });
+});
+
 describe.skipIf(process.platform !== "darwin")("Core Text (macOS only)", () => {
   test("loads the built font with the family Brain and each shape", async () => {
     const file = path.join(work, "Brain.ttf");
@@ -212,6 +295,26 @@ describe.skipIf(!(MONO && ICONS))(
         xHeight: 1050,
       });
       expect(SHAPE_CODES.filter((cp) => !font.has(cp))).toEqual([]);
+    });
+
+    test("builds Brain with 10616 copies of Nerd Fonts 3.5.1 in under 5 seconds", async () => {
+      const start = performance.now();
+      const built = buildStatuslineFontWithIcons({
+        terminal: readSourceFont(new Uint8Array(await Bun.file(MONO ?? "").arrayBuffer()), "Mono"),
+        icons: readSourceFont(new Uint8Array(await Bun.file(ICONS ?? "").arrayBuffer()), "Icons"),
+        sources: nameListCodes(await Bun.file(NAME_LIST).text()),
+      });
+      const seconds = (performance.now() - start) / 1000;
+      expect(seconds).toBeLessThan(5);
+      expect(built.nerdFonts).toBe("3.5.1");
+      expect(built.sourceCodes).toHaveLength(10_616);
+      const font = readSourceFont(built.bytes, "Brain.ttf");
+      expect([0x10_ec_7d, 0x10_e7_25, 0x10_42_56, 0x10_23_fb].map((cp) => font.has(cp))).toEqual([
+        true,
+        true,
+        true,
+        true,
+      ]);
     });
 
     test.skipIf(process.platform !== "darwin")(

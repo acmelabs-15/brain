@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path";
 
-import { checkedGlyphnames, NAME_LIST, nameList } from "../names";
+import { checkedGlyphnames, NAME_LIST, nameList, nameListCodes } from "../names";
 
 const LICENSE = path.join(import.meta.dir, "../../../../licenses/nerd-fonts.LICENSE");
 
@@ -84,5 +84,16 @@ describe("the licence of Nerd Fonts that ships with the list", () => {
     expect(new Bun.CryptoHasher("sha256").update(bytes).digest("hex")).toBe(
       "1f6ad4edae6479aaace3112ede5279a23284ae54b2a34db66357aef5f64df160",
     );
+  });
+});
+
+describe("nameListCodes", () => {
+  test("gives each code of the name list one time, in the order of the list", () => {
+    const text = "# a header\nnf-cod-add ea60\nnf-md-circle_small f0256\nnf-cod-plus ea60\n";
+    expect(nameListCodes(text)).toEqual([0xea_60, 0xf_02_56]);
+  });
+
+  test("reads the 10617 codes of the shipped name list (RES-291 B1)", async () => {
+    expect(nameListCodes(await Bun.file(NAME_LIST).text())).toHaveLength(10_617);
   });
 });
