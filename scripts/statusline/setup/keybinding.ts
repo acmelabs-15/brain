@@ -32,7 +32,6 @@ import { constants, copyFile, lstat, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { readIfPresent } from "../../lib/files";
 import { stamp, writeWithBackup } from "./write";
 
 /** One binding of a keybindings file. `keys` is the text of the file. */
@@ -91,8 +90,10 @@ export const FOCUS_ACTION = "command:statusline-focus";
 const FOCUS_BINDING: Binding = { context: CONTEXT, keys: FOCUS_KEYS, action: FOCUS_ACTION };
 
 type JsonObject = Record<string, unknown>;
-/** A block of the `bindings` list. */
-type Block = JsonObject & { bindings: JsonObject };
+/** An action of a binding; null takes the keys from each action. */
+type Action = string | null;
+/** A block of the `bindings` list, in the form of the docs. It can have more keys. */
+type Block = JsonObject & { context: string; bindings: Record<string, Action> };
 type Keybindings = { text: string | null; root: JsonObject; blocks: Block[] };
 
 /** A keybindings file that the script cannot read as the docs give it. The script writes nothing. */
@@ -108,17 +109,52 @@ function isObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isAction(value: unknown): value is Action {
+  return typeof value === "string" || value === null;
+}
+
 function isBlock(value: unknown): value is Block {
-  return isObject(value) && isObject(value.bindings);
+  return (
+    isObject(value) &&
+    typeof value.context === "string" &&
+    isObject(value.bindings) &&
+    Object.values(value.bindings).every(isAction)
+  );
 }
 
 /**
- * The content of the keybindings file; no block when the file is absent. A file that is empty, is
- * not plain JSON, or has another form than the docs give stops the script, so that no line of the
- * person is lost.
+ * The text of the keybindings file, or null when there is none. The script compares and writes
+ * text, so it reads only a file whose text gives back each byte: a byte that is not valid UTF-8,
+ * or a byte order mark at the start, stops the script.
+ */
+async function readText(file: string): Promise<string | null> {
+  const found = Bun.file(file);
+  if (!(await found.exists())) {
+    return null;
+  }
+  const bytes = await found.bytes();
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new KeybindingsError(file, "is not UTF-8 text: it has a byte that is not valid UTF-8");
+  }
+  if (text.startsWith("\uFEFF")) {
+    throw new KeybindingsError(
+      file,
+      "starts with a byte order mark. The setup reads plain JSON with no such mark",
+    );
+  }
+  return text;
+}
+
+/**
+ * The content of the keybindings file; no block when the file is absent. A file that is not plain
+ * UTF-8 text, is empty, is not plain JSON, or has another form than the docs give stops the
+ * script, so that no byte of the person is lost.
  */
 async function readKeybindings(file: string): Promise<Keybindings> {
-  const text = await readIfPresent(file);
+  const text = await readText(file);
   if (text === null) {
     return { text, root: {}, blocks: [] };
   }
@@ -138,11 +174,12 @@ async function readKeybindings(file: string): Promise<Keybindings> {
   if (!isObject(root)) {
     throw new KeybindingsError(file, "is not a JSON object");
   }
-  const blocks = root.bindings ?? [];
+  // JSON has no undefined, so only an absent `bindings` key gives it. A null is another form.
+  const blocks = root.bindings === undefined ? [] : root.bindings;
   if (!Array.isArray(blocks) || !blocks.every(isBlock)) {
     throw new KeybindingsError(
       file,
-      "`bindings` is not a list of blocks that each have a `bindings` object",
+      "`bindings` is not a list of blocks that each have a `context` text and a `bindings` object from keys to an action text or null",
     );
   }
   return { text, root, blocks };
@@ -184,7 +221,7 @@ type Found = { own: Binding[]; other: Binding[]; notChanged: Binding[] };
 function findBindings(blocks: Block[]): Found {
   const found: Found = { own: [], other: [], notChanged: [] };
   for (const block of blocks) {
-    const context = String(block.context);
+    const { context } = block;
     for (const [keys, action] of Object.entries(block.bindings)) {
       const binding = { context, keys, action };
       if (isFocusKeys(keys) && context === CONTEXT) {
@@ -208,7 +245,7 @@ function withFocusKey(blocks: Block[]): Block[] {
     if (block.context !== CONTEXT) {
       return block;
     }
-    const kept: [string, unknown][] = [];
+    const kept: [string, Action][] = [];
     for (const [keys, action] of Object.entries(block.bindings)) {
       if (!isFocusKeys(keys)) {
         kept.push([keys, action]);
