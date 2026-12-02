@@ -90,8 +90,10 @@ export const FOCUS_ACTION = "command:statusline-focus";
 const FOCUS_BINDING: Binding = { context: CONTEXT, keys: FOCUS_KEYS, action: FOCUS_ACTION };
 
 type JsonObject = Record<string, unknown>;
-/** A block of the `bindings` list. */
-type Block = JsonObject & { bindings: JsonObject };
+/** An action of a binding; null takes the keys from each action. */
+type Action = string | null;
+/** A block of the `bindings` list, in the form of the docs. It can have more keys. */
+type Block = JsonObject & { context: string; bindings: Record<string, Action> };
 type Keybindings = { text: string | null; root: JsonObject; blocks: Block[] };
 
 /** A keybindings file that the script cannot read as the docs give it. The script writes nothing. */
@@ -107,8 +109,17 @@ function isObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isAction(value: unknown): value is Action {
+  return typeof value === "string" || value === null;
+}
+
 function isBlock(value: unknown): value is Block {
-  return isObject(value) && isObject(value.bindings);
+  return (
+    isObject(value) &&
+    typeof value.context === "string" &&
+    isObject(value.bindings) &&
+    Object.values(value.bindings).every(isAction)
+  );
 }
 
 /**
@@ -163,11 +174,12 @@ async function readKeybindings(file: string): Promise<Keybindings> {
   if (!isObject(root)) {
     throw new KeybindingsError(file, "is not a JSON object");
   }
-  const blocks = root.bindings ?? [];
+  // JSON has no undefined, so only an absent `bindings` key gives it. A null is another form.
+  const blocks = root.bindings === undefined ? [] : root.bindings;
   if (!Array.isArray(blocks) || !blocks.every(isBlock)) {
     throw new KeybindingsError(
       file,
-      "`bindings` is not a list of blocks that each have a `bindings` object",
+      "`bindings` is not a list of blocks that each have a `context` text and a `bindings` object from keys to an action text or null",
     );
   }
   return { text, root, blocks };
@@ -209,7 +221,7 @@ type Found = { own: Binding[]; other: Binding[]; notChanged: Binding[] };
 function findBindings(blocks: Block[]): Found {
   const found: Found = { own: [], other: [], notChanged: [] };
   for (const block of blocks) {
-    const context = String(block.context);
+    const { context } = block;
     for (const [keys, action] of Object.entries(block.bindings)) {
       const binding = { context, keys, action };
       if (isFocusKeys(keys) && context === CONTEXT) {
@@ -233,7 +245,7 @@ function withFocusKey(blocks: Block[]): Block[] {
     if (block.context !== CONTEXT) {
       return block;
     }
-    const kept: [string, unknown][] = [];
+    const kept: [string, Action][] = [];
     for (const [keys, action] of Object.entries(block.bindings)) {
       if (!isFocusKeys(keys)) {
         kept.push([keys, action]);

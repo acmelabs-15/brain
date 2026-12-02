@@ -735,6 +735,29 @@ describe("a keybindings file that the setup cannot read stays as it is", () => {
       `{ "bindings": [{ "context": "Chat", "bindings": ["ctrl+x s"] }] }\n`,
       /`bindings` is not a list/u,
     ],
+    ["a file whose bindings are null", `{ "bindings": null }\n`, /`bindings` is not a list/u],
+    [
+      "a block with no context",
+      `{ "bindings": [{ "bindings": { "ctrl+x s": "command:statusline-focus" } }] }\n`,
+      /`bindings` is not a list/u,
+    ],
+    [
+      "a block whose context is a number",
+      `{ "bindings": [{ "context": 7, "bindings": { "ctrl+e": "chat:externalEditor" } }] }\n`,
+      /`bindings` is not a list/u,
+    ],
+    [
+      "an action that is a number",
+      chatFile(`        "ctrl+x s": "command:statusline-focus",
+        "ctrl+e": 42`),
+      /`bindings` is not a list/u,
+    ],
+    [
+      "an action that is an object",
+      chatFile(`        "ctrl+x s": "command:statusline-focus",
+        "ctrl+e": { "command": "chat:externalEditor" }`),
+      /`bindings` is not a list/u,
+    ],
   ];
 
   test.each(cases)("%s", async (_name, content, message) => {
