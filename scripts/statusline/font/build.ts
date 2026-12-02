@@ -8,9 +8,9 @@
 // (R5.3). It goes to FONT_FOLDER/Brain.ttf; statusline-font.json goes to DATA_FOLDER, by default
 // the data folder of the plugin, CLAUDE_PLUGIN_DATA (R10.6).
 
-import { iconCopies, nameListCodes, nerdFontsRelease } from "./icons";
+import { iconCopies, nerdFontsRelease } from "./icons";
 import type { SkippedIcon } from "./icons";
-import { NAME_LIST } from "./names";
+import { NAME_LIST, nameListCodes } from "./names";
 import { saveStatuslineFont } from "./output";
 import { statuslineShapes } from "./shapes";
 import type { Cell } from "./shapes";
@@ -111,7 +111,6 @@ export function buildStatuslineFontWithIcons({
   icons,
   sources,
 }: Omit<BuildSources, "copies"> & { sources: Iterable<number> }): BuiltFont {
-  checkIconSource(icons);
   const nerdFonts = nerdFontsRelease(icons);
   const { copies, sourceCodes, skipped } = iconCopies(icons, sources, cellOf(terminal));
   return {
@@ -157,7 +156,7 @@ async function main(args: string[]): Promise<number> {
       icons: await readFont(iconsFile),
       sources: nameListCodes(await Bun.file(NAME_LIST).text()),
     });
-    const { file, info, removed } = await saveStatuslineFont({
+    const { file, infoFile, removed } = await saveStatuslineFont({
       bytes: built.bytes,
       fontFolder,
       dataFolder,
@@ -171,9 +170,9 @@ async function main(args: string[]): Promise<number> {
     for (const line of skippedLines(built.skipped)) {
       console.log(line);
     }
-    console.log(`wrote ${info}`);
-    for (const old of removed) {
-      console.log(`removed ${old}: an older file of the font ${FAMILY}`);
+    console.log(`wrote ${infoFile}`);
+    for (const removedFile of removed) {
+      console.log(`removed ${removedFile}: an older file of the font ${FAMILY}`);
     }
     return 0;
   } catch (error) {

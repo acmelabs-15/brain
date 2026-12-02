@@ -3,8 +3,8 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { iconCopies, nameListCodes, nerdFontsRelease } from "../icons";
-import { NAME_LIST } from "../names";
+import { iconCopies, nerdFontsRelease } from "../icons";
+import { NAME_LIST, nameListCodes } from "../names";
 import type { Cell } from "../shapes";
 import { boxOf, FontBuildError, readSourceFont, writeFont } from "../tables";
 import type { Contour, FontMetrics, Glyph, SourceFont } from "../tables";
@@ -189,17 +189,6 @@ describe("nerdFontsRelease", () => {
     expect(() => nerdFontsRelease(iconFont([], "Version 7.001"))).toThrow(
       "icons.ttf names no Nerd Fonts release in its version string: the build needs Google Sans Code Nerd Font",
     );
-  });
-});
-
-describe("nameListCodes", () => {
-  test("gives each code of the name list one time, in the order of the list", () => {
-    const text = "# a header\nnf-cod-add ea60\nnf-md-circle_small f0256\nnf-cod-plus ea60\n";
-    expect(nameListCodes(text)).toEqual([0xea_60, 0xf_02_56]);
-  });
-
-  test("reads the 10617 codes of the shipped name list (RES-291 B1)", async () => {
-    expect(nameListCodes(await Bun.file(NAME_LIST).text())).toHaveLength(10_617);
   });
 });
 

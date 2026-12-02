@@ -13,7 +13,6 @@ const ICON_MAX_WIDTH = 1700;
 /** The name ID of the version string, such as "Version 7.001;Nerd Fonts 3.5.1". */
 const VERSION_NAME_ID = 5;
 const NERD_FONTS_RELEASE = /Nerd Fonts (?<release>\d+\.\d+\.\d+)/u;
-const NAME_LIST_LINE = /^nf-\S+ (?<code>[0-9a-f]{4,5})$/u;
 
 /** fontTools' otRound(): a half goes up. TTGlyphPen rounds each stored point so. */
 function otRound(x: number): number {
@@ -48,7 +47,11 @@ function copyOutline(box: Box, contours: Contour[], cell: Cell): Contour[] {
     }
     const [first] = points;
     const last = points.at(-1);
-    if (first && last && (last.on || firstOn === -1) && first.x === last.x && first.y === last.y) {
+    // A last point on the first point closes the contour twice. With no on-curve point at all,
+    // an off-curve last point on the first point repeats it too.
+    const repeatsFirst =
+      first && last && (last.on || firstOn === -1) && first.x === last.x && first.y === last.y;
+    if (repeatsFirst) {
       points.pop();
     }
     copy.push(
@@ -97,6 +100,7 @@ export function iconCopies(icons: SourceFont, sources: Iterable<number>, cell: C
   const sourceCodes: number[] = [];
   const skipped: SkippedIcon[] = [];
   for (const code of unique) {
+    // `codes` holds only the codes that the font has.
     const copyCode = codes.get(code);
     if (copyCode === undefined) {
       skipped.push({ code, reason: "the font has no glyph at this code" });
@@ -127,16 +131,4 @@ export function nerdFontsRelease(font: SourceFont): string {
     );
   }
   return release;
-}
-
-/** Each code of the name list of Nerd Fonts (R5.5) one time, in the order of the list. */
-export function nameListCodes(text: string): number[] {
-  const codes = new Set<number>();
-  for (const line of text.split("\n")) {
-    const code = NAME_LIST_LINE.exec(line)?.groups?.code;
-    if (code !== undefined) {
-      codes.add(Number.parseInt(code, 16));
-    }
-  }
-  return [...codes];
 }

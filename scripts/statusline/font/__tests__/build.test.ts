@@ -5,8 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
 import { buildStatuslineFont, buildStatuslineFontWithIcons, FAMILY } from "../build";
-import { nameListCodes } from "../icons";
-import { NAME_LIST } from "../names";
+import { NAME_LIST, nameListCodes } from "../names";
 import { familyOf, FONT_INFO } from "../output";
 import { statuslineShapes } from "../shapes";
 import { FontBuildError, readSourceFont, writeFont } from "../tables";

@@ -20,6 +20,7 @@ export const NAME_LIST = path.join(
 const HEADER = `# Nerd Fonts ${NERD_FONTS_RELEASE} glyphnames.json, MIT License: licenses/nerd-fonts.LICENSE. Written by scripts/statusline/font/names.ts.`;
 const CODE = /^[0-9a-f]{4,5}$/u;
 const NAME = /^[a-z0-9_-]+$/u;
+const NAME_LIST_LINE = /^nf-\S+ (?<code>[0-9a-f]{4,5})$/u;
 const DOWNLOAD_TIMEOUT_MS = 30_000;
 
 type Glyphnames = { METADATA?: { version?: unknown } | null } & Record<string, unknown>;
@@ -55,6 +56,18 @@ export function nameList(glyphnames: unknown): string {
     lines.push(`nf-${name} ${code}`);
   }
   return `${lines.join("\n")}\n`;
+}
+
+/** Each code of the name list of Nerd Fonts (R5.5) one time, in the order of the list. */
+export function nameListCodes(text: string): number[] {
+  const codes = new Set<number>();
+  for (const line of text.split("\n")) {
+    const code = NAME_LIST_LINE.exec(line)?.groups?.code;
+    if (code !== undefined) {
+      codes.add(Number.parseInt(code, 16));
+    }
+  }
+  return [...codes];
 }
 
 async function glyphnamesBytes(file: string | undefined): Promise<Uint8Array> {
