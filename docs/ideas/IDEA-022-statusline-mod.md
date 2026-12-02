@@ -47,7 +47,7 @@ Work happens in the worktree `~/Dev/ACMElabs/brain-statusline-mod` on branch `fe
 - When the glossary already has a word for a different thing, the word is not refused at once. The agent compares the two things, gives the word to the one that it fits best, and proposes a new word for the other (DEC-168).
 - A choice is made because it is the correct choice, not because it is less work. The count of keys or records that a change touches is no reason (DEC-168).
 - 2026-12-02: for each sub-agent, the main session decides between Opus 5.5 at high effort and Fable 5.2 at high effort. The decision is the one that gives the best outcome for that need, not the easiest, the fastest or the cheapest (Peter, in the chat).
-- 2026-12-02: the main session removes each worktree when it is no longer needed: after its merge, or when its work is dropped (Peter, in the chat).
+- 2026-12-02: the main session removes each worktree when it is no longer needed: after its merge, or when its work is dropped (Peter, in the chat). Claude Code puts a `node_modules` link into each agent worktree, and git takes the link as a new file. So remove the link first, then run `git worktree remove` with no force, which still keeps a worktree with real changes.
 
 ### The reference for behavior and look
 - `~/.claude/statusline.ts`: the Bun version, in use (`settings.json`: `statusLine`, `refreshInterval` 1). Its comments explain each design choice.
