@@ -34,11 +34,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Move the harness of RES-270 into `scripts/statusline/screen/`, with the cell compare of RES-289 and the variables of RES-285 that stop unplanned requests. Add `@xterm/headless` 5.5.0 as a `devDependency`. Add `bun run statusline:screen` and the workflow `.github/workflows/statusline-screen.yml`: for a pull request that changes `mod/`, `scripts/statusline/`, `.claude-plugin/plugin.json` or `scripts/hooks/claude-code.json`; before a release; and one time each day, with Claude Code 2.1.334 and the newest version (DEC-155). The first plan only proves that the `StatusLine` site of the empty mod is reached in both renderers.
 
 **Acceptance criteria:**
-- [ ] `bun run statusline:screen` runs on macOS and shows the site in fullscreen rendering and in the classic renderer.
-- [ ] The workflow runs on Ubuntu in CI and passes, with no login and no model request. If it cannot run there, the task stops and Peter decides again (DEC-155).
+- [x] `bun run statusline:screen` runs on macOS and shows the site in fullscreen rendering and in the classic renderer.
+- [x] The workflow runs on Ubuntu in CI and passes, with no login and no model request. If it cannot run there, the task stops and Peter decides again (DEC-155).
 
 **Verification:**
-- [ ] A local run and one CI run of the workflow, with the output saved in the task result.
+- [x] A local run and one CI run of the workflow, with the output saved in the task result.
 
 **Files likely touched:**
 - `scripts/statusline/screen/run.ts`

@@ -66,7 +66,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | # | Task | Type | Status | Blocked by | Result |
 |---|---|---|---|---|---|
 | 01 | Prefactor: an empty Brain mod loads, and the checks cover `mod/` | task | resolved | — | 1772738d (merge of 1e1bbb84); `bun run check`: 1087 tests, 0 fail; `bun run validate`: accepted with one approved warning |
-| 02 | The screen-test harness runs from the repo and in CI | task | open | 01 | — |
+| 02 | The screen-test harness runs from the repo and in CI | task | resolved | 01 | 73da4523 (merge of 43fc93ec); CI run https://github.com/acmelabs-15/brain/actions/runs/46821242561: success on Ubuntu; `bun run statusline:screen` on 73da4523: pass in both renderers; `bun run check`: 1190 tests, 0 fail |
 | 03 | Probe the mod calls that the spec needs | task | open | 01, 02 | — |
 | 04 | The option table and the generated `userConfig` | task | resolved | 01 | 953b01fe (merge of aa417381); `bun run check`: 1137 tests, 0 fail, "every output matches the option table"; `bun run validate`: accepted with one approved warning |
 | 05 | The definition of each option in the three places | task | open | 04 | — |
@@ -107,11 +107,11 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 02, 05, 08, 10, 27, 31 |
-| 2 | 03, 09 (checkpoint), 11, 12 |
-| 3 | 13, 21, 26, 32 |
-| 4 | 14, 15, 22, 29 |
-| 5 | 16, 17, 18, 19, 24 |
+| 1 | 03, 05, 08, 10, 27, 31 |
+| 2 | 09 (checkpoint), 11, 12, 21 |
+| 3 | 13, 22, 26, 32 |
+| 4 | 14, 15, 24, 29 |
+| 5 | 16, 17, 18, 19 |
 | 6 | 20 (checkpoint) |
 | 7 | 23 |
 | 8 | 25 (checkpoint) |
@@ -124,15 +124,13 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 Critical path, 13 rows: 10, 11, 13, 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
-- Wave 1: `package.json` (02, 08)
-- Wave 4: `mod/statusline/api.ts` (15, 22)
 - Wave 5: `mod/register.ts` (17, 19)
 
 Phases that share a wave, each named by its checkpoint row:
 - 09 and 20: wave 1
 - 09 and 30: wave 1
 - 09 and 34: wave 1
-- 20 and 25: waves 3, 4, 5
+- 20 and 25: waves 2, 3, 4
 - 20 and 30: waves 1, 3, 4
 - 20 and 34: waves 1, 3
 - 25 and 30: waves 3, 4
