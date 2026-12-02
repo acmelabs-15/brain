@@ -77,7 +77,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 10 | The levels and the option values | task | resolved | 04, 06 | ffdd3f2b (merge of 40c00b88); `bun test mod/statusline`: 83 pass; `bun run check`: 1251 tests, 0 fail |
 | 11 | The directory pill, the repo pill and the model pill | task | resolved | 10 | c252fcda (merge of 332f23b6); `bun test mod/statusline`: 132 pass on the branch; `bun run check`: 1369 tests, 0 fail |
 | 12 | The context pill, the usage pills and the usage credits pill | task | resolved | 10 | 3585238d (merge of 01441cb5); `bun test mod/statusline`: 171 pass on the branch; `bun run check`: 1452 tests, 0 fail |
-| 13 | The layout of the pill rows | task | open | 11, 12 | — |
+| 13 | The layout of the pill rows | task | resolved | 11, 12 | bbd24197 (merge of e36f5dc3); `bun test mod/statusline`: 310 pass on the branch; `bun run check`: 1593 tests, 0 fail |
 | 14 | The default look check against the script | task | open | 13 | — |
 | 15 | The mod draws at the `StatusLine` site | task | open | 03, 13 | — |
 | 16 | The screen test of the draw rules | task | open | 02, 15 | — |
@@ -107,22 +107,22 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 13, 22, 29, 32 |
-| 2 | 14, 15, 24 |
-| 3 | 16, 17, 18, 19 |
-| 4 | 20 (checkpoint) |
-| 5 | 23 |
-| 6 | 25 (checkpoint) |
-| 7 | 30 (checkpoint), 36 |
-| 8 | 33, 35 |
-| 9 | 34 (checkpoint) |
-| 10 | 37 |
-| 11 | 38 (checkpoint) |
+| 1 | 14, 15, 22, 29, 32 |
+| 2 | 16, 17, 18, 19, 24 |
+| 3 | 20 (checkpoint) |
+| 4 | 23 |
+| 5 | 25 (checkpoint) |
+| 6 | 30 (checkpoint), 36 |
+| 7 | 33, 35 |
+| 8 | 34 (checkpoint) |
+| 9 | 37 |
+| 10 | 38 (checkpoint) |
 
-Critical path, 11 rows: 13, 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
+Critical path, 10 rows: 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
-- Wave 3: `mod/register.ts` (17, 19)
+- Wave 1: `mod/statusline/api.ts` (15, 22)
+- Wave 2: `mod/register.ts` (17, 19)
 
 Phases that share a wave, each named by its checkpoint row:
 - 20 and 25: waves 1, 2

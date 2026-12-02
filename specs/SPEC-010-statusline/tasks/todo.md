@@ -237,12 +237,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Notes from tasks 11 and 12:** a branch name, a directory name, an effort text or a label can hold terminal control characters; the layout removes them before it draws. The weekly figure of the model pill comes in unclamped; the layout clamps it. The pull request number draws where the script draws it, after the left group (R13).
 
 **Acceptance criteria:**
-- [ ] With the typical content of RES-279, one row holds from a width of 211 after step 1, 204 after step 2 and 160 after step 3.
-- [ ] Each entry of each hide order applies in its order; a name of 11 characters or fewer is not cut.
-- [ ] `maxRows` of 5, 3, 1 and 0 give the rows of the table of DEC-140.
+- [x] With the typical content of RES-279, one row holds from a width of 214 after step 1 (211 with the label `auto`; the label `reloads` of DEC-141 reading 4 adds 3 cells, so DEC-133's 211 is the figure of before that reading), 204 after step 2 and 160 after step 3.
+- [x] Each entry of each hide order applies in its order; a name of 11 characters or fewer is not cut.
+- [x] `maxRows` of 5, 3, 1 and 0 give the rows of the table of DEC-140.
 
 **Verification:**
-- [ ] `bun test mod/statusline`.
+- [x] `bun test mod/statusline`.
 
 **Files likely touched:**
 - `mod/statusline/layout.ts`
@@ -275,6 +275,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Task 15: The mod draws at the `StatusLine` site
 
 **Description:** Write `mod/statusline/api.ts`, the only file that calls the mods API: the inputs of R2 (the directory each tick, the git reads of R2.1, the model, the effort sources, fast mode, the context, `rateLimits`), the 1-second timer, the gates of R1.2, and `tree.ts`, which turns the rows into `Box` and `Text`. Wire the hooks in `register.ts`.
+
+**Note from task 22:** task 22 started the account data from the `session.start` hook with its own 1-minute timer in `api.ts`. R9.6 says that the start function starts one timer: run the account round from the one 1-second repaint timer, and remove the second timer.
 
 **Acceptance criteria:**
 - [ ] With a stand-in API, the hook returns the tree of the layout when the gates hold, and `next(e)` when one fails.
