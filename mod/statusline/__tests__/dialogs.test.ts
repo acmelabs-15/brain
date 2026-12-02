@@ -17,10 +17,9 @@ import {
   drawnAfter,
   reference,
   session,
-  stepsOf,
   take,
 } from "./focus-reference";
-import type { Drawn, Run, Session, Step } from "./focus-reference";
+import type { Drawn, Session, Step } from "./focus-reference";
 
 // SPEC-010 R15.5 to R15.7: the Directory dialog and the Model dialog in the band above the
 // prompt, their keys and their actions. The rows are the rows that the mod returns with the
@@ -28,6 +27,10 @@ import type { Drawn, Run, Session, Step } from "./focus-reference";
 // `AbovePrompt` site, and the rows of the `StatusLine` site under it. An action is plain data; the
 // stand-in of the focus reference records its call. No test opens Finder or Cursor, writes the
 // clipboard, or changes the model, the effort level or fast mode of a session (R15.11).
+//
+// The replay of `focus-golden.test.ts` holds each state of the focus reference: the cells of both
+// dialogs in the band and in the pane, their keys and their calls. The tests here hold the rules
+// that no state of the reference has.
 
 /** The text of the rows of the dialog in the band, with a space for each cell of a picture. */
 function bandText(drawn: Drawn): string {
@@ -43,162 +46,6 @@ function statuslineText(drawn: Drawn): string {
 
 /** The steps that open the Directory dialog: the focus starts on the directory pill. */
 const OPEN: readonly Step[] = ["statusline-focus", "return"];
-
-/** The steps of the reference up to its applied Directory dialog, with Open in Cursor chosen. */
-const APPLIED: readonly Step[] = [...OPEN, "down", "down", "down", "up", "return"];
-
-describe("the Directory dialog in the focus reference (R15.5, R15.6, R15.11, DEC-185)", () => {
-  for (const screen of Object.keys(SCREENS)) {
-    test(`at ${screen}: Enter on the directory pill opens the dialog in the band, and the hint row of the pill does not show`, async () => {
-      const { band, statusline } = await drawnAfter(screen, OPEN);
-
-      expect({ band, statusline }).toEqual(reference(`main-${screen}-23-directory-dialog`));
-    });
-
-    test(`at ${screen}: the description names the directory, also with a long name`, async () => {
-      const { band, statusline } = await drawnAfter(screen, OPEN, { run: "longname" });
-
-      expect({ band, statusline }).toEqual(
-        reference(`longname-${screen}-04-directory-dialog-longname`),
-      );
-    });
-
-    test(`at ${screen}: Down and Up move the chosen item, and Down stops at the last item`, async () => {
-      // Each step is one more key, with the state of the reference that it gives.
-      const steps: readonly (readonly [Step, string])[] = [
-        ["down", "24-directory-down-cursor"],
-        ["down", "25-directory-down-copy"],
-        ["down", "26-directory-down-stays"],
-        ["up", "27-directory-up-cursor"],
-      ];
-      const keys = [...OPEN];
-      for (const [key, state] of steps) {
-        keys.push(key);
-        const { band, statusline } = await drawnAfter(screen, keys);
-
-        expect({ state, band, statusline }).toEqual({
-          state,
-          ...reference(`main-${screen}-${state}`),
-        });
-      }
-    });
-
-    test(`at ${screen}: Enter applies the chosen item with no confirmation, closes the dialog and ends the focus`, async () => {
-      const { band, statusline, calls } = await drawnAfter(screen, APPLIED);
-
-      expect({ band, statusline }).toEqual(reference(`main-${screen}-28-directory-enter-applied`));
-      expect(calls).toEqual([
-        { call: "process.run", args: [["/usr/bin/open", "-a", "Cursor", "/work/proj"]] },
-      ]);
-    });
-
-    test(`at ${screen}: the dialog opens again with its first item chosen, and Esc closes it with the focus on the directory pill`, async () => {
-      const again = await drawnAfter(screen, [...APPLIED, ...OPEN]);
-      const closed = await drawnAfter(screen, [...APPLIED, ...OPEN, "escape"]);
-
-      expect({ band: again.band, statusline: again.statusline }).toEqual(
-        reference(`main-${screen}-29-directory-dialog-again`),
-      );
-      // The hint row of the directory pill shows again, and Esc ran no action.
-      expect({ band: closed.band, statusline: closed.statusline }).toEqual(
-        reference(`main-${screen}-30-directory-esc-focus`),
-      );
-      expect(closed.calls).toEqual(again.calls);
-    });
-  }
-});
-
-/** The states of the Model dialog in the reference: the run, the state, and what it shows. */
-const MODEL_STATES: readonly (readonly [run: Run, state: string, shows: string])[] = [
-  [
-    "main",
-    "06-model-dialog",
-    "Enter on the model pill opens the dialog with the focus on MODEL, and with Opus 5.5, medium and off chosen",
-  ],
-  ["main", "07-model-right-fable", "Right chooses the next model, Fable 5.2"],
-  ["main", "08-model-right-wrap-haiku", "Right on the last model goes round to Haiku 5.5"],
-  ["main", "09-model-down-effort", "Down moves the focus to EFFORT"],
-  ["main", "10-effort-right-high", "Right chooses the next effort level, high"],
-  ["main", "11-effort-right-max", "two more Rights choose max"],
-  ["main", "12-effort-right-wrap-low", "Right on the last effort level goes round to low"],
-  ["main", "13-effort-left-wrap-max", "Left on the first effort level goes round to max"],
-  [
-    "main",
-    "14-down-skips-disabled-fast",
-    "with Haiku 5.5 chosen FAST MODE is disabled, and Down stays on EFFORT",
-  ],
-  ["main", "15-up-model", "Up moves the focus to MODEL"],
-  ["main", "16-model-left-wrap-fable", "Left on the first model goes round to Fable 5.2"],
-  ["main", "17-model-left-opus", "Left chooses Opus 5.5, and FAST MODE is not disabled"],
-  ["main", "18-down-down-fast", "two Downs move the focus to FAST MODE"],
-  ["main", "19-fast-right-wrap-on", "Right on off goes round to on"],
-  ["main", "20-fast-right-off", "Right chooses off"],
-  ["nofast", "04-model-dialog", "with no fast row the dialog has no FAST MODE control"],
-  ["nofast", "05-model-down", "Down moves the focus to EFFORT"],
-  ["nofast", "06-model-down-2", "Down on the last control, EFFORT, stays there"],
-  ["nofast", "07-close-all", "Esc closes the dialog, and a second Esc ends the focus"],
-  [
-    "haiku",
-    "04-model-dialog",
-    "with Haiku 5.5 as the session model, Haiku 5.5 is chosen and FAST MODE is disabled",
-  ],
-  ["haiku", "05-model-down", "Down moves the focus to EFFORT"],
-  ["haiku", "06-model-down-2", "Down skips the disabled FAST MODE and stays on EFFORT"],
-  ["haiku", "07-close-all", "Esc closes the dialog, and a second Esc ends the focus"],
-];
-
-describe("the Model dialog in the focus reference (R15.5, R15.7, R15.11, DEC-185)", () => {
-  for (const screen of Object.keys(SCREENS)) {
-    for (const [run, state, shows] of MODEL_STATES) {
-      test(`at ${screen}, ${run} ${state}: ${shows}`, async () => {
-        const id = `${run}-${screen}-${state}`;
-        const { band, statusline } = await drawnAfter(screen, stepsOf(id), { run });
-
-        expect({ band, statusline }).toEqual(reference(id));
-      });
-    }
-
-    test(`at ${screen}, main 21-model-enter-applied and 22-prompt-takes-key: Enter applies the dialog with no confirmation, closes it and ends the focus, and the next key goes on to the prompt`, async () => {
-      const applied = await drawnAfter(screen, stepsOf(`main-${screen}-21-model-enter-applied`));
-      const next = await drawnAfter(screen, stepsOf(`main-${screen}-22-prompt-takes-key`));
-
-      expect({ band: applied.band, statusline: applied.statusline }).toEqual(
-        reference(`main-${screen}-21-model-enter-applied`),
-      );
-      // Before the dialog, the run has `c` on the directory pill and `f` on the model pill. In
-      // the dialog only the effort level differs from the level of the session: medium to max.
-      expect(applied.calls).toEqual([
-        { call: "ui.copy", args: [{ text: "/work/proj" }] },
-        { call: "config.set", args: [{ key: "fast", value: true }] },
-        { call: "command.run", args: [{ command: "effort", args: "max" }] },
-      ]);
-      expect({
-        band: next.band,
-        statusline: next.statusline,
-        taken: next.lastKeyTaken,
-        calls: next.calls,
-      }).toEqual({
-        ...reference(`main-${screen}-22-prompt-takes-key`),
-        taken: false,
-        calls: applied.calls,
-      });
-    });
-
-    test(`at ${screen}, main 32-model-dialog-for-collapse: the dialog opens again with max chosen, the effort level that it set, while the model pill shows the level of its own sources`, async () => {
-      const id = `main-${screen}-32-model-dialog-for-collapse`;
-      const { band, statusline, calls } = await drawnAfter(screen, stepsOf(id));
-
-      expect({ band, statusline }).toEqual(reference(id));
-      // The calls of the run up to this state. The open dialog made no call.
-      expect(calls).toEqual([
-        { call: "ui.copy", args: [{ text: "/work/proj" }] },
-        { call: "config.set", args: [{ key: "fast", value: true }] },
-        { call: "command.run", args: [{ command: "effort", args: "max" }] },
-        { call: "process.run", args: [["/usr/bin/open", "-a", "Cursor", "/work/proj"]] },
-      ]);
-    });
-  }
-});
 
 /** The steps that open the Model dialog: Right moves the focus to the model pill. */
 const OPEN_MODEL: readonly Step[] = ["statusline-focus", "right", "return"];
@@ -217,79 +64,10 @@ function chosenValues(dialog: DialogProps | undefined): Record<string, string | 
   );
 }
 
-/**
- * The states of the reference from the collapse of the band on, in the run `main`: the state, and
- * what it shows. The names of the states 36 and 37 say that the band is expanded again. The
- * captures show another thing: Ctrl+X Ctrl+A did not expand the band, which had no dialog, and
- * the dialog of state 37 is in the pane at each of the three screens.
- */
-const COLLAPSE_STATES: readonly (readonly [state: string, shows: string])[] = [
-  [
-    "33-band-collapsed",
-    "a collapse of the band closes the dialog as Esc does, so the model pill has the focus and its hint row shows",
-  ],
-  ["34-pane-fallback", "while the band stays collapsed, Enter opens the Model dialog in the pane"],
-  ["35-pane-esc", "Esc closes the dialog in the pane, and the focus stays on the model pill"],
-  ["36-band-expanded", "Ctrl+X Ctrl+A on a band with no dialog changes no row of the mod"],
-  ["37-band-dialog-again", "Enter opens the Model dialog again, in the pane"],
-  ["38-close-all", "Esc closes the dialog, and a second Esc ends the focus"],
-  ["39-prompt-takes-key-2", "the next key goes on to the prompt"],
-];
-
 /** The pane of a dialog, as `$.ui.open` and `$.ui.close` get it (R15.5). */
 const PANE_ID = "brain-statusline-dialog";
 
-describe("the collapse of the band and the pane in the focus reference (R15.5, R15.11, DEC-183)", () => {
-  for (const screen of Object.keys(SCREENS)) {
-    for (const [state, shows] of COLLAPSE_STATES) {
-      test(`at ${screen}, main ${state}: ${shows}`, async () => {
-        const id = `main-${screen}-${state}`;
-        const golden = reference(id);
-        const { band, pane, statusline } = await drawnAfter(screen, stepsOf(id));
-
-        // The inline pane of the classic renderer shows the first 24 rows of the dialog. The
-        // rows that Claude Code did not draw are not compared.
-        const shown = pane?.slice(0, golden.pane?.length);
-        expect({ band, pane: shown, statusline }).toEqual(golden);
-      });
-    }
-  }
-
-  test("Enter opens the pane with $.ui.open (focus, closeOnEscape, holdToasts, rows: 24), Esc closes it, and the next key goes on to the prompt", async () => {
-    const open = await drawnAfter("full-210x60", stepsOf("main-full-210x60-34-pane-fallback"));
-    const closed = await drawnAfter("full-210x60", stepsOf("main-full-210x60-35-pane-esc"));
-    const last = await drawnAfter("full-210x60", stepsOf("main-full-210x60-39-prompt-takes-key-2"));
-
-    // The calls of the run before the collapse. The collapse made no call.
-    const before: readonly RecordedCall[] = [
-      { call: "ui.copy", args: [{ text: "/work/proj" }] },
-      { call: "config.set", args: [{ key: "fast", value: true }] },
-      { call: "command.run", args: [{ command: "effort", args: "max" }] },
-      { call: "process.run", args: [["/usr/bin/open", "-a", "Cursor", "/work/proj"]] },
-    ];
-    const openPane: RecordedCall = {
-      call: "ui.open",
-      args: [
-        {
-          id: PANE_ID,
-          title: "Model",
-          rows: 24,
-          focus: true,
-          closeOnEscape: true,
-          holdToasts: true,
-        },
-      ],
-    };
-    const closePane: RecordedCall = { call: "ui.close", args: [{ id: PANE_ID }] };
-    expect(open.calls).toEqual([...before, openPane]);
-    expect(closed.calls).toEqual([...before, openPane, closePane]);
-    // The states 37 and 38 open and close the pane one more time.
-    expect({ calls: last.calls, taken: last.lastKeyTaken }).toEqual({
-      calls: [...before, openPane, closePane, openPane, closePane],
-      taken: false,
-    });
-  });
-
+describe("the collapse of the band where the reference has no state (R15.5, DEC-183)", () => {
   test("when the person expands the band again, Enter opens the dialog in the band again", async () => {
     // No state of the reference has this case: its band stays collapsed. Run h82 of RES-303
     // (version 4.18) has it.

@@ -8,9 +8,8 @@ import type {
   FocusState,
 } from "../../../scripts/statusline/golden/focus-file";
 import type { RecordedCall } from "../../../scripts/statusline/golden/focus-stand-in";
-import { goldenDialogCells } from "../../ui/__tests__/stand-in";
 import type { PictureCell } from "../../ui/__tests__/stand-in";
-import { drawnAfter, stepsOf } from "./focus-reference";
+import { drawnAfter, reference as rowsOfState, stepsOf } from "./focus-reference";
 import type { Run } from "./focus-reference";
 
 // SPEC-010 R15.11, the reference test (DEC-185): the replay of the 174 golden states of the
@@ -186,18 +185,6 @@ function referenceCalls(state: FocusState): RecordedCall[] {
   return REFERENCE_CALLS[state.run as Run].filter(([from]) => from <= at).map(([, call]) => call);
 }
 
-/** The rows of the mod at a site in a state, or `undefined` where the state has no rows there. */
-function referenceRows(state: FocusState, site: FocusSite): Rows | undefined {
-  const block = state.blocks.find((entry) => entry.site === site);
-  if (block === undefined) {
-    return undefined;
-  }
-  // The cells of Claude Code at each side of the statusline are not compared.
-  return site === "statusline"
-    ? block.rows.map((row) => row.filter((cell) => cell !== null))
-    : goldenDialogCells(state.id, site);
-}
-
 /** The text of a row, with a space for each cell of a picture; `undefined` for no row. */
 function textOf(row: readonly Cell[] | undefined): string | undefined {
   return row?.map((cell) => ("char" in cell ? cell.char : " ")).join("");
@@ -266,11 +253,13 @@ describe("the replay of the focus reference (R15.11, DEC-185)", () => {
       const drawn = await drawnAfter(screen, stepsOf(id), { run: state.run as Run });
       // The first key of a state is the text that the harness typed into the prompt.
       const prompt = `${PROMPT_START}${state.keys[0] ?? ""}${drawn.passedKeys.join("")}`;
+      // A site has no rows where the state has none.
+      const golden = rowsOfState(id);
 
       const differences: Difference[] = [
-        ...cellDifferences("statusline", drawn.statusline, referenceRows(state, "statusline")),
-        ...cellDifferences("band", drawn.band, referenceRows(state, "band")),
-        ...cellDifferences("pane", drawn.pane, referenceRows(state, "pane")),
+        ...cellDifferences("statusline", drawn.statusline, golden.statusline),
+        ...cellDifferences("band", drawn.band, golden.band),
+        ...cellDifferences("pane", drawn.pane, golden.pane),
         ...callDifferences(drawn.calls, referenceCalls(state)),
         ...(prompt === state.prompt
           ? []

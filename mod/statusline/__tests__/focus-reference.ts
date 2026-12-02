@@ -334,33 +334,13 @@ export async function drawnAfter(screen: string, steps: readonly Step[], change:
   return drawn;
 }
 
-/** The color that Claude Code paints under the body of a docked pane in fullscreen rendering. */
-const PANE_COLOR = "#262626";
-
-/**
- * The rows of the dialog in the pane of a state of the reference. A row of a dialog ends with
- * one cell that has no colors. In a docked pane that cell shows the color of the pane, which
- * Claude Code paints: the background of that one cell is not compared.
- */
-function referencePane(id: string): (FocusCell | PictureCell)[][] {
-  return goldenDialogCells(id, "pane").map((row) =>
-    row.map((cell, at) => {
-      if (at < row.length - 1 || !("char" in cell) || cell.bg !== PANE_COLOR) {
-        return cell;
-      }
-      const { bg: _paneColor, ...own } = cell;
-      return own;
-    }),
-  );
-}
-
 /** The rows of the mod at the three sites in a state of the reference, as `drawnAfter` gives them. */
 export function reference(id: string): Pick<Drawn, "band" | "pane" | "statusline"> {
   const { blocks } = loadFocusState(id);
   const rows = blocks.find((block) => block.site === "statusline")?.rows ?? [];
   return {
     band: blocks.some((block) => block.site === "band") ? goldenDialogCells(id, "band") : undefined,
-    pane: blocks.some((block) => block.site === "pane") ? referencePane(id) : undefined,
+    pane: blocks.some((block) => block.site === "pane") ? goldenDialogCells(id, "pane") : undefined,
     // The cells of Claude Code at each side of the statusline are not compared.
     statusline: rows.map((row) => row.filter((cell) => cell !== null)),
   };
