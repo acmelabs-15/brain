@@ -80,7 +80,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 13 | The layout of the pill rows | task | resolved | 11, 12 | bbd24197 (merge of e36f5dc3); `bun test mod/statusline`: 310 pass on the branch; `bun run check`: 1593 tests, 0 fail |
 | 14 | The default look check against the script | task | resolved | 13 | d856dedd (merge of fb885794); `bun test mod/statusline/__tests__/default-look.test.ts`: 66 pass; the `shasum` of `~/.claude/settings.json` and `~/.claude/statusline.ts` equal before and after; `bun run check`: 1805 tests, 0 fail |
 | 15 | The mod draws at the `StatusLine` site | task | resolved | 03, 13 | aabdaee6 (merge of 2bf00bd6); `bun test mod/statusline`: 428 pass on the branch; `bun run check`: 1739 tests, 0 fail; `bun run validate`: accepted with one approved warning; a real session drew the pills in both renderers with 0 requests |
-| 16 | The screen test of the draw rules | task | open | 02, 15 | — |
+| 16 | The screen test of the draw rules | task | resolved | 02, 15 | 9ae1ad81 (merge of fde6b2a6, with the harness changes of task 17); `bun run statusline:screen`: 6 plans, 68 checks pass in both renderers; CI on the merged head https://github.com/acmelabs-15/brain/actions/runs/46841780279: success on 2.1.334 and latest; `bun run check`: 1883 tests, 0 fail |
 | 17 | `/config` hides the detail rows | task | resolved | 04, 15 | 1fcb2cac (merge of 5dbcd1d0); a stand-in test and `bun run statusline:screen` show 5 rows with the switch off and 79 on, in both renderers; `bun run check` on 02baa307: 1864 tests, 0 fail |
 | 18 | The pull request number | task | resolved | 11, 15 | 945a6325 (merge of 906d00ab); `bun test mod/statusline`: the open rule, the host, a failed read and the switch; `bun run check` on 02baa307: 1864 tests, 0 fail |
 | 19 | The session-end message | task | resolved | 03, 10, 15 | 02baa307 (merge of 156f6a6f, the overlap in `register.ts` resolved); stand-in tests: one note at critical, again after a compaction, never with a switch off, also in screen reader mode, text of DEC-146; `bun run validate` lists `$.session.append`; `bun run check`: 1864 tests, 0 fail |
@@ -107,22 +107,20 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 16, 29 |
-| 2 | 20 (checkpoint) |
-| 3 | 23 |
-| 4 | 25 (checkpoint) |
-| 5 | 30 (checkpoint), 36 |
-| 6 | 33, 35 |
-| 7 | 34 (checkpoint) |
-| 8 | 37 |
-| 9 | 38 (checkpoint) |
+| 1 | 20 (checkpoint), 29 |
+| 2 | 23 |
+| 3 | 25 (checkpoint) |
+| 4 | 30 (checkpoint), 36 |
+| 5 | 33, 35 |
+| 6 | 34 (checkpoint) |
+| 7 | 37 |
+| 8 | 38 (checkpoint) |
 
-Critical path, 9 rows: 16, 20, 23, 25, 30, 33, 34, 37, 38.
+Critical path, 8 rows: 20, 23, 25, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
-Phases that share a wave, each named by its checkpoint row:
-- 20 and 30: wave 1
+Phases that share a wave: none.
 
 ## Risks
 | Risk | Impact | Mitigation |

@@ -299,10 +299,10 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Add screen-test plans for: the pills in both renderers; nothing with `statusline` `off`, with a `statusLine` command and in screen reader mode; a change of an option keeps the row and the start runs again (RES-288, RES-290); an open permission dialog hides the statusline, with no model (RES-285).
 
 **Acceptance criteria:**
-- [ ] Each plan passes locally and in the CI workflow.
+- [x] Each plan passes locally and in the CI workflow.
 
 **Verification:**
-- [ ] `bun run statusline:screen`; one CI run.
+- [x] `bun run statusline:screen`; one CI run.
 
 **Files likely touched:**
 - `scripts/statusline/screen/plans/draw.json`
