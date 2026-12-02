@@ -383,6 +383,23 @@ export const goldenCases: readonly GoldenCase[] = [
     title: "account data 3 hours old",
     account: { ...account, ageMinutes: 180 },
   },
+  {
+    ...full,
+    id: "account-usage-3-hours-fast",
+    title: "fast mode with account data 3 hours old: the usage figures stay up to 9 hours",
+    model: { ...model, fast: true },
+    rateLimits: undefined,
+    account: { ...account, ageMinutes: 180 },
+  },
+  {
+    // The look that the mod keeps for the case above: new usage figures, no credits amounts.
+    ...full,
+    id: "fast-mode-no-credits",
+    title: "fast mode with new usage figures and no credits amounts",
+    model: { ...model, fast: true },
+    rateLimits: undefined,
+    account: { ...account, credits: undefined },
+  },
 
   // Each width step of one row (R4.2). The columns are the script's: the mod uses 4 cells less.
   {

@@ -443,14 +443,15 @@ export function noEmptyRow(layout: Layout): Layout {
 }
 
 /**
- * The rows of the case whose credits amounts are new. The script's rows of the two cases must
- * differ only in the usage credits pill, so that the swap cannot hide a difference of another pill.
+ * The rows of another case, whose account data the script still shows. The script's rows of the
+ * two cases must differ only in the named pills, so that the swap cannot hide a difference of
+ * another pill.
  */
-export function freshCredits(layout: Layout, fresh: Layout): Layout {
+export function swapRows(layout: Layout, other: Layout, pills: readonly PillName[]): Layout {
   const otherPills = (rows: Layout): string =>
-    JSON.stringify(allPills(rows).filter((pill) => pill.name !== "usageCredits"));
-  if (otherPills(layout) !== otherPills(fresh)) {
-    throw new Error("the script's rows differ in more than the usage credits pill");
+    JSON.stringify(allPills(rows).filter((pill) => !pills.includes(pill.name)));
+  if (otherPills(layout) !== otherPills(other)) {
+    throw new Error(`the script's rows differ in more than the pills ${pills.join(", ")}`);
   }
-  return fresh;
+  return other;
 }

@@ -31,7 +31,6 @@ import {
   contextLevel,
   cutName,
   drawLayout,
-  freshCredits,
   hidePill,
   hideSegment,
   mergeRows,
@@ -40,6 +39,7 @@ import {
   parseLayout,
   pullRequestColor,
   reloadsLabel,
+  swapRows,
   worktreeIcon,
 } from "./golden-layout";
 import type { Layout, Level, PillName } from "./golden-layout";
@@ -97,6 +97,10 @@ const exceptionTable = {
     text: "Credits amounts stay for 2 hours, not 1",
     decisions: ["DEC-157"],
   },
+  usageNineHours: {
+    text: "Usage figures stay up to 9 hours; the script drops all account data after 1 hour",
+    decisions: ["DEC-157"],
+  },
   stepsAndHideOrder: {
     text: "The steps and the hide order in a narrow row",
     decisions: ["DEC-133", "DEC-140", "DEC-141", "DEC-150", "DEC-167"],
@@ -123,6 +127,7 @@ type Edit =
   | { readonly op: "pullRequestColor" }
   | { readonly op: "noUsageCreditsPill" }
   | { readonly op: "freshCredits"; readonly golden: string }
+  | { readonly op: "freshUsage"; readonly golden: string }
   | { readonly op: "oneRow" }
   | { readonly op: "step"; readonly step: 1 | 2 | 3 }
   | { readonly op: "hideSegment"; readonly pill: PillName; readonly segment: string }
@@ -163,10 +168,19 @@ const editRules: { readonly [Op in Edit["op"]]: EditRule<Op> } = {
     exception: "noLoginNoUsageCreditsPill",
     apply: (layout) => hidePill(layout, "usageCredits"),
   },
-  // The rows of a case whose credits amounts are new: the mod keeps them for 2 hours.
+  // The rows of a case whose credits amounts are new: the mod keeps them for 2 hours. The two
+  // script rows may differ only in the usage credits pill.
   freshCredits: {
     exception: "creditsTwoHours",
-    apply: (layout, edit) => freshCredits(layout, parseLayout(goldenOf(edit.golden))),
+    apply: (layout, edit) => swapRows(layout, parseLayout(goldenOf(edit.golden)), ["usageCredits"]),
+  },
+  // The rows of a case whose usage figures are new: the mod keeps them for 9 hours. The two
+  // script rows may differ only in the pills that show usage figures: the progress icon of the
+  // model pill, and the usage pills `5h` and `7d`.
+  freshUsage: {
+    exception: "usageNineHours",
+    apply: (layout, edit) =>
+      swapRows(layout, parseLayout(goldenOf(edit.golden)), ["model", "usage5h", "usage7d"]),
   },
   // `oneRow` and `sharedRow` make the same change for two reasons: the steps make one row fit
   // (DEC-133), or the rows permit only one (DEC-140). Each names its own row of the table.
@@ -266,6 +280,9 @@ const editsOfCase: Readonly<Record<string, readonly Edit[]>> = {
   "fast-mode": [reloads],
   // The script drops the amounts after 1 hour; the mod shows them as the script does when new.
   "account-credits-90-minutes": [{ op: "freshCredits", golden: "all-pills" }, reloads],
+  // The script drops all account data after 1 hour; the mod shows the usage figures as the
+  // script does when they are new, and no credits amounts (they are older than 2 hours).
+  "account-usage-3-hours-fast": [{ op: "freshUsage", golden: "fast-mode-no-credits" }],
   "width-pull-request-goes": [reloads],
   "width-step-1": [reloads, { op: "oneRow" }, { op: "step", step: 1 }],
   "width-step-2": [reloads, { op: "oneRow" }, { op: "step", step: 2 }],
