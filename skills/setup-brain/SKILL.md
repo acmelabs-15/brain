@@ -93,6 +93,6 @@ Use the same selected adapter and layout flags for --check. It writes nothing. I
 
 Report each created, updated, moved, unchanged or skipped file. Distinguish a passed check from an unresolved skip, declined capability, absent prerequisite or unverified host behavior. Setup is complete when required guidance is present, workspace checks pass, and remaining limitations are explicit. Return to using-brain with the original user request and current state.
 
-On Claude Code, the report also names the statusline while it is off. Read the user settings: `settings.json` in `CLAUDE_CONFIG_DIR`, else in `~/.claude`. When `pluginConfigs["brain@acmelabs"].options.statusline` is not `"on"`, or the file is absent, add one line: the Brain statusline is off, and "set up the statusline" starts its setup.
+On Claude Code, the report also names the statusline setup while the statusline is not on. Do this last, when the repo steps are done. Read the user settings: `settings.json` in `CLAUDE_CONFIG_DIR`, else in `~/.claude`. When `pluginConfigs["brain@acmelabs"].options.statusline` is not `"on"`, or the file is absent or cannot be read, add one line: "set up the statusline" starts the setup of the Brain statusline. A refused read changes nothing else in the setup or the report.
 
 Root-instruction cleanup is a separate user request. **Only for that request, read [ROOT-CLEANUP.md](ROOT-CLEANUP.md) before reporting or changing overlap.** Cleanup is not part of ordinary setup or proof that startup works.
