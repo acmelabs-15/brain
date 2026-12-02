@@ -27,7 +27,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The screen test of the statusline runs before each release (DEC-155).
+  screen:
+    uses: ./.github/workflows/statusline-screen.yml
+
   release:
+    needs: screen
     runs-on: ubuntu-latest
     permissions:
       contents: write

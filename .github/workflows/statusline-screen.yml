@@ -1,0 +1,58 @@
+name: Statusline screen
+
+# The screen test of the statusline (DEC-155, SPEC-010 R14): real Claude Code sessions in a
+# pseudo-terminal, read with @xterm/headless, in fullscreen rendering and in the classic renderer.
+# It runs with Claude Code 2.1.334, the minimum version of the statusline (DEC-147), and with the
+# newest version, so a break by a new version shows in the daily run.
+#
+# No login and no model request: each session has a throwaway home and config folder, a dummy API
+# key and a local stand-in for the API that fails the run on a model request
+# (scripts/statusline/screen/lib.ts). The workflow has no secret.
+#
+# It runs for each pull request that changes the mod, the manifest, the hooks file or the
+# harness; before each release (release.yml calls it); and one time each day.
+
+on:
+  pull_request:
+    paths:
+      - "mod/**"
+      - "scripts/statusline/**"
+      - ".claude-plugin/plugin.json"
+      - "scripts/hooks/claude-code.json"
+      - ".github/workflows/statusline-screen.yml"
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screen:
+    name: Screen test (Claude Code ${{ matrix.claude }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        claude: ["2.1.334", "latest"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.0"
+      - run: bun install --frozen-lockfile
+      - name: Install Claude Code ${{ matrix.claude }}
+        env:
+          CLAUDE_VERSION: ${{ matrix.claude }}
+        run: bun add -g "@anthropic-ai/claude-code@$CLAUDE_VERSION"
+      - name: Run the screen test
+        run: bun run statusline:screen --out "$RUNNER_TEMP/screen"
+      - name: Keep the screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: statusline-screen-${{ matrix.claude }}
+          path: ${{ runner.temp }}/screen
+          if-no-files-found: ignore
