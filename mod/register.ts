@@ -12,7 +12,7 @@ export function register(on: On, options: PluginOptions): void {
   on("session.start", ($, e, next) => {
     try {
       // The account data asks in the background, so the start of the session does not wait.
-      // The call never rejects.
+      // The call never rejects; this catch guards a synchronous throw (DEC-164).
       void startAccountData($, options);
     } catch (error) {
       $.ui.log(`statusline account data: ${String(error)}`, { to: "debug" });

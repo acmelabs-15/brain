@@ -2,7 +2,7 @@
 // turns the answers of the API into plain inputs for the plain functions. Each call here catches
 // its own error, because one error stops the full mod (DEC-164).
 // Mod code: no `node:`, no `Bun`, no `setTimeout`, static imports with no extension (RES-295).
-import type { EngineInterface } from "claude-code";
+import type { EngineInterface, Timer } from "claude-code";
 
 import { askAccountData, isAccountDataOn, isVariableSet } from "./account";
 import type { AccountCalls, AccountEnvironment } from "./account";
@@ -98,7 +98,20 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
   }
 }
 
+/** The one timer of the account data in this copy of the mod. A reload stops it (R1.4). */
+let accountTimer: Timer | undefined;
+
+/** The count of starts in this copy of the mod: only the last start may set the timer. */
+let accountStarts = 0;
+
 async function startRounds($: EngineInterface, options: OptionValues): Promise<void> {
+  // A start that runs again in the same copy of the mod replaces the timer: one timer (R9.6).
+  accountStarts += 1;
+  const start = accountStarts;
+  accountTimer?.cancel();
+  accountTimer = undefined;
+  // The options are fixed for one copy of the mod: a change reloads the mod and runs the start
+  // again (R9.6). So a switch read here holds for each round of this copy.
   if (!isAccountDataOn(options)) {
     return;
   }
@@ -108,6 +121,10 @@ async function startRounds($: EngineInterface, options: OptionValues): Promise<v
   }
   const calls = accountCalls($);
   const version = await pluginVersion($);
+  if (start !== accountStarts) {
+    // A later start runs: it sets the timer.
+    return;
+  }
   let running = false;
   const round = async (): Promise<void> => {
     if (running) {
@@ -122,10 +139,9 @@ async function startRounds($: EngineInterface, options: OptionValues): Promise<v
       running = false;
     }
   };
-  // Each minute a session looks in the shared file for an address that is due. A look costs the
-  // reads of 5 variables, the handle and 2 file calls; the rates of R6.3 decide when a request
-  // goes out.
-  $.clock.every(60_000, () => {
+  // Each minute a session looks in the shared file for an address that is due. A quiet minute
+  // costs 2 file calls; the rates of R6.3 decide when a request goes out.
+  accountTimer = $.clock.every(60_000, () => {
     void round();
   });
   await round();
