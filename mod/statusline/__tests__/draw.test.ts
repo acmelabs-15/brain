@@ -262,6 +262,53 @@ describe("the reads of the inputs (R2, R2.1)", () => {
     ]);
   });
 
+  test("the read after 5 s runs beside the draw: the draw takes the last answer", async () => {
+    let branch = "feat/statusline-mod";
+    const calls = standIn({
+      detect: () => Promise.resolve({ ...working, branch }),
+    });
+    const state = newDrawState();
+    await draw(calls, ON, PROPS, state);
+    branch = "fix/new-branch";
+    calls.time += 5000;
+    expect(textOf(await draw(calls, ON, PROPS, state))).toContain("feat/statusline-mod");
+    // The read beside the draw ends before the next tick, a second later.
+    await Bun.sleep(1);
+    calls.time += 1000;
+    expect(textOf(await draw(calls, ON, PROPS, state))).toContain("fix/new-branch");
+  });
+
+  test("a change of the model reads its name and its saved effort at once", async () => {
+    let model = "claude-fable-5-2";
+    const calls = standIn({
+      model: () => Promise.resolve(model),
+      modelLabel: () => Promise.resolve(model === "claude-fable-5-2" ? "Fable 5.2" : "Haiku 5.5"),
+      savedSettings: () => Promise.resolve({ "claude-haiku-5-5": { effortLevel: "low" } }),
+    });
+    const state = newDrawState();
+    await draw(calls, ON, PROPS, state);
+    model = "claude-haiku-5-5";
+    calls.time += 1000;
+    const text = textOf(await draw(calls, ON, PROPS, state));
+    expect(text).toContain("Haiku 5.5");
+    expect(text).toContain("low");
+  });
+
+  test("a failed read of the name list is tried again at the next draw", async () => {
+    let reads = 0;
+    const calls = standIn({
+      nameListText: () => {
+        reads += 1;
+        return reads === 1 ? Promise.reject(new Error("busy")) : Promise.resolve(namesText);
+      },
+    });
+    const state = newDrawState();
+    await draw(calls, ON, PROPS, state);
+    await draw(calls, ON, PROPS, state);
+    await draw(calls, ON, PROPS, state);
+    expect(reads).toBe(2);
+  });
+
   test("the name list is read once", async () => {
     const calls = standIn();
     const state = newDrawState();

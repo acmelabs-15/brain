@@ -87,12 +87,17 @@ export type DrawState = {
   turnStep?: { readonly effort?: string };
   /** `props.model` of the last live `Welcome` site. */
   welcomeText?: string;
-  icons?: Promise<Icons>;
-  slow?: {
-    readonly directory: string;
-    readonly readAt: number;
-    readonly facts: Promise<SlowFacts>;
-  };
+  /** The name list and the font record; `undefined` inside after a failed read of the list. */
+  icons?: Promise<Icons | undefined>;
+  slow?: SlowRead;
+};
+
+/** The slow facts of one directory and one model: the last answer and a read that runs. */
+type SlowRead = {
+  readonly key: string;
+  readAt: number;
+  latest?: SlowFacts;
+  reading?: Promise<SlowFacts>;
 };
 
 /** The fields of a `turn.step` event that the effort chain reads. */
@@ -152,38 +157,76 @@ async function readSlowFacts(calls: DrawCalls, directory: string): Promise<SlowF
   };
 }
 
-/** The slow facts: the last read while it is younger than 5 s and for the same directory. */
-function slowFacts(
-  state: DrawState,
+/** A new read of the slow facts beside the draws. It never rejects: each read has its fallback. */
+async function refreshSlowFacts(
+  slow: SlowRead,
   calls: DrawCalls,
   directory: string,
-  now: number,
 ): Promise<SlowFacts> {
-  const { slow } = state;
-  const age = slow === undefined ? Number.POSITIVE_INFINITY : now - slow.readAt;
-  if (slow !== undefined && slow.directory === directory && age >= 0 && age < SLOW_READ_MS) {
-    return slow.facts;
-  }
-  const facts = readSlowFacts(calls, directory);
-  state.slow = { directory, readAt: now, facts };
+  const facts = await readSlowFacts(calls, directory);
+  slow.latest = facts;
+  slow.reading = undefined;
   return facts;
 }
 
-async function loadIcons(calls: DrawCalls): Promise<Icons> {
+/**
+ * The slow facts of a directory and a model. The first draw and a change of either one wait for a
+ * new read: the git state and the model name belong to them. After that, a read each 5 s runs
+ * beside the draws, and each draw takes the last answer, so no draw waits for git.
+ */
+async function slowFacts(
+  state: DrawState,
+  calls: DrawCalls,
+  read: { readonly directory: string; readonly modelId?: string; readonly now: number },
+): Promise<SlowFacts> {
+  const { directory, now } = read;
+  const key = `${directory}\n${read.modelId ?? ""}`;
+  const slow = state.slow?.key === key ? state.slow : undefined;
+  if (slow?.latest === undefined) {
+    if (slow?.reading !== undefined) {
+      return await slow.reading;
+    }
+    const reading = readSlowFacts(calls, directory);
+    const entry: SlowRead = { key, readAt: now, reading };
+    state.slow = entry;
+    const facts = await reading;
+    entry.latest = facts;
+    entry.reading = undefined;
+    return facts;
+  }
+  const age = now - slow.readAt;
+  if ((age >= SLOW_READ_MS || age < 0) && slow.reading === undefined) {
+    slow.readAt = now;
+    slow.reading = refreshSlowFacts(slow, calls, directory);
+  }
+  return slow.latest;
+}
+
+const NO_ICONS: Icons = { names: parseNameList("") };
+
+/** The name list and the font record; `undefined` when the name list cannot be read. */
+async function loadIcons(calls: DrawCalls): Promise<Icons | undefined> {
   const [namesText, recordText] = await Promise.all([
-    settled(calls.nameListText, ""),
+    settled(calls.nameListText, undefined),
     settled(calls.fontRecordText, undefined),
   ]);
+  if (namesText === undefined) {
+    return undefined;
+  }
   const fontCodes = parseFontRecord(recordText);
   return { names: parseNameList(namesText), ...(fontCodes === undefined ? {} : { fontCodes }) };
 }
 
-/** The name list and the font record, read once; a failed read of the list is tried again. */
+/**
+ * The name list and the font record, read once (R5.5). After a failed read of the list the draw
+ * shows no icons, and the next draw reads it again.
+ */
 async function icons(state: DrawState, calls: DrawCalls): Promise<Icons> {
   state.icons ??= loadIcons(calls);
   const loaded = await state.icons;
-  if (loaded.names.codes.size === 0) {
+  if (loaded === undefined) {
     state.icons = undefined;
+    return NO_ICONS;
   }
   return loaded;
 }
@@ -197,13 +240,20 @@ async function drawRows(
   options: OptionValues,
   props: SiteProps,
 ): Promise<Cell[][] | undefined> {
-  const [directory, now] = await Promise.all([calls.cwd(), settled(calls.now, Date.now())]);
-  const slow = await slowFacts(state, calls, directory, now);
+  const [directory, modelId, now] = await Promise.all([
+    calls.cwd(),
+    settled(calls.model, undefined),
+    settled(calls.now, Date.now()),
+  ]);
+  const slow = await slowFacts(state, calls, {
+    directory,
+    ...(modelId === undefined ? {} : { modelId }),
+    now,
+  });
   if (slow.commandSet || slow.isScreenReader || !meetsVersionGate(slow.version)) {
     return undefined;
   }
-  const [modelId, usage, fast, icon] = await Promise.all([
-    settled(calls.model, undefined),
+  const [usage, fast, icon] = await Promise.all([
     settled(calls.usage, NO_USAGE),
     settled(calls.fastMode, false),
     icons(state, calls),
