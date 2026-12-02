@@ -7,7 +7,9 @@
  *
  * The config file is an argument, not a fixed path, because the same lines serve macOS and Linux
  * (DEC-173). The script maps the codes of the statusline to the font Brain (DEC-158, DEC-159):
- * U+16A0-U+16DF, U+E0D6-U+E0D7 and U+100000-U+10FFFF.
+ * U+16A0-U+16DF, U+E0D6-U+E0D7 and U+100000-U+10FFFF, and the four ranges of the glyph sets of
+ * the keyboard focus and the dialogs (R15.9): U+1400-U+167F, U+2C00-U+2C5F, U+2C80-U+2C85 and
+ * U+A640-U+A666.
  *
  *   Ghostty: font-codepoint-map = U+ABCD-U+DEFG=fontname, one line for each range.
  *     Source: https://ghostty.org/docs/config/reference#font-codepoint-map
@@ -18,7 +20,8 @@
  * (https://ghostty.org/docs/config, https://sw.kovidgoyal.net/kitty/conf/). The lines of the
  * statusline sit between two such comments at the end of the file. A write removes that block and
  * each map line of an old font "Statusline Bar N", then adds the block again, so a second write
- * gives the same file. Each other line stays as it is.
+ * gives the same file. The block of an earlier setup, with fewer ranges, goes in that same write.
+ * Each other line stays as it is.
  *
  * It prints one JSON answer: { result, file, backup, removed, added }. result is "written",
  * "unchanged" (the file has the lines already; nothing written) or "would-write" (--dry-run; nothing
@@ -39,8 +42,9 @@ export type ConfigResult = {
   /** The copy of the old file, or null when nothing was written or there was no old file. */
   backup: string | null;
   /**
-   * The lines that the write takes out: each map line of an old font, and each line that the person
-   * added to the block. The map lines of the block itself are not included.
+   * The lines that the write takes out: each map line of an old font, and each line of the block
+   * that is not a map line of today, such as a line that the person added or the kitty line of an
+   * earlier setup. The map lines of today are not included.
    */
   removed: string[];
   /** The lines of the block, the two comments not included. */
@@ -88,7 +92,7 @@ function withoutStatuslineLines(
       inBlock = true;
     } else if (inBlock) {
       inBlock = line !== BLOCK_END;
-      // A line that the person added to the block goes with it; the answer names it.
+      // Each other line of the block goes with it; the answer names it.
       if (inBlock && !MAP_LINES[terminal].includes(line)) {
         removed.push(line);
       }

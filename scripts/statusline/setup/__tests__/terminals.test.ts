@@ -52,6 +52,10 @@ font-codepoint-map = U+EE00-U+EE05=FiraCode Nerd Font
 font-codepoint-map = U+16A0-U+16DF=Brain
 font-codepoint-map = U+E0D6-U+E0D7=Brain
 font-codepoint-map = U+100000-U+10FFFF=Brain
+font-codepoint-map = U+1400-U+167F=Brain
+font-codepoint-map = U+2C00-U+2C5F=Brain
+font-codepoint-map = U+2C80-U+2C85=Brain
+font-codepoint-map = U+A640-U+A666=Brain
 # brain statusline: end
 `;
 
@@ -66,7 +70,7 @@ font_size 16.0
 symbol_map U+E0A0-U+E0A3,U+E0C0-U+E0C7 PowerlineSymbols
 
 # brain statusline: start. The statusline setup of the brain plugin writes these lines.
-symbol_map U+16A0-U+16DF,U+E0D6-U+E0D7,U+100000-U+10FFFF Brain
+symbol_map U+16A0-U+16DF,U+E0D6-U+E0D7,U+100000-U+10FFFF,U+1400-U+167F,U+2C00-U+2C5F,U+2C80-U+2C85,U+A640-U+A666 Brain
 # brain statusline: end
 `;
 
@@ -112,6 +116,10 @@ describe("the Ghostty config", () => {
       "font-codepoint-map = U+16A0-U+16DF=Brain",
       "font-codepoint-map = U+E0D6-U+E0D7=Brain",
       "font-codepoint-map = U+100000-U+10FFFF=Brain",
+      "font-codepoint-map = U+1400-U+167F=Brain",
+      "font-codepoint-map = U+2C00-U+2C5F=Brain",
+      "font-codepoint-map = U+2C80-U+2C85=Brain",
+      "font-codepoint-map = U+A640-U+A666=Brain",
     ]);
     expect(await Bun.file(file).text()).toBe(ghosttyBefore);
     expect(await readdir(work)).toEqual(["config"]);
@@ -129,6 +137,10 @@ describe("the Ghostty config", () => {
 font-codepoint-map = U+16A0-U+16DF=Brain
 font-codepoint-map = U+E0D6-U+E0D7=Brain
 font-codepoint-map = U+100000-U+10FFFF=Brain
+font-codepoint-map = U+1400-U+167F=Brain
+font-codepoint-map = U+2C00-U+2C5F=Brain
+font-codepoint-map = U+2C80-U+2C85=Brain
+font-codepoint-map = U+A640-U+A666=Brain
 # brain statusline: end
 `);
   });
@@ -172,6 +184,10 @@ describe("the Ghostty config, the edge cases", () => {
 font-codepoint-map = U+16A0-U+16DF=Brain
 font-codepoint-map = U+E0D6-U+E0D7=Brain
 font-codepoint-map = U+100000-U+10FFFF=Brain
+font-codepoint-map = U+1400-U+167F=Brain
+font-codepoint-map = U+2C00-U+2C5F=Brain
+font-codepoint-map = U+2C80-U+2C85=Brain
+font-codepoint-map = U+A640-U+A666=Brain
 # brain statusline: end
 `;
 
@@ -182,6 +198,29 @@ font-codepoint-map = U+100000-U+10FFFF=Brain
     const answer = await writeTerminalConfig("ghostty", file, { now: firstWrite });
 
     expect(answer.removed).toEqual(["font-codepoint-map = U+E000=StatuslineBar18-Regular"]);
+    expect(await Bun.file(file).text()).toBe(`font-size = 16\n\n${block}`);
+  });
+
+  test("the block of an earlier setup with three ranges gets the seven ranges, and no line is named as removed", async () => {
+    const file = path.join(work, "config");
+    await Bun.write(
+      file,
+      `font-size = 16
+
+# brain statusline: start. The statusline setup of the brain plugin writes these lines.
+font-codepoint-map = U+16A0-U+16DF=Brain
+font-codepoint-map = U+E0D6-U+E0D7=Brain
+font-codepoint-map = U+100000-U+10FFFF=Brain
+# brain statusline: end
+`,
+    );
+
+    const first = await writeTerminalConfig("ghostty", file, { now: firstWrite });
+    const second = await writeTerminalConfig("ghostty", file, { now: secondWrite });
+
+    expect(first.result).toBe("written");
+    expect(first.removed).toEqual([]);
+    expect(second.result).toBe("unchanged");
     expect(await Bun.file(file).text()).toBe(`font-size = 16\n\n${block}`);
   });
 
@@ -231,6 +270,32 @@ describe("the kitty config", () => {
     expect(await Bun.file(file).text()).toBe(kittyAfter);
 
     const second = await writeTerminalConfig("kitty", file, { now: secondWrite });
+    expect(second.result).toBe("unchanged");
+    expect(await Bun.file(file).text()).toBe(kittyAfter);
+  });
+});
+
+describe("the kitty config, the earlier setup", () => {
+  test("the line of an earlier setup with three ranges goes in the same write, and the answer names it", async () => {
+    const file = path.join(work, "kitty.conf");
+    const oldLine = "symbol_map U+16A0-U+16DF,U+E0D6-U+E0D7,U+100000-U+10FFFF Brain";
+    await Bun.write(
+      file,
+      `font_family GoogleSansCode Nerd Font Mono
+font_size 16.0
+symbol_map U+E0A0-U+E0A3,U+E0C0-U+E0C7 PowerlineSymbols
+
+# brain statusline: start. The statusline setup of the brain plugin writes these lines.
+${oldLine}
+# brain statusline: end
+`,
+    );
+
+    const first = await writeTerminalConfig("kitty", file, { now: firstWrite });
+    const second = await writeTerminalConfig("kitty", file, { now: secondWrite });
+
+    expect(first.result).toBe("written");
+    expect(first.removed).toEqual([oldLine]);
     expect(second.result).toBe("unchanged");
     expect(await Bun.file(file).text()).toBe(kittyAfter);
   });

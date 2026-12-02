@@ -63,7 +63,11 @@ const workProfile: ParentProfile = {
 
 /** The Special Exceptions of the font Brain alone, in the form of iTerm2 (FontTable.Config). */
 const brainEntries = [
+  { start: 0x14_00, count: 0x2_80, fontName: "Brain" },
   { start: 0x16_a0, count: 0x40, fontName: "Brain" },
+  { start: 0x2c_00, count: 0x60, fontName: "Brain" },
+  { start: 0x2c_80, count: 6, fontName: "Brain" },
+  { start: 0xa6_40, count: 0x27, fontName: "Brain" },
   { start: 0xe0_d6, count: 2, fontName: "Brain" },
   { start: 0x10_00_00, count: 0x1_00_00, fontName: "Brain" },
 ];
@@ -86,8 +90,12 @@ const workStatuslineProfile = {
   "Use Non-ASCII Font": true,
   "Special Font Config": JSON.stringify({
     entries: [
+      { start: 0x14_00, count: 0x2_80, fontName: "Brain" },
       { start: 0x16_a0, count: 0x40, fontName: "Brain" },
       { start: 0x25_00, count: 0x80, fontName: "Fira Code", pointSize: 14 },
+      { start: 0x2c_00, count: 0x60, fontName: "Brain" },
+      { start: 0x2c_80, count: 6, fontName: "Brain" },
+      { start: 0xa6_40, count: 0x27, fontName: "Brain" },
       { start: 0xe0_00, count: 0xd6, fontName: "Symbols Nerd Font Mono" },
       { start: 0xe0_d6, count: 2, fontName: "Brain" },
       { start: 0xe0_d8, count: 0x18_28, fontName: "Symbols Nerd Font Mono" },
@@ -137,6 +145,53 @@ describe("the Dynamic Profile of the statusline", () => {
       path.join(paths.backupDir, "brain-statusline.json.before-brain-2026-12-01T11-00-00-000Z"),
     );
     expect(await readdir(paths.profilesDir)).toEqual(["brain-statusline.json"]);
+  });
+
+  test("the profile of an earlier setup with three ranges is replaced by the one with seven ranges", async () => {
+    const file = path.join(paths.profilesDir, "brain-statusline.json");
+    const earlier = {
+      ...defaultStatuslineProfile,
+      "Special Font Config": JSON.stringify({
+        entries: [
+          { start: 0x16_a0, count: 0x40, fontName: "Brain" },
+          { start: 0xe0_d6, count: 2, fontName: "Brain" },
+          { start: 0x10_00_00, count: 0x1_00_00, fontName: "Brain" },
+        ],
+        version: 2,
+      }),
+    };
+    await mkdir(paths.profilesDir, { recursive: true });
+    await Bun.write(file, `${JSON.stringify({ Profiles: [earlier] }, null, 2)}\n`);
+
+    const first = await writeStatuslineProfile(paths, defaultProfile, { now: firstWrite });
+    const second = await writeStatuslineProfile(paths, defaultProfile, { now: secondWrite });
+
+    expect([first.result, second.result]).toEqual(["written", "unchanged"]);
+    expect(await profileFile()).toEqual({ Profiles: [defaultStatuslineProfile] });
+  });
+
+  test("cuts a Special Exception of the profile at the codes of a script block that Brain takes", async () => {
+    const cyrillic = {
+      ...workProfile,
+      specialFontConfig: JSON.stringify({
+        entries: [{ start: 0xa6_40, count: 0x60, fontName: "Old Cyrillic" }],
+        version: 2,
+      }),
+    };
+
+    await writeStatuslineProfile(paths, cyrillic, { now: firstWrite });
+
+    const [profile] = ((await profileFile()) as { Profiles: Record<string, string>[] }).Profiles;
+    expect(JSON.parse(profile?.["Special Font Config"] ?? "").entries).toEqual([
+      { start: 0x14_00, count: 0x2_80, fontName: "Brain" },
+      { start: 0x16_a0, count: 0x40, fontName: "Brain" },
+      { start: 0x2c_00, count: 0x60, fontName: "Brain" },
+      { start: 0x2c_80, count: 6, fontName: "Brain" },
+      { start: 0xa6_40, count: 0x27, fontName: "Brain" },
+      { start: 0xa6_67, count: 0x39, fontName: "Old Cyrillic" },
+      { start: 0xe0_d6, count: 2, fontName: "Brain" },
+      { start: 0x10_00_00, count: 0x1_00_00, fontName: "Brain" },
+    ]);
   });
 
   test("refuses a profile with no normal font, because the non-ASCII font would change", async () => {
