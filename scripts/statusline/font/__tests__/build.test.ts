@@ -1,0 +1,230 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import path from "node:path";
+
+import { buildStatuslineFont, FAMILY } from "../build";
+import { statuslineShapes } from "../shapes";
+import { FontBuildError, readSourceFont, writeFont } from "../tables";
+import type { FontMetrics, Glyph } from "../tables";
+
+// Small source fonts built inside the test, so the test needs no font file on the machine.
+const TERMINAL_METRICS: FontMetrics = {
+  unitsPerEm: 2000,
+  ascent: 1932,
+  descent: -572,
+  lineGap: 0,
+  capHeight: 1432,
+  xHeight: 1047,
+  underlinePosition: -200,
+  underlineThickness: 100,
+};
+const SQUARE = [
+  [
+    { x: 100, y: 0, on: true },
+    { x: 100, y: 1432, on: true },
+    { x: 1100, y: 1432, on: true },
+    { x: 1100, y: 0, on: true },
+  ],
+];
+const NOTDEF: Glyph = { cp: null, contours: [], advance: 1200 };
+
+function terminalFont(): Uint8Array {
+  const glyphs = [NOTDEF, { cp: 0x46, contours: SQUARE, advance: 1200 }];
+  return writeFont(glyphs, TERMINAL_METRICS, new Map([[1, "Terminal Test"]]));
+}
+
+function iconFont(codes: number[]): Uint8Array {
+  const glyphs = [NOTDEF, ...codes.map((cp) => ({ cp, contours: SQUARE, advance: 1200 }))];
+  return writeFont(glyphs, TERMINAL_METRICS, new Map([[1, "Icons Test"]]));
+}
+
+/** The icon font with U+EC7D as a composite glyph: its contour count set to -1. */
+function iconFontWithCompositeWorktreeIcon(): Uint8Array {
+  const bytes = iconFont([0xec_7d]);
+  const view = new DataView(bytes.buffer);
+  let glyf = 0;
+  for (let i = 0; i < view.getUint16(4); i += 1) {
+    const at = 12 + i * 16;
+    if (new TextDecoder().decode(bytes.subarray(at, at + 4)) === "glyf") {
+      glyf = view.getUint32(at + 8);
+    }
+  }
+  // Glyph 1 holds U+EC7D, and glyph 0 has no record, so its record starts the glyf table.
+  view.setInt16(glyf, -1);
+  return bytes;
+}
+
+function build(terminal: Uint8Array, icons: Uint8Array, copies: Glyph[] = []): Uint8Array {
+  return buildStatuslineFont({
+    terminal: readSourceFont(terminal, "terminal.ttf"),
+    icons: readSourceFont(icons, "icons.ttf"),
+    copies,
+  });
+}
+
+// Core Text loads a font file with no install. The script runs in JavaScript for Automation,
+// which macOS has built in. It prints the family name and the codes of the list that the font has.
+const CORE_TEXT_LOAD = `
+ObjC.import("CoreText");
+ObjC.bindFunction("CTFontManagerCreateFontDescriptorsFromURL", ["id", ["id"]]);
+ObjC.bindFunction("CTFontCreateWithFontDescriptor", ["id", ["id", "double", "pointer"]]);
+ObjC.bindFunction("CTFontCopyFamilyName", ["id", ["id"]]);
+ObjC.bindFunction("CTFontCopyCharacterSet", ["id", ["id"]]);
+function run(argv) {
+  const descriptors = $.CTFontManagerCreateFontDescriptorsFromURL($.NSURL.fileURLWithPath(argv[0]));
+  if (descriptors.isNil() || descriptors.count === 0) return JSON.stringify({ loaded: false });
+  const font = $.CTFontCreateWithFontDescriptor(descriptors.objectAtIndex(0), 16, null);
+  const characters = $.CTFontCopyCharacterSet(font);
+  const codes = JSON.parse(argv[1]).filter((cp) => characters.longCharacterIsMember(cp));
+  return JSON.stringify({ loaded: true, family: ObjC.unwrap($.CTFontCopyFamilyName(font)), codes });
+}`;
+
+type CoreTextResult = { loaded: boolean; family?: string; codes?: number[] };
+
+function coreTextLoad(file: string, codes: number[]): CoreTextResult {
+  const run = Bun.spawnSync([
+    "osascript",
+    "-l",
+    "JavaScript",
+    "-e",
+    CORE_TEXT_LOAD,
+    file,
+    JSON.stringify(codes),
+  ]);
+  if (run.exitCode !== 0) {
+    throw new Error(`osascript failed: ${run.stderr.toString()}`);
+  }
+  return JSON.parse(run.stdout.toString()) as CoreTextResult;
+}
+
+const SHAPE_CODES = statuslineShapes({ width: 1200, top: 1932, bottom: -572, capHeight: 1432 }).map(
+  (g) => g.cp ?? 0,
+);
+
+let work: string;
+
+beforeAll(async () => {
+  work = await mkdtemp(`${tmpdir()}/brain-font-`);
+});
+
+afterAll(async () => {
+  await rm(work, { recursive: true, force: true });
+});
+
+describe("buildStatuslineFont", () => {
+  test("names the font family Brain (DEC-158)", () => {
+    const font = readSourceFont(build(terminalFont(), iconFont([0xec_7d])), "Brain.ttf");
+    expect(FAMILY).toBe("Brain");
+    expect(font.nameRecord(1)).toBe("Brain");
+    expect(font.nameRecord(4)).toBe("Brain");
+    expect(font.nameRecord(6)).toBe("Brain-Regular");
+  });
+
+  test("copies the cell, the cap height and the x-height of the terminal style (R10.4)", () => {
+    const font = readSourceFont(build(terminalFont(), iconFont([0xec_7d])), "Brain.ttf");
+    expect(font.metrics()).toEqual(TERMINAL_METRICS);
+  });
+
+  test("holds each shape of R10.3", () => {
+    const font = readSourceFont(build(terminalFont(), iconFont([0xec_7d])), "Brain.ttf");
+    expect(SHAPE_CODES.filter((cp) => !font.has(cp))).toEqual([]);
+  });
+
+  test("holds the glyphs given as copies, beside the shapes", () => {
+    const copy: Glyph = { cp: 0x10_ec_7d, contours: SQUARE, advance: 1200 };
+    const font = readSourceFont(build(terminalFont(), iconFont([0xec_7d]), [copy]), "Brain.ttf");
+    expect(font.outline(0x10_ec_7d).contours).toEqual(SQUARE);
+  });
+
+  test("stops with a message for an icon source with no U+EC7D", () => {
+    expect(() => build(terminalFont(), iconFont([0xe7_25]))).toThrow(
+      "icons.ttf has no glyph at U+EC7D: the build needs Google Sans Code Nerd Font of Nerd Fonts 3.5.0 or newer",
+    );
+  });
+
+  test("stops with a message for an icon source with a composite glyph", () => {
+    expect(() => build(terminalFont(), iconFontWithCompositeWorktreeIcon())).toThrow(
+      "the glyph at U+EC7D of icons.ttf is a composite glyph; the build reads simple glyphs only",
+    );
+  });
+
+  test("stops when the two sources have different units per em", () => {
+    const icons = writeFont(
+      [NOTDEF, { cp: 0xec_7d, contours: SQUARE, advance: 1200 }],
+      { ...TERMINAL_METRICS, unitsPerEm: 1000 },
+      new Map(),
+    );
+    expect(() => build(terminalFont(), icons)).toThrow(FontBuildError);
+  });
+});
+
+describe.skipIf(process.platform !== "darwin")("Core Text (macOS only)", () => {
+  test("loads the built font with the family Brain and each shape", async () => {
+    const file = path.join(work, "Brain.ttf");
+    await Bun.write(file, build(terminalFont(), iconFont([0xec_7d])));
+    const result = coreTextLoad(file, SHAPE_CODES);
+    expect(result).toEqual({ loaded: true, family: "Brain", codes: SHAPE_CODES });
+  });
+
+  test("loads no font from a file that is not a font", async () => {
+    const file = path.join(work, "not-a-font.ttf");
+    await Bun.write(file, "not a font");
+    expect(coreTextLoad(file, SHAPE_CODES)).toEqual({ loaded: false });
+  });
+});
+
+// The real source: Google Sans Code Nerd Font, Mono for the metrics and the normal file for the
+// icons (R10.2). CI has no Nerd Font, so this part runs only on a machine that has one installed.
+const FONT_FOLDERS = [
+  path.join(homedir(), "Library/Fonts"),
+  path.join(homedir(), ".local/share/fonts"),
+];
+function installed(file: string): string | undefined {
+  return FONT_FOLDERS.map((folder) => path.join(folder, file)).find((p) => existsSync(p));
+}
+const MONO = installed("GoogleSansCodeNerdFontMono-SemiBold.ttf");
+const ICONS = installed("GoogleSansCodeNerdFont-SemiBold.ttf");
+
+describe.skipIf(!(MONO && ICONS))(
+  "the installed Google Sans Code Nerd Font (skipped without it)",
+  () => {
+    async function buildFromInstalled(): Promise<Uint8Array> {
+      const terminal = readSourceFont(
+        new Uint8Array(await Bun.file(MONO ?? "").arrayBuffer()),
+        "Mono",
+      );
+      const icons = readSourceFont(
+        new Uint8Array(await Bun.file(ICONS ?? "").arrayBuffer()),
+        "Icons",
+      );
+      return buildStatuslineFont({ terminal, icons, copies: [] });
+    }
+
+    test("builds Brain with the cell, cap height and x-height of the SemiBold style", async () => {
+      const font = readSourceFont(await buildFromInstalled(), "Brain.ttf");
+      const { ascent, descent, capHeight, xHeight } = font.metrics();
+      expect({ ascent, descent, capHeight, xHeight }).toEqual({
+        ascent: 1932,
+        descent: -572,
+        capHeight: 1432,
+        xHeight: 1050,
+      });
+      expect(SHAPE_CODES.filter((cp) => !font.has(cp))).toEqual([]);
+    });
+
+    test.skipIf(process.platform !== "darwin")(
+      "Core Text loads the font built from it",
+      async () => {
+        const file = path.join(work, "Brain-installed.ttf");
+        await Bun.write(file, await buildFromInstalled());
+        expect(coreTextLoad(file, SHAPE_CODES)).toEqual({
+          loaded: true,
+          family: "Brain",
+          codes: SHAPE_CODES,
+        });
+      },
+    );
+  },
+);
