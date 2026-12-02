@@ -272,6 +272,18 @@ describe("4 sessions of one config folder share the rates (R6.3, R6.5)", () => {
     expect(file.writes).toBe(1);
   });
 
+  test("an outcome keeps what another session wrote after the claim", async () => {
+    const file = new StandInFile();
+    const first = accountFileAt(file, PATH);
+    const second = accountFileAt(file, PATH);
+    expect(await claimAsk(first, "usage", T0)).toBe(true);
+    expect(await claimAsk(second, "credits", T0 + 1)).toBe(true);
+    await recordOutcome(first, "usage", { kind: "answered", figures: { u: 1 } }, T0 + 2);
+    const data = parseAccountFile(file.text);
+    expect(data.credits.askedAt).toBe(T0 + 1);
+    expect(data.usage).toEqual({ askedAt: T0, answeredAt: T0 + 2, figures: { u: 1 } });
+  });
+
   test("a new session reads the answer of another session, within the age limit", async () => {
     const file = new StandInFile();
     const first = accountFileAt(file, PATH);
