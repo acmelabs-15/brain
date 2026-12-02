@@ -34,6 +34,21 @@ export function numberValue(options: OptionValues, key: string): number {
   return option.unit === "percent" ? Math.min(value, 100) : value;
 }
 
+/** The value of a pick option: a value that is not in its list gives the default (DEC-134). */
+export function pickValue(options: OptionValues, key: string): string {
+  const option = statuslineOptions.find((row) => row.key === key);
+  if (option?.kind !== "pick") {
+    throw new Error(`${key} is not a pick option of the statusline`);
+  }
+  const value = options[key];
+  return typeof value === "string" && option.values.includes(value) ? value : option.default;
+}
+
+/** The main switch `statusline` is `on`. Its default is `off` (DEC-131). */
+export function isStatuslineOn(options: OptionValues): boolean {
+  return pickValue(options, "statusline") === "on";
+}
+
 /** The four limits of the context pill (R3.2). A warning limit above its critical limit takes the critical value. */
 export function contextLimits(options: OptionValues): ContextLimits {
   const largeWindowCriticalTokens = numberValue(

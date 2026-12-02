@@ -8,13 +8,14 @@ import type { GitCalls } from "./git";
 import { parseFontRecord, parseNameList } from "./icons";
 import type { NameList } from "./icons";
 import { statuslineRows } from "./layout";
-import { statuslineOptions } from "./options";
+import type { Cell } from "./layout";
 import { leftPills } from "./pills-left";
 import type { RepoInput } from "./pills-left";
 import { rightPills } from "./pills-right";
 import type { RateLimit } from "./pills-right";
 import { statuslineTree } from "./tree";
 import type { TreeElements } from "./tree";
+import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
 import { meetsVersionGate } from "./version-gate";
 
@@ -94,6 +95,12 @@ export type DrawState = {
   };
 };
 
+/** The fields of a `turn.step` event that the effort chain reads. */
+export type TurnStep = { readonly effort?: unknown; readonly agentId?: string };
+
+/** The props of the `Welcome` site that the effort chain reads. */
+export type WelcomeProps = { readonly model: string; readonly isLive: boolean };
+
 // The git state and the other slow facts are read each 5 seconds (R2.1, agent's choice 3).
 const SLOW_READ_MS = 5000;
 
@@ -102,10 +109,7 @@ export function newDrawState(): DrawState {
 }
 
 /** A `turn.step` of the main conversation: its typed effort wins from now on (R2.3). */
-export function noteTurnStep(
-  state: DrawState,
-  step: { readonly effort?: unknown; readonly agentId?: string },
-): void {
+export function noteTurnStep(state: DrawState, step: TurnStep): void {
   if (step.agentId !== undefined) {
     return;
   }
@@ -113,10 +117,7 @@ export function noteTurnStep(
 }
 
 /** The text of a live `Welcome` site: the first source of the effort chain (R2.3). */
-export function noteWelcome(
-  state: DrawState,
-  props: { readonly model: string; readonly isLive: boolean },
-): void {
+export function noteWelcome(state: DrawState, props: WelcomeProps): void {
   if (props.isLive) {
     state.welcomeText = props.model;
   }
@@ -129,15 +130,6 @@ async function settled<T>(read: () => Promise<T>, fallback: T): Promise<T> {
   } catch {
     return fallback;
   }
-}
-
-/** The option `statusline` is `on`. Its default is `off`, and a value out of its list counts as it. */
-export function isStatuslineOn(options: OptionValues): boolean {
-  const option = statuslineOptions.find((row) => row.key === "statusline");
-  const value = options.statusline;
-  const known =
-    option?.kind === "pick" && typeof value === "string" && option.values.includes(value);
-  return (known ? value : option?.default) === "on";
 }
 
 async function readSlowFacts(calls: DrawCalls, directory: string): Promise<SlowFacts> {
@@ -204,13 +196,13 @@ async function drawRows(
   calls: DrawCalls,
   options: OptionValues,
   props: SiteProps,
-): Promise<Parameters<typeof statuslineTree>[0] | undefined> {
+): Promise<Cell[][] | undefined> {
   const [directory, now] = await Promise.all([calls.cwd(), settled(calls.now, Date.now())]);
   const slow = await slowFacts(state, calls, directory, now);
   if (slow.commandSet || slow.isScreenReader || !meetsVersionGate(slow.version)) {
     return undefined;
   }
-  const [modelId, usage, fast, { names, fontCodes }] = await Promise.all([
+  const [modelId, usage, fast, icon] = await Promise.all([
     settled(calls.model, undefined),
     settled(calls.usage, NO_USAGE),
     settled(calls.fastMode, false),
@@ -224,7 +216,6 @@ async function drawRows(
   // With no account data the progress icon shows the `seven_day` limit (R6.4); task 23 adds the
   // account data.
   const weeklyPercent = rateLimits.find((limit) => limit.kind === "seven_day")?.percentUsed;
-  const icon = { names, ...(fontCodes === undefined ? {} : { fontCodes }) };
   const left = leftPills({
     directory,
     ...(slow.repo === undefined ? {} : { repo: slow.repo }),
@@ -271,7 +262,7 @@ export async function drawAtSite<Tree>(input: {
   if (!isStatuslineOn(options) || props.text !== null || props.isManaged) {
     return pass();
   }
-  let rows: Parameters<typeof statuslineTree>[0] | undefined;
+  let rows: Cell[][] | undefined;
   try {
     rows = await drawRows(state, calls, options, props);
   } catch (error) {

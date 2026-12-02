@@ -3,7 +3,7 @@
 // of an option reloads the mod and runs the start again, so a start that runs again stops the
 // timer of the start before it. `api.ts` gives the mods API calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { isStatuslineOn } from "./draw";
+import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
 
 /** The mods API calls of the start function. */
@@ -23,27 +23,24 @@ export type AccountRound = (() => Promise<void>) | undefined;
 // request goes out.
 const TICKS_PER_ACCOUNT_ROUND = 60;
 
+/** The start function: the calls, the options, and the preparation of the account round. */
+type Start = (
+  calls: StartCalls,
+  options: OptionValues,
+  prepareAccount?: () => Promise<AccountRound>,
+) => Promise<void>;
+
 /**
  * The start function of one copy of the mod. It keeps one timer: each start stops the timer of the
  * start before it. With the option `statusline` off it starts no timer. The account round runs at
  * the start and each 60 ticks, never twice at one time; with no `prepareAccount` there is none. It
  * never rejects: an error of the account data goes to the debug log, and the repaint goes on.
  */
-export function statuslineStarter(): {
-  readonly start: (
-    calls: StartCalls,
-    options: OptionValues,
-    prepareAccount?: () => Promise<AccountRound>,
-  ) => Promise<void>;
-} {
+export function statuslineStarter(): { readonly start: Start } {
   let timer: { readonly cancel: () => void } | undefined;
   let starts = 0;
 
-  async function start(
-    calls: StartCalls,
-    options: OptionValues,
-    prepareAccount?: () => Promise<AccountRound>,
-  ): Promise<void> {
+  const start: Start = async (calls, options, prepareAccount) => {
     starts += 1;
     const thisStart = starts;
     timer?.cancel();
@@ -87,7 +84,7 @@ export function statuslineStarter(): {
     if (thisStart === starts) {
       await runRound();
     }
-  }
+  };
 
   return { start };
 }

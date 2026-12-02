@@ -9,9 +9,10 @@ import type { AccountCalls, AccountEnvironment } from "./account";
 import type { AccountFile } from "./account-file";
 import { accountFileAt, accountFilePath } from "./account-file";
 import { drawAtSite, newDrawState, noteTurnStep, noteWelcome } from "./draw";
-import type { DrawCalls } from "./draw";
+import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
+import type { TreeElements } from "./tree";
 import type { OptionValues } from "./values";
 import { meetsVersionGate } from "./version-gate";
 
@@ -136,8 +137,13 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
     await starter.start(
       {
         everySecond: (fn) => $.clock.every(1000, fn),
+        // The timer runs outside each hook, so it catches its own error (DEC-164).
         repaint: () => {
-          $.ui.invalidate("ui.render");
+          try {
+            $.ui.invalidate("ui.render");
+          } catch (error) {
+            $.ui.log(`statusline repaint: ${String(error)}`, { to: "debug" });
+          }
         },
         log: (text) => {
           $.ui.log(text, { to: "debug" });
@@ -211,41 +217,32 @@ function drawCalls($: EngineInterface): DrawCalls {
  * The `StatusLine` hook (R1): the tree of the pills while each gate of R1.2 holds, else
  * `next(e)`. An error of the mod goes to the debug log, and the hook gives `next(e)` (DEC-164).
  */
-export async function drawStatusline(
+export function drawStatusline(
   $: EngineInterface,
   e: RenderInput<"StatusLine">,
   next: () => Promise<RenderElement>,
   options: OptionValues,
 ): Promise<RenderElement> {
+  let elements: TreeElements<RenderElement>;
+  let calls: DrawCalls;
   try {
     const { Box, Text } = $.ui.resolve(e);
-    const calls = drawCalls($);
-    return await drawAtSite({
-      state: drawState,
-      calls,
-      options,
-      props: e.props,
-      elements: { Box, Text },
-      pass: next,
-    });
+    elements = { Box, Text };
+    calls = drawCalls($);
   } catch (error) {
     $.ui.log(`statusline draw: ${String(error)}`, { to: "debug" });
     return next();
   }
+  // `drawAtSite` catches the errors of the draw itself and then gives `next(e)`.
+  return drawAtSite({ state: drawState, calls, options, props: e.props, elements, pass: next });
 }
 
 /** A `turn.step` of the model: its effort is the first source of the effort level (R2.3). */
-export function noteStatuslineStep(step: {
-  readonly effort?: unknown;
-  readonly agentId?: string;
-}): void {
+export function noteStatuslineStep(step: TurnStep): void {
   noteTurnStep(drawState, step);
 }
 
 /** A draw of the `Welcome` site: its text names the effort before the first turn (R2.3). */
-export function noteStatuslineWelcome(props: {
-  readonly model: string;
-  readonly isLive: boolean;
-}): void {
+export function noteStatuslineWelcome(props: WelcomeProps): void {
   noteWelcome(drawState, props);
 }
