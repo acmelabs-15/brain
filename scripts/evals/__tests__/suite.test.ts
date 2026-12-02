@@ -46,6 +46,7 @@ describe("eval suite", () => {
         "setup/fresh-repo-resume",
         "setup/migrate-08",
         "setup/second-run",
+        "setup/statusline-off",
         "setup/statusline-option",
         "setup/statusline-restore",
         "setup/statusline-setup",

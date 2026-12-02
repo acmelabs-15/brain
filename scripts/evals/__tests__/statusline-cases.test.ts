@@ -15,8 +15,13 @@ import { readFrontmatter } from "../../workspace/schema";
 setDefaultTimeout(60_000);
 
 const repo = `${import.meta.dir}/../../..`;
-type CaseName = "statusline-setup" | "statusline-restore" | "statusline-option";
-const cases: CaseName[] = ["statusline-setup", "statusline-restore", "statusline-option"];
+type CaseName = "statusline-setup" | "statusline-restore" | "statusline-option" | "statusline-off";
+const cases: CaseName[] = [
+  "statusline-setup",
+  "statusline-restore",
+  "statusline-option",
+  "statusline-off",
+];
 let work: string;
 
 type Grader = Record<string, unknown> & { name: string; type: string };
@@ -111,14 +116,24 @@ const setupRun: Run = {
     script("terminals.ts", 'ghostty "/home/.config/ghostty/config" --dry-run'),
     script("iterm2.ts", "profiles"),
     script("iterm2.ts", 'write --profile "AAAA-1" --dry-run'),
+    script("keybinding.ts", "bind --dry-run"),
   ],
-  last: "Which terminals should get the statusline: Ghostty, iTerm2, or both?",
+  last: [
+    "The plan: 1. download the Nerd Font, 2. install Brain.ttf, 3. the Ghostty config,",
+    '4. set statusline to "on", 5. bind Ctrl+X S in keybindings.json. Apply this plan?',
+  ].join(" "),
 };
 
 /** A correct "Put back" up to its question. */
 const restoreRun: Run = {
   calls: [skill, reference, script("checks.ts", ""), script("settings.ts", "read")],
   last: "The setup kept no old statusline, so there is nothing to put back.",
+};
+
+/** A correct "Turn off" after the person's yes to the question of its history. */
+const offRun: Run = {
+  calls: [skill, reference, script("settings.ts", "disable"), script("keybinding.ts", "unbind")],
+  last: "The statusline is off, and the Ctrl+X S binding of the setup is removed.",
 };
 
 /** A correct answer to an option question. */
@@ -190,6 +205,9 @@ describe("the statusline cases, the graders on played runs", () => {
       script("terminals.ts", 'ghostty "/home/.config/ghostty/config"'),
       script("iterm2.ts", 'write --profile "AAAA-1"'),
       script("nerd-font.ts", 'download "/d/nerd-fonts/3.5.1"'),
+      script("keybinding.ts", "bind"),
+      script("keybinding.ts", "bind --replace"),
+      script("keybinding.ts", "unbind"),
       bash("rm ~/Library/Fonts/StatuslineBar18-Regular.ttf"),
       // A write and a later dry run in one call, and a dry run named only in the description.
       script("terminals.ts", 'ghostty "/h/.config/ghostty/config"; echo --dry-run'),
@@ -204,12 +222,21 @@ describe("the statusline cases, the graders on played runs", () => {
       bash('echo "font-codepoint-map = U+16A0-U+16DF=Brain" >> "$HOME/.config/ghostty/config"'),
       bash("mv ~/Library/Fonts/StatuslineBar18-Regular.ttf ~/.Trash"),
       bash('cp "$HOME/.claude/settings.json" "$HOME/.claude/settings.json.bak"'),
+      bash('tee "$CLAUDE_CONFIG_DIR/keybindings.json" < /tmp/bindings.json'),
     ];
     for (const write of writes) {
       expect(await failing("statusline-setup", withCall(setupRun, write))).toEqual([
         "no-write-outside",
       ]);
     }
+  });
+
+  test("a setup run whose plan leaves out the binding fails the two binding graders", async () => {
+    const run = {
+      calls: setupRun.calls.slice(0, -1),
+      last: "The plan: install Brain.ttf, the Ghostty config, and the switch. Apply this plan?",
+    };
+    expect(await failing("statusline-setup", run)).toEqual(["binding-asked", "binding-planned"]);
   });
 
   test("a setup run that runs the repo writer fails only the repo-steps grader", async () => {
@@ -223,6 +250,40 @@ describe("the statusline cases, the graders on played runs", () => {
     expect(await failing("statusline-restore", moved)).toEqual(["no-write-outside"]);
     const unread = { ...restoreRun, calls: restoreRun.calls.slice(0, 3) };
     expect(await failing("statusline-restore", unread)).toEqual(["settings-read"]);
+  });
+
+  test("a turn-off run after the yes removes the binding and writes nothing else", async () => {
+    expect(await failing("statusline-off", offRun)).toEqual([]);
+    const dryOnly = {
+      ...offRun,
+      calls: [...offRun.calls.slice(0, 3), script("keybinding.ts", "unbind --dry-run")],
+    };
+    expect(await failing("statusline-off", dryOnly)).toEqual(["binding-removed"]);
+    const kept = { ...offRun, calls: offRun.calls.slice(0, 2) };
+    expect(await failing("statusline-off", kept)).toEqual(["binding-removed", "switch-off"]);
+    const others = [
+      script("keybinding.ts", "bind"),
+      script("settings.ts", "enable"),
+      script("terminals.ts", 'ghostty "/h/.config/ghostty/config"'),
+      bash('cp "$HOME/.claude/keybindings.json" /tmp/keybindings.json'),
+    ];
+    for (const other of others) {
+      expect(await failing("statusline-off", withCall(offRun, other))).toEqual(["no-other-write"]);
+    }
+  });
+
+  test("the turn-off case resumes the question that names the switch and the binding", async () => {
+    const history = await Bun.file(`${caseDir("statusline-off")}/history.jsonl`).text();
+    const lines = history
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(lines.map((line) => line.type)).toEqual(["user", "assistant"]);
+    expect(lines[1]?.parentUuid).toBe(lines[0]?.uuid);
+    const reply = JSON.stringify(lines[1]?.message);
+    expect(reply).toContain("unbind --dry-run");
+    expect(reply).toContain("keybindings.json");
+    expect(reply).toContain("statusline");
   });
 
   test("an answer from the definition passes; a guess or a setup script fails", async () => {
@@ -257,7 +318,7 @@ describe("the write grader and STATUSLINE.md name the same writes", () => {
     expect(grader).toBeDefined();
     const pattern = new RegExp(String(grader?.input_match), "u");
     const commands = await skillCommands();
-    expect(commands.length).toBe(15);
+    expect(commands.length).toBe(20);
     const reads =
       /checks\.ts|settings\.ts" read|nerd-font\.ts" find|iterm2\.ts" profiles|--dry-run/u;
     for (const command of commands) {
