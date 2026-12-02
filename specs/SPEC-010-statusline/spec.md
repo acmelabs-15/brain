@@ -213,6 +213,9 @@ The setup is a reference file of setup-brain, `skills/setup-brain/STATUSLINE.md`
 8. **Enable:** the setup sets only `pluginConfigs["brain@acmelabs"].options.statusline = "on"` in the user settings (DEC-153). It writes only `on` or `off`.
    - **The focus key** (DEC-186; IDEA-022 Notes, rows 84 and 85): the setup asks, then writes one binding to `keybindings.json` in the config folder of Claude Code: `"ctrl+x s": "command:statusline-focus"` in the `Chat` context. A mod cannot declare a key binding, so the setup writes it (RES-301 point 7).
    - Before the write the setup keeps a copy of the old file. When `ctrl+x s` is already bound to another action, the setup names that binding and changes it only after a yes. The branch "turn it off" removes the binding that the setup wrote, and no other line **(agent's choice 30)**.
+   - With that binding goes what the setup made for it: a `Chat` block that then has no binding and no other key, and a file that then holds only an empty `bindings` list, after a copy. So a start with no file ends with no file **(agent's choice 49)**.
+   - A `keybindings.json` that is empty, is not plain JSON or has another form than the docs give stops the setup with a message, and the file stays as it is **(agent's choice 50)**.
+   - A binding of `ctrl+x` alone, and a binding of `ctrl+x s` in another context, do not stop the write. The plan step names each one, so that the person's yes covers it **(agent's choice 51)**.
 9. **The last message** tells the person: open a new terminal window after the first setup; restart the terminal after a later build, which ends each program in it, a Claude Code session too (DEC-158); press `Esc` in the options dialog of Claude Code to keep each default live (DEC-153); press Ctrl+X S to give the statusline the keyboard focus.
 10. **The repo setup** of setup-brain names the statusline setup in its final report when the host is Claude Code and `statusline` is not `on` (DEC-130) **(agent's choice for the condition)**.
 11. The description of setup-brain names the statusline, so that "set up the statusline" or "turn my old statusline on again" reaches the skill (DEC-130). The words are set in the plan, with the evaluation of `docs/maintainers/changes.md`.
@@ -683,6 +686,9 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 46 | The weekly limit for all models comes first from `rateLimits` and then from the account data, in the order of the script (task 23 asked) | R6.4 |
 | 47 | A session with no login, or with `statuslineAccountData` `off`, shows no saved account data of the shared file | R6.7 |
 | 48 | A name keeps at most 30 characters with no cell in a row, the limit of UAX #15, so that a cut bounds its characters (the review before checkpoint 25) | R4.1 |
+| 49 | "Turn it off" also removes the empty `Chat` block and the empty file that the setup made (task 54 asked) | R11.8 |
+| 50 | A `keybindings.json` that the setup cannot read stops the setup, and the file stays | R11.8 |
+| 51 | A binding of `ctrl+x` alone, or of the keys in another context, is named in the plan step and does not stop the write | R11.8 |
 
 ## Open Questions
 
