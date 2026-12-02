@@ -7,6 +7,7 @@ import { statuslineShapes } from "./shapes";
 import type { Cell } from "./shapes";
 import { FontBuildError } from "./tables";
 import type { Box, Contour, Glyph, SourceFont } from "./tables";
+import { uiGlyphCodes } from "./ui-glyphs";
 
 /** The widest copy, in font units: the width rule of build-font.py (DEC-136, RES-274). */
 const ICON_MAX_WIDTH = 1700;
@@ -87,11 +88,12 @@ function copyCodesOrStop(sources: number[], shapeCodes: number[]): Map<number, n
 /**
  * A copy of each icon of `icons` at the codes `sources`, scaled for the cell (R10.4). A code that
  * the font does not hold, or a glyph with no outline, gets no copy. The build stops when two copies
- * get one code, or a copy gets the code of a shape (R5.3), and on a composite glyph (R10.2).
+ * get one code, or a copy gets the code of a shape of R10.3 or of a glyph set of R15.9 (R5.3), and
+ * on a composite glyph (R10.2).
  */
 export function iconCopies(icons: SourceFont, sources: Iterable<number>, cell: Cell): IconCopies {
   const unique = [...new Set(sources)];
-  const shapeCodes = statuslineShapes(cell).map((g) => g.cp ?? 0);
+  const shapeCodes = [...statuslineShapes(cell).map((g) => g.cp ?? 0), ...uiGlyphCodes()];
   const codes = copyCodesOrStop(
     unique.filter((code) => icons.has(code)),
     shapeCodes,

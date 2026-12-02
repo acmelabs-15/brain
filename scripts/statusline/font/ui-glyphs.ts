@@ -40,6 +40,11 @@ export const UI_SHAPE_SETS = {
   "canadian-low-mid-dot": [0x16_20],
 } as const satisfies Record<string, readonly number[]>;
 
+/** Each code of the glyph sets that the build adds: no icon copy gets one of them (R5.3). */
+export function uiGlyphCodes(): number[] {
+  return Object.values(UI_SHAPE_SETS).flat();
+}
+
 // ------------------------------------------------------------ the frame --
 
 /**

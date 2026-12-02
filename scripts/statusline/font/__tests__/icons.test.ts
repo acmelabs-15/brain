@@ -158,6 +158,14 @@ describe("iconCopies: which icons get a copy (R5.3, R5.4)", () => {
     );
   });
 
+  test("stops when a copy gets a code of a glyph set of R15.9", () => {
+    // U+1090 gets the copy code U+101090, the first code of the segment outline.
+    const font = iconFont([icon(0x10_90, rectangle(0, 0, 1000, 1000))]);
+    expect(() => iconCopies(font, [0x10_90], CELL)).toThrow(
+      new FontBuildError("U+1090 gets the copy code U+101090, which is the code of a shape"),
+    );
+  });
+
   test("stops on a composite glyph (R10.2)", () => {
     const bytes = writeFont(
       [NOTDEF, icon(0xec_7d, rectangle(0, 0, 1000, 1000))],
