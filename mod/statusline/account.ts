@@ -1,0 +1,472 @@
+// The account data of SPEC-010 R6.1, R6.2 and R6.4: the gates, the requests to the usage address
+// and the credits address, the parse of their answers, the credits figures and the weekly limit
+// of the model. The answers are not documented (RES-268), so each field is checked, and an answer
+// that the mod cannot use gives no figures. The shared file and the rates are in `account-file.ts`.
+// Mod code: no `node:`, no `Bun`, no mods API (RES-288). `api.ts` gives the calls.
+import type {
+  AccountAddress,
+  AccountFile,
+  AskOutcome,
+  CreditsFigures,
+  FiguresOf,
+  UsageFigures,
+  UsageLimit,
+} from "./account-file";
+import {
+  claimAsk,
+  creditsFiguresOf,
+  finiteOf,
+  freshFigures,
+  isAskDue,
+  isPlainObject,
+  isoTimeOf,
+  readAccountData,
+  recordOutcome,
+  usageFiguresOf,
+  usageLimitOf,
+} from "./account-file";
+import { statuslineOptions } from "./options";
+import type { AccountCredits } from "./pills-right";
+import type { OptionValues } from "./values";
+
+/**
+ * A limit of the usage answer: `utilization` (of `five_hour` and `seven_day`) or `percent` (of an
+ * entry of `limits`), and `resets_at`, as the job reads them.
+ */
+function limitOf(value: unknown): UsageLimit | undefined {
+  if (!isPlainObject(value)) {
+    return undefined;
+  }
+  const percentUsed = finiteOf(value.utilization) ?? finiteOf(value.percent);
+  if (percentUsed === undefined) {
+    return undefined;
+  }
+  const resetsAt = isoTimeOf(value.resets_at);
+  return { percentUsed, ...(resetsAt === undefined ? {} : { resetsAt }) };
+}
+
+/** The entries of `limits` that the mod knows (RES-294); each other entry is ignored (R6.4.4). */
+function weeklyEntries(limits: unknown): Record<string, unknown>[] {
+  return (Array.isArray(limits) ? limits : []).filter(
+    (entry): entry is Record<string, unknown> =>
+      isPlainObject(entry) &&
+      entry.group === "weekly" &&
+      (entry.kind === "weekly_all" || entry.kind === "weekly_scoped"),
+  );
+}
+
+/** The entry of kind `weekly_all` with no scope: the weekly limit for all models. */
+function allModelsOf(entries: readonly Record<string, unknown>[]): UsageLimit | undefined {
+  const entry = entries.find(
+    (item) => item.kind === "weekly_all" && (item.scope === null || item.scope === undefined),
+  );
+  return limitOf(entry);
+}
+
+/** The entries of kind `weekly_scoped` whose scope has a model, with its id and name. */
+function modelsOf(entries: readonly Record<string, unknown>[]): unknown[] {
+  return entries.flatMap((entry) => {
+    const { scope } = entry;
+    const model = isPlainObject(scope) ? scope.model : undefined;
+    const limit = limitOf(entry);
+    if (entry.kind !== "weekly_scoped" || !isPlainObject(model) || limit === undefined) {
+      return [];
+    }
+    return [{ ...limit, modelId: model.id, modelName: model.display_name }];
+  });
+}
+
+/** The places after the point of the minor units of `extra_usage`; the job takes 2 with none. */
+function decimalPlacesOf(value: unknown): number {
+  const places = finiteOf(value);
+  return places !== undefined && Number.isInteger(places) && places >= 0 && places <= 8
+    ? places
+    : 2;
+}
+
+/** `extra_usage` in dollars, as the job computes it: a used amount of 0 when it is absent. */
+function extraUsageOf(value: unknown): unknown {
+  if (!isPlainObject(value)) {
+    return undefined;
+  }
+  const unit = 10 ** decimalPlacesOf(value.decimal_places);
+  const monthly = finiteOf(value.monthly_limit);
+  return {
+    enabled: value.is_enabled === true,
+    usedUsd: (finiteOf(value.used_credits) ?? 0) / unit,
+    ...(monthly !== undefined && monthly > 0 ? { monthlyLimitUsd: monthly / unit } : {}),
+  };
+}
+
+/**
+ * The figures of the usage answer (RES-294), or `undefined` for an answer that is not an object.
+ * `creditsLeftUsd` is the credits left at the time of the answer, from the credits figures.
+ * The parse maps the names of the answer; `usageFiguresOf` then checks the result as it checks the
+ * file. That check is the one boundary of R6.5: it caps each text and drops each other key.
+ */
+export function usageAnswerFigures(
+  answer: unknown,
+  creditsLeftUsd?: number,
+): UsageFigures | undefined {
+  if (!isPlainObject(answer)) {
+    return undefined;
+  }
+  const entries = weeklyEntries(answer.limits);
+  return usageFiguresOf({
+    fiveHour: limitOf(answer.five_hour),
+    sevenDay: limitOf(answer.seven_day),
+    allModels: allModelsOf(entries),
+    models: modelsOf(entries),
+    extraUsage: extraUsageOf(answer.extra_usage),
+    creditsLeftUsd,
+  });
+}
+
+/** One auto reload, in minor units, as the job computes it, or `undefined` when it is off. */
+function autoReloadOf(value: unknown): number | undefined {
+  if (!isPlainObject(value) || value.enabled === false) {
+    return undefined;
+  }
+  const to = finiteOf(value.reload_to_in_minor_units);
+  const threshold = finiteOf(value.threshold_in_minor_units) ?? 0;
+  const amount =
+    finiteOf(value.amount_in_minor_units) ?? (to === undefined ? undefined : to - threshold);
+  return amount !== undefined && amount > 0 ? amount : undefined;
+}
+
+/**
+ * The figures of the credits answer (RES-275): `amount` and the reload, from cents to dollars.
+ * An answer with no `amount` gives none: the job counts it as 0, the mod as no answer.
+ */
+export function creditsAnswerFigures(answer: unknown): CreditsFigures | undefined {
+  if (!isPlainObject(answer)) {
+    return undefined;
+  }
+  const amount = finiteOf(answer.amount);
+  const reload = autoReloadOf(answer.auto_reload_settings);
+  return creditsFiguresOf({
+    leftUsd: amount === undefined ? undefined : amount / 100,
+    autoReloadUsd: reload === undefined ? undefined : reload / 100,
+  });
+}
+
+/** The status and the body of one request, as `$.http.fetch` gives them. */
+export type FetchAnswer = { readonly status: number; readonly text: string };
+
+function figuresOf<Address extends AccountAddress>(
+  address: Address,
+  answer: unknown,
+  creditsLeftUsd: number | undefined,
+): FiguresOf[Address] | undefined {
+  const figures =
+    address === "usage" ? usageAnswerFigures(answer, creditsLeftUsd) : creditsAnswerFigures(answer);
+  return figures as FiguresOf[Address] | undefined;
+}
+
+/**
+ * What one request gave: status 429 is a refusal (DEC-156); a 2xx status with an answer that the
+ * mod can use gives its figures; each other end fails, a redirect included.
+ */
+export function answerOutcome<Address extends AccountAddress>(
+  address: Address,
+  answer: FetchAnswer,
+  creditsLeftUsd?: number,
+): AskOutcome<Address> {
+  if (answer.status === 429) {
+    return { kind: "refused" };
+  }
+  if (answer.status < 200 || answer.status > 299) {
+    return { kind: "failed" };
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(answer.text);
+  } catch {
+    return { kind: "failed" };
+  }
+  const figures = figuresOf(address, value, creditsLeftUsd);
+  return figures === undefined ? { kind: "failed" } : { kind: "answered", figures };
+}
+
+/**
+ * The amounts of the usage credits pill, as the job computes them: the used credits of the usage
+ * answer, plus what the credits fell by since that answer; the total adds the credits left. After
+ * a reload the credits are higher, so only the usage answer counts. No amounts while usage credits
+ * are off or one of the two answers is missing.
+ */
+export function accountCredits(
+  usage?: UsageFigures,
+  credits?: CreditsFigures,
+): AccountCredits | undefined {
+  const extra = usage?.extraUsage;
+  if (extra?.enabled !== true || credits === undefined) {
+    return undefined;
+  }
+  const leftThen = usage?.creditsLeftUsd ?? credits.leftUsd;
+  const usedUsd = extra.usedUsd + Math.max(0, leftThen - credits.leftUsd);
+  return {
+    usedUsd,
+    totalUsd: usedUsd + credits.leftUsd,
+    ...(extra.monthlyLimitUsd === undefined ? {} : { monthlyLimitUsd: extra.monthlyLimitUsd }),
+    ...(credits.autoReloadUsd === undefined ? {} : { autoReloadUsd: credits.autoReloadUsd }),
+  };
+}
+
+/**
+ * The weekly limit of the model of the session (R6.4, agent's choice 9):
+ * 1. the model entry whose text `scope.model.id` equals the model id;
+ * 2. else the model entry whose name, in lower case, is one word of the model id split at `-`
+ *    (`Fable` matches `claude-fable-5-2`);
+ * 3. else the weekly limit for all models: the entry of kind `weekly_all`, else `seven_day` of the
+ *    same answer, as the script does (RES-294 part 4).
+ */
+export function weeklyLimitOfModel(usage: UsageFigures, modelId?: string): UsageLimit | undefined {
+  if (modelId !== undefined && modelId !== "") {
+    const words = modelId.toLowerCase().split("-");
+    const match =
+      usage.models.find((limit) => limit.modelId === modelId) ??
+      usage.models.find(
+        (limit) => limit.modelName !== undefined && words.includes(limit.modelName.toLowerCase()),
+      );
+    if (match !== undefined) {
+      return usageLimitOf(match);
+    }
+  }
+  const all = usage.allModels ?? usage.sevenDay;
+  return usageLimitOf(all);
+}
+
+/** The usage address (RES-275). It needs no organization id. */
+export const USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
+
+/** The credits address of one organization (RES-275). */
+export function creditsUrl(organizationId: string): string {
+  return `https://api.anthropic.com/api/oauth/organizations/${encodeURIComponent(organizationId)}/prepaid/credits`;
+}
+
+/** The time that one request may take, redirects and body included (R6.2). */
+const REQUEST_TIMEOUT = 15_000;
+
+/** The value of a pick option; a value out of its list gives the default (DEC-134). */
+function pickValue(options: OptionValues, key: string): string | undefined {
+  const option = statuslineOptions.find((row) => row.key === key);
+  if (option?.kind !== "pick") {
+    return undefined;
+  }
+  const value = options[key];
+  return typeof value === "string" && option.values.includes(value) ? value : option.default;
+}
+
+/** The two switches of R6.1: `statusline` (default `off`) and `statuslineAccountData` (`on`). */
+export function isAccountDataOn(options: OptionValues): boolean {
+  return (
+    pickValue(options, "statusline") === "on" &&
+    pickValue(options, "statuslineAccountData") === "on"
+  );
+}
+
+/**
+ * Whether a variable is set: any value that is not empty, `0` and `false` included, as Claude Code
+ * reads `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` (RES-284).
+ */
+export function isVariableSet(value?: string): boolean {
+  return value !== undefined && value !== "";
+}
+
+/**
+ * The facts of the environment that the gates need. `api.ts` reads each variable by its literal
+ * name and keeps only whether a token variable is set, never its value.
+ */
+export type AccountEnvironment = {
+  /** `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set: a request with the handle is refused. */
+  readonly nonessentialTrafficOff: boolean;
+  /** `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set (agent's choice 8). */
+  readonly tokenVariableSet: boolean;
+  /** `CLAUDE_CONFIG_DIR`. */
+  readonly configDir?: string;
+  /** `HOME`. */
+  readonly home?: string;
+};
+
+/** The config file of Claude Code: `.claude.json` in `CLAUDE_CONFIG_DIR`, else in `HOME` (R6.2). */
+export function configFilePath(environment: {
+  readonly configDir?: string;
+  readonly home?: string;
+}): string | undefined {
+  const folder = [environment.configDir, environment.home].find(
+    (value) => value !== undefined && value !== "",
+  );
+  return folder === undefined ? undefined : `${folder.replace(/\/+$/u, "")}/.claude.json`;
+}
+
+/** An organization id is a UUID; any other text could put another path into the address. */
+const ORGANIZATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/**
+ * The organization id for the credits address: `oauthAccount.organizationUuid` of the config file
+ * (RES-284 part 1). The mod keeps it in memory for one round and writes it nowhere (R6.5).
+ */
+export function organizationIdOf(configText?: string): string | undefined {
+  if (configText === undefined) {
+    return undefined;
+  }
+  let config: unknown;
+  try {
+    config = JSON.parse(configText);
+  } catch {
+    return undefined;
+  }
+  const account = isPlainObject(config) ? config.oauthAccount : undefined;
+  const id = isPlainObject(account) ? account.organizationUuid : undefined;
+  return typeof id === "string" && ORGANIZATION_ID.test(id) ? id : undefined;
+}
+
+/** A plugin version as `plugin.json` has it; any other text stays out of the header. */
+const VERSION = /^[0-9A-Za-z.+-]{1,40}$/u;
+
+/** The client name of the requests: Brain's, never the one of Claude Code (R6.2, IDEA-022). */
+function userAgent(version: string | undefined): string {
+  return version !== undefined && VERSION.test(version)
+    ? `brain-statusline/${version}`
+    : "brain-statusline";
+}
+
+/** The second argument of `$.http.fetch` for one request (R6.2). */
+export type AccountFetchInit = {
+  readonly auth: string;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly timeoutMs: number;
+  readonly redirect: "manual";
+};
+
+/** What `$.session.authorize()` answers: an opaque handle and its kind, or null. */
+export type Authorization = { readonly handle: string; readonly kind: string } | null;
+
+/** The mods API calls that one round needs. `api.ts` gives them; a test gives stand-ins. */
+export type AccountCalls = {
+  readonly environment: () => Promise<AccountEnvironment>;
+  readonly authorize: () => Promise<Authorization>;
+  /** `$.fs.read` of the config file. */
+  readonly readText: (path: string) => Promise<string>;
+  readonly fetch: (url: string, init: AccountFetchInit) => Promise<FetchAnswer>;
+};
+
+/** What one round needs. */
+export type AccountRound = {
+  readonly calls: AccountCalls;
+  readonly file: AccountFile;
+  readonly options: OptionValues;
+  /** The version of the plugin, for the client name. */
+  readonly version?: string;
+  /** The clock time, in milliseconds since 1970. */
+  readonly now: number;
+};
+
+/** The handle, when the session has a login: a handle of the kind `bearer` (R6.1, DEC-157). */
+async function loginHandle(calls: AccountCalls): Promise<string | undefined> {
+  try {
+    const authorization = await calls.authorize();
+    return authorization?.kind === "bearer" ? authorization.handle : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The organization id from the config file, or `undefined` when the file gives none. */
+async function readOrganizationId(
+  calls: AccountCalls,
+  environment: AccountEnvironment,
+): Promise<string | undefined> {
+  const path = configFilePath(environment);
+  if (path === undefined) {
+    return undefined;
+  }
+  try {
+    return organizationIdOf(await calls.readText(path));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Asks one address after it took the turn in the shared file, and saves the outcome. `url` gives
+ * the address, or `undefined` when the address cannot be asked: the turn stays taken, so the
+ * sessions of the config folder look again only after the interval of R6.3. A rejected request is
+ * no answer.
+ */
+async function ask<Address extends AccountAddress>(
+  round: AccountRound,
+  address: Address,
+  init: AccountFetchInit,
+  url: () => Promise<string | undefined>,
+): Promise<void> {
+  const { calls, file, now } = round;
+  if (!(await claimAsk(file, address, now))) {
+    return;
+  }
+  const target = await url();
+  let answer: FetchAnswer | undefined;
+  try {
+    answer = target === undefined ? undefined : await calls.fetch(target, init);
+  } catch {
+    answer = undefined;
+  }
+  // The usage figures keep the credits left of their time, for the credits amounts of the job.
+  const creditsLeft =
+    address === "usage" ? freshFigures(await readAccountData(file), "credits", now) : undefined;
+  const outcome: AskOutcome<Address> =
+    answer === undefined
+      ? { kind: "failed" }
+      : answerOutcome(address, answer, creditsLeft?.leftUsd);
+  await recordOutcome(file, address, outcome, now);
+}
+
+/**
+ * One round of the account data (R6.1 to R6.3). It asks each address that is due, after it took
+ * the turn in the shared file: first the credits address, so that the usage figures keep the
+ * credits left of their time. It never throws: a failed call is no answer.
+ *
+ * The order keeps a quiet minute cheap: the two switches, then the shared file (2 file calls),
+ * which ends a round with no address due. Then the gates of R6.1, each before any request: no
+ * `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` and a handle of the kind `bearer`. The credits address
+ * also needs no token variable (agent's choice 8) and an organization id; the config file is read
+ * only after the claim, so at most one time in 5 minutes for the config folder.
+ */
+export async function askAccountData(round: AccountRound): Promise<void> {
+  const { calls, file, now } = round;
+  if (!isAccountDataOn(round.options)) {
+    return;
+  }
+  const data = await readAccountData(file);
+  if (!isAskDue(data, "credits", now) && !isAskDue(data, "usage", now)) {
+    return;
+  }
+  let environment: AccountEnvironment;
+  try {
+    environment = await calls.environment();
+  } catch {
+    return;
+  }
+  if (environment.nonessentialTrafficOff) {
+    return;
+  }
+  const handle = await loginHandle(calls);
+  if (handle === undefined) {
+    return;
+  }
+  const init: AccountFetchInit = {
+    auth: handle,
+    headers: { "anthropic-beta": "oauth-2025-04-20", "user-agent": userAgent(round.version) },
+    timeoutMs: REQUEST_TIMEOUT,
+    redirect: "manual",
+  };
+  if (!environment.tokenVariableSet && isAskDue(data, "credits", now)) {
+    await ask(round, "credits", init, async () => {
+      const id = await readOrganizationId(calls, environment);
+      return id === undefined ? undefined : creditsUrl(id);
+    });
+  }
+  if (isAskDue(data, "usage", now)) {
+    await ask(round, "usage", init, () => Promise.resolve(USAGE_URL));
+  }
+}

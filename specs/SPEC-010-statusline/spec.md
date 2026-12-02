@@ -314,6 +314,7 @@ skills/setup-brain/statusline/OPTIONS.md  the option definitions, generated
 docs/statusline.md                        the user doc
 licenses/                                 the Nerd Fonts notice for the name list
 .github/workflows/statusline-screen.yml   the screen test in CI
+.github/workflows/statusline-setup.yml    the Linux path of the setup in CI (task 26)
 ```
 
 - The entry file is outside `hooks/`, because `hooks/` holds vendored files (DEC-164). `scripts/hooks/claude-code.json` is Brain-owned and named by `plugin.json`, and a `modules` key there loads (RES-288). The marketplace install is proved in Phase 0.
