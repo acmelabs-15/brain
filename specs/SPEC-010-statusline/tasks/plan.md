@@ -1,0 +1,155 @@
+---
+spec: SPEC-010
+---
+# SPEC-010 plan: The statusline feature of the Brain mod
+
+## Overview
+This plan builds the statusline feature of SPEC-010 in six phases, as DEC-126 asks: the pills without the account data come first, with a checkpoint where Peter looks at them, and the account data comes next. Phase 0 makes an empty Brain mod load, moves the screen-test harness into the repo and CI, proves the mod calls that the spec needs, and writes the option table and the name list. The font phase builds the statusline font `Brain` on Bun and ends with Peter's font checkpoint. The pill phase builds the levels, the pills, the layout, the default look check, the draw at the `StatusLine` site, the `/config` rows, the pull request number and the session-end message, and ends with checkpoint 1. The account phase adds the account data and ends with checkpoint 2. The setup phase writes the setup inside setup-brain for macOS and Linux and ends with checkpoint 3, where Peter switches from his script. The Apple Terminal phase starts with Peter's own test and ends with checkpoint 4. The release phase finishes the docs, the last tests and the checks.
+
+## Decisions
+- DEC-122: The worktree icon is nf-cod-worktree_small
+- DEC-123: The mod draws all of the statusline
+- DEC-124: The plugin ships the font's build script, not the font
+- DEC-125: The mod gets the account data itself, on for each person
+- DEC-126: The first version holds all pills, built in phases
+- DEC-127: The pull request number comes from plain git; vim mode stays out
+- DEC-128: A person's own statusLine command wins; setup offers the switch and keeps the old one
+- DEC-129: The permission mode stays in the hint line
+- DEC-130: The statusline setup is a part of setup-brain, read on demand
+- DEC-131: The statusline needs the font and Claude Code; no fallback look
+- DEC-132: The statusline words of the glossary; Level names good, warning and critical
+- DEC-133: The statusline keeps one row by three steps, then uses two rows
+- DEC-134: A switch or a name is a pick, and a limit is a free number
+- DEC-135: Each pill has options for its parts, and the logic of the pill stays
+- DEC-136: A custom icon is a Nerd Font name, built into the statusline font
+- DEC-137: Limits and the pull request switch are options; colors and a second context layout are not
+- DEC-138: The levels of the context pill follow the token count and the window, not auto-compact
+- DEC-139: The four limits of the context pill are options
+- DEC-140: The statusline has an empty row between its pill rows, and one pill row in a low terminal
+- DEC-141: Peter confirms nine readings of the statusline rules
+- DEC-142: Each statusline option is one declared flat key
+- DEC-143: The mod tells the main agent to prepare the end of the session, as a part of the statusline spec
+- DEC-144: The session-end message is a note inside the turn, one time for each full context
+- DEC-145: The session-end message has a switch, on by default, and needs the statusline
+- DEC-146: The text of the session-end message
+- DEC-147: The statusline needs Claude Code 2.1.334
+- DEC-148: The statusline setup supports Ghostty, kitty and iTerm2
+- DEC-149: The statusline setup asks which terminals get the statusline, and asks before it sets a terminal font
+- DEC-150: The branch name is cut with three dots before the branch segment goes
+- DEC-151: Before the first turn, the effort level comes from a chain of sources
+- DEC-152: The /config menu hides the detail rows of the statusline, and one switch shows them
+- DEC-153: The statusline setup stores only the options that it changes
+- DEC-154: Each content of a pill sits on one center line
+- DEC-155: Four kinds of test for the mod, each one run with no step by hand
+- DEC-156: The mod asks the usage address each 30 minutes and the credits address each 5 minutes
+- DEC-157: With no account data the pills act as the script, and a person with no login gets no credits pill
+- DEC-158: The statusline font has the fixed family name Brain
+- DEC-159: Each icon of the Nerd Font is in the statusline font, and Brain ships the name list
+- DEC-160: The first version supports Apple Terminal, with one full font
+- DEC-161: The statusline draws in both renderers, and not in screen reader mode
+- DEC-162: The cut of the statusline by an open task list is a known limit
+- DEC-163: The ten open points of the statusline option list
+- DEC-164: The Brain mod has one entry file with each hook, and one folder for each part
+- DEC-165: The list of the statusline options
+- DEC-166: A segment shows when it has content, and the default look is the look of today
+- DEC-167: The spend pill goes before the usage pill 7d in a narrow row
+- DEC-168: Feature is the word for one thing that the mod does
+- DEC-169: The full font for Apple Terminal has the family name Brain Mono
+- DEC-170: One test with the login runs before the spec, and the spec and the plan time each other test
+- DEC-171: The raw usage answer of the test stays in the scratch folder until the build is done
+- DEC-172: An icon option takes the cheat-sheet name or code; the copies keep their own codes
+- DEC-173: The statusline setup supports macOS and Linux
+
+## Tasks
+This table holds the only status of each task; its block in `todo.md` holds the detail. A resolved row's result is the commit SHA, then the verification command and its outcome.
+
+| # | Task | Type | Status | Blocked by | Result |
+|---|---|---|---|---|---|
+| 01 | Prefactor: an empty Brain mod loads, and the checks cover `mod/` | task | open | — | — |
+| 02 | The screen-test harness runs from the repo and in CI | task | open | 01 | — |
+| 03 | Probe the mod calls that the spec needs | task | open | 01, 02 | — |
+| 04 | The option table and the generated `userConfig` | task | open | 01 | — |
+| 05 | The definition of each option in the three places | task | open | 04 | — |
+| 06 | The name list file and the copy code rule | task | open | 01 | — |
+| 07 | The font tables and the shapes of the statusline font | task | open | — | — |
+| 08 | The icon copies in the statusline font | task | open | 06, 07 | — |
+| 09 | Checkpoint F: the statusline font in Ghostty | checkpoint | open | 07, 08 | — |
+| 10 | The levels and the option values | task | open | 04, 06 | — |
+| 11 | The directory pill, the repo pill and the model pill | task | open | 10 | — |
+| 12 | The context pill, the usage pills and the usage credits pill | task | open | 10 | — |
+| 13 | The layout of the pill rows | task | open | 11, 12 | — |
+| 14 | The default look check against the script | task | open | 13 | — |
+| 15 | The mod draws at the `StatusLine` site | task | open | 03, 13 | — |
+| 16 | The screen test of the draw rules | task | open | 02, 15 | — |
+| 17 | `/config` hides the detail rows | task | open | 04, 15 | — |
+| 18 | The pull request number | task | open | 11, 15 | — |
+| 19 | The session-end message | task | open | 03, 10, 15 | — |
+| 20 | Checkpoint 1: the pills without the account data | checkpoint | open | 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 | — |
+| 21 | The shared account file, the rates and the age limits | task | open | 03 | — |
+| 22 | The requests to the two addresses and the model match | task | open | 21 | — |
+| 23 | The account data in the pills | task | open | 12, 20, 22 | — |
+| 24 | The login tests of RES-284, each with Peter's approval | task | open | 22 | — |
+| 25 | Checkpoint 2: the account data | checkpoint | open | 20, 21, 22, 23, 24 | — |
+| 26 | The setup scripts for the platform, the Nerd Font and the font install | task | open | 08, 09 | — |
+| 27 | The terminal config for Ghostty, kitty and iTerm2 | task | open | 06 | — |
+| 28 | The settings: the switch and the old `statusLine` command | task | open | 01 | — |
+| 29 | `STATUSLINE.md` and the changes of setup-brain | task | open | 05, 09, 26, 27, 28 | — |
+| 30 | Checkpoint 3: the setup, Peter's switch, kitty, iTerm2 and Linux | checkpoint | open | 25, 26, 27, 28, 29 | — |
+| 31 | Peter's Apple Terminal test | task | open | — | — |
+| 32 | The full font `Brain Mono` | task | open | 08, 09, 31 | — |
+| 33 | The setup for Apple Terminal | task | open | 29, 30, 31, 32 | — |
+| 34 | Checkpoint 4: Apple Terminal | checkpoint | open | 30, 31, 32, 33 | — |
+| 35 | The user docs, the README and the Changeset | task | open | 05, 29, 30 | — |
+| 36 | The tests for a Team or Enterprise seat and a Console API key | task | open | 22, 25 | — |
+| 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 33, 34, 35, 36 | — |
+| 38 | Checkpoint: the release is ready | checkpoint | open | 37 | — |
+
+## Parallel waves
+| Wave | Rows |
+|---|---|
+| 1 | 01, 07, 31 |
+| 2 | 02, 04, 06, 28 |
+| 3 | 03, 05, 08, 10, 27 |
+| 4 | 09 (checkpoint), 11, 12, 21 |
+| 5 | 13, 22, 26, 32 |
+| 6 | 14, 15, 24, 29 |
+| 7 | 16, 17, 18, 19 |
+| 8 | 20 (checkpoint) |
+| 9 | 23 |
+| 10 | 25 (checkpoint) |
+| 11 | 30 (checkpoint), 36 |
+| 12 | 33, 35 |
+| 13 | 34 (checkpoint) |
+| 14 | 37 |
+| 15 | 38 (checkpoint) |
+
+Critical path, 15 rows: 01, 04, 10, 11, 13, 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
+
+Files that more than one task in a wave touches:
+- Wave 2: `package.json` (02, 04)
+- Wave 7: `mod/register.ts` (17, 19)
+
+Phases that share a wave, each named by its checkpoint row:
+- 09 and 20: wave 3
+- 09 and 30: wave 3
+- 09 and 34: wave 1
+- 20 and 25: waves 4, 5, 6
+- 20 and 30: waves 3, 5, 6
+- 20 and 34: wave 5
+- 25 and 30: waves 5, 6
+- 25 and 34: wave 5
+- 30 and 34: wave 5
+
+## Risks
+| Risk | Impact | Mitigation |
+|---|---|---|
+| The screen-test harness does not run in CI on Ubuntu | high | Task 02 proves it first. If it fails, Peter decides again (DEC-155). |
+| A mod call that the spec needs does not work (the read of `.claude.json`, the write in `CLAUDE_PLUGIN_DATA`, the marketplace load of the entry outside `hooks/`) | high | Task 03 probes each call before the pills use it. A failed call goes to Peter as a decision. |
+| A new Claude Code version changes the mods API, which is early access | medium | The daily screen test in CI shows a break the next day (DEC-155). |
+| A real model does not follow the session-end message as a note | medium | Peter's approved test at checkpoint 1. A failure gets a new record that changes DEC-144. |
+| The usage address refuses a person that Peter's rate does not show | medium | The 1-hour wait and the age limits (DEC-156, DEC-157); the pills act as the script with no account data. |
+| kitty, iTerm2, Apple Terminal or Linux size or place the font differently from Ghostty | medium | A look at checkpoints 3 and 4; the config lines and the build can change per terminal. |
+| No Linux desktop and no Team or Enterprise seat for a test | low | The docs mark the case as not tested (R14). |
+
+## Open questions
+- None. Peter approved the spec and this plan on 2026-12-01: the task size ("Size is correct"), the blocking edges ("Edges are correct") and the task boundaries ("Keep the boundaries"). The build starts when Peter asks.
