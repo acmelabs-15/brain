@@ -8,7 +8,7 @@
     "bun": "~1.4.0"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && bun run mod:types -- --if-stale && tsc --noEmit -p mod/tsconfig.json",
+    "typecheck": "tsc --noEmit && bun run mod:types -- --if-stale && tsc --noEmit -p mod/tsconfig.json && tsc --noEmit -p scripts/statusline/screen/tsconfig.json",
     "lint": "oxlint scripts mod types oxlint.config.ts oxfmt.config.ts",
     "format": "oxfmt scripts mod types oxlint.config.ts oxfmt.config.ts",
     "format:check": "oxfmt --check scripts mod types oxlint.config.ts oxfmt.config.ts",
@@ -23,6 +23,7 @@
     "plain-talk:render": "bun run scripts/plain-talk/render.ts",
     "statusline:options": "bun run scripts/statusline/options/render.ts",
     "statusline:font": "bun run scripts/statusline/font/build.ts",
+    "statusline:golden": "bun run scripts/statusline/golden/capture.ts",
     "setup:write": "bun run scripts/setup/write.ts",
     "lifecycle:check": "bun run scripts/lifecycle/check-refs.ts",
     "new-doc": "bun scripts/brain.ts new-doc",

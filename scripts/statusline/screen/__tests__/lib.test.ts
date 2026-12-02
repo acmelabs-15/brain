@@ -1,7 +1,17 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Cell } from "../lib";
-import { checkSite, compareCells, modelRequests, runsOf } from "../lib";
+import type { Cell, Renderer } from "../lib";
+import {
+  checkFrames,
+  checkPills,
+  checkSite,
+  compareCells,
+  countRows,
+  mergeSettings,
+  modelRequests,
+  planCases,
+  runsOf,
+} from "../lib";
 
 const pink = "#ff6b80";
 const light = "#ffe8ee";
@@ -139,5 +149,227 @@ describe("the pill of a plan", () => {
       ],
     };
     expect(checkSite(shot, written, true).failures).toEqual([]);
+  });
+});
+
+/** A pill row of the Brain mod: a cap in a 24-bit color, a fill and the other cap. */
+function brainPillCells(): Cell[] {
+  return [
+    cell(2, leftCap, pink, "default"),
+    cell(3, "p", light, pink),
+    cell(4, rightCap, pink, "default"),
+  ];
+}
+
+describe("the check of the statusline of the Brain mod", () => {
+  test("passes when a pill row holds each expected text", () => {
+    const shot = screen(["> ", `  ${leftCap}project ctx${rightCap}`, "  ? for shortcuts"], {
+      1: brainPillCells(),
+    });
+    expect(checkPills(shot, { texts: ["project", "ctx"] })).toEqual({
+      pillRows: [1],
+      failures: [],
+    });
+  });
+
+  test("reads the texts across the pill rows of a layout with two rows", () => {
+    const shot = screen([`  ${leftCap}project${rightCap}`, `  ${leftCap}ctx${rightCap}`], {
+      0: brainPillCells(),
+      1: brainPillCells(),
+    });
+    expect(checkPills(shot, { texts: ["project", "ctx"] }).failures).toEqual([]);
+  });
+
+  test("fails when no row holds a pill in a 24-bit color", () => {
+    const shot = screen([`  ${leftCap}project${rightCap}`], {
+      0: [cell(2, leftCap, "pal1", "default")],
+    });
+    expect(checkPills(shot, { texts: [] })).toEqual({
+      pillRows: [],
+      failures: ["no row holds a pill of the statusline"],
+    });
+  });
+
+  test("fails with the missing text", () => {
+    const shot = screen([`  ${leftCap}project${rightCap}`], { 0: brainPillCells() });
+    expect(checkPills(shot, { texts: ["ctx"] }).failures).toEqual([
+      'the pill rows do not hold "ctx"',
+    ]);
+  });
+
+  test("with false, passes when no row holds a glyph of the statusline", () => {
+    const shot = screen(["> ", "  brain-screen-command", "  ? for shortcuts"], {});
+    expect(checkPills(shot, false)).toEqual({ pillRows: [], failures: [] });
+  });
+
+  test("with false, fails at each row that holds a glyph of the statusline, colored or not", () => {
+    const shot = screen(["> ", `  ${leftCap} project ${rightCap}`, "  \u{16D8}\u{16DA}"], {});
+    expect(checkPills(shot, false).failures).toEqual([
+      "row 1 holds a glyph of the statusline",
+      "row 2 holds a glyph of the statusline",
+    ]);
+  });
+
+  test("fails when the text is on the screen but not in a pill row", () => {
+    const shot = screen(["  ctx in the transcript", `  ${leftCap}project${rightCap}`], {
+      1: brainPillCells(),
+    });
+    expect(checkPills(shot, { texts: ["ctx"] }).failures).toEqual([
+      'the pill rows do not hold "ctx"',
+    ]);
+  });
+});
+
+describe("the frames of a watch", () => {
+  const pillLine = `  ${leftCap}project${rightCap}`;
+
+  test("passes when each frame holds a pill row and each text shows in a frame", () => {
+    const frames = [
+      ["> ", pillLine],
+      ["brain: options changed — reloaded", pillLine],
+      ["> ", pillLine.replace("project", "rld")],
+    ];
+    expect(checkFrames(frames, ["options changed", "rld"])).toEqual([]);
+  });
+
+  test("names the frames with no pill row", () => {
+    const frames = [["> ", pillLine], ["> "], ["> "], ["> ", pillLine]];
+    expect(checkFrames(frames, [])).toEqual([
+      "2 of 4 frames held no pill row, the first is frame 2",
+    ]);
+  });
+
+  test("names a text that no frame held", () => {
+    expect(checkFrames([["> ", pillLine]], ["rld"])).toEqual(['no frame held "rld"']);
+  });
+
+  test("fails when the watch read no frame", () => {
+    expect(checkFrames([], [])).toEqual(["the watch read no frame"]);
+  });
+
+  test("fails when too few frames follow the last text, so a late reload is not checked", () => {
+    const before = Array.from({ length: 30 }, () => ["> ", pillLine]);
+    const reloaded = ["brain: options changed — reloaded", pillLine.replace("project", "rld")];
+    const late = [...before, reloaded, ["> ", pillLine]];
+    expect(checkFrames(late, ["options changed", "rld"], 25)).toEqual([
+      "only 1 frames followed the frame where each text had shown, not 25",
+    ]);
+    const enough = [...before, reloaded, ...Array.from({ length: 25 }, () => reloaded)];
+    expect(checkFrames(enough, ["options changed", "rld"], 25)).toEqual([]);
+  });
+});
+
+describe("the settings of a session", () => {
+  test("merge objects key by key and replace each other value", () => {
+    const base = {
+      tui: "default",
+      pluginConfigs: { "brain@inline": { options: { statusline: "on", a: "x" } } },
+      list: [1, 2],
+    };
+    const patch = {
+      pluginConfigs: { "brain@inline": { options: { a: "y" } } },
+      list: [3],
+      statusLine: { type: "command", command: "echo hi" },
+    };
+    expect(mergeSettings(base, patch)).toEqual({
+      tui: "default",
+      pluginConfigs: { "brain@inline": { options: { statusline: "on", a: "y" } } },
+      list: [3],
+      statusLine: { type: "command", command: "echo hi" },
+    });
+    expect(base.pluginConfigs["brain@inline"].options.a).toBe("x");
+  });
+});
+
+describe("the cases of a plan", () => {
+  const renderers: Renderer[] = ["fullscreen", "classic"];
+  const plan = {
+    description: "d",
+    cols: 120,
+    rows: 30,
+    renderers,
+    mods: [],
+    settings: { pluginConfigs: { "brain@inline": { options: { statusline: "on" } } } },
+    env: { A: "1" },
+    steps: [{ wait: 1 }],
+  };
+
+  test("a plan with no cases is one case with the name of the plan", () => {
+    expect(planCases("draw", plan)).toEqual([
+      { name: "draw", renderers, settings: plan.settings, env: { A: "1" }, steps: [{ wait: 1 }] },
+    ]);
+  });
+
+  test("a case merges its settings and its variables over the plan's, and can replace the steps", () => {
+    const off = { pluginConfigs: { "brain@inline": { options: { statusline: "off" } } } };
+    const cases = planCases("gates", {
+      ...plan,
+      cases: [
+        { name: "off", settings: off },
+        { name: "reader", env: { B: "2" }, steps: [{ wait: 2 }] },
+      ],
+    });
+    expect(cases).toEqual([
+      { name: "gates-off", renderers, settings: off, env: { A: "1" }, steps: [{ wait: 1 }] },
+      {
+        name: "gates-reader",
+        renderers,
+        settings: plan.settings,
+        env: { A: "1", B: "2" },
+        steps: [{ wait: 2 }],
+      },
+    ]);
+  });
+
+  test("an empty list of cases is an error, so a plan cannot pass with no session", () => {
+    expect(() => planCases("gates", { ...plan, cases: [] })).toThrow("gates: no case");
+  });
+
+  test("a variable of the harness, such as the home or the key, is an error", () => {
+    expect(() => planCases("p", { ...plan, env: { HOME: "/Users/x" } })).toThrow(
+      "p: the plan sets HOME, which the harness sets to keep the session isolated",
+    );
+    expect(() => planCases("p", { ...plan, env: { ANTHROPIC_BASE_URL: "https://x" } })).toThrow(
+      "ANTHROPIC_BASE_URL",
+    );
+  });
+
+  test("a setting that changes the login, the API or the variables is an error, also in a step", () => {
+    expect(() => planCases("p", { ...plan, settings: { env: { HOME: "/" } } })).toThrow(
+      "p: the plan sets the setting env, which can end the isolation of the session",
+    );
+    expect(() =>
+      planCases("p", { ...plan, steps: [{ settings: { apiKeyHelper: "echo key" } }] }),
+    ).toThrow("apiKeyHelper");
+  });
+
+  test("a command other than git is an error", () => {
+    expect(() => planCases("p", { ...plan, steps: [{ run: ["curl", "https://x"] }] })).toThrow(
+      "p: the step run takes git only, not curl",
+    );
+    expect(planCases("p", { ...plan, steps: [{ run: ["git", "init"] }] })).toHaveLength(1);
+  });
+});
+
+// The menu lines come from the screens of RES-290 and of the config plan in the classic renderer.
+describe("the count of the rows of a menu", () => {
+  test("counts each row of the screen that holds the text", () => {
+    const lines = [
+      "  │ ⌕ brain",
+      "  ❯ Statusline · brain     off ›",
+      "    Statusline repo · brain  on ›",
+      "    Theme                  dark ›",
+    ];
+    expect(countRows(lines, " · brain")).toBe(2);
+  });
+
+  test("adds the rows that a menu names below and above its edge", () => {
+    const lines = [
+      "    ↑ 3 more",
+      "    Statusline repo · brain  on ›",
+      "    ↓ 58 more",
+      "  ↓ to navigate · ↑ to switch tabs · Esc to clear",
+    ];
+    expect(countRows(lines, " · brain")).toBe(62);
   });
 });

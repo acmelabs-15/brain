@@ -3,7 +3,17 @@
 // `node:`, no `Bun`, no `setTimeout`, no `require`, and static imports only (RES-288).
 import type { On, PluginOptions } from "claude-code";
 
-import { startAccountData } from "./statusline/api";
+import {
+  checkStatuslineSessionEnd,
+  drawStatusline,
+  noteStatuslineCompaction,
+  noteStatuslineFileChanged,
+  noteStatuslineStep,
+  noteStatuslineWelcome,
+  startStatusline,
+  watchStatuslineGit,
+} from "./statusline/api";
+import { describeStatuslineRow } from "./statusline/config-rows";
 
 export function register(on: On, options: PluginOptions): void {
   // The one `session.start` hook: a second one with no matcher refuses the full mod (RES-288).
@@ -11,12 +21,84 @@ export function register(on: On, options: PluginOptions): void {
   // one error stops the full mod (DEC-164). SPEC-010 "Code Style" shows the form.
   on("session.start", ($, e, next) => {
     try {
-      // The account data asks in the background, so the start of the session does not wait.
-      // The call never rejects; this catch guards a synchronous throw (DEC-164).
-      void startAccountData($, options);
+      // The statusline starts its one timer; the account data asks in the background, so the
+      // start of the session does not wait. The call never rejects; this catch guards a
+      // synchronous throw (DEC-164).
+      void startStatusline($, options);
     } catch (error) {
-      $.ui.log(`statusline account data: ${String(error)}`, { to: "debug" });
+      $.ui.log(`statusline start: ${String(error)}`, { to: "debug" });
     }
     return next(e);
   });
+
+  // The statusline draws at its site, or gives `next(e)` when a gate of R1.2 fails (SPEC-010 R1).
+  on("ui.render", { component: "StatusLine" }, ($, e, next) =>
+    drawStatusline($, e, () => next(e), options),
+  );
+
+  // The two sources of the effort level of the model pill (SPEC-010 R2.3). Each only notes a
+  // value and passes the event on unchanged.
+  on("ui.render", { component: "Welcome" }, ($, e, next) => {
+    try {
+      noteStatuslineWelcome(e.props);
+    } catch (error) {
+      $.ui.log(`statusline welcome: ${String(error)}`, { to: "debug" });
+    }
+    return next(e);
+  });
+  // The one `turn.step` hook: a second one with no matcher refuses the full mod, as for
+  // `session.start`. It also checks the session-end message (SPEC-010 R8.2).
+  on("turn.step", async function* noteStep($, e, next) {
+    try {
+      noteStatuslineStep(e);
+    } catch (error) {
+      $.ui.log(`statusline turn step: ${String(error)}`, { to: "debug" });
+    }
+    // Step 0 has the figures of the turn before, which `session.measure` checked already; after
+    // `/clear` they can be old. The step of a sub-agent does not change the main context. The
+    // request does not wait for the check, which never rejects: the note goes with a later
+    // request in each case (RES-283).
+    if (e.agentId === undefined && e.index > 0) {
+      try {
+        void checkStatuslineSessionEnd($, options);
+      } catch (error) {
+        $.ui.log(`statusline session-end message: ${String(error)}`, { to: "debug" });
+      }
+    }
+    return yield* next(e);
+  });
+
+  // The git state is read again at a change of a watched git file (SPEC-010 R2.1, RES-272).
+  on("classic.SessionStart", ($, e, next) => watchStatuslineGit($, options, () => next(e)));
+  on("classic.FileChanged", ($, e, next) => {
+    try {
+      noteStatuslineFileChanged($);
+    } catch (error) {
+      $.ui.log(`statusline file changed: ${String(error)}`, { to: "debug" });
+    }
+    return next(e);
+  });
+
+  // `/config` hides the detail rows of the statusline while `statuslineAllOptions` is `off`
+  // (SPEC-010 R9.7, DEC-152). An error passes the row through.
+  on("config.describe", ($, e, next) => {
+    let row = e;
+    try {
+      row = describeStatuslineRow($.plugin.name, e, options);
+    } catch (error) {
+      $.ui.log(`statusline config row: ${String(error)}`, { to: "debug" });
+    }
+    return next(row);
+  });
+  // The session-end message (SPEC-010 R8): a check after each turn, beside the check of the
+  // `turn.step` hook above. A compaction makes the message ready again.
+  on("session.measure", async ($, e, next) => {
+    try {
+      await checkStatuslineSessionEnd($, options, e.context);
+    } catch (error) {
+      $.ui.log(`statusline session-end message: ${String(error)}`, { to: "debug" });
+    }
+    return next(e);
+  });
+  on("session.compact", ($, e, next) => noteStatuslineCompaction($, e, () => next(e), options));
 }

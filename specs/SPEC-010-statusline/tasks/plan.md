@@ -78,17 +78,17 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 11 | The directory pill, the repo pill and the model pill | task | resolved | 10 | c252fcda (merge of 332f23b6); `bun test mod/statusline`: 132 pass on the branch; `bun run check`: 1369 tests, 0 fail |
 | 12 | The context pill, the usage pills and the usage credits pill | task | resolved | 10 | 3585238d (merge of 01441cb5); `bun test mod/statusline`: 171 pass on the branch; `bun run check`: 1452 tests, 0 fail |
 | 13 | The layout of the pill rows | task | resolved | 11, 12 | bbd24197 (merge of e36f5dc3); `bun test mod/statusline`: 310 pass on the branch; `bun run check`: 1593 tests, 0 fail |
-| 14 | The default look check against the script | task | open | 13 | — |
-| 15 | The mod draws at the `StatusLine` site | task | open | 03, 13 | — |
-| 16 | The screen test of the draw rules | task | open | 02, 15 | — |
-| 17 | `/config` hides the detail rows | task | open | 04, 15 | — |
-| 18 | The pull request number | task | open | 11, 15 | — |
-| 19 | The session-end message | task | open | 03, 10, 15 | — |
+| 14 | The default look check against the script | task | resolved | 13 | d856dedd (merge of fb885794); `bun test mod/statusline/__tests__/default-look.test.ts`: 66 pass; the `shasum` of `~/.claude/settings.json` and `~/.claude/statusline.ts` equal before and after; `bun run check`: 1805 tests, 0 fail |
+| 15 | The mod draws at the `StatusLine` site | task | resolved | 03, 13 | aabdaee6 (merge of 2bf00bd6); `bun test mod/statusline`: 428 pass on the branch; `bun run check`: 1739 tests, 0 fail; `bun run validate`: accepted with one approved warning; a real session drew the pills in both renderers with 0 requests |
+| 16 | The screen test of the draw rules | task | resolved | 02, 15 | 9ae1ad81 (merge of fde6b2a6, with the harness changes of task 17); `bun run statusline:screen`: 6 plans, 68 checks pass in both renderers; CI on the merged head https://github.com/acmelabs-15/brain/actions/runs/46841780279: success on 2.1.334 and latest; `bun run check`: 1883 tests, 0 fail |
+| 17 | `/config` hides the detail rows | task | resolved | 04, 15 | 1fcb2cac (merge of 5dbcd1d0); a stand-in test and `bun run statusline:screen` show 5 rows with the switch off and 79 on, in both renderers; `bun run check` on 02baa307: 1864 tests, 0 fail |
+| 18 | The pull request number | task | resolved | 11, 15 | 945a6325 (merge of 906d00ab); `bun test mod/statusline`: the open rule, the host, a failed read and the switch; `bun run check` on 02baa307: 1864 tests, 0 fail |
+| 19 | The session-end message | task | resolved | 03, 10, 15 | 02baa307 (merge of 156f6a6f, the overlap in `register.ts` resolved); stand-in tests: one note at critical, again after a compaction, never with a switch off, also in screen reader mode, text of DEC-146; `bun run validate` lists `$.session.append`; `bun run check`: 1864 tests, 0 fail |
 | 20 | Checkpoint 1: the pills without the account data | checkpoint | open | 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 | — |
 | 21 | The shared account file, the rates and the age limits | task | resolved | 03 | a3b0861d (merge of cdb1e69e); `bun test mod/statusline`: 139 pass on the branch; `bun run check`: 1503 tests, 0 fail |
 | 22 | The requests to the two addresses and the model match | task | resolved | 21 | cd2bd362 (merge of 10c1bdb8), then 943ccdff (fixture trimmed); `bun test mod/statusline`: 373 pass; `bun run check`: 1656 tests, 0 fail; `bun run validate` lists `$.session.authorize` and `$.http.fetch` |
 | 23 | The account data in the pills | task | open | 12, 20, 22 | — |
-| 24 | The login tests of RES-284, each with Peter's approval | task | open | 22 | — |
+| 24 | The login tests of RES-284, each with Peter's approval | task | resolved | 22 | cefabb11 (merge of d2f47f60): RES-297; tests 1 and 2 skipped by Peter; test 3: handle `bearer` with a custom base URL on a stored login, 0 model requests; no constant of DEC-156 or DEC-157 changes; `brain check`: no finding |
 | 25 | Checkpoint 2: the account data | checkpoint | open | 20, 21, 22, 23, 24 | — |
 | 26 | The setup scripts for the platform, the Nerd Font and the font install | task | resolved | 08, 09 | 63fdec6f (merge of 906abac9); CI on Ubuntu https://github.com/acmelabs-15/brain/actions/runs/46826938664: success, `fc-match` finds `Brain`; `bun run check`: 1549 tests, 0 fail |
 | 27 | The terminal config for Ghostty, kitty and iTerm2 | task | resolved | 06 | acaa9653 (merge of b8868778); `bun test scripts/statusline/setup`: 46 pass; `bun run check`: 1304 tests, 0 fail; the Ghostty writer on a copy of Peter's config: 3 old lines out, 3 `Brain` lines in |
@@ -107,26 +107,20 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 14, 15, 24, 29 |
-| 2 | 16, 17, 18, 19 |
-| 3 | 20 (checkpoint) |
-| 4 | 23 |
-| 5 | 25 (checkpoint) |
-| 6 | 30 (checkpoint), 36 |
-| 7 | 33, 35 |
-| 8 | 34 (checkpoint) |
-| 9 | 37 |
-| 10 | 38 (checkpoint) |
+| 1 | 20 (checkpoint), 29 |
+| 2 | 23 |
+| 3 | 25 (checkpoint) |
+| 4 | 30 (checkpoint), 36 |
+| 5 | 33, 35 |
+| 6 | 34 (checkpoint) |
+| 7 | 37 |
+| 8 | 38 (checkpoint) |
 
-Critical path, 10 rows: 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
+Critical path, 8 rows: 20, 23, 25, 30, 33, 34, 37, 38.
 
-Files that more than one task in a wave touches:
-- Wave 2: `mod/register.ts` (17, 19)
+Files that more than one task in a wave touches: none.
 
-Phases that share a wave, each named by its checkpoint row:
-- 20 and 25: wave 1
-- 20 and 30: wave 1
-- 25 and 30: wave 1
+Phases that share a wave: none.
 
 ## Risks
 | Risk | Impact | Mitigation |

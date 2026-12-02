@@ -257,11 +257,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Note from task 12:** the spend pill shows a percent only, because the mods API gives no dollar amounts (DEC-165 row 62). The check names this as an exception against the script, or gives the script no `used_usd` and `limit_usd` for the spend limit.
 
 **Acceptance criteria:**
-- [ ] The capture never reads Peter's own data files and does not change `~/.claude`.
-- [ ] The test passes, and a difference outside the exception table fails it.
+- [x] The capture never reads Peter's own data files and does not change `~/.claude`.
+- [x] The test passes, and a difference outside the exception table fails it.
 
 **Verification:**
-- [ ] `bun test mod/statusline/__tests__/default-look.test.ts`; `shasum` of `~/.claude/settings.json` and `~/.claude/statusline.ts` before and after the capture are equal.
+- [x] `bun test mod/statusline/__tests__/default-look.test.ts`; `shasum` of `~/.claude/settings.json` and `~/.claude/statusline.ts` before and after the capture are equal.
 
 **Files likely touched:**
 - `scripts/statusline/golden/capture.ts`
@@ -279,11 +279,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Note from task 22:** task 22 started the account data from the `session.start` hook with its own 1-minute timer in `api.ts`. R9.6 says that the start function starts one timer: run the account round from the one 1-second repaint timer, and remove the second timer.
 
 **Acceptance criteria:**
-- [ ] With a stand-in API, the hook returns the tree of the layout when the gates hold, and `next(e)` when one fails.
-- [ ] The start function is safe to run again after an option reload: one timer only.
+- [x] With a stand-in API, the hook returns the tree of the layout when the gates hold, and `next(e)` when one fails.
+- [x] The start function is safe to run again after an option reload: one timer only.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate`.
+- [x] `bun test mod/statusline`; `bun run validate`.
 
 **Files likely touched:**
 - `mod/statusline/api.ts`
@@ -299,10 +299,10 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Add screen-test plans for: the pills in both renderers; nothing with `statusline` `off`, with a `statusLine` command and in screen reader mode; a change of an option keeps the row and the start runs again (RES-288, RES-290); an open permission dialog hides the statusline, with no model (RES-285).
 
 **Acceptance criteria:**
-- [ ] Each plan passes locally and in the CI workflow.
+- [x] Each plan passes locally and in the CI workflow.
 
 **Verification:**
-- [ ] `bun run statusline:screen`; one CI run.
+- [x] `bun run statusline:screen`; one CI run.
 
 **Files likely touched:**
 - `scripts/statusline/screen/plans/draw.json`
@@ -317,10 +317,10 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Add the `config.describe` hook of R9.7: while `statuslineAllOptions` is `off`, each statusline row except the 5 visible rows of DEC-165 is hidden.
 
 **Acceptance criteria:**
-- [ ] A stand-in test and a screen test show 5 statusline rows with the switch `off` and 79 with it `on`.
+- [x] A stand-in test and a screen test show 5 statusline rows with the switch `off` and 79 with it `on`.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run statusline:screen`.
+- [x] `bun test mod/statusline`; `bun run statusline:screen`.
 
 **Files likely touched:**
 - `mod/statusline/config-rows.ts`
@@ -335,11 +335,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R7: the read of `git ls-remote origin 'refs/pull/*/head' 'refs/pull/*/merge'` with `$.process.run`, the match against the commit of the remote branch, the open rule, and the reads at the start, at a branch change and each 5 minutes, while `statuslinePullRequest` is `on`.
 
 **Acceptance criteria:**
-- [ ] With made-up `ls-remote` output, the number shows only for an open pull request whose `head` is the remote branch commit.
-- [ ] A host that is not GitHub, a failed read or the switch `off` shows no number and runs no read.
+- [x] With made-up `ls-remote` output, the number shows only for an open pull request whose `head` is the remote branch commit.
+- [x] A host that is not GitHub, a failed read or the switch `off` shows no number and runs no read.
 
 **Verification:**
-- [ ] `bun test mod/statusline`.
+- [x] `bun test mod/statusline`.
 
 **Files likely touched:**
 - `mod/statusline/pull-request.ts`
@@ -353,11 +353,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R8: the check in `turn.step` and `session.measure`, the note with the text of DEC-146 through `$.session.append` with no name, the flag with `lasts: "transcript"`, and its clear at `session.compact`.
 
 **Acceptance criteria:**
-- [ ] With a stand-in API, the note goes one time at critical, again after a compaction, never with either switch `off`, and also in screen reader mode.
-- [ ] The text equals DEC-146 with `{used}` and `{window}` filled.
+- [x] With a stand-in API, the note goes one time at critical, again after a compaction, never with either switch `off`, and also in screen reader mode.
+- [x] The text equals DEC-146 with `{used}` and `{window}` filled.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate` lists `$.session.append`.
+- [x] `bun test mod/statusline`; `bun run validate` lists `$.session.append`.
 
 **Files likely touched:**
 - `mod/statusline/session-end.ts`
@@ -436,11 +436,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Ask Peter for each test at this time, one question each: the end time of the login token for one day; a session that stays open past a renewal; the handle with a custom base URL. Run each approved test with the method of RES-294 and write one RES record. A declined test is named in the record as not run; the rules of R6 hold without it.
 
 **Acceptance criteria:**
-- [ ] Each test has Peter's answer and, when approved, its result in the RES record.
-- [ ] A result that changes a constant of DEC-156 or DEC-157 goes to Peter as a decision.
+- [x] Each test has Peter's answer and, when approved, its result in the RES record.
+- [x] A result that changes a constant of DEC-156 or DEC-157 goes to Peter as a decision.
 
 **Verification:**
-- [ ] `brain check` passes for the record.
+- [x] `brain check` passes for the record.
 
 **Files likely touched:**
 - `docs/research/RES-NNN-statusline-login-tests.md`
