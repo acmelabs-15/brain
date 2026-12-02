@@ -104,7 +104,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 22 | The requests to the two addresses and the model match | task | resolved | 21 | cd2bd362 (merge of 10c1bdb8), then 943ccdff (fixture trimmed); `bun test mod/statusline`: 373 pass; `bun run check`: 1656 tests, 0 fail; `bun run validate` lists `$.session.authorize` and `$.http.fetch` |
 | 23 | The account data in the pills | task | resolved | 12, 20, 22 | 1d7f16cd (merge of 7f77dfd7); each row of the DEC-157 table has a seam 2 test and a default look case, 7 new golden cases; `bun test mod/statusline`: 625 pass on the branch; `bun run check` on 1d7f16cd: 1970 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning |
 | 24 | The login tests of RES-284, each with Peter's approval | task | resolved | 22 | cefabb11 (merge of d2f47f60): RES-297; tests 1 and 2 skipped by Peter; test 3: handle `bearer` with a custom base URL on a stored login, 0 model requests; no constant of DEC-156 or DEC-157 changes; `brain check`: no finding |
-| 25 | Checkpoint 2: the account data | checkpoint | open | 20, 21, 22, 23, 24, 39, 40, 41 | — |
+| 25 | Checkpoint 2: the account data | checkpoint | resolved | 20, 21, 22, 23, 24, 39, 40, 41 | Peter's yes on 2026-12-02 ("Close it, move the test"); his look in Ghostty on his login: "looks right"; RES-305: run 1 on the login shows the account data, the run in fast mode got no answer (the API refused fast mode for the account) and its test moves to row 56; the review fixes merged as f36d6f54; `bun run check` on f36d6f54: 2071 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: 68 checks pass in both renderers; CI run https://github.com/acmelabs-15/brain/actions/runs/46943014385: success on 2.1.334 and latest; DEC-188 and DEC-189 |
 | 26 | The setup scripts for the platform, the Nerd Font and the font install | task | resolved | 08, 09 | 63fdec6f (merge of 906abac9); CI on Ubuntu https://github.com/acmelabs-15/brain/actions/runs/46826938664: success, `fc-match` finds `Brain`; `bun run check`: 1549 tests, 0 fail |
 | 27 | The terminal config for Ghostty, kitty and iTerm2 | task | resolved | 06 | acaa9653 (merge of b8868778); `bun test scripts/statusline/setup`: 46 pass; `bun run check`: 1304 tests, 0 fail; the Ghostty writer on a copy of Peter's config: 3 old lines out, 3 `Brain` lines in |
 | 28 | The settings: the switch and the old `statusLine` command | task | resolved | 01 | a7682894 (merge of 0a28130e); `bun test scripts/statusline/setup`: 20 pass; `bun run check` on a7682894: 1180 tests, 0 fail |
@@ -121,7 +121,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 39 | The six cut options in the option table | task | resolved | 04, 05, 17, 20 | 4019f86c (merge of ef94e107); 85 options (34 picks, 39 free texts, 12 numbers); `bun run check` on 4019f86c: 1904 tests pass, 0 fail, 4 skip, "every output matches the option table"; `bun run validate`: accepted with one approved warning; `/config` screen plan on the branch: 5 rows off and 85 on, in both renderers |
 | 40 | The fixed cut and the mark `…` in the pills and the layout | task | resolved | 13, 20, 39 | e3542f04 (merge of dacc94a7); `bun test mod/statusline`: 682 pass on the branch, the default look test included; `bun run check` on e3542f04: 2027 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning |
 | 41 | The colors of the level warning and the effort `medium` | task | resolved | 11, 12, 14, 20 | 8fb90541 (merge of 9452cc49); `bun test mod/statusline`: 553 pass on the branch; `bun run check` on 8fb90541: 1893 tests pass, 0 fail, 4 skip |
-| 42 | The focus reference in the repo: the import and the golden data | task | open | 14, 20, 23, 25 | — |
+| 42 | The focus reference in the repo: the import and the golden data | task | resolved | 14, 20, 23, 25 | 8e2019f1 (merge of 7ef65da2); 174 states, 656 glyph hashes and 4 pictures, 1.10 MB; the frozen folder is equal before and after; `bun test scripts/statusline/golden`: 68 pass; `bun run check` on 8e2019f1: 2184 tests pass, 0 fail; the five-axis review found no defect |
 | 43 | `mod/ui`: the glyph codes, the labels and `Hints` | task | open | 20, 23, 25, 42 | — |
 | 44 | `mod/ui`: `SegmentControl` and `Select` | task | open | 20, 23, 25, 43 | — |
 | 45 | `mod/ui`: `Dialog` and the corner pictures | task | open | 20, 23, 25, 43, 44 | — |
@@ -133,32 +133,31 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 51 | The Model dialog and its actions | task | open | 20, 25, 45, 49, 50 | — |
 | 52 | The collapse of the band and the pane | task | open | 20, 25, 51 | — |
 | 53 | The replay of the 174 golden states, and the focus plan of the screen test | task | open | 16, 20, 25, 52 | — |
-| 54 | The setup: the Ctrl+X S binding and the four new code ranges | task | open | 23, 25 | — |
+| 54 | The setup: the Ctrl+X S binding and the four new code ranges | task | resolved | 23, 25 | b1bb83b2 (merge of fda683d3), then a3e8ece0 (the two defects of the five-axis review); `bun test scripts/statusline/setup`: 141 pass, 3 skip; `bun run check` on a3e8ece0: 2191 tests pass, 0 fail; Peter's real config files have the same SHA-256 before and after |
 | 55 | `STATUSLINE.md`, the docs and the evaluation for the cuts and the focus | task | open | 20, 25, 39, 54 | — |
 | 56 | Checkpoint 5: the focus and the dialogs beside the frozen prototype | checkpoint | open | 25, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55 | — |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 25 (checkpoint) |
-| 2 | 36, 42, 54 |
-| 3 | 43, 48, 55 |
-| 4 | 44, 46, 49 |
-| 5 | 45, 47 |
-| 6 | 50 |
-| 7 | 51 |
-| 8 | 52 |
-| 9 | 53 |
-| 10 | 56 (checkpoint) |
-| 11 | 30 (checkpoint) |
-| 12 | 33, 35 |
-| 13 | 34 (checkpoint) |
-| 14 | 37 |
-| 15 | 38 (checkpoint) |
+| 1 | 36, 43, 48, 55 |
+| 2 | 44, 46, 49 |
+| 3 | 45, 47 |
+| 4 | 50 |
+| 5 | 51 |
+| 6 | 52 |
+| 7 | 53 |
+| 8 | 56 (checkpoint) |
+| 9 | 30 (checkpoint) |
+| 10 | 33, 35 |
+| 11 | 34 (checkpoint) |
+| 12 | 37 |
+| 13 | 38 (checkpoint) |
 
-Critical path, 15 rows: 25, 42, 43, 44, 45, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
+Critical path, 13 rows: 43, 44, 45, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
 
-Files that more than one task in a wave touches: none.
+Files that more than one task in a wave touches:
+- Wave 1: `docs/statusline.md` (36, 55)
 
 Phases that share a wave: none.
 

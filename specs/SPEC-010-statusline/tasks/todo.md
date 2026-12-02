@@ -448,10 +448,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** S
 
 ## Checkpoint 25: The account data
-- [ ] All tests pass, `bun run check`, `bun run validate` and the CI screen test pass.
-- [ ] With Peter's approval at that time: one session on his login with the account data, and one run in fast mode for the fast segment and the usage pills (R14).
-- [ ] Peter looks at the full statusline in Ghostty, with the fixed cuts, the warning colors and the effort `medium` of tasks 39 to 41.
-- [ ] Review with Peter before the setup.
+- [x] All tests pass, `bun run check`, `bun run validate` and the CI screen test pass.
+- [x] With Peter's approval at that time: one session on his login with the account data, and one run in fast mode for the fast segment and the usage pills (R14).
+- [x] Peter looks at the full statusline in Ghostty, with the fixed cuts, the warning colors and the effort `medium` of tasks 39 to 41.
+- [x] Review with Peter before the setup.
+
+**Result (RES-305):** the run in fast mode started in fast mode and drew the fast segment, but the API refused fast mode for the account (no usage credits), so no answer came. Peter moved the test of the usage pills after an answer in fast mode to checkpoint 56.
 
 ## Task 26: The setup scripts for the platform, the Nerd Font and the font install
 
@@ -723,12 +725,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write the import tool of R15.11 in `scripts/statusline/golden/` and run it on Peter's machine. It reads the 174 states of `~/Dev/ACMElabs/brain-statusline-scratch/session-5/row89/final/golden/` and writes only the mod's rows, the key sequence, the inputs and the picture commands as runs of equal cells. It removes the prototype's log text and marks the cells of Claude Code as not compared. It writes one SHA-256 for each glyph code of the font golden, and copies the four corner pictures. It writes the SHA-256 of each source file, so that a later run shows a change of the frozen folder. Add a loader and a stand-in that later tasks use for the replay. The frozen folder does not change.
 
 **Acceptance criteria:**
-- [ ] The repo holds 174 states, the glyph hashes of the 19 drawn sets (656 codes) and 4 pictures; no row of Claude Code itself and no path of Peter's home folder.
-- [ ] A second run writes the same files. The size of the data is in the task result, and a size above 5 MB goes to Peter.
-- [ ] The loader reads each state back into full rows of cells, and a test compares 3 states with the source files cell by cell.
+- [x] The repo holds 174 states, the glyph hashes of the 19 drawn sets (656 codes) and 4 pictures; no row of Claude Code itself and no path of Peter's home folder.
+- [x] A second run writes the same files. The size of the data is in the task result, and a size above 5 MB goes to Peter.
+- [x] The loader reads each state back into full rows of cells, and a test compares 3 states with the source files cell by cell.
 
 **Verification:**
-- [ ] `bun test scripts/statusline/golden`; the output of the import run in the task result.
+- [x] `bun test scripts/statusline/golden`; the output of the import run in the task result.
 
 **Files likely touched:**
 - `scripts/statusline/golden/import-focus.ts`
@@ -957,11 +959,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write the binding writer of R11.8: ask, keep a copy of `keybindings.json`, write `"ctrl+x s": "command:statusline-focus"` in the `Chat` context, name an existing binding of `ctrl+x s` and change it only after a yes, and remove only the setup's own binding in the branch "turn it off" (agent's choice 30). Add the four ranges of R11.7 to the config writers of Ghostty, kitty and iTerm2, with the old lines removed in the same write.
 
 **Acceptance criteria:**
-- [ ] A test writes the binding into a throwaway config folder twice and gets the same file; "turn it off" gives back the file of the start.
-- [ ] A test writes each terminal config twice and gets the same file, with the seven ranges mapped to `Brain`.
+- [x] A test writes the binding into a throwaway config folder twice and gets the same file; "turn it off" gives back the file of the start.
+- [x] A test writes each terminal config twice and gets the same file, with the seven ranges mapped to `Brain`.
 
 **Verification:**
-- [ ] `bun test scripts/statusline/setup`.
+- [x] `bun test scripts/statusline/setup`.
 
 **Files likely touched:**
 - `scripts/statusline/setup/keybinding.ts`
@@ -991,6 +993,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Checkpoint 56: The focus and the dialogs beside the frozen prototype
+- [ ] Moved from checkpoint 25 (RES-305), with Peter's approval at that time and real fast mode on his login: the usage pills keep the account data after an answer in fast mode (DEC-157), and the fast segment goes when Claude Code turns fast mode off for the session.
 - [ ] All tests pass, `bun run check`, `bun run validate` and the CI screen test pass; the replay of task 53 passes all 174 states.
 - [ ] The agent opens two Ghostty windows: the frozen prototype (`final/launch.zsh`) and the built mod with the built `Brain` and the new map. Peter compares the focus, the hints and both dialogs in fullscreen rendering and in the classic renderer (DEC-185, R15.12). The agent tells Peter when to load the Ghostty config again and open a new window.
 - [ ] Peter looks at the multi select in its test dialog (`BRAIN_STATUSLINE_TEST_DIALOG=1`, then `g`), beside the 4.21 captures of runs h92 and h93.
