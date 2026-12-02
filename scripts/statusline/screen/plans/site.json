@@ -5,15 +5,15 @@
   "renderers": ["fullscreen", "classic"],
   "mods": ["site-mod"],
   "site": {
-    "marker": "brain-screen-site",
+    "marker": "brain-screen-site isFullscreen=",
     "pill": [
-      { "text": "", "fg": "#ff6b80", "bg": "default" },
-      { "text": " 􀀐 site ", "fg": "#ffe8ee", "bg": "#ff6b80" },
-      { "text": "", "fg": "#ff6b80", "bg": "default" }
+      { "text": "{U+E0B6}", "fg": "#ff6b80", "bg": "default" },
+      { "text": " {U+100010} site ", "fg": "#ffe8ee", "bg": "#ff6b80" },
+      { "text": "{U+E0B4}", "fg": "#ff6b80", "bg": "default" }
     ]
   },
   "steps": [
-    { "waitFor": "brain-screen-site", "timeoutMs": 60000 },
+    { "waitFor": "brain-screen-site isFullscreen=", "timeoutMs": 60000 },
     { "wait": 1500 },
     { "snap": "idle", "checkSite": true }
   ]

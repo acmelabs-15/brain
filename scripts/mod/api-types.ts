@@ -79,7 +79,7 @@ async function size(file: string): Promise<number | null> {
 }
 
 /** The version of the `claude` on the PATH, or null when there is none. */
-async function installedVersion(): Promise<string | null> {
+export async function installedVersion(): Promise<string | null> {
   if (Bun.which("claude") === null) {
     return null;
   }
@@ -88,7 +88,8 @@ async function installedVersion(): Promise<string | null> {
   return text.match(/^(?<version>\d+\.\d+\.\d+)/u)?.groups?.version ?? null;
 }
 
-async function stop(session: Bun.Subprocess): Promise<void> {
+/** Stops a session: SIGTERM, then SIGKILL after 3 s. */
+export async function stop(session: Bun.Subprocess): Promise<void> {
   session.kill("SIGTERM");
   const ended = await Promise.race([session.exited.then(() => true), Bun.sleep(3000)]);
   if (ended !== true) {

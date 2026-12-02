@@ -10,7 +10,8 @@ const pillColor = "#FF6B80";
 const textColor = "#FFE8EE";
 const leftCap = String.fromCodePoint(0xe0_b6);
 const rightCap = String.fromCodePoint(0xe0_b4);
-const folderIcon = String.fromCodePoint(0x10_00_10);
+// The icon of the directory pill in the statusline font.
+const directoryIcon = String.fromCodePoint(0x10_00_10);
 
 export const register: Register = (on) => {
   on("ui.render", { component: "StatusLine" }, ($, e) => {
@@ -29,7 +30,7 @@ export const register: Register = (on) => {
             Text({
               color: textColor,
               backgroundColor: pillColor,
-              children: ` ${folderIcon} site `,
+              children: ` ${directoryIcon} site `,
             }),
             Text({ color: pillColor, children: rightCap }),
           ],

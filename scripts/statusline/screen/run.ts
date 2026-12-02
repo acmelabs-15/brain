@@ -20,12 +20,13 @@ import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { typeFile } from "../../mod/api-types";
+import { installedVersion, typeFile } from "../../mod/api-types";
 import type { Cell, Renderer, Screen, SiteExpectation } from "./lib";
 import {
   checkSite,
   compareCells,
   copyMod,
+  isBlank,
   makeWork,
   modelRequests,
   printable,
@@ -51,7 +52,12 @@ type Plan = {
 
 const here = import.meta.dir;
 const root = path.resolve(here, "../../..");
-const SPECIAL = /[\u{E0B4}\u{E0B6}\u{E0D6}\u{E0D7}\u{16A0}-\u{16DF}\u{100000}-\u{10001F}]/u;
+/**
+ * A glyph of the statusline: the pill caps U+E0B4 and U+E0B6, the dividers U+E0D6 and U+E0D7, the
+ * ring and bar glyphs U+16A0 to U+16DF and the icons U+100000 to U+10001F of the statusline font.
+ */
+const statuslineGlyph = /[\u{E0B4}\u{E0B6}\u{E0D6}\u{E0D7}\u{16A0}-\u{16DF}\u{100000}-\u{10001F}]/u;
+const defaultTimeoutMs = 30_000;
 
 /** The failures of the whole run. */
 const failures: string[] = [];
@@ -63,12 +69,6 @@ function fail(text: string): void {
 
 function pass(text: string): void {
   console.log(`PASS ${text}`);
-}
-
-async function claudeVersion(): Promise<string> {
-  const proc = Bun.spawn(["claude", "--version"], { stdout: "pipe", stderr: "pipe" });
-  const text = await new Response(proc.stdout).text();
-  return text.trim();
 }
 
 /**
@@ -89,7 +89,7 @@ async function typeFileWritten(): Promise<boolean> {
 async function save(out: string, name: string, screen: Screen): Promise<void> {
   const cells: Record<string, Cell[]> = {};
   for (const [y, line] of screen.lines.entries()) {
-    if (SPECIAL.test(line)) {
+    if (statuslineGlyph.test(line)) {
       cells[`row${y}`] = screen.cells[y] ?? [];
     }
   }
@@ -123,18 +123,20 @@ async function runSession(
   try {
     for (const step of plan.steps) {
       if ("waitFor" in step) {
-        if (!(await session.waitFor(step.waitFor, step.timeoutMs ?? 30_000))) {
+        if (!(await session.waitFor(step.waitFor, step.timeoutMs ?? defaultTimeoutMs))) {
           const screen = await session.screen();
           await save(out, `${label}-timeout`, screen);
           console.log(printable(screen));
-          fail(`${label}: no row held "${step.waitFor}" in ${step.timeoutMs ?? 30_000} ms`);
-          return pills;
+          fail(
+            `${label}: no row held "${step.waitFor}" in ${step.timeoutMs ?? defaultTimeoutMs} ms`,
+          );
+          break;
         }
       } else if ("wait" in step) {
         await Bun.sleep(step.wait);
       } else if ("keys" in step) {
         session.keys(step.keys);
-      } else {
+      } else if ("snap" in step) {
         const screen = await session.screen();
         await save(out, `${label}-${step.snap}`, screen);
         console.log(`--- ${label}-${step.snap}\n${printable(screen)}`);
@@ -150,6 +152,8 @@ async function runSession(
             pills.set(step.snap, screen.cells[result.pillRow] ?? []);
           }
         }
+      } else {
+        throw new Error(`${name}: unknown step ${JSON.stringify(step)}`);
       }
     }
   } finally {
@@ -198,7 +202,7 @@ async function runPlan(file: string, out: string, keep: boolean): Promise<void> 
       const differences = compareCells(cells, theirs);
       if (differences.length === 0) {
         pass(
-          `${name}-${snap}: the pill cells are the same in ${first} and ${other} (${cells.filter((c) => c.text.trim() !== "" || c.bg !== "default").length} cells)`,
+          `${name}-${snap}: the pill cells are the same in ${first} and ${other} (${cells.filter((c) => !isBlank(c)).length} cells)`,
         );
       } else {
         fail(
@@ -231,7 +235,9 @@ async function main(): Promise<void> {
     console.error("claude is not on PATH, so the screen test cannot run");
     process.exit(1);
   }
-  console.log(`Claude Code ${await claudeVersion()}, ${process.platform}; screens in ${out}`);
+  console.log(
+    `Claude Code ${(await installedVersion()) ?? "unknown"}, ${process.platform}; screens in ${out}`,
+  );
   for (const plan of plans) {
     await runPlan(plan, out, keep);
   }

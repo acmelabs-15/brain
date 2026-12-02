@@ -1,7 +1,3 @@
-import { cp, mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-
 /**
  * The screen test of the statusline (DEC-155): starts Claude Code in a pseudo-terminal, feeds its
  * output to `@xterm/headless` and reads each cell of the screen, its character and its colors. This
@@ -12,9 +8,15 @@ import path from "node:path";
  * records it, `CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1` (no request for a session title), no away
  * summary and no prompt suggestion.
  */
+
+import { cp, mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import type { IBufferCell } from "@xterm/headless";
 import { Terminal } from "@xterm/headless";
 
-import { sessionConfig, sessionEnv } from "../../mod/api-types";
+import { sessionConfig, sessionEnv, stop as stopSession } from "../../mod/api-types";
 
 /** One cell of the screen. `fg` and `bg` are `#rrggbb`, `default` or `palN`. */
 export type Cell = { x: number; text: string; fg: string; bg: string; dim: boolean; width: number };
@@ -35,7 +37,8 @@ export type Renderer = "fullscreen" | "classic";
 
 export type Request = { method: string; path: string };
 
-function isBlank(cell: Cell): boolean {
+/** A blank cell on the default background: a space and no write look the same there. */
+export function isBlank(cell: Cell): boolean {
   return (cell.text === "" || cell.text === " ") && cell.bg === "default";
 }
 
@@ -69,6 +72,13 @@ export function runsOf(cells: Cell[]): Run[] {
   return runs;
 }
 
+/** A plan names each glyph by its code point, as `{U+E0B6}`, so a reader sees it. */
+export function decodeGlyphs(text: string): string {
+  return text.replaceAll(/\{U\+(?<hex>[0-9A-F]{4,6})\}/gu, (_match, code: string) =>
+    String.fromCodePoint(Number.parseInt(code, 16)),
+  );
+}
+
 function describeRun(run: { text: string; fg: string; bg: string; dim?: boolean }): string {
   return `"${run.text}" ${run.fg} on ${run.bg}${run.dim === true ? " dim" : ""}`;
 }
@@ -98,7 +108,8 @@ export function checkSite(
   if (runs.length !== site.pill.length) {
     failures.push(`the pill differs: ${runs.length} runs, not ${site.pill.length}`);
   }
-  for (const [index, expected] of site.pill.entries()) {
+  for (const [index, written] of site.pill.entries()) {
+    const expected = { ...written, text: decodeGlyphs(written.text) };
     const run = runs[index];
     if (run === undefined) {
       continue;
@@ -170,11 +181,7 @@ function hex(n: number): string {
   return `#${n.toString(16).padStart(6, "0")}`;
 }
 
-type XtermCell = NonNullable<
-  ReturnType<NonNullable<ReturnType<Terminal["buffer"]["active"]["getLine"]>>["getCell"]>
->;
-
-function colorOf(cell: XtermCell, which: "fg" | "bg"): string {
+function colorOf(cell: IBufferCell, which: "fg" | "bg"): string {
   if (which === "fg") {
     if (cell.isFgRGB()) {
       return hex(cell.getFgColor());
@@ -208,7 +215,7 @@ export function sessionSettings(renderer: Renderer): Record<string, unknown> {
   };
 }
 
-/** The environment of a test session: the one of the type writer, with the variables of RES-285. */
+/** The environment of a test session: `sessionEnv` of api-types.ts, with the variables of RES-285. */
 export function screenEnv(
   work: string,
   renderer: Renderer,
@@ -274,6 +281,17 @@ export async function startSession(options: SessionOptions) {
     },
   });
 
+  /** The text of each row, with no cells: cheap enough for a poll. */
+  async function rowText(): Promise<string[]> {
+    await Promise.all(pending.splice(0));
+    const buffer = term.buffer.active;
+    const text: string[] = [];
+    for (let y = 0; y < options.rows; y += 1) {
+      text.push(buffer.getLine(buffer.viewportY + y)?.translateToString(true) ?? "");
+    }
+    return text;
+  }
+
   async function screen(): Promise<Screen> {
     await Promise.all(pending.splice(0));
     const buffer = term.buffer.active;
@@ -304,12 +322,12 @@ export async function startSession(options: SessionOptions) {
   /** Waits until a row holds `text`. Returns false at the timeout or when the session ends. */
   async function waitFor(text: string, timeoutMs: number): Promise<boolean> {
     const end = Date.now() + timeoutMs;
-    while (Date.now() < end && proc.exitCode === null) {
-      const { lines } = await screen();
-      if (lines.some((line) => line.includes(text))) {
+    while (Date.now() < end && proc.exitCode === null && proc.signalCode === null) {
+      const rows = await rowText();
+      if (rows.some((line) => line.includes(text))) {
         return true;
       }
-      if (lines.some((line) => line.includes("Select login method"))) {
+      if (rows.some((line) => line.includes("Select login method"))) {
         return false;
       }
       await Bun.sleep(250);
@@ -322,12 +340,7 @@ export async function startSession(options: SessionOptions) {
   }
 
   async function stop(): Promise<void> {
-    proc.kill("SIGTERM");
-    const ended = await Promise.race([proc.exited.then(() => true), Bun.sleep(3000)]);
-    if (ended !== true) {
-      proc.kill("SIGKILL");
-      await proc.exited;
-    }
+    await stopSession(proc);
     proc.terminal?.close();
   }
 

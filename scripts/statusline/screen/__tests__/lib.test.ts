@@ -126,3 +126,18 @@ describe("the requests that reached the stand-in for the API", () => {
     ]);
   });
 });
+
+describe("the pill of a plan", () => {
+  test("names each glyph by its code point, so a reader of the plan sees it", () => {
+    const shot = screen(["", "  brain-screen-site isFullscreen=true"], { 0: pillCells() });
+    const written = {
+      marker: "brain-screen-site",
+      pill: [
+        { text: "{U+E0B6}", fg: pink, bg: "default" },
+        { text: " {U+100010} site ", fg: light, bg: pink },
+        { text: "{U+E0B4}", fg: pink, bg: "default" },
+      ],
+    };
+    expect(checkSite(shot, written, true).failures).toEqual([]);
+  });
+});
