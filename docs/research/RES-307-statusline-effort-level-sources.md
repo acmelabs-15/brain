@@ -24,6 +24,8 @@ The five points:
 ## Answer
 The done condition: each of the five points has an answer with a source, and each claim that is not verified has that mark. All five have an answer. The sources are the type file of Claude Code 2.1.334, the Claude Code docs, and 14 dry sessions of Claude Code 2.1.334 with two throwaway probe mods and a local stand-in for the API. No session used a login, and no request went to a model.
 
+An addition of the same day checks four claims from a web search about two other mods, "Effortless" and "Effort Cycle". It is the part "Claims from a web search" below, with 6 more dry sessions, the type file of Claude Code 2.1.335, and the public source of the two mods. It adds option E. The recommendation does not change.
+
 The short answer:
 
 1. **No read.** No mods API call gives the effort level of the session. `$.settings.read` gives only the saved effort level, and a running session can use a different one.
@@ -154,6 +156,46 @@ The facts behind the table:
 - The slider with `s` after the first turn. RES-272 tested it before the first turn.
 - The rule that decides which of its own calls a mod hears (point 2).
 - That the `Welcome` hook runs under the built-in guard. The docs list does not name `ui.render`.
+- The statement in the Effortless source that a change of the effort level rewrites the prompt cache on Fable 5.1 and older Opus models. The Claude Code docs say that Fable 5.1 keeps the cache.
+
+### Claims from a web search
+
+Peter sent a text from a web search about the mods "Effortless" (HeyCubit) and "Effort Cycle" (Anerco). This part treats each statement of that text as a claim. The newest Claude Code that a scratch folder could get is 2.1.335, the `next` tag of the npm package; `latest` is 2.1.334. Peter's install did not change.
+
+| Claim | Result | Evidence |
+|---|---|---|
+| 1. The `ui.render` hook of `StatusLine` gets the live statusline props, with `effort.level`, in recent builds (issue 105919) | **False.** | The props are `text`, `isManaged`, `isWorking`, `maxRows` and `columns` in 2.1.334 and in 2.1.335, in the type file and in the runs. Issue 105919 is an open request for such props, not a report of them. Issue 101797, also open, asks for a call that gives the effort level of the session. |
+| 2. `settings.read` catches a saved `/effort` change when Claude Code loads the settings again | **True for a saved effort level, false for `max`.** It is later than the `Welcome` draw, and it gives the saved effort level, not the one of the session. | After a typed `/effort high` the engine raised it 26 to 39 ms after the command started. After `/effort max` it raised none (i2, n1). |
+| 3. The mod keeps the effort level in its own state and rewrites `effort` at each request | **True: both mods do this.** It works, with the costs of option E. | The source of both mods, and runs w1 and w2. |
+| 4. The source of the two mods | **Found.** Both repos are public. Neither mod is installed on this Mac. | Below. |
+
+**Claim 1, the `StatusLine` site.** The site does draw again after a change of the effort level, but for another reason, and with no effort level:
+
+- With no `statusLine` command, the hook ran two times around each change: with `isWorking: true` when the command started, and with `isWorking: false` at most 71 ms after the command or the call. `text` was `null`. This was the same for a typed `/effort high`, a typed `/effort max` and the mod's own `$.command.run`, in 2.1.334 and in 2.1.335 (n2, n3).
+- Each time the second call came 14 to 41 ms after the `Welcome` draw. So a mod that keeps the `Welcome` text draws the new effort level in the same 50 ms, with no call to `$.ui.invalidate`.
+- With a `statusLine` command the hook ran a third time 0.3 s later, when the command had printed again. Only then did `text` hold the new `effort.level`, `max` too (n4). That is the path of option D.
+
+**Claim 2, the `settings.read` hook.**
+
+- `e` was `{ layers }` with no `source`: one layer `{ source: "user", settings }`, and the `settings` held `modelSettings: { "claude-haiku-5-5": { effortLevel: "high" } }`. `next.origin` was `{ plugin: "engine", tier: "core" }`. `next(e)` resolved to `{ value }`, the merged settings (n1).
+- The engine raised it also 1.0 s after an outside write of the file, with the effort level that the session did not take (n1, o1). With the environment variable it gave `high` while the session used `low` (e1).
+- The risk: the answer of the hook is what each reader of the merged settings gets. The docs say "a key you leave out is unset". A hook that only looks must return the result of `next(e)` unchanged. A slow hook delays each settings read of Claude Code.
+- The hook does not run where the built-in guard loads (docs).
+- It tells a mod nothing that `$.settings.read` does not give. Its only gain is the time of the write.
+
+**Claim 3, the pattern of the two mods.** What each mod does at its hooks:
+
+- **Effort Cycle** (0.2.3) keeps two values in `$.state`: `base`, the effort level of the engine, and `override`, the mod's own. Its `turn.step` hook copies `e.effort` into `base` and sends `next({ ...e, effort: chosen.level })` while an `override` is there. Its `command.run` hook for `effort` runs the command, removes the `override`, and takes `e.args` as the new `base`. Before the first request it works the effort level out of `CLAUDE_CODE_EFFORT_LEVEL` and each settings source. It draws at the `SessionMode` site.
+- **Effortless** (1.72.0) keeps the engine's effort level in a module variable. It learns of a change by the person only at the next request: "The app has no event for its effort picker: this is the first request after the pick". It sends `{ ...e, effort: p.effort }` at each request. For a pick of the person or of its own, it makes no rewrite on Haiku and on a model outside its `cacheSafe` rule (Opus 5.5 and Sonnet 5.5). It draws at the `SessionMode` site.
+- Neither mod hooks the `StatusLine` site, the `Welcome` site or `settings.read`. Between two requests, Effortless has no source of the effort level, and Effort Cycle has only the `args` of a typed `/effort`. So the text of the web search does not describe what these mods do for claims 1 and 2.
+
+**The checks of the team lead in the type file:** each one is confirmed for 2.1.334 and 2.1.335, with one correction.
+
+- Confirmed: no event `model.request`. The events with `model.` are `model.complete`, `model.classify` and `model.fork`, the calls of a mod.
+- Confirmed: `turn.step` takes `next({ ...e, effort })`, and "A rewrite lasts one step".
+- **Correction:** line 552 is `AgentRequest.effort`. It is on `lastRequest` of `$.agent.list()`, for a sub-agent. It is not on the result of a step: `TurnStepResult` has no effort level, and `$.agent.list()` gave `[]` for the main conversation (i2). So a mod does not learn from `turn.step` what its rewrite came to.
+- Confirmed: the props of `StatusLine`, the event `settings.read`, the events `command.run` and `config.set`.
+- Confirmed: no `$.ui.redraw`. The one `redraw` method of the type file is on the handle of a test. `$.ui.invalidate` exists.
 
 ## Findings
 
@@ -215,11 +257,36 @@ The probe runs, P = /Users/peterkloss/Dev/ACMElabs/brain-statusline-scratch/sess
 - The compare of `turn.step` with the request body: 56 requests, 51 with index 0 and no difference, 5 with a higher index and 2 differences (t1 request 042, t2 request 050). Source: P/out/*-timeline.txt, checked 2026-12-02.
 - The guard was not loaded: "cc-plugin-sec-default@builtin not seated: no managed settings and not a Team or Enterprise organization (none)". Source: P/out/i2-debug.log:70, checked 2026-12-02.
 
+The addition, claims from a web search (P and T as above; N = P/next/re-copy/.claude-plugin/types/claude-code/index.d.ts, the type file of 2.1.335; S = P/sources):
+
+- The npm package `@anthropic-ai/claude-code` has the tags `latest` 2.1.334, `next` 2.1.335 and `stable` 2.1.331. The screen test of the repo installs the package by its tag (`bun add -g "@anthropic-ai/claude-code@$CLAUDE_VERSION"`). Source: `npm view @anthropic-ai/claude-code dist-tags`, .github/workflows/statusline-screen.yml:60-63, checked 2026-12-02.
+- Claude Code 2.1.335 wrote its type file beside a copy of the probe, in a session with a throwaway home and a closed base URL, by the method of `scripts/mod/api-types.ts`. Its first line is "Written by Claude Code 2.1.335". Source: P/harness/types-next.ts, N:1, checked 2026-12-02.
+- The props of the `StatusLine` site in 2.1.335 are `text`, `isManaged`, `isWorking`, `maxRows` and `columns`, as in 2.1.334. The compare of the two type files has 60 new lines and 7 removed lines, and none names the effort level or the `StatusLine` site. Source: N:15423, T:15383, checked 2026-12-02.
+- Both type files have no event `model.request`, no `$.ui.redraw` and no `$.session` call for the effort level. `redraw` is a method of the handle of a test. `invalidate` is at T:3120. `lastRequest` of an agent is at T:314. Source: T:24826, T:3120, T:314, N, checked 2026-12-02.
+- Issue 105919 is "[FEATURE] Mods: render sites for statusLine and subagentStatusLine rows", open, of 2026-10-29, with the labels `enhancement` and `stale`. It asks for "A `ui.render` site for the status line row, with the full `statusLine` input as props". It says that Claude Code 2.1.312 had no such site. Source: https://github.com/anthropics/claude-code/issues/105919, checked 2026-12-02.
+- Issue 101797 is "[FEATURE] Mods API: expose the session's current effort level", open, of 2026-10-13. It says: "A mod cannot read the session's current effort level", and names the same four sources as this record's point 1. Source: https://github.com/anthropics/claude-code/issues/101797, checked 2026-12-02.
+- Run n1 (2.1.335, `full idle`): the same order of events as run i2. The `StatusLine` hook got the five props. The engine `settings.read` after the typed `/effort high` had `e` with the one key `layers`, at 6789 ms, 39 ms after the command started and 26 ms after the `Welcome` draw. No engine `settings.read` came between the typed `/effort max` and the outside write. Source: P/out/n1-timeline.txt, checked 2026-12-02.
+- Runs n2 (2.1.335) and n3 (2.1.334), `full site` with no `statusLine` command: `text` was `null` in each call of the `StatusLine` hook. For the typed `/effort high` of n3: hook call with `isWorking: true` at 9730 ms, command start at 9737 ms, `Welcome` draw at 9745 ms, hook call with `isWorking: false` at 9786 ms. Source: P/out/n2-timeline.txt, P/out/n3-timeline.txt, checked 2026-12-02.
+- Run n4 (2.1.334, `full site` with the command `cat`): a third hook call 0.3 s after each change had the new `effort.level` in `text`: `high`, `max` and `low`. Source: P/out/n4-timeline.txt, checked 2026-12-02.
+- Run w1 (`full rewrite`): the probe's `turn.step` hook sent `next({ ...e, effort: "high" })` for each main-loop request. The request bodies carried `high`, in a turn of two requests too, and `max` after the rewrite `max`. `e.effort`, the `Welcome` text, the statusline JSON and `classic.Stop` gave `medium`, and `low` after a typed `/effort low`. `/effort status` answered "Current effort level: low". Source: P/out/w1-timeline.txt, checked 2026-12-02.
+- Run w2 (`full rewritecap`, `maxEffortLevel: "medium"`): with the rewrites `high` and `max`, each request body carried `medium`. Source: P/out/w2-timeline.txt, checked 2026-12-02.
+- Effort Cycle, version 0.2.3, commit 6787d3eca0d9c5f3425d2a145cac9097e725091b: the `turn.step` hook keeps `base` and sends the `override`. Source: https://github.com/Anerco/claude-code-effort-cycle, S/effort-cycle/hooks/register.tsx:196-210, checked 2026-12-02.
+- Effort Cycle: the `command.run` hook for `effort` runs `next(e)`, sets `override` to `null` and takes `e.args.trim()` as the new `base` when it is a level. Source: S/effort-cycle/hooks/register.tsx:222-228, checked 2026-12-02.
+- Effort Cycle: before the first request, `engineLevel` reads `CLAUDE_CODE_EFFORT_LEVEL` and then each settings source. Its docs say: "Claude Code tells a plugin a model's level only on a request". Source: S/effort-cycle/hooks/register.tsx:669-700, S/effort-cycle/docs/how-it-works.md:116, checked 2026-12-02.
+- Effortless, version 1.72.0, commit e5c590dfd9402244ea66a8bf795d1cb86d1df7b9: the `turn.step` hook compares `e.effort` with the module variable `engineEffort`, and a difference counts as a pick of the person. Source: https://github.com/HeyCubit/effortless, S/effortless/hooks/register.tsx:4196-4229, checked 2026-12-02.
+- Effortless: the rewrite is `send({ ...e, effort: p.effort })`. The line before it sends the request unchanged on Haiku and where `cacheSafe` is false. `cacheSafe` is `/(opus|sonnet)-5-5/`. Source: S/effortless/hooks/register.tsx:4253, S/effortless/hooks/register.tsx:4268, S/effortless/hooks/register.tsx:23-25, checked 2026-12-02.
+- Effortless: "A subagent whose definition sets its own effort cannot be told apart from one that inherits it". Source: S/effortless/hooks/register.tsx:4258-4259, checked 2026-12-02.
+- Neither source has a hook on the `StatusLine` site, the `Welcome` site or `settings.read`. Both draw at the `SessionMode` site. Source: S/effort-cycle/hooks/register.tsx:236, S/effortless/hooks/register.tsx:4284, checked 2026-12-02.
+- Neither mod is installed on this Mac: the plugin cache has no folder for them, and the two catalog files do not name them. Source: /Users/peterkloss/.claude/plugins/cache, /Users/peterkloss/.claude/plugins/plugin-catalog-cache.json, checked 2026-12-02.
+- `PromptCacheChange` names `effort_changed` as a cause of a cache miss. The `Spinner` site reads "elapsed time, tokens, effort" that no prop carries. Source: T:12746, T:15153, checked 2026-12-02.
+
 Side effects of the runs:
 
 - No run changed a file of Peter. `~/.claude/settings.json` has the change time 11:52:22 and `~/.claude/statusline.ts` 2026-12-01 13:41:53; the first run started at 13:37. Each settings write went to a throwaway `cfg-<run>/settings.json`. No window opened. Source: `stat` of the two files, checked 2026-12-02.
 - Each session read the names of the skills in `/Users/peterkloss/.claude/skills` as project skills, because the project folder of the runs is inside Peter's home. The harness of RES-302 has the same effect. The names went into the request bodies, which only the stand-in on 127.0.0.1 got. Source: P/out/i2-debug.log:20, checked 2026-12-02.
 - The stand-in got 68 requests: 56 in the 14 runs, and 12 in three runs with a wrong label, whose output is removed. No request went to Anthropic: `ANTHROPIC_BASE_URL` was the stand-in and nonessential traffic was off. Source: P/log/stub-log.txt, checked 2026-12-02.
+- The addition made 6 more runs (n1 to n4, w1, w2) with 19 more requests to the stand-in. Claude Code 2.1.335 is only in P/next, from `bun add` in that folder; the package cache of Bun in Peter's home got a copy. `claude --version` of Peter's install still gives 2.1.334, and his two files have the same change times. Source: P/log/stub-log.txt, `stat` of the two files, checked 2026-12-02.
+- The addition read public data with Peter's `gh` login: two issues, a repo search and two repo lists. It cloned the two public repos into P/sources and ran no file of them. Source: P/sources/effort-cycle, P/sources/effortless, checked 2026-12-02.
 
 ## Options
 
@@ -232,21 +299,31 @@ Today the chain is: the last `turn.step`; before the first one, the `Welcome` te
 | B. A `command.run` hook for `effort` | Only a typed `max` | No | No | Yes | One new hook and a state value | No change |
 | C. An `http.fetch` hook reads the request body | Yes, at the next request | Yes, at the next request | Yes, at the next request | Yes | One new hook that parses about 71,000 characters at each request, and gets each conversation in full | No change |
 | D. A `statusLine` command that prints its JSON | Yes, 0.3 s later | Yes | Yes | Yes | A new command, and a change of R1.2, DEC-123 and DEC-128 | No change of the calls; the stand-in needs the JSON |
+| E. The mod owns the effort level: a mod state, and a `turn.step` rewrite at each request | Yes for the mod's own value; Claude Code shows another one | Only with one mod value for each model | The mod's value stays; the saved effort level of the new model has no effect | Yes | A new state, a rewrite in the `turn.step` hook, a rule for `/effort`, and a change of DEC-187 | Changes: the effort call of the states `main` 21 to 39 goes, and the model pill shows `max` there |
 
-- **Option A.** A `Welcome` draw with a new text removes the effort level of the older `turn.step`. A later `turn.step` wins again. A `Welcome` text that names no effort level goes on to the next source, as today. The mod's 1-second timer draws the new effort level; a repaint at the change makes it immediate.
+- **Option A.** A `Welcome` draw with a new text removes the effort level of the older `turn.step`. A later `turn.step` wins again. A `Welcome` text that names no effort level goes on to the next source, as today. The mod needs no repaint: Claude Code runs the `StatusLine` hook again 14 to 41 ms after the `Welcome` draw (n2, n3).
 - **Option A and R15.11:** the stand-in of the reference test changes no session, so no new `Welcome` draw comes after the effort call. The model pill of the states `main` 21 to 39 stays at `medium`, and the dialog of state 32 still opens with `max`. The recorded calls do not change.
 - **Option A, what stays open:** after a turn with `ultrathink`, the model pill shows the effort level of that turn until the next turn or the next change. In the turn in which the effort level changed, the model pill shows the new effort level while a tool request still carries the old one. With the environment variable, the model pill shows `medium` before the first turn; one more source, `$.env.get("CLAUDE_CODE_EFFORT_LEVEL")`, closes that.
 - **Option A and the Model dialog:** the dialog keeps the effort level that it asked for, from the time that its call resolves (task 51). The call resolved 17 to 23 ms after the `Welcome` draw in the runs. Under a cap the kept value is the asked effort level, and no `Welcome` draw comes (k1). So the build must make the dialog open with the effort level of the model pill in a real session. The replay of state 32 has no `Welcome` draw and still needs the kept value.
 - **Option B** gives what was asked for, which is what Peter does not want. It misses the mod's own call, the slider, the `/model` picker and a model change. It is wrong under a cap and under the environment variable.
 - **Option C** is the only source of what a request carried. It gives nothing before the next request, so it needs option A beside it. It does not run where the guard loads.
 - **Option D** is correct in each case that the runs tested, also with the environment variable. It is against the decision that the mod draws only with no `statusLine` command.
+- **Option E** is the pattern of Effortless and Effort Cycle. The Model dialog sets a mod state, the `turn.step` hook sends `next({ ...e, effort })` for each request of the main conversation, and the model pill shows the mod state. It is not built. Its costs, from runs w1 and w2 and the two sources:
+  - **Two owners.** With the rewrite `high`, each request carried `high`. The `Welcome` text, the statusline JSON, `classic.Stop` and `/effort status` all said the effort level of Claude Code (`medium`, then `low`). The header of Claude Code then shows an effort level that no request uses. The type file says that the spinner line draws the effort level too; not tested.
+  - **A typed `/effort`.** After a typed `/effort low`, Claude Code said "Set effort level to low", and the next requests still carried `high`. So the mod must give way to the command. It then needs the event of option A or B to learn of it. Effort Cycle removes its value in a `command.run` hook; Effortless gives way at the next request.
+  - **A limit lowers the rewrite, and the mod does not learn of it.** With `maxEffortLevel: "medium"`, the rewrites `high` and `max` each went out as `medium` (w2). The result of `turn.step` has no effort level. The model pill would show `high`: what the mod asked for.
+  - **Sub-agents.** The docs say that a sub-agent with no effort level of its own takes the effort level of the session. That is Claude Code's, not the mod's. A rewrite of its steps cannot tell such a sub-agent from one with its own effort level (Effortless source). Not tested.
+  - **The prompt cache.** On other providers and gateways Claude Code asks before a change of the effort level while the cache is warm (docs, RES-302). A rewrite shows nothing and skips that question (RES-302, run r1). Effortless makes no rewrite outside Opus 5.5 and Sonnet 5.5 for this reason. Not tested here.
+  - **Nothing is saved.** The mod state is for one session. A new session starts at the effort level of Claude Code.
+  - **DEC-187 is reversed.** That decision makes the Model dialog use Claude Code's own calls.
 
-**Recommendation: option A.** With no `statusLine` command, the `Welcome` draw is the only event that comes at each kind of change and carries the effort level that Claude Code set. It covered each of the four cases in the runs, in both renderers. The mod has the hook already, the reference test does not change, and no new call shows in `claude plugin validate`. The model pill then never shows what the mod only asked for: in a running turn it keeps the old effort level until Claude Code runs the command. Peter decides.
+**Recommendation: option A.** With no `statusLine` command, the `Welcome` draw is the only event that comes at each kind of change and carries the effort level that Claude Code set. It covered each of the four cases in the runs, in both renderers. The mod has the hook already, the reference test does not change, and no new call shows in `claude plugin validate`. The model pill then never shows what the mod only asked for: in a running turn it keeps the old effort level until Claude Code runs the command. Option E does the opposite: under a limit its model pill shows what the mod asked for, and Claude Code shows a second effort level beside it. Peter decides.
 
 ## Follow-ups
 - For Peter, with option A: should the mod also read `CLAUDE_CODE_EFFORT_LEVEL` before the first turn?
 - For Peter, with option A: after a turn with `ultrathink`, should the model pill go back to the effort level of the session at the end of the turn?
 - Task 51, question 1: with option A the model pill follows Claude Code, so the model pill does not need the effort level that the Model dialog keeps. Which value does the dialog open with while its call waits for the end of a turn: the asked effort level, or the one that the session still holds?
+- A watch on issue 101797 of Claude Code: when a call gives the effort level of the session, the effort chain can take it in the place of the `Welcome` text.
 - A check on Peter's login, with his approval: does the built-in guard load? It stops the hooks on `classic.*`, which the git watch of the statusline uses (`classic.SessionStart`, `classic.FileChanged`).
 
 ## Next action
