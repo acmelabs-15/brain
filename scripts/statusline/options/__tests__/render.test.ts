@@ -183,6 +183,8 @@ describe("the definition of each option (R12.2, R12.3)", () => {
       const missing = [
         "The unit is cells",
         "the mark `…`",
+        "With the default, a name of 21 cells shows its first 19 cells and `…`.",
+        "so the name and the mark can take one cell less than this length.",
         "The least length is 9 cells.",
         "the width cut",
         "A number from 0 to below 9 counts as 9.",
@@ -207,11 +209,11 @@ describe("the definition of each option (R12.2, R12.3)", () => {
     for (const key of ["statuslineDirectoryCut", "statuslineRepoBranchCut"]) {
       expect([key, definition[key]]).toEqual([
         key,
-        expect.stringContaining("the width cut can still cut the name"),
+        expect.stringContaining("With `on` and with `off`, the width cut can still cut the name"),
       ]);
     }
     expect(definition.statuslineRepoCutLength).toContain(
-      "the width cut cuts the name of the directory and the name of the branch further, but not the name of the project.",
+      "the width cut can cut the name of the directory and the name of the branch further, but not the name of the project.",
     );
     expect(definition.statuslineRepoCut).toContain(
       "The width cut does not cut the name of the project",
