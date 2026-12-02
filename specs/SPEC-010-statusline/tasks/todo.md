@@ -654,12 +654,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Add the six options of SPEC-010 R9.1 (DEC-178 to DEC-180) to the option table, each with its definition by R12.2, in the order of R9.3. Run the generator, so that `userConfig`, `OPTIONS.md` and the option part of `docs/statusline.md` hold them. Each new row is a detail row of `/config` (DEC-152).
 
 **Acceptance criteria:**
-- [ ] The table has 85 options: 34 picks, 39 free texts and 12 numbers; the manifest test passes.
-- [ ] `/config` shows 5 statusline rows with `statuslineAllOptions` `off` and 85 with it `on`, in a stand-in test.
-- [ ] Each definition of a cut length names cells, the mark `…`, the least length 9 and the width cut.
+- [x] The table has 85 options: 34 picks, 39 free texts and 12 numbers; the manifest test passes.
+- [x] `/config` shows 5 statusline rows with `statuslineAllOptions` `off` and 85 with it `on`, in a stand-in test.
+- [x] Each definition of a cut length names cells, the mark `…`, the least length 9 and the width cut.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run statusline:options -- --check`; `bun run validate`.
+- [x] `bun test mod/statusline`; `bun run statusline:options -- --check`; `bun run validate`.
 
 **Files likely touched:**
 - `mod/statusline/options.ts`

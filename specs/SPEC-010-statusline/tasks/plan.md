@@ -116,7 +116,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 36 | The tests for a Team or Enterprise seat and a Console API key | task | open | 22, 25 | — |
 | 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 33, 34, 35, 36, 47, 53, 55, 56 | — |
 | 38 | Checkpoint: the release is ready | checkpoint | open | 37 | — |
-| 39 | The six cut options in the option table | task | open | 04, 05, 17, 20 | — |
+| 39 | The six cut options in the option table | task | resolved | 04, 05, 17, 20 | 4019f86c (merge of ef94e107); 85 options (34 picks, 39 free texts, 12 numbers); `bun run check` on 4019f86c: 1904 tests pass, 0 fail, 4 skip, "every output matches the option table"; `bun run validate`: accepted with one approved warning; `/config` screen plan on the branch: 5 rows off and 85 on, in both renderers |
 | 40 | The fixed cut and the mark `…` in the pills and the layout | task | open | 13, 20, 39 | — |
 | 41 | The colors of the level warning and the effort `medium` | task | resolved | 11, 12, 14, 20 | 8fb90541 (merge of 9452cc49); `bun test mod/statusline`: 553 pass on the branch; `bun run check` on 8fb90541: 1893 tests pass, 0 fail, 4 skip |
 | 42 | The focus reference in the repo: the import and the golden data | task | open | 14, 20, 23, 25 | — |
@@ -138,27 +138,27 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 23, 39 |
-| 2 | 40 |
-| 3 | 25 (checkpoint) |
-| 4 | 36, 42, 54 |
-| 5 | 43, 48, 55 |
-| 6 | 44, 46, 49 |
-| 7 | 45, 47 |
-| 8 | 50 |
-| 9 | 51 |
-| 10 | 52 |
-| 11 | 53 |
-| 12 | 56 (checkpoint) |
-| 13 | 30 (checkpoint) |
-| 14 | 33, 35 |
-| 15 | 34 (checkpoint) |
-| 16 | 37 |
-| 17 | 38 (checkpoint) |
+| 1 | 23, 40 |
+| 2 | 25 (checkpoint) |
+| 3 | 36, 42, 54 |
+| 4 | 43, 48, 55 |
+| 5 | 44, 46, 49 |
+| 6 | 45, 47 |
+| 7 | 50 |
+| 8 | 51 |
+| 9 | 52 |
+| 10 | 53 |
+| 11 | 56 (checkpoint) |
+| 12 | 30 (checkpoint) |
+| 13 | 33, 35 |
+| 14 | 34 (checkpoint) |
+| 15 | 37 |
+| 16 | 38 (checkpoint) |
 
-Critical path, 17 rows: 39, 40, 25, 42, 43, 44, 45, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
+Critical path, 16 rows: 23, 25, 42, 43, 44, 45, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
 
-Files that more than one task in a wave touches: none.
+Files that more than one task in a wave touches:
+- Wave 1: `mod/statusline/pills-left.ts` (23, 40)
 
 Phases that share a wave: none.
 
