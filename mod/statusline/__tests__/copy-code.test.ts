@@ -1,0 +1,63 @@
+import { describe, expect, test } from "bun:test";
+
+import { copyCode, copyCodes } from "../copy-code";
+
+// The expected codes come from SPEC-010 R5.3 and RES-291 (part B), not from the rule itself.
+
+describe("the copy code of an icon of the md set", () => {
+  test("puts the first md icon, U+F0001, at U+104001", () => {
+    expect(copyCode(0xf_00_01)).toBe(0x10_40_01);
+  });
+
+  test("puts the last md icon of Nerd Fonts 3.5.1, U+F1AF0, at U+105AF0", () => {
+    expect(copyCode(0xf_1a_f0)).toBe(0x10_5a_f0);
+  });
+
+  test("puts md-circle_small, U+F0256, at U+104256", () => {
+    expect(copyCode(0xf_02_56)).toBe(0x10_42_56);
+  });
+
+  test("gives no copy code past U+10FFFF: U+FC000 would get U+110000", () => {
+    expect(() => copyCode(0xf_c0_00)).toThrow(
+      "U+FC000 gets no copy code: U+10FFFF is the last code",
+    );
+  });
+});
+
+describe("the copy code of each other icon", () => {
+  test("keeps the last 4 hex digits in plane 16: dev-git_compare U+E725 at U+10E725", () => {
+    expect(copyCode(0xe7_25)).toBe(0x10_e7_25);
+  });
+
+  test("puts the icons that are not at private-use codes at U+1023FB to U+102B58", () => {
+    expect(copyCode(0x23_fb)).toBe(0x10_23_fb);
+    expect(copyCode(0x2b_58)).toBe(0x10_2b_58);
+  });
+
+  test("puts the other icons at U+10E000 to U+10F533", () => {
+    expect(copyCode(0xe0_00)).toBe(0x10_e0_00);
+    expect(copyCode(0xf5_33)).toBe(0x10_f5_33);
+  });
+});
+
+describe("the copy codes of a set of icons", () => {
+  test("gives each source code its copy code, and a code with two names one copy", () => {
+    const copies = copyCodes([0xe7_25, 0xf_00_01, 0xe7_25], []);
+    expect([...copies]).toEqual([
+      [0xe7_25, 0x10_e7_25],
+      [0xf_00_01, 0x10_40_01],
+    ]);
+  });
+
+  test("stops when two icons get the same copy code", () => {
+    expect(() => copyCodes([0xe7_25, 0x1_e7_25], [])).toThrow(
+      "U+E725 and U+1E725 both get the copy code U+10E725",
+    );
+  });
+
+  test("stops when a copy gets the code of a shape of the statusline font", () => {
+    expect(() => copyCodes([0xe7_25], [0x10_e7_25])).toThrow(
+      "U+E725 gets the copy code U+10E725, which is the code of a shape",
+    );
+  });
+});
