@@ -127,7 +127,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 44 | `mod/ui`: `SegmentControl` and `Select` | task | resolved | 20, 23, 25, 43 | 6b47f38e (merge of 90e025d0); the controls of the Model dialog and the single select of the Directory dialog draw the cells of the golden states; the multi form meets the measures of R15.8, and its four pictures equal the pictures of run h93 by SHA-256; `bun test mod/ui`: 37 pass; `bun run check` on 6b47f38e: 2259 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; the wave review has not run (Open questions) |
 | 45 | `mod/ui`: `Dialog` and the corner pictures | task | open | 20, 23, 25, 43, 44 | — |
 | 46 | The font build: the shape sets of the reference | task | resolved | 08, 09, 20, 23, 25, 42, 43 | e9ae50fb (merge of 3cda11b3); the 56 codes of the 9 shape sets have the hash of the frozen font in `Brain` and in `Brain Mono`; both fonts build in 0.49 s; `bun test scripts/statusline/font`: 103 pass; `bun run check` on e9ae50fb: 2231 tests pass, 0 fail; the wave review has not run (Open questions) |
-| 47 | The font build: the letter sets of the reference | task | open | 09, 20, 23, 25, 46 | — |
+| 47 | The font build: the letter sets of the reference | task | resolved | 09, 20, 23, 25, 46 | 807ebc3c (merge of 32e259cc); the 600 codes of the 10 letter sets have the hash of the frozen font, and `Brain` and `Brain Mono` hold the 656 codes; `check-font.ts` counts 167 differences, none of them one of the 656 codes; both fonts build in 0.49 s; `bun test scripts/statusline/font`: 106 pass; `bun run check` on 807ebc3c: 2262 tests pass, 0 fail; the agent's choice 58 now names each character that the glyph sets read |
 | 48 | The focus: the command, the focus stops, the keys and the dim pills | task | resolved | 15, 20, 23, 25, 42 | 217c0691 (merge of 3dfe642f); the pill rows of `focus-directory`, `focus-model` and `focus-esc-idle` equal the golden states at the three screens; `bun run check` on 217c0691: 2225 tests pass, 0 fail; `bun run validate`: accepted with one approved warning, the `ui.key` hook adds notes only; `bun run statusline:screen`: 68 checks pass; the wave review has not run (Open questions) |
 | 49 | The pill hints and the keys `c`, `t` and `f` | task | open | 20, 25, 40, 41, 43, 48 | — |
 | 50 | The Directory dialog and its actions | task | open | 20, 25, 45, 49 | — |
@@ -141,7 +141,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 45, 47, 49 |
+| 1 | 45, 49 |
 | 2 | 50 |
 | 3 | 51 |
 | 4 | 52 |

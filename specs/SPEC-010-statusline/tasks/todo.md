@@ -836,11 +836,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Add the glyph sets of R15.9 that the build cuts from the letters of the terminal style: the 1.5x titles "Model" and "Directory", the labels, the key letters, the arrow keys, the hint words, the raised description and their low forms (RES-303). The cut of a title keeps the direction of the contours. Test with Google Sans Code Nerd Font Mono SemiBold 3.5.1 where it is installed (agent's choice 38).
 
 **Acceptance criteria:**
-- [ ] With the SemiBold source of 3.5.1, each glyph of these sets has the hash of the glyph of the frozen font; the 656 codes of R15.9 are all in `Brain`.
-- [ ] The tests skip with a message where the source file is not installed, as the build tests do.
+- [x] With the SemiBold source of 3.5.1, each glyph of these sets has the hash of the glyph of the frozen font; the 656 codes of R15.9 are all in `Brain`.
+- [x] The tests skip with a message where the source file is not installed, as the build tests do.
 
 **Verification:**
-- [ ] `bun test scripts/statusline/font`; `bun final/check-font.ts <built font>` gives no difference for the 656 codes.
+- [x] `bun test scripts/statusline/font`; `bun final/check-font.ts <built font>` gives no difference for the 656 codes.
 
 **Files likely touched:**
 - `scripts/statusline/font/ui-glyphs.ts`
