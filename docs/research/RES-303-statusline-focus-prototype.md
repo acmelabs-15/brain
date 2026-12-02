@@ -335,6 +335,58 @@ Version 4.5 compromises:
 3. The chip's pink is 0.31 px lower at the top and 0.45 px shorter at the bottom than in 4.4, to put its edges on whole pixels.
 4. UNVERIFIED: the plane-16 rule comes from two measures in one screenshot (the chip's corners 1.13 px higher, the outline's side 1.1 px lower). It fits both, and the outline's straight lines that stay inside the range sit exactly where designed.
 
+### Version 4.20: one font, and one word for each key action
+
+**Point 1: Google Sans Code everywhere. It holds, and no letter set needed a change.**
+
+| Part | Font | Evidence |
+|---|---|---|
+| The terminal text of the test window | "GoogleSansCode Nerd Font Mono", style "SemiBold", 16 pt, the same as Peter's own config | Test config row89/ghostty-config-r89font lines 9 to 11; Peter's ~/.config/ghostty/config lines 5 to 7. Ghostty's `+list-fonts` lists the face "GoogleSansCode NFM SemiBold" in that family. The file GoogleSansCodeNerdFontMono-SemiBold.ttf has that full name. |
+| Every new letter set of "Brain R89" | The same file, GoogleSansCodeNerdFontMono-SemiBold.ttf (`mono` in font/build-r89.ts) | The small capitals (U+101141 to U+10115A, U+A640 to U+A666, U+1621 to U+1647), the small letters (U+101221 to U+10127E, U+15C2 to U+161F), the key letters (U+2C01 to U+2C5E, U+1562 to U+15BF), the mid dot (U+1012B7, U+1620), the 1.5x titles (U+1400 to U+14D9) and the raised description (U+1500 to U+155D) all take `mono.flatOutline`. |
+| Not letters | Brain | The arrow keys are md icons of Brain. The pills and the shapes come from Brain or the build. |
+
+- The three files have the same em and metrics: 2000 units, ascent 1932, descent −572, cap height 1432, x-height 1050. So a copied letter keeps the size of the terminal's letter. Example: the raised "e" has the same 36 points and width as the text font's "e", 562 units higher.
+- A fallback to another font: none found. Every code the mod draws is either mapped to "Brain R89" in the test config, or is a character of Google Sans Code itself. The mapped ranges are U+16A0-U+16DF, U+E0D6-U+E0D7, plane 16, U+2C00-U+2C5F, U+2C80-U+2C81, U+1400-U+167F and U+A640-U+A666. The characters are ASCII, `·`, `›`, `─`, `↑↓` and the powerline arcs.
+- The only characters the text font lacks are `⏎` (no longer used: the keys are words since 4.15) and Claude Code's own `⏵`.
+- One note on weight: text the mod draws in bold (option titles, segment values) uses the terminal's bold face, GoogleSansCode NFM Bold. The glyph sets (labels, hints, title) are SemiBold, as the rule says.
+
+**Point 2: one short word for each key action.** Peter: "enter: open, c: copy, esc: close".
+
+| Where | Key | 4.19 | 4.20 |
+|---|---|---|---|
+| Directory pill | enter | open | open |
+| Directory pill | c | copy path | copy |
+| Directory pill | t | truncate | truncate (kept, Peter) |
+| Directory pill | s | show | show |
+| Directory pill | g | test groups | test |
+| Directory pill | esc | leave | close |
+| Directory pill | ctrl+x s | toggle | toggle |
+| Model pill | enter | model & effort | open |
+| Model pill | f | fast mode | fast mode (kept, Peter) |
+| Model pill | esc | leave | close |
+| Model pill | ctrl+x s | toggle | toggle |
+| Open the folder | ↑↓ (key ↑/↓) | move | move |
+| Open the folder | enter | open | apply |
+| Open the folder | esc | close | close |
+| Directory pill dialog | ↑↓ (key ↑/↓), space, enter, esc | move, select, apply, close | move, select, apply, close |
+| Model dialog | ↑↓ (key ↑/↓) | control | move |
+| Model dialog | ←→ (key ←/→) | value | change |
+| Model dialog | enter, esc | apply, close | apply, close |
+| Test dialog | ↑↓ (key ↑/↓), space | move, select | move, select |
+| Test dialog | ←→ (key ←/→) | value | change |
+| Test dialog | enter, esc | apply, close | apply, close |
+| Test dialog | n | option forms / labeled groups | next |
+
+The choices:
+
+- **enter.** On a pill it opens a dialog: "open". In a dialog it applies the choice and closes (Peter's rule of 4.13): "apply" in every dialog, also in "Open the folder". That is the same action there, and the option titles already say "Open in …".
+- **↑↓ and ←→.** ↑↓ moves the cursor in every dialog: "move". ←→ changes a value: "change".
+- **The arrow keys (Peter).** In the dialog hint rows only, the keys read `←/→` and `↑/↓`: three cells in one key outline, in place of the one md icon of 4.15. The pill hint rows have no arrow hint. The arrows are Google Sans Code's own: U+2190 to U+2193 are in GoogleSansCodeNerdFontMono-SemiBold.ttf. Their letter part spans y 418 to 1358, like the key "e" (405 to 1224). They are key letters at U+2C82 + (code − 0x2190), and 9 px lower at U+1648 + (code − 0x2190) for the moved hint row. The slash is the key letter "/".
+- **t and f.** Peter keeps "truncate" and "fast mode" as they were.
+- **ctrl+x s stays "toggle".** In focus mode it does what esc does. If Peter wants no two hints for one action, it can go.
+
+Run h89 (full 210 by 60): no tree was refused, and the prompt took `Y` and `X`. With "fast" (before Peter kept "fast mode") the model pill's hint row read `[enter] open · [f] fast · [esc] close · [ctrl]+[x] [s] toggle`; run h90 reads `[enter] open · [f] fast mode · [esc] close · [ctrl]+[x] [s] toggle` and, in the test dialog, `[↑↓] move · [space] select · [enter] apply · [esc] close · [n] next · [v] look 2/18` (source: row89/out/h90-01-210x60-focus-model.cells.json and h90-07-210x60-groups-look2.cells.json). For the arrow keys the font changed (11660 glyphs), and the test config now maps U+2C80-U+2C85 (4.19: U+2C81). The main session must install the font, and Peter must open the window again. Run h91 (full 210 by 60): the model dialog's hint row reads `[↑/↓] move · [←/→] change · [enter] apply · [esc] close · [v] look 1/18`, and the Directory pill dialog's `[↑/↓] move · [space] select · [enter] apply · [esc] close · [v] look 1/18`; no tree refused (source: row89/out/h91-02-210x60-model-look1.cells.json and h91-15-210x60-show-look1.cells.json row 51).
+
 ### Version 4.19: Peter's spacing rule in every dialog
 
 Peter's rule for all dialogs:
