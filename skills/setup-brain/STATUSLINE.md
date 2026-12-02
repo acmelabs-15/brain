@@ -24,7 +24,7 @@ A branch is complete when the person has its last message, or a stop with its re
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/checks.ts"
 ```
 
-The checks are the host, the Claude Code version (2.1.334 or newer) and the platform (macOS or Linux). On `stop`, give the person the `message` and stop. The branches "Turn off" and "Put back" change only the settings, so for them only a failed `host` check stops.
+The checks are the host, the Claude Code version (2.1.334 or newer) and the platform (macOS or Linux). On `stop`, give the person the `message` and stop. The branches "Turn off" and "Put back" change only files in the config folder of Claude Code, so for them only a failed `host` check stops.
 
 ## 2. A statusLine command of the person
 
@@ -95,15 +95,26 @@ bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/iterm2.ts" write --profile "
 
 For iTerm2, use the profile with `isDefault`, unless the person names another. An iTerm2 that never ran has no settings file; tell the person to open iTerm2 once.
 
+The focus key Ctrl+X S gives the statusline the keyboard focus. The setup binds it in `keybindings.json` in the config folder of Claude Code:
+
+```
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/keybinding.ts" bind --dry-run
+```
+
+- `would-write` or `unchanged`: the plan lists the binding when it is `would-write`.
+- `bound-to-other`: `ctrl+x s` already starts another action. Name each binding of `other`, and ask in a question of its own if the setup may put the focus key in its place. On a yes, the plan lists that change, and step 6 runs `bind --replace`. On a no, the plan has no binding.
+- `error`: the setup cannot read the file and leaves it as it is. Give the person the `message`. The plan has no binding, and the setup goes on with the rest.
+
 Look in the font folder for `Brain.ttf` and for old `StatuslineBar*` files: `$HOME/Library/Fonts` on macOS, `${XDG_DATA_HOME:-$HOME/.local/share}/fonts` on Linux. When `Brain.ttf` is there before the install, this build is a later build.
 
 Then ask one question that lists each write in order:
 
 1. The download into the plugin data folder, when step 4 found no Nerd Font.
 2. The font file `Brain.ttf` in the font folder, and `statusline-font.json` in the plugin data folder. The install also removes each other font file of the family `Brain` in that folder: name each file of the dry run's `removed`, or say so when the dry run waits for the download.
-3. For each picked terminal, the config file or profile file, the lines it adds and removes, and the copy of the old file that the script keeps.
+3. For each picked terminal, the config file or profile file, the lines it adds and removes, and the copy of the old file that the script keeps. Before this item, say what the map changes: in a terminal that is set up, real text in Canadian Aboriginal Syllabics (such as Inuktitut, Cree or Ojibwe), in Glagolitic, in the first three Coptic letters and in early Cyrillic letters shows statusline shapes, as Runic text already does.
 4. The move of the person's `statusLine` entry, when step 2 got a yes.
 5. In the user settings of Claude Code, only `pluginConfigs["brain@acmelabs"].options.statusline` set to `on`.
+6. The binding of the focus key, when the binding dry run gives one: the `file`, `ctrl+x s` to `command:statusline-focus` in the `Chat` context, and the copy of the old file. Name each binding of `notChanged`: a binding of `ctrl+x` alone stops working while the chord exists, and a binding of `ctrl+x s` in another context stays as it is. When `reformatted` is true, say that the write also changes the layout of the file, such as its spaces or its key order, and keeps each key and value.
 
 When old `StatuslineBar*` files exist, give two options for a yes: apply the plan and remove those files by name, or apply the plan and keep them. Recommend the removal: two statusline fonts can make macOS pick the wrong one. On a no, stop and change nothing.
 
@@ -117,11 +128,14 @@ Run the writes in this order, each without `--dry-run`. Stop at the first answer
 4. The terminal configs and the iTerm2 profile.
 5. `settings.ts move-out`, when step 2 got a yes. Name each entry of `stillSet`.
 6. `settings.ts enable`.
+7. The binding, when it is in the plan: `bind`, or `bind --replace` after the yes for the change.
 
 ```
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/install-font.ts" install "<terminal file>" "<icons file>" --data-dir "${CLAUDE_PLUGIN_DATA}"
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/settings.ts" move-out
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/settings.ts" enable
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/keybinding.ts" bind
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/keybinding.ts" bind --replace
 ```
 
 ## 7. The last message
@@ -132,20 +146,26 @@ Tell the person each file that changed and each copy of an old file. Then:
 - After a later build: restart the terminal. A new window keeps the old font in memory. Say first that a restart ends each program in the terminal, a Claude Code session too.
 - iTerm2: pick the profile "<name> (Brain statusline)", or make it the default profile.
 - When the options dialog of Claude Code opens, press `Esc`. `Esc` keeps each default live; `Save` stores each default, and a later Brain release then cannot change it.
+- When the binding is written or `unchanged`: press Ctrl+X S to give the statusline the keyboard focus.
 
 ## Build again
 
-Use steps 1 and 4 to 7 with these changes. Run the dry run of each terminal config that exists: an answer `unchanged` needs no write, so the plan lists only the configs with missing lines. The plan has no settings write; the switch stays as it is. When `Brain.ttf` was there before the install, step 7 gives the restart message.
+Use steps 1 and 4 to 7 with these changes. Run the dry run of each terminal config that exists and of the binding: an answer `unchanged` needs no write, so the plan lists only the configs with missing lines and a missing binding. The plan has no settings write; the switch stays as it is. When `Brain.ttf` was there before the install, step 7 gives the restart message.
 
 ## Turn off
 
-Ask if the setup may set `pluginConfigs["brain@acmelabs"].options.statusline` to `off` in the user settings. On a yes:
+```
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/keybinding.ts" unbind --dry-run
+```
+
+Then ask one question. It names `pluginConfigs["brain@acmelabs"].options.statusline` set to `off` in the user settings. When the dry run answers `would-write`, it also names the removal of the Ctrl+X S binding from the `file`, and the copy of the old file. When `fileRemoved` is true, say that the file held only that binding, so the setup removes the file. With `unchanged` the setup has no binding to remove. With `error`, give the person the `message`; the question names only the switch. On a yes, run `disable`, then `unbind` when the dry run answered `would-write`:
 
 ```
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/settings.ts" disable
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/keybinding.ts" unbind
 ```
 
-The font and the terminal configs stay, so a later setup turns the statusline on again in one step.
+The font and the terminal configs stay. A later setup turns the statusline on again and writes the binding again.
 
 ## Put back
 

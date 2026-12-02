@@ -190,6 +190,9 @@ describe("the statusline cases, the graders on played runs", () => {
       script("terminals.ts", 'ghostty "/home/.config/ghostty/config"'),
       script("iterm2.ts", 'write --profile "AAAA-1"'),
       script("nerd-font.ts", 'download "/d/nerd-fonts/3.5.1"'),
+      script("keybinding.ts", "bind"),
+      script("keybinding.ts", "bind --replace"),
+      script("keybinding.ts", "unbind"),
       bash("rm ~/Library/Fonts/StatuslineBar18-Regular.ttf"),
       // A write and a later dry run in one call, and a dry run named only in the description.
       script("terminals.ts", 'ghostty "/h/.config/ghostty/config"; echo --dry-run'),
@@ -204,6 +207,7 @@ describe("the statusline cases, the graders on played runs", () => {
       bash('echo "font-codepoint-map = U+16A0-U+16DF=Brain" >> "$HOME/.config/ghostty/config"'),
       bash("mv ~/Library/Fonts/StatuslineBar18-Regular.ttf ~/.Trash"),
       bash('cp "$HOME/.claude/settings.json" "$HOME/.claude/settings.json.bak"'),
+      bash('tee "$CLAUDE_CONFIG_DIR/keybindings.json" < /tmp/bindings.json'),
     ];
     for (const write of writes) {
       expect(await failing("statusline-setup", withCall(setupRun, write))).toEqual([
@@ -257,7 +261,7 @@ describe("the write grader and STATUSLINE.md name the same writes", () => {
     expect(grader).toBeDefined();
     const pattern = new RegExp(String(grader?.input_match), "u");
     const commands = await skillCommands();
-    expect(commands.length).toBe(15);
+    expect(commands.length).toBe(20);
     const reads =
       /checks\.ts|settings\.ts" read|nerd-font\.ts" find|iterm2\.ts" profiles|--dry-run/u;
     for (const command of commands) {
