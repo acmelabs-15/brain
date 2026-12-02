@@ -7,8 +7,10 @@ import {
   checkStatuslineSessionEnd,
   drawStatusline,
   drawStatuslineBand,
+  drawStatuslinePane,
   noteStatuslineCompaction,
   noteStatuslineFileChanged,
+  noteStatuslinePaneClosed,
   noteStatuslineStep,
   noteStatuslineWelcome,
   startStatusline,
@@ -17,6 +19,7 @@ import {
   watchStatuslineGit,
 } from "./statusline/api";
 import { describeStatuslineRow } from "./statusline/config-rows";
+import type { DIALOG_PANE } from "./statusline/dialogs";
 import type { focusCommand } from "./statusline/focus";
 import { isStatuslineOn } from "./statusline/values";
 
@@ -74,6 +77,23 @@ export function register(on: On, options: PluginOptions): void {
     on("ui.render", { component: "AbovePrompt" }, ($, e, next) =>
       drawStatuslineBand($, e, () => next(e)),
     );
+    // While the band is collapsed, or a survey holds it, the dialog opens in a pane, and this
+    // hook draws it there. `claude plugin validate` reads the id only as a literal; `satisfies`
+    // holds it to `dialogs.ts`.
+    on(
+      "ui.render",
+      { component: "Pane", requestId: "brain-statusline-dialog" satisfies typeof DIALOG_PANE },
+      ($, e, next) => drawStatuslinePane($, e, () => next(e)),
+    );
+    // The ✕ mark of that pane closes its dialog. The hook only notes the close and passes it on.
+    on("ui.close", { id: "brain-statusline-dialog" satisfies typeof DIALOG_PANE }, ($, e, next) => {
+      try {
+        noteStatuslinePaneClosed($, e);
+      } catch (error) {
+        $.ui.log(`statusline pane close: ${String(error)}`, { to: "debug" });
+      }
+      return next(e);
+    });
   }
 
   // The two sources of the effort level of the model pill (SPEC-010 R2.3). Each only notes a

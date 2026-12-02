@@ -18,7 +18,14 @@ import { dialogKey, dialogProps, dialogTree } from "../dialogs";
 import type { DialogSite } from "../dialogs";
 import { newDrawState, noteTurnStep } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
-import { focusKey, noteActionDone, toggleFocus } from "../focus";
+import {
+  focusKey,
+  noteActionDone,
+  noteBand,
+  notePaneClosed,
+  paneAction,
+  toggleFocus,
+} from "../focus";
 import { NOW, draw, standIn, working } from "./draw-stand-in";
 import type { Node } from "./draw-stand-in";
 
@@ -101,28 +108,45 @@ const REFERENCE_OPTIONS = {
 };
 
 /**
- * The two sites at each screen of the reference: the props of `StatusLine`, and `bodyColumns` and
- * `maxRows` of `AbovePrompt` while no hint row shows. A state does not hold them: they are from
- * the run logs of the prototype (agent's choice 53).
+ * The three sites at each screen of the reference: the props of `StatusLine`, `bodyColumns` and
+ * `maxRows` of `AbovePrompt` while no hint row shows, and `bodyColumns` of the `Pane`. A state
+ * does not hold them: they are from the run logs of the prototype (agent's choice 53). A pane has
+ * no `maxRows`: the prototype gave its dialog 40 rows there. The pane docks beside the transcript
+ * in fullscreen rendering, and it is inline above the prompt in the classic renderer.
  */
-const SCREENS: Readonly<Record<string, { statusline: SiteProps; band: DialogSite }>> = {
+const SCREENS: Readonly<
+  Record<string, { statusline: SiteProps; band: DialogSite; pane: DialogSite }>
+> = {
   "full-210x60": {
     statusline: { text: null, isManaged: false, columns: 206, maxRows: 5 },
-    band: { columns: 205, maxRows: 23 },
+    band: { place: "band", columns: 205, maxRows: 23 },
+    pane: { place: "pane", columns: 89, maxRows: 40 },
   },
   "full-160x44": {
     statusline: { text: null, isManaged: false, columns: 156, maxRows: 5 },
-    band: { columns: 155, maxRows: 15 },
+    band: { place: "band", columns: 155, maxRows: 15 },
+    pane: { place: "pane", columns: 71, maxRows: 40 },
   },
   "classic-210x60": {
     statusline: { text: null, isManaged: false, columns: 206, maxRows: 5 },
-    band: { columns: 205, maxRows: 60 },
+    band: { place: "band", columns: 205, maxRows: 60 },
+    pane: { place: "pane", columns: 206, maxRows: 40 },
   },
 };
 
-/** A step of a person at the prompt: the command of the focus, or a key as `ui.key` names it. */
+/**
+ * A step at the prompt: the command of the focus, or a key as `ui.key` names it. Four steps are
+ * for Claude Code, and the mod gets no key for them: `band-toggle` is Ctrl+X Ctrl+A as it acted
+ * in the runs of the reference, `band-expand` is a band that the person expands again, `survey`
+ * is a survey of Claude Code that takes the band, and `pane-close` is a click on the ✕ mark of
+ * the pane.
+ */
 type Step =
   | "statusline-focus"
+  | "band-toggle"
+  | "band-expand"
+  | "survey"
+  | "pane-close"
   | "return"
   | "escape"
   | "up"
@@ -133,14 +157,16 @@ type Step =
   | "c"
   | "f"
   | "g"
-  | "Y";
+  | "Y"
+  | "X";
 
 /** The keys of the reference that `ui.key` names in another way. */
 const KEY_NAMES: Readonly<Record<string, Step>> = { enter: "return", esc: "escape" };
 
 /**
  * The steps of a state of the reference: each key from the start of its run. The first key is
- * the text `hello` in the prompt, before the focus. Ctrl+X S is the command of the focus (R15.1).
+ * the text `hello` in the prompt, before the focus. Ctrl+X S is the command of the focus (R15.1),
+ * and Ctrl+X Ctrl+A is the key of Claude Code for the band (R15.5).
  */
 function stepsOf(id: string): Step[] {
   const keys = loadFocusState(id).keys.slice(1);
@@ -148,7 +174,7 @@ function stepsOf(id: string): Step[] {
   for (let at = 0; at < keys.length; at += 1) {
     const key = keys[at] ?? "";
     if (key === "ctrl+x") {
-      steps.push("statusline-focus");
+      steps.push(keys[at + 1] === "ctrl+a" ? "band-toggle" : "statusline-focus");
       at += 1;
     } else {
       steps.push(KEY_NAMES[key] ?? (key as Step));
@@ -157,10 +183,12 @@ function stepsOf(id: string): Step[] {
   return steps;
 }
 
-/** What the mod draws at the two sites, and each call that its actions made. */
+/** What the mod draws at the three sites, and each call that its actions made. */
 type Drawn = {
   /** The rows of the dialog in the band, or `undefined` while the mod draws nothing there. */
   readonly band: (FocusCell | PictureCell)[][] | undefined;
+  /** The rows of the dialog in the pane, or `undefined` while the mod draws nothing there. */
+  readonly pane: (FocusCell | PictureCell)[][] | undefined;
   /** The rows of the statusline, each as wide as its site. */
   readonly statusline: FocusCell[][];
   readonly calls: readonly RecordedCall[];
@@ -189,19 +217,54 @@ function statuslineRowsOf(tree: Node, columns: number): FocusCell[][] {
 }
 
 /**
+ * The band above the prompt in a test: its site, and what the props of the site tell the mod at
+ * each draw of the band (`isCollapsed` and `hasSurvey` of `AbovePrompt`).
+ */
+type Band = { readonly site: DialogSite; isCollapsed: boolean; hasSurvey: boolean };
+
+/** The band of a screen of the reference at the start of a session: not collapsed, no survey. */
+function bandAt(screen: string): Band {
+  const { band } = SCREENS[screen] as (typeof SCREENS)[string];
+  return { site: band, isCollapsed: false, hasSurvey: false };
+}
+
+/**
  * The steps of a person on a session that drew. Each action of a key runs as `api.ts` runs it:
- * with the calls of `recorder`, and the focus hears each action whose call worked. It gives
- * whether the mod took the last key, so that it did not go on to the prompt.
+ * with the calls of `recorder`, and the focus hears each action whose call worked. After each
+ * step Claude Code draws the band again, so the mod hears of a collapse and of a survey as
+ * `drawStatuslineBand` of `api.ts` does. It gives whether the mod took the last key, so that it
+ * did not go on to the prompt.
  */
 async function take(
   state: DrawState,
   steps: readonly Step[],
   recorder: ActionCalls,
+  band: Band = bandAt("full-210x60"),
 ): Promise<boolean | undefined> {
   let lastKeyTaken: boolean | undefined;
   for (const step of steps) {
     if (step === "statusline-focus") {
       toggleFocus(state.focus);
+      // The pane follows the focus state, as after the command in `api.ts`.
+      const pane = paneAction(state.focus);
+      if (pane !== undefined) {
+        await runAction(recorder, pane);
+      }
+    } else if (step === "pane-close") {
+      // Claude Code closes the pane and raises `ui.close` with the origin `person`.
+      notePaneClosed(state.focus);
+    } else if (step === "band-toggle") {
+      // In the runs of the reference the key collapsed the band with the dialog (state 33), and
+      // the same key did not expand the band, which then had no tree of the mod (state 36): the
+      // mod got no `isCollapsed: false`, and the dialog of state 37 is in the pane. The step
+      // does the same. `band-expand` is the case where the band expands.
+      if (dialogTree(state.focus, band.site, uiElements) !== undefined) {
+        band.isCollapsed = !band.isCollapsed;
+      }
+    } else if (step === "band-expand") {
+      band.isCollapsed = false;
+    } else if (step === "survey") {
+      band.hasSurvey = true;
     } else {
       const { taken, actions = [] } = focusKey(state.focus, step);
       lastKeyTaken = taken;
@@ -211,6 +274,7 @@ async function take(
         }
       }
     }
+    noteBand(state.focus, band);
   }
   return lastKeyTaken;
 }
@@ -220,7 +284,7 @@ async function take(
  * of a key runs with the stand-in of the focus reference, which records its call.
  */
 async function drawnAfter(screen: string, steps: readonly Step[], change: Session = {}) {
-  const { statusline, band } = SCREENS[screen] as (typeof SCREENS)[string];
+  const { statusline, band, pane } = SCREENS[screen] as (typeof SCREENS)[string];
   const run: RunSession = RUNS[change.run ?? "main"];
   const { directory, branch } = run;
   const calls = session(directory, branch, { ...run.calls, ...change.calls });
@@ -231,14 +295,18 @@ async function drawnAfter(screen: string, steps: readonly Step[], change: Sessio
   });
   const state = newDrawState();
   await draw(calls, REFERENCE_OPTIONS, statusline, state);
-  const lastKeyTaken = await take(state, steps, recorder);
+  const lastKeyTaken = await take(state, steps, recorder, bandAt(screen));
   const tree = dialogTree(state.focus, band, uiElements);
+  const paneTree = dialogTree(state.focus, pane, uiElements);
   const { dialog, facts } = state.focus;
   const drawn: Drawn = {
     // Read only where a test compares it: the cells of the reference have no picture but the
     // corners of the panel, and the item at the cursor of a multi select is a picture.
     get band() {
       return tree === undefined ? undefined : dialogCellsOf(tree);
+    },
+    get pane() {
+      return paneTree === undefined ? undefined : dialogCellsOf(paneTree);
     },
     statusline: statuslineRowsOf(
       await draw(calls, REFERENCE_OPTIONS, statusline, state),
@@ -253,12 +321,33 @@ async function drawnAfter(screen: string, steps: readonly Step[], change: Sessio
   return drawn;
 }
 
-/** The rows of the mod at the two sites in a state of the reference, as `drawnAfter` gives them. */
-function reference(id: string): Pick<Drawn, "band" | "statusline"> {
+/** The color that Claude Code paints under the body of a docked pane in fullscreen rendering. */
+const PANE_COLOR = "#262626";
+
+/**
+ * The rows of the dialog in the pane of a state of the reference. A row of a dialog ends with
+ * one cell that has no colors. In a docked pane that cell shows the color of the pane, which
+ * Claude Code paints: the background of that one cell is not compared.
+ */
+function referencePane(id: string): (FocusCell | PictureCell)[][] {
+  return goldenDialogCells(id, "pane").map((row) =>
+    row.map((cell, at) => {
+      if (at < row.length - 1 || !("char" in cell) || cell.bg !== PANE_COLOR) {
+        return cell;
+      }
+      const { bg: _paneColor, ...own } = cell;
+      return own;
+    }),
+  );
+}
+
+/** The rows of the mod at the three sites in a state of the reference, as `drawnAfter` gives them. */
+function reference(id: string): Pick<Drawn, "band" | "pane" | "statusline"> {
   const { blocks } = loadFocusState(id);
   const rows = blocks.find((block) => block.site === "statusline")?.rows ?? [];
   return {
     band: blocks.some((block) => block.site === "band") ? goldenDialogCells(id, "band") : undefined,
+    pane: blocks.some((block) => block.site === "pane") ? referencePane(id) : undefined,
     // The cells of Claude Code at each side of the statusline are not compared.
     statusline: rows.map((row) => row.filter((cell) => cell !== null)),
   };
@@ -451,6 +540,144 @@ function chosenValues(dialog: DialogProps | undefined): Record<string, string | 
     segmentControls(dialog).map((control) => [control.label, control.values[control.chosen]]),
   );
 }
+
+/**
+ * The states of the reference from the collapse of the band on, in the run `main`: the state, and
+ * what it shows. The names of the states 36 and 37 say that the band is expanded again. The
+ * captures show another thing: Ctrl+X Ctrl+A did not expand the band, which had no dialog, and
+ * the dialog of state 37 is in the pane at each of the three screens.
+ */
+const COLLAPSE_STATES: readonly (readonly [state: string, shows: string])[] = [
+  [
+    "33-band-collapsed",
+    "a collapse of the band closes the dialog as Esc does, so the model pill has the focus and its hint row shows",
+  ],
+  ["34-pane-fallback", "while the band stays collapsed, Enter opens the Model dialog in the pane"],
+  ["35-pane-esc", "Esc closes the dialog in the pane, and the focus stays on the model pill"],
+  ["36-band-expanded", "Ctrl+X Ctrl+A on a band with no dialog changes no row of the mod"],
+  ["37-band-dialog-again", "Enter opens the Model dialog again, in the pane"],
+  ["38-close-all", "Esc closes the dialog, and a second Esc ends the focus"],
+  ["39-prompt-takes-key-2", "the next key goes on to the prompt"],
+];
+
+/** The pane of a dialog, as `$.ui.open` and `$.ui.close` get it (R15.5). */
+const PANE_ID = "brain-statusline-dialog";
+
+describe("the collapse of the band and the pane in the focus reference (R15.5, R15.11, DEC-183)", () => {
+  for (const screen of Object.keys(SCREENS)) {
+    for (const [state, shows] of COLLAPSE_STATES) {
+      test(`at ${screen}, main ${state}: ${shows}`, async () => {
+        const id = `main-${screen}-${state}`;
+        const golden = reference(id);
+        const { band, pane, statusline } = await drawnAfter(screen, stepsOf(id));
+
+        // The inline pane of the classic renderer shows the first 24 rows of the dialog. The
+        // rows that Claude Code did not draw are not compared.
+        const shown = pane?.slice(0, golden.pane?.length);
+        expect({ band, pane: shown, statusline }).toEqual(golden);
+      });
+    }
+  }
+
+  test("Enter opens the pane with $.ui.open (focus, closeOnEscape, holdToasts, rows: 24), Esc closes it, and the next key goes on to the prompt", async () => {
+    const open = await drawnAfter("full-210x60", stepsOf("main-full-210x60-34-pane-fallback"));
+    const closed = await drawnAfter("full-210x60", stepsOf("main-full-210x60-35-pane-esc"));
+    const last = await drawnAfter("full-210x60", stepsOf("main-full-210x60-39-prompt-takes-key-2"));
+
+    // The calls of the run before the collapse. The collapse made no call.
+    const before: readonly RecordedCall[] = [
+      { call: "ui.copy", args: [{ text: "/work/proj" }] },
+      { call: "config.set", args: [{ key: "fast", value: true }] },
+      { call: "command.run", args: [{ command: "effort", args: "max" }] },
+      { call: "process.run", args: [["/usr/bin/open", "-a", "Cursor", "/work/proj"]] },
+    ];
+    const openPane: RecordedCall = {
+      call: "ui.open",
+      args: [
+        {
+          id: PANE_ID,
+          title: "Model",
+          rows: 24,
+          focus: true,
+          closeOnEscape: true,
+          holdToasts: true,
+        },
+      ],
+    };
+    const closePane: RecordedCall = { call: "ui.close", args: [{ id: PANE_ID }] };
+    expect(open.calls).toEqual([...before, openPane]);
+    expect(closed.calls).toEqual([...before, openPane, closePane]);
+    // The states 37 and 38 open and close the pane one more time.
+    expect({ calls: last.calls, taken: last.lastKeyTaken }).toEqual({
+      calls: [...before, openPane, closePane, openPane, closePane],
+      taken: false,
+    });
+  });
+
+  test("when the person expands the band again, Enter opens the dialog in the band again", async () => {
+    // No state of the reference has this case: its band stays collapsed. Run h82 of RES-303
+    // (version 4.18) has it.
+    const { band, pane, calls } = await drawnAfter("full-210x60", [
+      ...OPEN_MODEL,
+      "band-toggle",
+      "band-expand",
+      "return",
+    ]);
+
+    // The Model dialog as it opens in the band, and no call for a pane.
+    expect({ band, pane, calls }).toEqual({
+      band: reference("main-full-210x60-06-model-dialog").band,
+      pane: undefined,
+      calls: [],
+    });
+  });
+
+  test("a survey that holds the band acts as a collapse: the dialog closes as Esc does, and Enter opens the dialog in the pane (agent's choice 62)", async () => {
+    const survey = await drawnAfter("full-210x60", [...OPEN_MODEL, "survey"]);
+    const again = await drawnAfter("full-210x60", [...OPEN_MODEL, "survey", "return"]);
+
+    // The rows of the collapse: no dialog in the band, and the hint row of the model pill.
+    expect({ band: survey.band, pane: survey.pane, statusline: survey.statusline }).toEqual(
+      reference("main-full-210x60-33-band-collapsed"),
+    );
+    expect({ band: again.band, paneRows: again.pane?.length, calls: again.calls }).toEqual({
+      band: undefined,
+      paneRows: 26,
+      calls: [{ call: "ui.open", args: [expect.objectContaining({ id: PANE_ID })] }],
+    });
+  });
+});
+
+describe("a dialog in the pane when it closes in another way than with a key (R15.1, R15.5)", () => {
+  /** The steps that open the Model dialog in the pane: the band collapses first. */
+  const OPEN_IN_PANE: readonly Step[] = [...OPEN_MODEL, "band-toggle", "return"];
+  const openPane: RecordedCall = {
+    call: "ui.open",
+    args: [expect.objectContaining({ id: PANE_ID })],
+  };
+
+  test("the command of the focus closes the dialog, and the mod closes the pane", async () => {
+    const { pane, statusline, calls } = await drawnAfter("full-210x60", [
+      ...OPEN_IN_PANE,
+      "statusline-focus",
+    ]);
+
+    // A pane that stays open with no dialog is a frame with no content.
+    expect({ pane, statusline }).toEqual(reference("main-full-210x60-31-focus-esc-idle"));
+    expect(calls).toEqual([openPane, { call: "ui.close", args: [{ id: PANE_ID }] }]);
+  });
+
+  test("the ✕ mark of the pane closes the dialog as Esc does: the model pill has the focus, and the mod makes no close call", async () => {
+    const { pane, statusline, calls } = await drawnAfter("full-210x60", [
+      ...OPEN_IN_PANE,
+      "pane-close",
+    ]);
+
+    // Without this rule the dialog stays open with no site that shows it, and takes each key.
+    expect({ pane, statusline }).toEqual(reference("main-full-210x60-35-pane-esc"));
+    expect(calls).toEqual([openPane]);
+  });
+});
 
 describe("the values that the Model dialog opens with (R15.7)", () => {
   test("the model, the effort level and fast mode of the session are chosen", async () => {

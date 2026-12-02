@@ -1,4 +1,4 @@
-// The actions of the keyboard focus and of the dialogs (SPEC-010 R15.6, R15.7; RES-303, "The
+// The actions of the keyboard focus and of the dialogs (SPEC-010 R15.5 to R15.7; RES-303, "The
 // calls each action makes"). An action is plain data: one call of the mods API and what the call
 // gets. A key or a dialog gives an action, and `api.ts` runs it with `runAction`. So a test reads
 // an action with no mods API, and a stand-in can record each call (R15.11).
@@ -6,6 +6,21 @@
 
 /** The value of a cut switch: the fixed cut of a name is on or off (R4.1). */
 export type CutSwitch = "on" | "off";
+
+/**
+ * The pane of a dialog, as `$.ui.open` gets it (R15.5, DEC-183): the id of the pane, the title of
+ * the dialog, and the options of the prototype. `focus` asks for the keys, `closeOnEscape` lets
+ * Esc close the pane, `holdToasts` holds each toast while the pane shows, and `rows` is the
+ * height that an inline pane asks for.
+ */
+export type DialogPane = {
+  readonly id: string;
+  readonly title: string;
+  readonly rows: number;
+  readonly focus: true;
+  readonly closeOnEscape: true;
+  readonly holdToasts: true;
+};
 
 /** One action: the name of its mods API call after `$.`, and what the call gets. */
 export type Action =
@@ -39,7 +54,14 @@ export type Action =
    * Starts a program with its arguments and no shell: an item of the Directory dialog opens the
    * directory in the file manager or in Cursor (R15.6, agent's choice 32).
    */
-  | { readonly call: "process.run"; readonly argv: readonly string[] };
+  | { readonly call: "process.run"; readonly argv: readonly string[] }
+  /**
+   * Opens the pane of a dialog: while the band is collapsed, or a survey holds it, Enter on a
+   * focused pill opens its dialog there (R15.5, DEC-183).
+   */
+  | { readonly call: "ui.open"; readonly pane: DialogPane }
+  /** Closes the pane of a dialog, when its dialog closes. */
+  | { readonly call: "ui.close"; readonly id: string };
 
 /** The mods API calls of the actions, each as `api.ts` spells it. */
 export type ActionCalls = {
@@ -73,6 +95,15 @@ export type ActionCalls = {
    * saves the level as the default of the model, except `max` (RES-302 point 3).
    */
   readonly runEffortCommand: (level: string) => Promise<unknown>;
+  /**
+   * `$.ui.open(pane)`. The answer says whether Claude Code drew the pane, else why not. The mod
+   * draws the body of the pane at the `Pane` site.
+   */
+  readonly openPane: (
+    pane: DialogPane,
+  ) => Promise<{ readonly isPlaced: boolean; readonly reason?: string }>;
+  /** `$.ui.close({ id })`. A pane that is not open stays as it is. */
+  readonly closePane: (pane: { readonly id: string }) => Promise<unknown>;
   /** `$.ui.log(text, { to: "debug" })`. */
   readonly log: (text: string) => void;
 };
@@ -100,6 +131,14 @@ async function failureOf(calls: ActionCalls, action: Action): Promise<string | u
     }
     case "command.run": {
       await calls.runEffortCommand(action.args);
+      return undefined;
+    }
+    case "ui.open": {
+      const answer = await calls.openPane(action.pane);
+      return answer.isPlaced ? undefined : (answer.reason ?? "not placed");
+    }
+    case "ui.close": {
+      await calls.closePane({ id: action.id });
       return undefined;
     }
     default: {

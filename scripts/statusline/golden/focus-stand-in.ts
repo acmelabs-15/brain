@@ -5,7 +5,8 @@
 // recorded calls with the table of RES-303.
 // The stand-in is typed against `ActionCalls`, the action calls of the mod, as the stand-in of
 // the draw is typed against `DrawCalls`. So `runAction` of the mod runs with it: `copy`,
-// `setSessionDirectoryCut`, `setConfig`, `run`, `runEffortCommand` and `log` are its calls.
+// `setSessionDirectoryCut`, `setConfig`, `run`, `runEffortCommand`, `openPane`, `closePane` and
+// `log` are its calls.
 import type { ActionCalls } from "../../../mod/statusline/actions";
 import type { FocusStateFile } from "./focus-file";
 
@@ -20,7 +21,14 @@ export type FocusSession = {
 };
 
 /** The calls of the mods API that an action makes. */
-export type ActionCall = "config.set" | "command.run" | "process.run" | "state.set" | "ui.copy";
+export type ActionCall =
+  | "config.set"
+  | "command.run"
+  | "process.run"
+  | "state.set"
+  | "ui.copy"
+  | "ui.open"
+  | "ui.close";
 
 /** One call of an action: the name of the call after `$.`, and its arguments. */
 export type RecordedCall = { readonly call: ActionCall; readonly args: readonly unknown[] };
@@ -67,6 +75,9 @@ export function focusStandIn(session: FocusSession): FocusStandIn {
     // The effort level of the session does not change, and no line goes to a transcript.
     runEffortCommand: (level) =>
       record("command.run", [{ command: "effort", args: level }], { text: "" }),
+    // The pane of a dialog while the band is collapsed: the prototype made these two calls.
+    openPane: (pane) => record("ui.open", [pane], { isPlaced: true }),
+    closePane: (pane) => record("ui.close", [pane], {}),
     log: (text) => {
       logged.push(text);
     },

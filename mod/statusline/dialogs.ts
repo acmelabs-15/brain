@@ -5,7 +5,7 @@
 //
 // One dialog is open at most. `focus.ts` keeps it in the focus state, opens it with a key on a
 // focused pill, and gives it each key while it is open. `api.ts` draws its tree at the
-// `AbovePrompt` site and runs its actions.
+// `AbovePrompt` site, or at the `Pane` site while the band cannot show it, and runs its actions.
 //
 // A dialog is one member of `DialogState`. Four functions read its kind: `dialogOf` (the dialog as
 // it opens), `changedDialog` (the keys that change it), `appliedActions` (the calls of Enter) and
@@ -17,7 +17,7 @@ import type { DialogProps, DialogSegmentControl } from "../ui/dialog";
 import { valueAfter } from "../ui/segment-control";
 import { itemAfter, toggled } from "../ui/select";
 import type { SelectItem } from "../ui/select";
-import type { Action } from "./actions";
+import type { Action, DialogPane } from "./actions";
 import { limitNoCellRuns, printable } from "./cut";
 import type { FocusFacts, FocusStop } from "./focus";
 import { lastName } from "./pills-left";
@@ -350,8 +350,37 @@ export function dialogKey(dialog: DialogState, key: string, facts: FocusFacts): 
   return { dialog: changedDialog(dialog, key, facts) };
 }
 
-/** The size of the site where a dialog draws: `bodyColumns` and `maxRows` of the band (R15.5). */
-export type DialogSite = { readonly columns: number; readonly maxRows: number };
+/**
+ * The pane of the dialogs (R15.5, DEC-183): the id that `$.ui.open` and `$.ui.close` get, and the
+ * `requestId` of its `Pane` site. The statusline has one pane, because one dialog is open at
+ * most. Claude Code has one pane for each id over all plugins, so the id names the plugin.
+ */
+export const DIALOG_PANE = "brain-statusline-dialog";
+
+/**
+ * The rows that a dialog can take in a pane. The `Pane` site has no `maxRows`. The prototype gave
+ * 40, so a dialog in a pane takes its roomiest form (`proto.tsx` line 1857).
+ */
+export const PANE_MAX_ROWS = 40;
+
+/** The rows that an inline pane asks for: `rows` of `$.ui.open` (R15.5). A docked pane has none. */
+const PANE_ROWS = 24;
+
+/**
+ * Where a dialog draws (R15.5): the band above the prompt (`AbovePrompt`), or the pane, while
+ * the band is collapsed or a survey holds it.
+ */
+export type DialogPlace = "band" | "pane";
+
+/**
+ * The site where a dialog draws: its place, and its size. The band gives `bodyColumns` and
+ * `maxRows`; the pane gives `bodyColumns` and takes `PANE_MAX_ROWS` (R15.5).
+ */
+export type DialogSite = {
+  readonly place: DialogPlace;
+  readonly columns: number;
+  readonly maxRows: number;
+};
 
 /** The title, the description, the hints and the children of a dialog: the props with no site. */
 type DialogContent = Omit<DialogProps, "columns" | "maxRows">;
@@ -431,23 +460,49 @@ function dialogContent(dialog: DialogState, facts: FocusFacts): DialogContent {
   }
 }
 
-/** The props of a dialog for `Dialog` of `mod/ui` at a site (R15.5). */
-export function dialogProps(dialog: DialogState, facts: FocusFacts, site: DialogSite): DialogProps {
+/** The props of a dialog for `Dialog` of `mod/ui` at a site of a size (R15.5). */
+export function dialogProps(
+  dialog: DialogState,
+  facts: FocusFacts,
+  site: Pick<DialogSite, "columns" | "maxRows">,
+): DialogProps {
   return { ...dialogContent(dialog, facts), columns: site.columns, maxRows: site.maxRows };
 }
 
 /**
+ * The pane of a dialog, as `$.ui.open` gets it (R15.5, DEC-183): the options of the prototype
+ * (`proto.tsx` line 295), with the title of the dialog. Claude Code draws the title only while
+ * more than one pane is open.
+ */
+export function dialogPane(dialog: DialogState, facts: FocusFacts): DialogPane {
+  return {
+    id: DIALOG_PANE,
+    title: dialogContent(dialog, facts).title,
+    rows: PANE_ROWS,
+    focus: true,
+    closeOnEscape: true,
+    holdToasts: true,
+  };
+}
+
+/**
  * The tree of the open dialog at a site, in the first form that fits it (R15.5), or `undefined`
- * while no dialog is open. The band and the pane both draw the dialog with this function; `focus`
- * is the focus state of the mod.
+ * while that site does not draw it: while no dialog is open, and at the site that is not the
+ * place of the dialog. The band and the pane both draw the dialog with this function; `focus` is
+ * the focus state of the mod.
  */
 export function dialogTree<Tree>(
-  focus: { readonly dialog?: DialogState; readonly facts?: FocusFacts },
+  focus: {
+    readonly dialog?: DialogState;
+    readonly facts?: FocusFacts;
+    readonly dialogInPane: boolean;
+  },
   site: DialogSite,
   elements: Elements<Tree>,
 ): Tree | undefined {
   const { dialog, facts } = focus;
-  return dialog === undefined || facts === undefined
+  const place: DialogPlace = focus.dialogInPane ? "pane" : "band";
+  return dialog === undefined || facts === undefined || site.place !== place
     ? undefined
     : Dialog(dialogProps(dialog, facts, site), elements);
 }
