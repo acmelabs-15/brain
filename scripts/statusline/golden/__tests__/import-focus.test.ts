@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { focusStateOf } from "../import-focus";
+import { changedSources, focusStateOf } from "../import-focus";
 import type { SourceCell, SourceState } from "../import-focus";
 
 // The import of the focus reference (SPEC-010 R15.11): from a capture of the frozen prototype it
@@ -283,5 +283,21 @@ describe("focusStateOf", () => {
     expect(() => focusStateOf("order", capture([top, row(), ...PROMPT, PILLS, MODE]))).toThrow(
       "order, row 0: the picture 9 is not the top-right corner of its dialog",
     );
+  });
+});
+
+describe("changedSources", () => {
+  const recorded = { "a.json": "11", "b.json": "22", "font/c.json": "33" };
+
+  test("names each file of the record that the import read with another hash, or not at all", () => {
+    const read = { "a.json": "11", "b.json": "99" };
+
+    expect(changedSources(recorded, read)).toEqual(["b.json", "font/c.json"]);
+  });
+
+  test("names no file that the record does not hold yet", () => {
+    const read = { ...recorded, "pictures/d.png": "44" };
+
+    expect(changedSources(recorded, read)).toEqual([]);
   });
 });

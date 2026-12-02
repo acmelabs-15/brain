@@ -25,6 +25,10 @@ import type {
   FocusSite,
   FocusStateFile,
 } from "./focus-file";
+import { FOCUS_GLYPH_HASHES, glyphSha256 } from "./focus-glyphs";
+import type { GlyphFacts } from "./focus-glyphs";
+import { FOCUS_PICTURES, FOCUS_PICTURE_INDEX, cornerOf, pngRgba } from "./focus-pictures";
+import type { FocusPicture } from "./focus-pictures";
 
 /** One cell of a capture, as `final/harness/golden.ts` writes it. */
 export type SourceCell = {
@@ -347,23 +351,40 @@ function repoText(value: unknown, source: string): string {
   return text;
 }
 
-/**
- * Each file of the focus reference, from the golden folder of the frozen prototype. It reads
- * only; the caller writes the files or compares them.
- */
-export function importFocus(golden: string): FocusFiles {
-  const files: FocusFiles = new Map();
-  const sources = new Map<string, string>();
-  const read = (name: string): Buffer => {
-    const bytes = readFileSync(path.join(golden, name));
-    sources.set(name, sha256(bytes));
-    return bytes;
-  };
+/** The golden folder of the frozen prototype, with the SHA-256 of each file that was read. */
+type Source = {
+  /** The bytes of a file; the name is its path from the golden folder. */
+  readonly read: (name: string) => Buffer;
+  /** The JSON files of a folder of the golden folder, in the order of their names. */
+  readonly jsonFiles: (folder: string) => string[];
+  readonly hashes: Map<string, string>;
+};
 
-  const names = readdirSync(golden)
-    .filter((name) => name.endsWith(".json"))
-    .toSorted();
-  const listed = read("states.jsonl")
+function sourceOf(golden: string): Source {
+  const hashes = new Map<string, string>();
+  return {
+    hashes,
+    read: (name) => {
+      const bytes = readFileSync(path.join(golden, name));
+      hashes.set(name, sha256(bytes));
+      return bytes;
+    },
+    jsonFiles: (folder) =>
+      readdirSync(path.join(golden, folder))
+        .filter((name) => name.endsWith(".json"))
+        .toSorted(),
+  };
+}
+
+function jsonOf<T>(source: Source, name: string): T {
+  return JSON.parse(source.read(name).toString("utf-8")) as T;
+}
+
+/** One file for each state, checked against the list of states of the harness. */
+function stateFiles(source: Source, files: FocusFiles): void {
+  const names = source.jsonFiles(".");
+  const listed = source
+    .read("states.jsonl")
     .toString("utf-8")
     .trim()
     .split("\n")
@@ -374,31 +395,124 @@ export function importFocus(golden: string): FocusFiles {
   }
   for (const name of names) {
     const id = name.replace(/\.json$/u, "");
-    const source = JSON.parse(read(name).toString("utf-8")) as SourceState;
-    files.set(`${FOCUS_STATES}/${id}.json`, repoText(focusStateOf(id, source), name));
+    const state = focusStateOf(id, jsonOf<SourceState>(source, name));
+    files.set(`${FOCUS_STATES}/${id}.json`, repoText(state, name));
   }
+}
 
+/** The mark in the name of a glyph set that version 5.0 of the prototype does not draw. */
+const NOT_DRAWN = "not drawn in 5.0";
+/** The frozen font, and the font file that its glyphs are cut from (R15.9). */
+const FONT_FILES = new Set(["BrainR89.ttf", "GoogleSansCodeNerdFontMono-SemiBold.ttf"]);
+
+/**
+ * The file of the glyph hashes: one SHA-256 for each code of each glyph set that version 5.0
+ * draws (agent's choices 36 and 37). The outline points stay in the frozen folder (DEC-124).
+ */
+function glyphHashes(source: Source): unknown {
+  const index = jsonOf<{ sha256: Record<string, string> }>(source, "font/index.json");
+  const sets: Record<string, Record<string, string>> = {};
+  for (const name of source.jsonFiles("font").filter((file) => file !== "index.json")) {
+    const { set, glyphs } = jsonOf<{ set: string; glyphs: (GlyphFacts & { code: string })[] }>(
+      source,
+      `font/${name}`,
+    );
+    if (!set.includes(NOT_DRAWN)) {
+      sets[set] = Object.fromEntries(glyphs.map((glyph) => [glyph.code, glyphSha256(glyph)]));
+    }
+  }
+  return {
+    what: "One SHA-256 for each glyph of the glyph sets that version 5.0 of the focus prototype draws, from the font golden of the frozen prototype (SPEC-010 R15.9, R15.11). The repo holds no outline point (DEC-124).",
+    hash: "The SHA-256 of the UTF-8 bytes of glyphHashText (scripts/statusline/golden/focus-glyphs.ts): the advance, the bounds, and each contour with its direction and its points.",
+    fonts: Object.fromEntries(
+      Object.entries(index.sha256)
+        .map(([file, hash]) => [path.basename(file), hash] as const)
+        .filter(([file]) => FONT_FILES.has(file)),
+    ),
+    sets,
+  };
+}
+
+/** The four corner pictures as the prototype saved them, and their list in the order of corners. */
+function pictureFiles(source: Source, files: FocusFiles): void {
+  type Entry = Pick<FocusPicture, "file" | "width" | "height" | "columns" | "rows">;
+  const index = jsonOf<{ pictures: Entry[] }>(source, "pictures/index.json");
+  const pictures = index.pictures.map((entry): FocusPicture => {
+    const bytes = source.read(`pictures/${entry.file}`);
+    const pixels = pngRgba(bytes, entry.file);
+    const rgbaSha256 = sha256(pixels.rgba);
+    // The prototype names a file by its size and the first 16 hex digits of this hash.
+    const name = `picture-${pixels.width}x${pixels.height}-${rgbaSha256.slice(0, 16)}.png`;
+    if (entry.file !== name || entry.width !== pixels.width || entry.height !== pixels.height) {
+      throw new Error(`${entry.file}: the picture is not what its name and the list say`);
+    }
+    files.set(`${FOCUS_PICTURES}/${entry.file}`, bytes);
+    return {
+      picture: cornerOf(pixels, entry.file),
+      file: entry.file,
+      width: entry.width,
+      height: entry.height,
+      columns: entry.columns,
+      rows: entry.rows,
+      rgbaSha256,
+    };
+  });
+  if (new Set(pictures.map((entry) => entry.picture)).size !== pictures.length) {
+    throw new Error("two pictures of the golden folder are for the same corner");
+  }
+  const list = {
+    what: "The corner pictures of the panel of a dialog, as the frozen focus prototype sent them (SPEC-010 R15.11). A state names a picture by its corner.",
+    pictures: pictures.toSorted(
+      (one, other) => CORNERS.indexOf(one.picture) - CORNERS.indexOf(other.picture),
+    ),
+  };
+  files.set(FOCUS_PICTURE_INDEX, repoText(list, "pictures/index.json"));
+}
+
+/**
+ * Each file of the focus reference, from the golden folder of the frozen prototype. It reads
+ * only; the caller writes the files or compares them.
+ */
+export function importFocus(golden: string): FocusFiles {
+  const files: FocusFiles = new Map();
+  const source = sourceOf(golden);
+  stateFiles(source, files);
+  files.set(FOCUS_GLYPH_HASHES, repoText(glyphHashes(source), "font/"));
+  pictureFiles(source, files);
   const record = {
     what: "The SHA-256 of each file that the import of the focus reference read in final/golden/ of the frozen focus prototype (SPEC-010 R15.11, DEC-185). The import stops when a file differs.",
-    files: Object.fromEntries([...sources].toSorted(([one], [other]) => (one < other ? -1 : 1))),
+    files: Object.fromEntries(
+      [...source.hashes].toSorted(([one], [other]) => (one < other ? -1 : 1)),
+    ),
   };
   files.set(FOCUS_SOURCES, repoText(record, "sources.json"));
   return files;
 }
 
-/** The source files with another SHA-256 than the record of the last import in the repo. */
-function changedSources(files: FocusFiles): string[] {
+type SourceRecord = { readonly files: Record<string, string> };
+
+/**
+ * The files of the record of an earlier import that the import now read with another SHA-256,
+ * or did not read. A file that the record does not hold yet is no change of the frozen folder.
+ */
+export function changedSources(
+  recorded: Record<string, string>,
+  read: Record<string, string>,
+): string[] {
+  return Object.keys(recorded)
+    .filter((name) => recorded[name] !== read[name])
+    .toSorted();
+}
+
+/** The changed source files, by the record of the last import in the repo. */
+function changedSinceLastImport(files: FocusFiles): string[] {
   const file = path.join(REPO_ROOT, FOCUS_SOURCES);
   if (!existsSync(file)) {
     return [];
   }
-  const before = (JSON.parse(readFileSync(file, "utf-8")) as { files: Record<string, string> })
-    .files;
-  const now = (JSON.parse(String(files.get(FOCUS_SOURCES))) as { files: Record<string, string> })
-    .files;
-  return [...new Set([...Object.keys(before), ...Object.keys(now)])]
-    .filter((name) => before[name] !== now[name])
-    .toSorted();
+  const recorded = JSON.parse(readFileSync(file, "utf-8")) as SourceRecord;
+  const read = JSON.parse(String(files.get(FOCUS_SOURCES))) as SourceRecord;
+  return changedSources(recorded.files, read.files);
 }
 
 /** The files of the import that the repo does not hold with the same bytes. */
@@ -440,7 +554,7 @@ function main(): void {
     process.exit(1);
   }
   const files = importFocus(FROZEN_GOLDEN);
-  const changed = changedSources(files);
+  const changed = changedSinceLastImport(files);
   if (changed.length > 0) {
     console.error(
       [
