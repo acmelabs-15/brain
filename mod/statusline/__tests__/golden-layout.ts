@@ -109,22 +109,25 @@ function segmentTag(pill: PillName, index: number, cells: readonly GoldenCell[])
 
 function parsePill(cells: GoldenCell[]): GoldenPill {
   const inner = cells.slice(2, -2);
-  const parts: { cells: GoldenCell[]; joint: GoldenCell[] }[] = [{ cells: [], joint: [] }];
+  const divisions: { cells: GoldenCell[]; joint: GoldenCell[] }[] = [{ cells: [], joint: [] }];
   for (let at = 0; at < inner.length; at += 1) {
     const next = inner[at + 1];
     if (next !== undefined && isGlyph(next, GLYPH.dividerClose)) {
-      parts.push({ cells: [], joint: inner.slice(at, at + 4) });
+      divisions.push({ cells: [], joint: inner.slice(at, at + 4) });
       at += 3;
     } else {
-      parts.at(-1)?.cells.push(inner[at] as GoldenCell);
+      divisions.at(-1)?.cells.push(inner[at] as GoldenCell);
     }
   }
-  const name = pillName(parts[0]?.cells ?? []);
+  const name = pillName(divisions[0]?.cells ?? []);
   return {
     name,
     head: cells.slice(0, 2),
     tail: cells.slice(-2),
-    divisions: parts.map((part, index) => ({ ...part, tag: segmentTag(name, index, part.cells) })),
+    divisions: divisions.map((division, index) => ({
+      ...division,
+      tag: segmentTag(name, index, division.cells),
+    })),
   };
 }
 
@@ -337,7 +340,9 @@ function namePlace(
   );
   const pill = row?.left.find((candidate) => candidate.name === pillOfName);
   const division =
-    name === "branch" ? pill?.divisions.find((part) => part.tag === "branch") : pill?.divisions[0];
+    name === "branch"
+      ? pill?.divisions.find((candidate) => candidate.tag === "branch")
+      : pill?.divisions[0];
   if (row === undefined || division === undefined) {
     throw new Error(`no ${name} name to cut`);
   }
@@ -403,10 +408,10 @@ export function mergeRows(layout: Layout): Layout {
 
 export function hideSegment(layout: Layout, name: PillName, segment: string): Layout {
   const pill = onePill(layout, name);
-  if (!pill.divisions.some((part) => part.tag === segment)) {
+  if (!pill.divisions.some((division) => division.tag === segment)) {
     throw new Error(`no ${segment} segment in the ${name} pill`);
   }
-  pill.divisions = pill.divisions.filter((part) => part.tag !== segment);
+  pill.divisions = pill.divisions.filter((division) => division.tag !== segment);
   return layout;
 }
 
@@ -465,12 +470,12 @@ export function warningColors(layout: Layout): Layout {
 
 /** The effort segment of the model pill says `medium`, the last step of the chain (DEC-187). */
 export function mediumEffort(layout: Layout): Layout {
-  const division = onePill(layout, "model").divisions.find((part) => part.tag === "effort");
-  const [first] = division?.cells ?? [];
-  if (division === undefined || first === undefined) {
+  const effort = onePill(layout, "model").divisions.find((division) => division.tag === "effort");
+  const [first] = effort?.cells ?? [];
+  if (effort === undefined || first === undefined) {
     throw new Error("no effort segment to change");
   }
-  division.cells = [..."medium"].map((char) => ({ ...first, char }));
+  effort.cells = [..."medium"].map((char) => ({ ...first, char }));
   return layout;
 }
 
@@ -485,12 +490,14 @@ export function contextBreak(layout: Layout, edge: number): Layout {
 
 /** The reloads segment says `reloads`, not `auto`. */
 export function reloadsLabel(layout: Layout): Layout {
-  const division = onePill(layout, "usageCredits").divisions.find((part) => part.tag === "reloads");
-  if (division === undefined || !textOf(division.cells).startsWith("auto ")) {
+  const reloads = onePill(layout, "usageCredits").divisions.find(
+    (division) => division.tag === "reloads",
+  );
+  if (reloads === undefined || !textOf(reloads.cells).startsWith("auto ")) {
     throw new Error("no auto reload segment to relabel");
   }
-  const label = [..."reloads"].map((char) => ({ ...(division.cells[0] as GoldenCell), char }));
-  division.cells = [...label, ...division.cells.slice("auto".length)];
+  const label = [..."reloads"].map((char) => ({ ...(reloads.cells[0] as GoldenCell), char }));
+  reloads.cells = [...label, ...reloads.cells.slice("auto".length)];
   return layout;
 }
 

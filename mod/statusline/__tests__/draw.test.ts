@@ -256,7 +256,7 @@ describe("the reads of the inputs (R2, R2.1)", () => {
 });
 
 describe("the effort chain before the first turn (R2.3, DEC-151, DEC-187)", () => {
-  test("the Welcome text gives the level", async () => {
+  test("the Welcome text gives the effort level", async () => {
     const state = newDrawState();
     noteWelcome(state, { model: "Fable 5.2 with xhigh effort", isLive: true });
     expect(textOf(await draw(standIn(), ON, PROPS, state))).toContain("xhigh");
@@ -270,7 +270,7 @@ describe("the effort chain before the first turn (R2.3, DEC-151, DEC-187)", () =
     expect(text).toContain("max");
   });
 
-  test("with no Welcome text the saved setting of the model gives the level", async () => {
+  test("with no Welcome text the saved setting of the model gives the effort level", async () => {
     expect(textOf(await draw(standIn()))).toContain("max");
   });
 
@@ -296,7 +296,7 @@ describe("the effort chain before the first turn (R2.3, DEC-151, DEC-187)", () =
     expect(textOf(await draw(standIn(), ON, PROPS, state))).toContain("max");
   });
 
-  test("a step with no level, or a number, gives no effort segment", async () => {
+  test("a step with no effort level, or a number, gives no effort segment", async () => {
     const state = newDrawState();
     noteTurnStep(state, { effort: 12 });
     expect(await draw(standIn(), ON, PROPS, state)).toEqual(expectedTree());
