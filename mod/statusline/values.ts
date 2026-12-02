@@ -1,10 +1,14 @@
 // The option values of the statusline: what the mod uses for each value that it gets from
 // `register(on, options)` (SPEC-010 R9.5). A number option declares no `min` and no `max`
-// (DEC-134), so this code applies the rules of R3.5 to each number.
+// (DEC-134), so this code applies the rules of R3.5 to each number. An icon option takes the
+// forms of R5.1, and a value that the mod cannot use gives the default (R5.4).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { copyCode } from "./copy-code";
+import { iconSource } from "./icons";
+import type { NameList } from "./icons";
 import type { ContextLimits, UsageCreditsLimits } from "./levels";
 import { statuslineOptions } from "./options";
-import type { NumberOption } from "./options";
+import type { NumberOption, TextOption } from "./options";
 
 /** The option values as the second argument of `register` gives them, by key. */
 export type OptionValues = Readonly<Record<string, unknown>>;
@@ -64,4 +68,59 @@ export function usageCreditsLimits(options: OptionValues): UsageCreditsLimits {
     ),
     criticalPercent,
   };
+}
+
+/** What an icon option gives the pill: no icon, the progress icon, the host logo, or a copy. */
+export type IconValue =
+  | { readonly kind: "none" }
+  | { readonly kind: "progress" }
+  | { readonly kind: "host" }
+  | { readonly kind: "icon"; readonly source: number; readonly copy: number };
+
+function iconOption(key: string): TextOption {
+  const option = statuslineOptions.find((row) => row.key === key);
+  if (option?.kind !== "text" || !option.values.includes("name")) {
+    throw new Error(`${key} is not an icon option of the statusline`);
+  }
+  return option;
+}
+
+function readIcon(
+  value: unknown,
+  option: TextOption,
+  names: NameList,
+  fontCodes: ReadonlySet<number> | undefined,
+): IconValue | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const text = value.trim();
+  if (text === "none" || text === "progress" || text === "host") {
+    return option.values.includes(text) ? { kind: text } : undefined;
+  }
+  const source = iconSource(text, names);
+  if (source === undefined || (fontCodes !== undefined && !fontCodes.has(source))) {
+    return undefined;
+  }
+  return { kind: "icon", source, copy: copyCode(source) };
+}
+
+/**
+ * The icon of an icon option (R5.1). An empty text, a name or code that the list does not hold,
+ * `progress` or `host` on an option that does not take it, and a code that the built font does not
+ * hold each give the default of the option (R5.4). `fontCodes` is the record of the font build;
+ * with no record each code counts as present. A default that the built font does not hold gives no
+ * icon.
+ */
+export function iconValue(
+  options: OptionValues,
+  key: string,
+  names: NameList,
+  fontCodes?: ReadonlySet<number>,
+): IconValue {
+  const option = iconOption(key);
+  return (
+    readIcon(options[key], option, names, fontCodes) ??
+    readIcon(option.default, option, names, fontCodes) ?? { kind: "none" }
+  );
 }
