@@ -10,7 +10,7 @@
  * the manifest stay as they are.
  */
 import { statuslineOptions } from "../../../mod/statusline/options";
-import type { StatuslineOption, TextForm } from "../../../mod/statusline/options";
+import type { StatuslineOption } from "../../../mod/statusline/options";
 import { readIfPresent } from "../../lib/files";
 
 export const manifestPath = ".claude-plugin/plugin.json";
@@ -23,38 +23,11 @@ export type UserConfigField = {
   default: string | number;
 };
 
-const formWords: Record<TextForm, string> = {
-  name: "a Nerd Fonts name",
-  code: "a Nerd Fonts code",
-  progress: "progress",
-  host: "host",
-  text: "a text",
-  none: "none",
-};
-
-function either(words: readonly string[]): string {
-  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`;
-}
-
-/**
- * The text that `/config` and the options dialog show under the title. `claude plugin validate`
- * refuses a field with no description. This short text gives the values and the default only;
- * task 05 of SPEC-010 replaces it with the definition of R12.
- */
-export function description(option: StatuslineOption): string {
-  if (option.kind === "number") {
-    return `A number, in ${option.unit}. Default: ${option.default}.`;
-  }
-  const words =
-    option.kind === "pick" ? option.values : option.values.map((form) => formWords[form]);
-  return `Values: ${either(words)}. Default: ${option.default}.`;
-}
-
 export function userConfigField(option: StatuslineOption): UserConfigField {
   const head = {
     type: option.kind === "number" ? "number" : "string",
     title: option.title,
-    description: description(option),
+    description: option.definition,
   } as const;
   return option.kind === "pick"
     ? { ...head, options: option.values, default: option.default }

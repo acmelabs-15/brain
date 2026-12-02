@@ -80,6 +80,130 @@ describe("the userConfig block of the plugin manifest", () => {
   });
 });
 
+/** Each `code span` of a text. */
+function spans(text: string): string[] {
+  return [...text.matchAll(/`(?<span>[^`]+)`/gu)].map((match) => match.groups?.span ?? "");
+}
+
+describe("the definition of each option (R12.2, R12.3)", () => {
+  test("is present, and each userConfig description is the definition of its option", () => {
+    const config = manifest.userConfig ?? {};
+    for (const each of statuslineOptions) {
+      expect([each.key, each.definition.length > 80]).toEqual([each.key, true]);
+      expect([each.key, config[each.key]?.description]).toEqual([each.key, each.definition]);
+    }
+  });
+
+  test("names each value of a pick", () => {
+    for (const each of statuslineOptions) {
+      if (each.kind === "pick") {
+        expect([each.key, spans(each.definition)]).toEqual([
+          each.key,
+          expect.arrayContaining([...each.values]),
+        ]);
+      }
+    }
+  });
+
+  test("names the default, and says that an option not in settings.json has it", () => {
+    for (const each of statuslineOptions) {
+      expect([each.key, each.definition]).toEqual([
+        each.key,
+        expect.stringContaining(`The default is \`${each.default}\`.`),
+      ]);
+      expect(each.definition).toContain("does not have this option, the mod uses the default");
+    }
+  });
+
+  test("gives an icon option the name form, the code form and none, and progress or host where it takes them", () => {
+    for (const each of statuslineOptions) {
+      if (each.kind === "text" && each.values.includes("name")) {
+        const named = spans(each.definition);
+        expect([each.key, named]).toEqual([
+          each.key,
+          expect.arrayContaining(["nf-", "e725", "U+", "0x", "none"]),
+        ]);
+        for (const form of ["progress", "host"] as const) {
+          expect([each.key, form, each.definition.includes(`With \`${form}\``)]).toEqual([
+            each.key,
+            form,
+            each.values.includes(form),
+          ]);
+        }
+      }
+    }
+  });
+
+  test("gives a limit its unit, and says what a wrong value does", () => {
+    for (const each of statuslineOptions) {
+      if (each.kind === "number") {
+        const unit = each.unit === "tokens" ? "The unit is tokens" : "The unit is percent";
+        expect([each.key, each.definition]).toEqual([each.key, expect.stringContaining(unit)]);
+        expect(each.definition).toContain("A number below 0 gives the default.");
+      }
+    }
+  });
+
+  test("gives each context limit its window size, its other limit and the rule that the first limit decides", () => {
+    const limits = statuslineOptions.filter(
+      (each) => each.kind === "number" && each.group === "Context pill, limits",
+    );
+    expect(limits.map((each) => each.key)).toEqual([
+      "statuslineContextLargeWindowWarningTokens",
+      "statuslineContextLargeWindowCriticalTokens",
+      "statuslineContextSmallWindowWarningPercent",
+      "statuslineContextSmallWindowCriticalPercent",
+    ]);
+    const other: Record<string, string> = {
+      statuslineContextLargeWindowWarningTokens: "statuslineContextSmallWindowWarningPercent",
+      statuslineContextLargeWindowCriticalTokens: "statuslineContextSmallWindowCriticalPercent",
+      statuslineContextSmallWindowWarningPercent: "statuslineContextLargeWindowWarningTokens",
+      statuslineContextSmallWindowCriticalPercent: "statuslineContextLargeWindowCriticalTokens",
+    };
+    for (const each of limits) {
+      const size = each.key.includes("Large") ? "a large context window" : "a small context window";
+      const border = each.key.includes("Warning") ? "400K tokens" : "500K tokens";
+      expect(each.definition).toContain(`This limit is for ${size}.`);
+      expect(each.definition).toContain(`\`${other[each.key]}\``);
+      expect(each.definition).toContain(
+        "For each level, the limit that the context gets to first decides.",
+      );
+      expect(each.definition).toContain(border);
+    }
+  });
+
+  test("says that the logic of the pill still decides, for each option that permits a part", () => {
+    for (const each of statuslineOptions) {
+      const permits = each.group !== "No pill" && each.kind !== "number";
+      expect([each.key, each.definition.includes("The logic of the pill still decides")]).toEqual([
+        each.key,
+        permits,
+      ]);
+    }
+  });
+
+  test("uses no word that GLOSSARY.md marks Avoid for the statusline", () => {
+    const avoid = [
+      /status bar/iu,
+      /\bstatus line\b/iu,
+      /\bfooter\b/iu,
+      /\bbadge\b/iu,
+      /\bwidget\b/iu,
+      /folder pill/iu,
+      /(?<!usage )credits pill/iu,
+      /rate limit pill/iu,
+      /(?<!progress )\bbar\b/iu,
+      /\bring\b/iu,
+      /session-end note/iu,
+      /\bseverity\b/iu,
+    ];
+    for (const each of statuslineOptions) {
+      const found = avoid.filter((word) => word.test(each.definition)).map(String);
+      expect([each.key, found]).toEqual([each.key, []]);
+    }
+  });
+});
+
 describe("bun run statusline:options", () => {
   let work: string;
 
