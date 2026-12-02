@@ -810,12 +810,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Add to the build of `Brain` the glyph sets of R15.9 that the build draws from its own geometry: the segment outline, the chip, the selected and unselected item boxes, the panel edges, the key ends and the mid dot, at the codes and measures of RES-303 ("Every value the font defines"). `Brain Mono` gets them through R10.5. The copy code check of R5.3 covers the new codes. Compare each glyph with the hashes of task 42, and the code table with `mod/ui/glyphs.ts`.
 
 **Acceptance criteria:**
-- [ ] Each glyph of these sets has the hash of the glyph of the frozen font at the same code.
-- [ ] No icon copy gets a code of these sets, and `Brain Mono` holds each of them.
-- [ ] The build still takes less than 5 seconds.
+- [x] Each glyph of these sets has the hash of the glyph of the frozen font at the same code.
+- [x] No icon copy gets a code of these sets, and `Brain Mono` holds each of them.
+- [x] The build still takes less than 5 seconds.
 
 **Verification:**
-- [ ] `bun test scripts/statusline/font`; in the scratch folder, `bun final/check-font.ts <built font>` for the codes of these sets.
+- [x] `bun test scripts/statusline/font`; in the scratch folder, `bun final/check-font.ts <built font>` for the codes of these sets.
 
 **Files likely touched:**
 - `scripts/statusline/font/ui-glyphs.ts`
@@ -826,6 +826,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Task 47: The font build: the letter sets of the reference
+
+**Notes from task 46:** `T46-result.md` in the build results folder has the split of the 19 glyph sets: task 46 built the 9 shape sets (56 codes), and task 47 builds the letter sets (600 codes). Add the codes of the letter sets to `uiGlyphCodes()` of `scripts/statusline/font/ui-glyphs.ts`, so that the copy code check holds them. The counts in `full-font.test.ts` grow by 600. After task 47, `bun final/check-font.ts <built font>` in the scratch folder must count 167 differences, each a code of a set that version 5.0 does not draw.
 
 **Description:** Add the glyph sets of R15.9 that the build cuts from the letters of the terminal style: the 1.5x titles "Model" and "Directory", the labels, the key letters, the arrow keys, the hint words, the raised description and their low forms (RES-303). The cut of a title keeps the direction of the contours. Test with Google Sans Code Nerd Font Mono SemiBold 3.5.1 where it is installed (agent's choice 38).
 

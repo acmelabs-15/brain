@@ -126,7 +126,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 43 | `mod/ui`: the glyph codes, the labels and `Hints` | task | resolved | 20, 23, 25, 42 | 4c289999 (merge of 8e03f7db); the four hint rows and the three labels draw the cells of the golden states; `bun test mod/ui`: 9 pass; `bun run check` on 4c289999: 2200 tests pass, 0 fail; the wave review has not run (Open questions) |
 | 44 | `mod/ui`: `SegmentControl` and `Select` | task | open | 20, 23, 25, 43 | — |
 | 45 | `mod/ui`: `Dialog` and the corner pictures | task | open | 20, 23, 25, 43, 44 | — |
-| 46 | The font build: the shape sets of the reference | task | open | 08, 09, 20, 23, 25, 42, 43 | — |
+| 46 | The font build: the shape sets of the reference | task | resolved | 08, 09, 20, 23, 25, 42, 43 | e9ae50fb (merge of 3cda11b3); the 56 codes of the 9 shape sets have the hash of the frozen font in `Brain` and in `Brain Mono`; both fonts build in 0.49 s; `bun test scripts/statusline/font`: 103 pass; `bun run check` on e9ae50fb: 2231 tests pass, 0 fail; the wave review has not run (Open questions) |
 | 47 | The font build: the letter sets of the reference | task | open | 09, 20, 23, 25, 46 | — |
 | 48 | The focus: the command, the focus stops, the keys and the dim pills | task | resolved | 15, 20, 23, 25, 42 | 217c0691 (merge of 3dfe642f); the pill rows of `focus-directory`, `focus-model` and `focus-esc-idle` equal the golden states at the three screens; `bun run check` on 217c0691: 2225 tests pass, 0 fail; `bun run validate`: accepted with one approved warning, the `ui.key` hook adds notes only; `bun run statusline:screen`: 68 checks pass; the wave review has not run (Open questions) |
 | 49 | The pill hints and the keys `c`, `t` and `f` | task | open | 20, 25, 40, 41, 43, 48 | — |
@@ -141,8 +141,8 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 36, 44, 46, 49 |
-| 2 | 45, 47 |
+| 1 | 36, 44, 47, 49 |
+| 2 | 45 |
 | 3 | 50 |
 | 4 | 51 |
 | 5 | 52 |
