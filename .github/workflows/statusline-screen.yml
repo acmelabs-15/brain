@@ -58,7 +58,7 @@ jobs:
         run: bun run statusline:screen --out "$RUNNER_TEMP/screen"
       - name: Keep the screens
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: statusline-screen-${{ matrix.claude }}
           path: ${{ runner.temp }}/screen
