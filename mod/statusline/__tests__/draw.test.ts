@@ -1,120 +1,33 @@
 import { describe, expect, test } from "bun:test";
-import path from "node:path";
 
-import { drawAtSite, forgetSlowFacts, newDrawState, noteTurnStep, noteWelcome } from "../draw";
-import type { DrawCalls, DrawState, SiteProps } from "../draw";
-import type { GitWorkingCopy } from "../git";
-import { parseNameList } from "../icons";
+import { forgetSlowFacts, newDrawState, noteTurnStep, noteWelcome } from "../draw";
+import type { DrawCalls, SiteProps } from "../draw";
 import { statuslineRows } from "../layout";
 import { leftPills } from "../pills-left";
 import { rightPills } from "../pills-right";
 import { statuslineTree } from "../tree";
-import type { TreeElements } from "../tree";
+import {
+  ENGINE,
+  NOW,
+  ON,
+  PROPS,
+  RESET_5H,
+  RESET_7D,
+  ROOT,
+  draw,
+  elements,
+  names,
+  namesText,
+  standIn,
+  textOf,
+  working,
+} from "./draw-stand-in";
+import type { Node, StandIn } from "./draw-stand-in";
 
 // SPEC-010 R1 and R2, with a stand-in for the mods API (Testing Strategy, seam 2). The hook draws
-// the tree of the layout when the gates of R1.2 hold, and answers `next(e)` when one fails.
-
-const namesText = await Bun.file(path.join(import.meta.dir, "../data/nerd-font-names.txt")).text();
-const names = parseNameList(namesText);
-
-type Node = { readonly type: string; readonly props: Record<string, unknown> };
-
-const elements: TreeElements<Node> = {
-  Box: (props) => ({ type: "Box", props }),
-  Text: (props) => ({ type: "Text", props }),
-};
-
-/** What `next(e)` gives in these tests: the engine's own draw of the site. */
-const ENGINE: Node = { type: "engine", props: {} };
-
-const NOW = Date.UTC(2026, 11, 1, 12, 0, 0);
-const RESET_5H = new Date(NOW + 150 * 60_000).toISOString();
-const RESET_7D = new Date(NOW + 3 * 86_400_000).toISOString();
-const ROOT = "/Users/peter/Dev/brain";
-const ON = { statusline: "on" } as const;
-const PROPS: SiteProps = { text: null, isManaged: false, maxRows: 5, columns: 196 };
-
-const working: GitWorkingCopy = {
-  vcs: "git",
-  root: ROOT,
-  mainRoot: ROOT,
-  revision: "0123456789abcdef0123456789abcdef01234567",
-  branch: "feat/statusline-mod",
-  defaultBranch: "main",
-  remote: "git@github.com:example/brain.git",
-};
-
-type StandIn = DrawCalls & { readonly asked: string[]; time: number };
-
-/** A stand-in for each mods API call of the draw, with the answers of a typical session. */
-function standIn(change: Partial<DrawCalls> = {}): StandIn {
-  const asked: string[] = [];
-  function answer<T>(name: string, value: T): () => Promise<T> {
-    return () => {
-      asked.push(name);
-      return Promise.resolve(value);
-    };
-  }
-  const calls: StandIn = {
-    asked,
-    time: NOW,
-    statusLineSetting: answer("settings.read statusLine", null),
-    isScreenReader: answer("session.info", false),
-    version: answer("session.version", "2.1.334"),
-    cwd: answer("session.cwd", ROOT),
-    model: answer("session.model", "claude-fable-5-2"),
-    usage: answer("session.usage", {
-      context: { tokens: 286_000, window: 1_000_000, percent: 29 },
-      rateLimits: [
-        { kind: "five_hour", percentUsed: 42, resetsAt: RESET_5H },
-        { kind: "seven_day", percentUsed: 63, resetsAt: RESET_7D },
-      ],
-    }),
-    modelLabel: answer("session.usage summary", "Fable 5.2"),
-    fastMode: answer("config.list", false),
-    // Not `medium`, so that a test can tell the saved effort level from the last step (DEC-187).
-    savedSettings: answer("settings.read modelSettings", {
-      "claude-fable-5-2": { effortLevel: "max" },
-    }),
-    nameListText: answer("fs.read names", namesText),
-    fontRecordText: () => Promise.reject(new Error("no font record")),
-    detect: (directory) => {
-      asked.push(`vcs.detect ${directory}`);
-      return Promise.resolve(working);
-    },
-    kind: (file) => Promise.resolve(file === `${ROOT}/.git` ? "dir" : undefined),
-    exists: () => Promise.resolve(false),
-    read: (file) => Promise.reject(new Error(`no file ${file}`)),
-    // No git process in the stand-in: the pull request read fails and shows no number (R7.4).
-    run: () => Promise.reject(new Error("no git in the stand-in")),
-    // A person with no login and no account data; `account-pills.test.ts` has the other cases.
-    hasLogin: answer("session.authorize", false),
-    configText: answer("fs.read .claude.json", "{}"),
-    accountData: () => Promise.reject(new Error("no shared account file")),
-    now: () => Promise.resolve(calls.time),
-    log: (text) => {
-      asked.push(`log ${text}`);
-    },
-    ...change,
-  };
-  return calls;
-}
-
-function draw(
-  calls: DrawCalls,
-  options: Record<string, unknown> = ON,
-  props: SiteProps = PROPS,
-  state: DrawState = newDrawState(),
-): Promise<Node> {
-  return drawAtSite({
-    state,
-    calls,
-    options,
-    props,
-    elements,
-    pass: () => Promise.resolve(ENGINE),
-  });
-}
+// the tree of the layout when the gates of R1.2 hold, and answers `next(e)` when one fails. The
+// stand-in is the typical session of `draw-stand-in.ts`: a person with no login and no account
+// data; `account-pills.test.ts` has the other cases.
 
 /**
  * The tree that the layout gives for the inputs of the stand-in, built by hand. With no `effort`
@@ -155,15 +68,6 @@ function expectedTree(effort?: string, props: SiteProps = PROPS): Node {
   });
   const rows = statuslineRows({ left, right, columns: props.columns, maxRows: props.maxRows });
   return statuslineTree(rows, elements);
-}
-
-/** The text of a tree: each `Text` in the order of the screen. */
-function textOf(node: Node): string {
-  const { children } = node.props;
-  if (typeof children === "string") {
-    return children;
-  }
-  return Array.isArray(children) ? children.map((child: Node) => textOf(child)).join("") : "";
 }
 
 describe("the draw at the StatusLine site (R1)", () => {

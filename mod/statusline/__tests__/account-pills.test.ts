@@ -1,28 +1,38 @@
 import { describe, expect, test } from "bun:test";
-import path from "node:path";
 
 import type { AccountFacts } from "../account-facts";
 import type { AccountFileData, UsageFigures } from "../account-file";
 import { accountPillInputs } from "../account-pills";
-import { drawAtSite, newDrawState, noteAccountRound } from "../draw";
+import { newDrawState, noteAccountRound } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
-import { parseNameList } from "../icons";
 import { statuslineRows } from "../layout";
 import { leftPills } from "../pills-left";
 import { rightPills } from "../pills-right";
 import type { AccountFigures, RateLimit } from "../pills-right";
 import { statuslineTree } from "../tree";
-import type { TreeElements } from "../tree";
+import {
+  ACCOUNT_CALLS,
+  CONTEXT,
+  ENGINE,
+  NOW,
+  ON,
+  PROPS,
+  RESET_5H,
+  RESET_7D,
+  draw as drawAt,
+  elements,
+  names,
+  standIn as sharedStandIn,
+  textOf,
+} from "./draw-stand-in";
+import type { Node, SessionFacts, StandIn } from "./draw-stand-in";
 
 // SPEC-010 R6.4, R6.6 and R6.7 (DEC-157): what the pills get from the account data. The figures
 // are made up. The first part tests the plain functions (Testing Strategy, seam 1); the second
 // part tests the rows that the draw returns with a stand-in for the mods API (seam 2).
 
-const NOW = Date.UTC(2026, 11, 1, 12, 0, 0);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const RESET_5H = new Date(NOW + 150 * MINUTE).toISOString();
-const RESET_7D = new Date(NOW + 3 * 24 * HOUR).toISOString();
 
 /** The `rateLimits` of a session that is not in fast mode. */
 const rateLimits = [
@@ -175,102 +185,47 @@ describe("saved account data that the session does not show (DEC-157)", () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// Seam 2: the draw at the `StatusLine` site, with a stand-in for the mods API. Each case of the
-// table of DEC-157 gives its look: the tree of the pills for the literal inputs of the case.
+// Seam 2: the draw at the `StatusLine` site, with the stand-in of `draw-stand-in.ts` for the mods
+// API. Each case of the table of DEC-157 gives its look: the tree of the pills for the literal
+// inputs of the case.
 
-const namesText = await Bun.file(path.join(import.meta.dir, "../data/nerd-font-names.txt")).text();
-const names = parseNameList(namesText);
-
-type Node = { readonly type: string; readonly props: Record<string, unknown> };
-
-const elements: TreeElements<Node> = {
-  Box: (props) => ({ type: "Box", props }),
-  Text: (props) => ({ type: "Text", props }),
-};
-
-/** What `next(e)` gives: the engine's own draw of the site. */
-const ENGINE: Node = { type: "engine", props: {} };
-const ON = { statusline: "on" } as const;
-const PROPS: SiteProps = { text: null, isManaged: false, maxRows: 5, columns: 300 };
+/** A terminal that is wide enough for each pill in its full form. */
+const WIDE: SiteProps = { ...PROPS, columns: 300 };
 const DIRECTORY = "/work/sample-project";
-const CONTEXT = { tokens: 120_000, window: 1_000_000, percent: 12 };
-
-/** The facts of a session that the cases change. */
-type Session = {
-  /** `$.session.authorize()` gives a handle of the kind `bearer`. */
-  readonly hasLogin: boolean;
-  readonly fast: boolean;
-  readonly rateLimits: readonly RateLimit[];
-  /** The text of `.claude.json`. */
-  readonly config: string;
-  /** The shared account file; absent with no file. */
-  readonly data?: AccountFileData;
-};
 
 /** A session with a login, not in fast mode, with no account data. */
-const session: Session = { hasLogin: true, fast: false, rateLimits, config: "{}" };
+const session: SessionFacts = { hasLogin: true, fast: false, rateLimits, config: "{}" };
 /** A session in fast mode: Claude Code gives no limits. */
-const fastSession: Session = { ...session, fast: true, rateLimits: [] };
+const fastSession: SessionFacts = { ...session, fast: true, rateLimits: [] };
 
-type StandIn = DrawCalls & { readonly asked: string[]; time: number; facts: Session };
-
-/** A stand-in for each mods API call of the draw, outside a git repo. */
-function standIn(facts: Session, change: Partial<DrawCalls> = {}): StandIn {
-  const asked: string[] = [];
-  const calls: StandIn = {
-    asked,
-    time: NOW,
+/**
+ * The stand-in of the draw for the facts of a session, outside a git repo and with no saved
+ * effort level: the tree of a case then has only the parts that the case names.
+ */
+function standIn(facts: SessionFacts, change: Partial<DrawCalls> = {}): StandIn {
+  return sharedStandIn(
+    {
+      cwd: () => Promise.resolve(DIRECTORY),
+      detect: () => Promise.resolve(null),
+      savedSettings: () => Promise.resolve({}),
+      ...change,
+    },
     facts,
-    statusLineSetting: () => Promise.resolve(null),
-    isScreenReader: () => Promise.resolve(false),
-    version: () => Promise.resolve("2.1.334"),
-    cwd: () => Promise.resolve(DIRECTORY),
-    model: () => Promise.resolve("claude-fable-5-2"),
-    usage: () => Promise.resolve({ context: CONTEXT, rateLimits: calls.facts.rateLimits }),
-    modelLabel: () => Promise.resolve("Fable 5.2"),
-    fastMode: () => Promise.resolve(calls.facts.fast),
-    savedSettings: () => Promise.resolve({}),
-    nameListText: () => Promise.resolve(namesText),
-    fontRecordText: () => Promise.reject(new Error("no font record")),
-    detect: () => Promise.resolve(null),
-    kind: (file) => Promise.reject(new Error(`no path ${file}`)),
-    exists: () => Promise.resolve(false),
-    read: (file) => Promise.reject(new Error(`no file ${file}`)),
-    run: () => Promise.reject(new Error("no git in the stand-in")),
-    now: () => Promise.resolve(calls.time),
-    log: (text) => {
-      asked.push(`log ${text}`);
-    },
-    hasLogin: () => {
-      asked.push("session.authorize");
-      return Promise.resolve(calls.facts.hasLogin);
-    },
-    configText: () => {
-      asked.push("fs.read .claude.json");
-      return Promise.resolve(calls.facts.config);
-    },
-    accountData: () => {
-      asked.push("account file");
-      return Promise.resolve(calls.facts.data);
-    },
-    ...change,
-  };
-  return calls;
+  );
 }
 
+/** One draw in the wide terminal. */
 function draw(
   calls: DrawCalls,
   options: Record<string, unknown> = ON,
   state: DrawState = newDrawState(),
 ): Promise<Node> {
-  return drawAtSite({
-    state,
-    calls,
-    options,
-    props: PROPS,
-    elements,
-    pass: () => Promise.resolve(ENGINE),
-  });
+  return drawAt(calls, options, WIDE, state);
+}
+
+/** The calls of the account facts that ran, in their order. */
+function accountCallsOf(calls: StandIn): string[] {
+  return calls.asked.filter((name) => ACCOUNT_CALLS.includes(name));
 }
 
 /** What the pills of a case get, as literals. */
@@ -312,17 +267,8 @@ function treeOf(look: Look): Node {
     options,
     names,
   });
-  const rows = statuslineRows({ left, right, columns: PROPS.columns, maxRows: PROPS.maxRows });
+  const rows = statuslineRows({ left, right, columns: WIDE.columns, maxRows: WIDE.maxRows });
   return statuslineTree(rows, elements);
-}
-
-/** The text of a tree: each `Text` in the order of the screen. */
-function textOf(node: Node): string {
-  const { children } = node.props;
-  if (typeof children === "string") {
-    return children;
-  }
-  return Array.isArray(children) ? children.map((child: Node) => textOf(child)).join("") : "";
 }
 
 /** The usage figures of the made-up shared file, as the usage pills get them. */
@@ -377,7 +323,7 @@ describe("no account data: each pill acts as the script (DEC-157, point 1)", () 
 
 describe("a person with no login (DEC-157, point 2)", () => {
   /** An API key: Claude Code gives no limits, and `authorize` gives no handle of the kind bearer. */
-  const apiKey: Session = { ...session, hasLogin: false, rateLimits: [] };
+  const apiKey: SessionFacts = { ...session, hasLogin: false, rateLimits: [] };
 
   test("gets no usage credits pill", async () => {
     const tree = await draw(standIn(apiKey));
@@ -472,7 +418,11 @@ describe("the read of the account facts at the site", () => {
     await draw(calls, ON, state);
     calls.time += 59_000;
     await draw(calls, ON, state);
-    expect(calls.asked).toEqual(["session.authorize", "fs.read .claude.json", "account file"]);
+    expect(accountCallsOf(calls)).toEqual([
+      "session.authorize",
+      "fs.read .claude.json",
+      "account file",
+    ]);
   });
 
   test("after a round of the account data the next draw reads the shared file again", async () => {
@@ -498,7 +448,7 @@ describe("the read of the account facts at the site", () => {
   test("a gate of R1.2 that fails starts no read", async () => {
     const calls = standIn(session, { isScreenReader: () => Promise.resolve(true) });
     expect(await draw(calls)).toBe(ENGINE);
-    expect(calls.asked).toEqual([]);
+    expect(accountCallsOf(calls)).toEqual([]);
   });
 
   test("a failed authorize draws the pills of a person with no login", async () => {

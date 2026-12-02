@@ -1,0 +1,170 @@
+// The stand-in for the mods API calls of the draw at the `StatusLine` site (SPEC-010 Testing
+// Strategy, seam 2). `draw.test.ts` and `account-pills.test.ts` use this one stand-in, so a new
+// call of `DrawCalls` needs one edit. This file is a helper, not a test file.
+import path from "node:path";
+
+import type { AccountFileData } from "../account-file";
+import { drawAtSite, newDrawState } from "../draw";
+import type { DrawCalls, DrawState, SiteProps } from "../draw";
+import type { GitWorkingCopy } from "../git";
+import { parseNameList } from "../icons";
+import type { RateLimit } from "../pills-right";
+import type { TreeElements } from "../tree";
+
+export const namesText = await Bun.file(
+  path.join(import.meta.dir, "../data/nerd-font-names.txt"),
+).text();
+export const names = parseNameList(namesText);
+
+/** An element of the tree, as the stand-in for `Box` and `Text` builds it. */
+export type Node = { readonly type: string; readonly props: Record<string, unknown> };
+
+export const elements: TreeElements<Node> = {
+  Box: (props) => ({ type: "Box", props }),
+  Text: (props) => ({ type: "Text", props }),
+};
+
+/** What `next(e)` gives in the tests: the engine's own draw of the site. */
+export const ENGINE: Node = { type: "engine", props: {} };
+
+// 2026-12-01 12:00 UTC.
+export const NOW = Date.UTC(2026, 11, 1, 12, 0, 0);
+export const RESET_5H = new Date(NOW + 150 * 60_000).toISOString();
+export const RESET_7D = new Date(NOW + 3 * 86_400_000).toISOString();
+export const ROOT = "/Users/peter/Dev/brain";
+export const ON = { statusline: "on" } as const;
+export const PROPS: SiteProps = { text: null, isManaged: false, maxRows: 5, columns: 196 };
+export const CONTEXT = { tokens: 286_000, window: 1_000_000, percent: 29 };
+
+/** The working tree of the typical session, as `$.vcs.detect` gives it. */
+export const working: GitWorkingCopy = {
+  vcs: "git",
+  root: ROOT,
+  mainRoot: ROOT,
+  revision: "0123456789abcdef0123456789abcdef01234567",
+  branch: "feat/statusline-mod",
+  defaultBranch: "main",
+  remote: "git@github.com:example/brain.git",
+};
+
+/** The facts of a session that a test changes. */
+export type SessionFacts = {
+  /** `$.session.authorize()` gives a handle of the kind `bearer`. */
+  readonly hasLogin: boolean;
+  /** Fast mode is on: the `fast` row of `$.config.list()`. */
+  readonly fast: boolean;
+  /** `rateLimits` of `$.session.usage()`; empty in fast mode. */
+  readonly rateLimits: readonly RateLimit[];
+  /** The text of `.claude.json`. */
+  readonly config: string;
+  /** The shared account file; absent with no file. */
+  readonly data?: AccountFileData;
+};
+
+/** The typical session: a person with no login and no account data, not in fast mode. */
+export const typicalFacts: SessionFacts = {
+  hasLogin: false,
+  fast: false,
+  rateLimits: [
+    { kind: "five_hour", percentUsed: 42, resetsAt: RESET_5H },
+    { kind: "seven_day", percentUsed: 63, resetsAt: RESET_7D },
+  ],
+  config: "{}",
+};
+
+/** The names that the stand-in logs for the three calls of the account facts. */
+export const ACCOUNT_CALLS: readonly string[] = [
+  "session.authorize",
+  "fs.read .claude.json",
+  "account file",
+];
+
+/**
+ * The stand-in: each call of `DrawCalls`, the name of each call that ran in `asked`, the clock
+ * time in `time`, and the facts of the session in `facts`. A test can change `time` and `facts`
+ * between two draws.
+ */
+export type StandIn = DrawCalls & { readonly asked: string[]; time: number; facts: SessionFacts };
+
+/**
+ * A stand-in for each mods API call of the draw, with the answers of a typical session in a git
+ * repo. `change` replaces a call; a call that `change` gives logs only what it logs itself.
+ */
+export function standIn(
+  change: Partial<DrawCalls> = {},
+  facts: SessionFacts = typicalFacts,
+): StandIn {
+  const asked: string[] = [];
+  function answer<T>(name: string, value: () => T): () => Promise<T> {
+    return () => {
+      asked.push(name);
+      return Promise.resolve(value());
+    };
+  }
+  const calls: StandIn = {
+    asked,
+    time: NOW,
+    facts,
+    statusLineSetting: answer("settings.read statusLine", () => null),
+    isScreenReader: answer("session.info", () => false),
+    version: answer("session.version", () => "2.1.334"),
+    cwd: answer("session.cwd", () => ROOT),
+    model: answer("session.model", () => "claude-fable-5-2"),
+    usage: answer("session.usage", () => ({
+      context: CONTEXT,
+      rateLimits: calls.facts.rateLimits,
+    })),
+    modelLabel: answer("session.usage summary", () => "Fable 5.2"),
+    fastMode: answer("config.list", () => calls.facts.fast),
+    // Not `medium`, so that a test can tell the saved effort level from the last step (DEC-187).
+    savedSettings: answer("settings.read modelSettings", () => ({
+      "claude-fable-5-2": { effortLevel: "max" },
+    })),
+    nameListText: answer("fs.read names", () => namesText),
+    fontRecordText: () => Promise.reject(new Error("no font record")),
+    detect: (directory) => {
+      asked.push(`vcs.detect ${directory}`);
+      return Promise.resolve(working);
+    },
+    kind: (file) => Promise.resolve(file === `${ROOT}/.git` ? "dir" : undefined),
+    exists: () => Promise.resolve(false),
+    read: (file) => Promise.reject(new Error(`no file ${file}`)),
+    // No git process in the stand-in: the pull request read fails and shows no number (R7.4).
+    run: () => Promise.reject(new Error("no git in the stand-in")),
+    hasLogin: answer("session.authorize", () => calls.facts.hasLogin),
+    configText: answer("fs.read .claude.json", () => calls.facts.config),
+    accountData: answer("account file", () => calls.facts.data),
+    now: () => Promise.resolve(calls.time),
+    log: (text) => {
+      asked.push(`log ${text}`);
+    },
+    ...change,
+  };
+  return calls;
+}
+
+/** One draw at the site with the stand-in for the elements; `next(e)` gives `ENGINE`. */
+export function draw(
+  calls: DrawCalls,
+  options: Record<string, unknown> = ON,
+  props: SiteProps = PROPS,
+  state: DrawState = newDrawState(),
+): Promise<Node> {
+  return drawAtSite({
+    state,
+    calls,
+    options,
+    props,
+    elements,
+    pass: () => Promise.resolve(ENGINE),
+  });
+}
+
+/** The text of a tree: each `Text` in the order of the screen. */
+export function textOf(node: Node): string {
+  const { children } = node.props;
+  if (typeof children === "string") {
+    return children;
+  }
+  return Array.isArray(children) ? children.map((child: Node) => textOf(child)).join("") : "";
+}
