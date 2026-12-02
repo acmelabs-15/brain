@@ -122,6 +122,15 @@ export function noteActionDone(state: FocusState, action: Action): void {
 }
 
 /**
+ * Closes the open dialog as Esc does (R15.5): the pill that owns it has the focus again. Esc, a
+ * collapse of the band and a close of the pane by the person all close a dialog in this way.
+ */
+function closeDialog(state: FocusState, dialog: DialogState): void {
+  state.dialog = undefined;
+  state.stop = dialog.pill;
+}
+
+/**
  * What the `AbovePrompt` site tells the mod of the band at a draw (R15.5): `isCollapsed` and
  * `hasSurvey` of its props.
  */
@@ -145,16 +154,32 @@ export function noteBand(state: FocusState, band: BandFacts): boolean {
   if (!state.bandHidden || state.dialog === undefined || state.dialogInPane) {
     return false;
   }
-  state.stop = state.dialog.pill;
-  state.dialog = undefined;
+  closeDialog(state, state.dialog);
+  return true;
+}
+
+/**
+ * The person closed the pane of the dialogs (R15.5): with its ✕ mark, or with Esc in a pane that
+ * has the keys. Claude Code closes the pane, so the mod makes no close call. The dialog in the
+ * pane closes as Esc does, so no dialog that does not show takes the keys. It gives true when the
+ * dialog closed, so that the site draws again.
+ */
+export function notePaneClosed(state: FocusState): boolean {
+  state.paneOpen = false;
+  if (state.dialog === undefined || !state.dialogInPane) {
+    return false;
+  }
+  closeDialog(state, state.dialog);
   return true;
 }
 
 /**
  * The pane call that the focus state needs now (R15.5), or `undefined` while the pane is as the
- * state needs it. The pane is open while a dialog is open in the pane, and for no longer.
+ * state needs it. The pane is open while a dialog is open in the pane, and for no longer. A key
+ * gives this call with its actions (`focusKey`). `api.ts` asks here where a dialog can close
+ * with no key: after the command of the focus, and at a draw of the pane with no dialog.
  */
-function paneAction(state: FocusState): Action | undefined {
+export function paneAction(state: FocusState): Action | undefined {
   const { dialog, facts } = state;
   const pane =
     dialog === undefined || facts === undefined || !state.dialogInPane
@@ -304,11 +329,11 @@ function openDialogKey(
     state.dialog = result.dialog;
     return { taken: true, changed: result.dialog !== dialog };
   }
-  state.dialog = undefined;
   if (result.closed === "back-to-pill") {
-    state.stop = dialog.pill;
+    closeDialog(state, dialog);
     return { taken: true, changed: true };
   }
+  state.dialog = undefined;
   state.stop = undefined;
   return { taken: true, changed: true, actions: result.actions };
 }

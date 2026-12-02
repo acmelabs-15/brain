@@ -18,7 +18,14 @@ import { dialogKey, dialogProps, dialogTree } from "../dialogs";
 import type { DialogSite } from "../dialogs";
 import { newDrawState, noteTurnStep } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
-import { focusKey, noteActionDone, noteBand, toggleFocus } from "../focus";
+import {
+  focusKey,
+  noteActionDone,
+  noteBand,
+  notePaneClosed,
+  paneAction,
+  toggleFocus,
+} from "../focus";
 import { NOW, draw, standIn, working } from "./draw-stand-in";
 import type { Node } from "./draw-stand-in";
 
@@ -128,14 +135,16 @@ const SCREENS: Readonly<
 };
 
 /**
- * A step at the prompt: the command of the focus, or a key as `ui.key` names it. Two steps are
- * for Claude Code, and the mod gets no key for them: `band-toggle` is Ctrl+X Ctrl+A, which
- * collapses or expands the band, and `survey` is a survey of Claude Code that takes the band.
+ * A step at the prompt: the command of the focus, or a key as `ui.key` names it. Three steps
+ * are for Claude Code, and the mod gets no key for them: `band-toggle` is Ctrl+X Ctrl+A, which
+ * collapses or expands the band, `survey` is a survey of Claude Code that takes the band, and
+ * `pane-close` is a click on the ✕ mark of the pane.
  */
 type Step =
   | "statusline-focus"
   | "band-toggle"
   | "survey"
+  | "pane-close"
   | "return"
   | "escape"
   | "up"
@@ -234,6 +243,14 @@ async function take(
   for (const step of steps) {
     if (step === "statusline-focus") {
       toggleFocus(state.focus);
+      // The pane follows the focus state, as after the command in `api.ts`.
+      const pane = paneAction(state.focus);
+      if (pane !== undefined) {
+        await runAction(recorder, pane);
+      }
+    } else if (step === "pane-close") {
+      // Claude Code closes the pane and raises `ui.close` with the origin `person`.
+      notePaneClosed(state.focus);
     } else if (step === "band-toggle") {
       // Ctrl+X Ctrl+A acts only while a mod draws a tree in the band (RES-303, the toggle of
       // Claude Code 2.1.334). So the key collapses a band with a dialog, and it does not expand
@@ -605,6 +622,37 @@ describe("the collapse of the band and the pane in the focus reference (R15.5, R
       paneRows: 26,
       calls: [{ call: "ui.open", args: [expect.objectContaining({ id: PANE_ID })] }],
     });
+  });
+});
+
+describe("a dialog in the pane when it closes in another way than with a key (R15.1, R15.5)", () => {
+  /** The steps that open the Model dialog in the pane: the band collapses first. */
+  const OPEN_IN_PANE: readonly Step[] = [...OPEN_MODEL, "band-toggle", "return"];
+  const openPane: RecordedCall = {
+    call: "ui.open",
+    args: [expect.objectContaining({ id: PANE_ID })],
+  };
+
+  test("the command of the focus closes the dialog, and the mod closes the pane", async () => {
+    const { pane, statusline, calls } = await drawnAfter("full-210x60", [
+      ...OPEN_IN_PANE,
+      "statusline-focus",
+    ]);
+
+    // A pane that stays open with no dialog is a frame with no content.
+    expect({ pane, statusline }).toEqual(reference("main-full-210x60-31-focus-esc-idle"));
+    expect(calls).toEqual([openPane, { call: "ui.close", args: [{ id: PANE_ID }] }]);
+  });
+
+  test("the ✕ mark of the pane closes the dialog as Esc does: the model pill has the focus, and the mod makes no close call", async () => {
+    const { pane, statusline, calls } = await drawnAfter("full-210x60", [
+      ...OPEN_IN_PANE,
+      "pane-close",
+    ]);
+
+    // Without this rule the dialog stays open with no site that shows it, and takes each key.
+    expect({ pane, statusline }).toEqual(reference("main-full-210x60-35-pane-esc"));
+    expect(calls).toEqual([openPane]);
   });
 });
 

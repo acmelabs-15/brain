@@ -10,6 +10,7 @@ import {
   drawStatuslinePane,
   noteStatuslineCompaction,
   noteStatuslineFileChanged,
+  noteStatuslinePaneClosed,
   noteStatuslineStep,
   noteStatuslineWelcome,
   startStatusline,
@@ -84,6 +85,15 @@ export function register(on: On, options: PluginOptions): void {
       { component: "Pane", requestId: "brain-statusline-dialog" satisfies typeof DIALOG_PANE },
       ($, e, next) => drawStatuslinePane($, e, () => next(e)),
     );
+    // The ✕ mark of that pane closes its dialog. The hook only notes the close and passes it on.
+    on("ui.close", { id: "brain-statusline-dialog" satisfies typeof DIALOG_PANE }, ($, e, next) => {
+      try {
+        noteStatuslinePaneClosed($, e);
+      } catch (error) {
+        $.ui.log(`statusline pane close: ${String(error)}`, { to: "debug" });
+      }
+      return next(e);
+    });
   }
 
   // The two sources of the effort level of the model pill (SPEC-010 R2.3). Each only notes a
