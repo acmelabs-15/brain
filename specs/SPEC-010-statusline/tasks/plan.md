@@ -73,7 +73,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 06 | The name list file and the copy code rule | task | resolved | 01 | 95757ee9 (merge of 72ab181e); `bun test mod/statusline scripts/statusline/font`: 56 pass; `bun run check` on a7682894: 1180 tests, 0 fail |
 | 07 | The font tables and the shapes of the statusline font | task | resolved | — | ac324451 (merge of 80c31db5); `bun test scripts/statusline/font`: 33 pass; `bun run check`: 1120 tests, 0 fail |
 | 08 | The icon copies in the statusline font | task | resolved | 06, 07 | dd866713 (merge of 76316b83); `bun test scripts/statusline/font`: 69 pass; `bun run statusline:font` into a throwaway folder: 10,616 copies in 0.23 s; `bun run check`: 1278 tests, 0 fail |
-| 09 | Checkpoint F: the statusline font in Ghostty | checkpoint | open | 07, 08 | — |
+| 09 | Checkpoint F: the statusline font in Ghostty | checkpoint | resolved | 07, 08 | Peter's yes on 2026-12-02 ("everything looks great") for the worktree icon, the center line and the icon copies in a second Ghostty with `Brain`; A5 not run (DEC-175); `bun run check` on acaa9653: 1304 tests, 0 fail |
 | 10 | The levels and the option values | task | resolved | 04, 06 | ffdd3f2b (merge of 40c00b88); `bun test mod/statusline`: 83 pass; `bun run check`: 1251 tests, 0 fail |
 | 11 | The directory pill, the repo pill and the model pill | task | open | 10 | — |
 | 12 | The context pill, the usage pills and the usage credits pill | task | open | 10 | — |
@@ -91,7 +91,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 24 | The login tests of RES-284, each with Peter's approval | task | open | 22 | — |
 | 25 | Checkpoint 2: the account data | checkpoint | open | 20, 21, 22, 23, 24 | — |
 | 26 | The setup scripts for the platform, the Nerd Font and the font install | task | open | 08, 09 | — |
-| 27 | The terminal config for Ghostty, kitty and iTerm2 | task | open | 06 | — |
+| 27 | The terminal config for Ghostty, kitty and iTerm2 | task | resolved | 06 | acaa9653 (merge of b8868778); `bun test scripts/statusline/setup`: 46 pass; `bun run check`: 1304 tests, 0 fail; the Ghostty writer on a copy of Peter's config: 3 old lines out, 3 `Brain` lines in |
 | 28 | The settings: the switch and the old `statusLine` command | task | resolved | 01 | a7682894 (merge of 0a28130e); `bun test scripts/statusline/setup`: 20 pass; `bun run check` on a7682894: 1180 tests, 0 fail |
 | 29 | `STATUSLINE.md` and the changes of setup-brain | task | open | 05, 09, 26, 27, 28 | — |
 | 30 | Checkpoint 3: the setup, Peter's switch, kitty, iTerm2 and Linux | checkpoint | open | 25, 26, 27, 28, 29 | — |
@@ -107,9 +107,9 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 03, 05, 09 (checkpoint), 11, 12, 27, 31 |
-| 2 | 13, 21, 26, 32 |
-| 3 | 14, 15, 22, 29 |
+| 1 | 03, 05, 11, 12, 26, 31 |
+| 2 | 13, 21, 29, 32 |
+| 3 | 14, 15, 22 |
 | 4 | 16, 17, 18, 19, 24 |
 | 5 | 20 (checkpoint) |
 | 6 | 23 |
@@ -128,9 +128,9 @@ Files that more than one task in a wave touches:
 
 Phases that share a wave, each named by its checkpoint row:
 - 20 and 25: waves 2, 3, 4
-- 20 and 30: waves 1, 2, 3
+- 20 and 30: waves 1, 2
 - 20 and 34: waves 1, 2
-- 25 and 30: waves 2, 3
+- 25 and 30: wave 2
 - 25 and 34: wave 2
 - 30 and 34: waves 1, 2
 

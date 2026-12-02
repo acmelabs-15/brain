@@ -169,10 +169,10 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Checkpoint 09: The statusline font in Ghostty
-- [ ] All tests pass, `bun run check` passes.
-- [ ] With Peter's approval, the agent installs `Brain` and adds the map lines in a copy of his Ghostty config, or Peter does it.
-- [ ] Peter runs the tests A5 and B5 of RES-291 (files in `~/Dev/ACMElabs/brain-statusline-scratch/session-3/row66/`). If a reload is enough, task 29 uses it (DEC-158).
-- [ ] Peter looks at the worktree icon (DEC-122), the center line (DEC-154) and the icon copies (DEC-159). A wrong look gets a new record.
+- [x] All tests pass, `bun run check` passes.
+- [x] With Peter's approval, the agent installs `Brain` and adds the map lines in a copy of his Ghostty config, or Peter does it.
+- [x] Peter runs the tests A5 and B5 of RES-291 (files in `~/Dev/ACMElabs/brain-statusline-scratch/session-3/row66/`). If a reload is enough, task 29 uses it (DEC-158). Not run: Peter closed the checkpoint without it on 2026-12-02 (DEC-175); the setup asks for a terminal restart after a later build.
+- [x] Peter looks at the worktree icon (DEC-122), the center line (DEC-154) and the icon copies (DEC-159). A wrong look gets a new record.
 
 ## Task 10: The levels and the option values
 
@@ -470,11 +470,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write the config writers of R11.7 for Ghostty and kitty (the map lines for U+16A0-U+16DF, U+E0D6-U+E0D7 and U+100000-U+10FFFF), with a copy of the old file and the removal of the lines of "Statusline Bar 18". Find and write the way to set the Special Exceptions of an iTerm2 profile.
 
 **Acceptance criteria:**
-- [ ] A test writes each config into a throwaway file twice and gets the same file; the old lines are gone.
-- [ ] The iTerm2 way is named with its source, and tested on a throwaway profile file.
+- [x] A test writes each config into a throwaway file twice and gets the same file; the old lines are gone.
+- [x] The iTerm2 way is named with its source, and tested on a throwaway profile file.
 
 **Verification:**
-- [ ] `bun test scripts/statusline/setup`.
+- [x] `bun test scripts/statusline/setup`.
 
 **Files likely touched:**
 - `scripts/statusline/setup/terminals.ts`
@@ -521,7 +521,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Checkpoint 30: The setup, Peter's switch, kitty, iTerm2 and Linux
 - [ ] All tests pass, `bun run check`, `bun run validate` and the CI runs pass.
 - [ ] Peter runs the setup on his Mac in Ghostty: it keeps his `statusLine` command, builds `Brain`, writes the config and enables the statusline. His script and job are then not necessary (DEC-126, DEC-128).
-- [ ] With kitty and iTerm2 installed by Peter, he looks at the pills after the setup and after a restart (DEC-148, DEC-158).
+- [ ] With kitty and iTerm2 installed by Peter, he looks at the pills after the setup and after a restart (DEC-148, DEC-158). In iTerm2 he also checks the dividers U+E0D6 and U+E0D7: the statusline profile of task 27 keeps the parent's "Use built-in Powerline glyphs", and iTerm2 draws those codes itself when it is on.
 - [ ] With Peter's approval and a Linux desktop: the setup and a look in Ghostty and kitty on Linux (DEC-173). Without a desktop, the docs mark the look as not tested.
 
 ## Task 31: Peter's Apple Terminal test

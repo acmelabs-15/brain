@@ -248,7 +248,7 @@ DEC-170 left these tests to the spec and the plan. Each test with Peter's login,
 | A change of an option keeps the row on the screen; the start runs again | RES-288, RES-290 | Phase 2, screen test | Nothing |
 | An open permission dialog hides the statusline | RES-285 | Phase 2, screen test with no model | Nothing |
 | The look of the icons, the worktree icon and the center line in Ghostty | DEC-122, DEC-154, RES-291 B5 | Font checkpoint | Peter starts it |
-| A changed font file under a fixed name in Ghostty (A5) | RES-291 A5, DEC-158 | Font checkpoint. If a reload is enough, the setup uses it (DEC-158). | Peter starts it |
+| A changed font file under a fixed name in Ghostty (A5) | RES-291 A5, DEC-158 | Font checkpoint. If a reload is enough, the setup uses it (DEC-158). Not run: Peter closed the checkpoint without it (DEC-175). | Peter starts it |
 | The pills in Ghostty, in fullscreen rendering and in the classic renderer | DEC-126, DEC-161 | Checkpoint 1 | Peter |
 | The session-end message with a real model | DEC-144 | Checkpoint 1. If the model does not follow the note, a new record changes DEC-144. | Peter's approval |
 | The account data on Peter's login, both addresses, one session | DEC-125 | Checkpoint 2 | Peter's approval |
