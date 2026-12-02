@@ -33,6 +33,7 @@ import {
   drawLayout,
   hidePill,
   hideSegment,
+  mediumEffort,
   mergeRows,
   noEmptyRow,
   noVimMode,
@@ -110,9 +111,9 @@ const exceptionTable = {
     text: "The rows in a low terminal",
     decisions: ["DEC-140", "DEC-161"],
   },
-  noEffortBeforeFirstTurn: {
-    text: "No effort segment before the first turn when no source gives one",
-    decisions: ["DEC-151"],
+  mediumEffortBeforeFirstTurn: {
+    text: "The effort segment shows medium before the first turn when no other source gives a level",
+    decisions: ["DEC-151", "DEC-187"],
   },
   warningColors: {
     text: "A pill at the level warning has the fill #f58130, the text and used progress #fff1e6 and the free progress #b85f22",
@@ -141,7 +142,7 @@ type Edit =
   | { readonly op: "sharedRow" }
   | { readonly op: "noEmptyRow" }
   | { readonly op: "noRows" }
-  | { readonly op: "noEffortSegment" }
+  | { readonly op: "mediumEffort" }
   | { readonly op: "warningColors" };
 
 /** An edit's row of the exception table, and how it changes the rows. */
@@ -205,9 +206,10 @@ const editRules: { readonly [Op in Edit["op"]]: EditRule<Op> } = {
   cut: { exception: "stepsAndHideOrder", apply: (layout, edit) => cutName(layout, edit.name) },
   noEmptyRow: { exception: "lowTerminalRows", apply: (layout) => noEmptyRow(layout) },
   noRows: { exception: "lowTerminalRows", apply: (layout) => ({ ...layout, rows: [] }) },
-  noEffortSegment: {
-    exception: "noEffortBeforeFirstTurn",
-    apply: (layout) => hideSegment(layout, "model", "effort"),
+  // The script draws the level of its input; the mod has no source, so the chain ends at `medium`.
+  mediumEffort: {
+    exception: "mediumEffortBeforeFirstTurn",
+    apply: (layout) => mediumEffort(layout),
   },
   // Each pill that the rows have at the level warning, in the colors of R3.6.
   warningColors: { exception: "warningColors", apply: (layout) => warningColors(layout) },
@@ -257,7 +259,7 @@ const editsOfCase: Readonly<Record<string, readonly Edit[]>> = {
   "repo-pull-request": [reloads],
   "repo-pull-request-review-vim": [{ op: "noVimMode" }, { op: "pullRequestColor" }, reloads],
   "model-effort-saved": [reloads],
-  "model-effort-none": [{ op: "noEffortSegment" }, reloads],
+  "model-effort-none": [{ op: "mediumEffort" }, reloads],
   "model-no-effort": [reloads],
   "level-context-warning": [warning, reloads],
   "level-context-critical": [reloads],

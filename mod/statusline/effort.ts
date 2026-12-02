@@ -1,6 +1,6 @@
-// The effort level of the model pill (SPEC-010 R2.3, DEC-151): a chain of sources. From the first
-// `turn.step` its typed value wins. Before it, the text of the `Welcome` site when it matches the
-// strict pattern, else the saved setting of the model, else no effort segment until the first turn.
+// The effort level of the model pill (SPEC-010 R2.3, DEC-151, DEC-187): a chain of sources. From
+// the first `turn.step` its typed value wins. Before it, the text of the `Welcome` site when it
+// matches the strict pattern, else the saved setting of the model, else `medium`.
 // `api.ts` reads the sources; this file only picks one.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 
@@ -20,6 +20,9 @@ export type EffortSources = {
 // The text of the `Welcome` site, tested on Claude Code 2.1.334 (RES-272, DEC-151).
 const WELCOME_EFFORT = /^.+ with (?<level>low|medium|high|xhigh|max) effort$/u;
 
+/** The last step of the chain: the default level of each model (DEC-187, RES-302). */
+const DEFAULT_EFFORT = "medium";
+
 function nonEmptyText(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined;
 }
@@ -38,13 +41,14 @@ function savedEffort(savedSettings: unknown, modelId: string | undefined): strin
 }
 
 /**
- * The effort level of the model pill, or `undefined` for no effort segment. `modelId` is
- * `$.session.model()`, the key of the saved setting.
+ * The effort level of the model pill. It is `undefined`, for no effort segment, only from the
+ * first turn on a model with no effort. `modelId` is `$.session.model()`, the key of the saved
+ * setting.
  */
 export function effortLevel(sources: EffortSources, modelId?: string): string | undefined {
   if (sources.turnStep !== undefined) {
     return nonEmptyText(sources.turnStep.effort);
   }
   const welcome = WELCOME_EFFORT.exec(sources.welcomeText ?? "")?.groups?.level;
-  return welcome ?? savedEffort(sources.savedSettings, modelId);
+  return welcome ?? savedEffort(sources.savedSettings, modelId) ?? DEFAULT_EFFORT;
 }

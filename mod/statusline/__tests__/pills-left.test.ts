@@ -397,14 +397,18 @@ describe("the model pill", () => {
     }
   });
 
-  test("the effort comes from the chain of DEC-151", () => {
+  test("the effort comes from the chain of DEC-151 and DEC-187", () => {
     const welcome = model({ effort: { welcomeText: "Fable 5.2 with xhigh effort" } });
     expect(modelPill(input({ model: welcome }))?.segments).toEqual([effortSegment("xhigh")]);
     const saved = model({
       effort: { savedSettings: { "claude-fable-5-2": { effortLevel: "low" } } },
     });
     expect(modelPill(input({ model: saved }))?.segments).toEqual([effortSegment("low")]);
-    expect(modelPill(input({ model: model({ effort: {} }) }))?.segments).toEqual([]);
+    expect(modelPill(input({ model: model({ effort: {} }) }))?.segments).toEqual([
+      effortSegment("medium"),
+    ]);
+    const noEffort = model({ effort: { turnStep: {} } });
+    expect(modelPill(input({ model: noEffort }))?.segments).toEqual([]);
   });
 
   test("the effort segment takes its switch, its icon and its label", () => {

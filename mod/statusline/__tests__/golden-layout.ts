@@ -422,6 +422,17 @@ export function warningColors(layout: Layout): Layout {
   return layout;
 }
 
+/** The effort segment of the model pill says `medium`, the last step of the chain (DEC-187). */
+export function mediumEffort(layout: Layout): Layout {
+  const division = onePill(layout, "model").divisions.find((part) => part.tag === "effort");
+  const [first] = division?.cells ?? [];
+  if (division === undefined || first === undefined) {
+    throw new Error("no effort segment to change");
+  }
+  division.cells = [..."medium"].map((char) => ({ ...first, char }));
+  return layout;
+}
+
 /** A break of the context pill's progress bar at a cell edge: round ends on both sides of it. */
 export function contextBreak(layout: Layout, edge: number): Layout {
   const division = onePill(layout, "context").divisions[0] as Division;

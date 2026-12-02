@@ -73,7 +73,7 @@ function standIn(change: Partial<DrawCalls> = {}): StandIn {
     modelLabel: answer("session.usage summary", "Fable 5.2"),
     fastMode: answer("config.list", false),
     savedSettings: answer("settings.read modelSettings", {
-      "claude-fable-5-2": { effortLevel: "medium" },
+      "claude-fable-5-2": { effortLevel: "max" },
     }),
     nameListText: answer("fs.read names", namesText),
     fontRecordText: () => Promise.reject(new Error("no font record")),
@@ -111,7 +111,10 @@ function draw(
   });
 }
 
-/** The tree that the layout gives for the inputs of the stand-in, built by hand. */
+/**
+ * The tree that the layout gives for the inputs of the stand-in, built by hand. With no `effort`
+ * the first turn gave no level, so the model pill has no effort segment.
+ */
 function expectedTree(effort?: string, props: SiteProps = PROPS): Node {
   const left = leftPills({
     directory: ROOT,
@@ -127,7 +130,7 @@ function expectedTree(effort?: string, props: SiteProps = PROPS): Node {
     model: {
       id: "claude-fable-5-2",
       name: "Fable 5.2",
-      effort: effort === undefined ? {} : { turnStep: { effort } },
+      effort: { turnStep: effort === undefined ? {} : { effort } },
       fast: false,
       weeklyPercent: 63,
     },
@@ -343,7 +346,7 @@ describe("the reads of the inputs (R2, R2.1)", () => {
   });
 });
 
-describe("the effort chain before the first turn (R2.3, DEC-151)", () => {
+describe("the effort chain before the first turn (R2.3, DEC-151, DEC-187)", () => {
   test("the Welcome text gives the level", async () => {
     const state = newDrawState();
     noteWelcome(state, { model: "Fable 5.2 with xhigh effort", isLive: true });
@@ -355,11 +358,18 @@ describe("the effort chain before the first turn (R2.3, DEC-151)", () => {
     noteWelcome(state, { model: "Fable 5.2 with xhigh effort", isLive: false });
     const text = textOf(await draw(standIn(), ON, PROPS, state));
     expect(text).not.toContain("xhigh");
-    expect(text).toContain("medium");
+    expect(text).toContain("max");
   });
 
   test("with no Welcome text the saved setting of the model gives the level", async () => {
-    expect(textOf(await draw(standIn()))).toContain("medium");
+    expect(textOf(await draw(standIn()))).toContain("max");
+  });
+
+  test("with no Welcome text and no saved level the model pill shows medium", async () => {
+    for (const savedSettings of [undefined, {}, { "claude-haiku-5-5": { effortLevel: "low" } }]) {
+      const calls = standIn({ savedSettings: () => Promise.resolve(savedSettings) });
+      expect(textOf(await draw(calls))).toContain("medium");
+    }
   });
 
   test("from the first turn.step its typed value wins", async () => {
@@ -374,7 +384,7 @@ describe("the effort chain before the first turn (R2.3, DEC-151)", () => {
   test("a step of a subagent does not count", async () => {
     const state = newDrawState();
     noteTurnStep(state, { effort: "low", agentId: "a1" });
-    expect(textOf(await draw(standIn(), ON, PROPS, state))).toContain("medium");
+    expect(textOf(await draw(standIn(), ON, PROPS, state))).toContain("max");
   });
 
   test("a step with no level, or a number, gives no effort segment", async () => {
