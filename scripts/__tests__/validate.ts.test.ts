@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { claudeVerdict } from "../validate";
+import { claudeVerdict, marketplaceNote, modNote } from "../validate";
 
 const root = "/tmp/brain-validation";
 const warning = {
@@ -42,10 +42,9 @@ describe("Claude strict validation policy", () => {
   });
 
   test("accepts directory checks that are incomplete only because they skip the Brain mod", () => {
-    const marketplace =
-      "This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.";
-    const mod =
-      "scripts/hooks/claude-code.json names a hooks module (a code file listed under `modules`). The plugin directory has rules of its own for such code, and these checks apply none of them, so passing here does not mean the directory accepts the plugin. The developer portal's own validation applies those rules.";
+    const marketplace = marketplaceNote;
+    const mod = modNote;
+    expect(mod).toStartWith("scripts/hooks/claude-code.json names a hooks module");
     const withNotes = (notes: string[]) => ({
       ...report(),
       directory: { ...report().directory, incomplete: true, notes },

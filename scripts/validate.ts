@@ -46,11 +46,11 @@ function isResult(value: unknown): value is RecordValue & { warnings: unknown[] 
   );
 }
 
-// The directory checks apply no rule to a hooks module, so the Brain mod makes them incomplete
+// The directory checks apply no rule to the code of a mod, so the Brain mod makes them incomplete
 // (DEC-164). That one cause is accepted; a note this list lacks can be a new cause, so it fails.
-const marketplaceNote =
+export const marketplaceNote =
   "This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.";
-const modNote =
+export const modNote =
   "scripts/hooks/claude-code.json names a hooks module (a code file listed under `modules`). The plugin directory has rules of its own for such code, and these checks apply none of them, so passing here does not mean the directory accepts the plugin. The developer portal's own validation applies those rules.";
 
 function onlyModIncomplete(directory: RecordValue): boolean {

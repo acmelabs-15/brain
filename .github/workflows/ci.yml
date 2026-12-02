@@ -15,8 +15,9 @@ jobs:
           bun-version: "1.4.0"
       - run: bun install --frozen-lockfile
       # The type check of the mod reads the mods API types, which a Claude Code session writes.
+      # 2.1.334 is the minimum version of the statusline (DEC-147), so the gate is the same each day.
       - name: Install Claude Code for the mod types and the plugin validator
-        run: bun add -g @anthropic-ai/claude-code
+        run: bun add -g @anthropic-ai/claude-code@2.1.334
       - run: bun run typecheck
       - run: bun run lint
       - run: bun run format:check
