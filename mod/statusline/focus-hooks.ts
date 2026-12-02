@@ -5,7 +5,9 @@
 // state of this copy of the mod and the mods API calls. The replay of the focus reference gives
 // its own state and a stand-in that records each call (R15.11), so it runs the code of a session.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { columnTree } from "../ui/cells";
 import type { Elements } from "../ui/cells";
+import { BLANK } from "../ui/glyphs";
 import { runAction } from "./actions";
 import type { Action, ActionCalls } from "./actions";
 import { DIALOG_PANE, dialogTree } from "./dialogs";
@@ -164,6 +166,11 @@ export type BandDraw = BandFacts & {
  * - Each draw of the band of the terminal tells the focus of a collapse and of a survey
  *   (`isCollapsed` and `hasSurvey` of the site). A dialog in the band closes then, and the site
  *   draws again: the pill has the focus, and its hint row shows.
+ * - While the focus is on and the band is collapsed, the hook gives one row: one cell U+2800
+ *   with no colors, the empty row of the statusline (DEC-192). Claude Code does not put it on the
+ *   screen. It shows its own row "plugin panel hidden" then, and lets Ctrl+X Ctrl+A or a click
+ *   expand the band, only while a mod gives a tree for the band (RES-306). With the focus off,
+ *   and for a survey with no collapse, the hook gives `next(e)`.
  * `elements` gives the elements of the site; it is asked only for a tree.
  */
 export function drawBand<Tree>(
@@ -177,6 +184,10 @@ export function drawBand<Tree>(
   }
   if (noteBand(state, band)) {
     repaint();
+  }
+  if (band.isCollapsed) {
+    // No dialog is in a collapsed band. The focus is on while a focus stop has it.
+    return state.stop === undefined ? undefined : columnTree([[{ char: BLANK }]], elements());
   }
   if (state.dialog === undefined) {
     return undefined;

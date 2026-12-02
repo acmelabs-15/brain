@@ -1,13 +1,21 @@
 import { describe, expect, test } from "bun:test";
 
 import { focusStandIn } from "../../../scripts/statusline/golden/focus-stand-in";
-import { elements as uiElements } from "../../ui/__tests__/stand-in";
+import { dialogCellsOf, rowsOf, elements as uiElements } from "../../ui/__tests__/stand-in";
 import { dialogTree } from "../dialogs";
 import { newDrawState } from "../draw";
 import { drawBand, takeKey } from "../focus-hooks";
 import type { BandDraw } from "../focus-hooks";
 import { draw } from "./draw-stand-in";
-import { REFERENCE_OPTIONS, RUNS, SCREENS, noRepaint, session, take } from "./focus-reference";
+import {
+  REFERENCE_OPTIONS,
+  RUNS,
+  SCREENS,
+  noRepaint,
+  reference,
+  session,
+  take,
+} from "./focus-reference";
 import type { Step } from "./focus-reference";
 
 // SPEC-010 R15.5: what the hooks of the keyboard focus do at a draw of the band above the prompt,
@@ -80,6 +88,40 @@ describe("the band of a surface that is not the terminal (R15.5)", () => {
       other: undefined,
       terminalHasDialog: true,
       repaints: [],
+    });
+  });
+});
+
+describe("the collapsed band of the terminal while the focus is on (R15.5, DEC-192)", () => {
+  // Claude Code shows its row "plugin panel hidden", and lets Ctrl+X Ctrl+A or a click expand the
+  // band, only while a mod gives a tree for the band (RES-306).
+  test("the hook gives one empty row, and none with the focus off; after the band expands, Enter opens the dialog in the band", async () => {
+    const { state, recorder, bandDraw } = await firstDraw();
+    const focusOff = bandDraw("terminal", true);
+    await take(state, ["statusline-focus", "right"], recorder);
+    const focusOn = bandDraw("terminal", true);
+
+    // The person expands the band, and presses Enter on the model pill.
+    const expanded = bandDraw("terminal", false);
+    await takeKey(state.focus, recorder, noRepaint, "return").done;
+    const withDialog = bandDraw("terminal", false);
+
+    expect({
+      focusOff,
+      focusOn: focusOn === undefined ? undefined : rowsOf(focusOn),
+      expanded,
+      dialog: withDialog === undefined ? undefined : dialogCellsOf(withDialog),
+      paneHasDialog: dialogTree(state.focus, pane, uiElements) !== undefined,
+      calls: recorder.calls,
+    }).toEqual({
+      focusOff: undefined,
+      // One cell with no colors: the empty row of the statusline. It is not on the screen.
+      focusOn: [[{ char: "\u{2800}" }]],
+      expanded: undefined,
+      // The Model dialog as it opens in the band, and no call for a pane.
+      dialog: reference("main-full-210x60-06-model-dialog").band,
+      paneHasDialog: false,
+      calls: [],
     });
   });
 });

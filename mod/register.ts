@@ -73,7 +73,9 @@ export function register(on: On, options: PluginOptions): void {
       return next(e);
     });
     // Enter on a focused pill opens its dialog in the band above the prompt (SPEC-010 R15.5,
-    // DEC-183). While no dialog is open, the hook gives `next(e)`.
+    // DEC-183). While no dialog is open, the hook gives `next(e)`. One case differs: while the
+    // focus is on and the band is collapsed, it gives one row, so that the band can expand
+    // (DEC-192).
     on("ui.render", { component: "AbovePrompt" }, ($, e, next) =>
       drawStatuslineBand($, e, () => next(e)),
     );

@@ -232,18 +232,24 @@ export function noRepaint(): void {
 }
 
 /**
- * What the `AbovePrompt` hook of the mod gives at a draw of the band of the terminal: the tree of
- * the mod, or `undefined` for `next(e)`. The draw tells the mod of a collapse and of a survey.
+ * A draw of the band of the terminal: the tree of the mod that shows in the band, or `undefined`
+ * while nothing of the mod shows there. The draw tells the mod of a collapse and of a survey, as
+ * the `AbovePrompt` hook does (`drawBand`).
+ * A collapsed band shows nothing of the mod: Claude Code does not put the tree of the hook on
+ * the screen then, so the tree is dropped here. While the focus is on, that tree is the one row
+ * that lets the band expand (DEC-192). The row that shows, "plugin panel hidden", is a row of
+ * Claude Code, and the reference holds no cell of Claude Code.
  */
 function drawnBand(state: DrawState, band: Band): UiNode | undefined {
   const { columns, maxRows } = band.site;
   const { isCollapsed, hasSurvey } = band;
-  return drawBand(
+  const tree = drawBand(
     state.focus,
     noRepaint,
     { surface: "terminal", isCollapsed, hasSurvey, columns, maxRows },
     () => uiElements,
   );
+  return isCollapsed ? undefined : tree;
 }
 
 /**
@@ -271,9 +277,11 @@ export async function take(
       paneClosed(state.focus, noRepaint, { id: DIALOG_PANE, origin: { kind: "person" } });
     } else if (step === "band-toggle") {
       // In the runs of the reference the key collapsed the band with the dialog (state 33), and
-      // the same key did not expand the band, which then had no tree of the mod (state 36): the
-      // mod got no `isCollapsed: false`, and the dialog of state 37 is in the pane. The step
-      // does the same. `band-expand` is the case where the band expands.
+      // the same key did not expand the band, which then had no tree of the prototype (state
+      // 36): the mod got no `isCollapsed: false`, and the dialog of state 37 is in the pane. The
+      // step does the same, so the replay keeps its band collapsed as the runs of the reference
+      // do. In a session the mod gives a collapsed band one row while the focus is on, and the
+      // key expands the band (DEC-192): `band-expand` is that case.
       if (dialogTree(state.focus, band.site, uiElements) !== undefined) {
         band.isCollapsed = !band.isCollapsed;
       }
