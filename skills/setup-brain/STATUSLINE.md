@@ -158,7 +158,7 @@ Use steps 1 and 4 to 7 with these changes. Run the dry run of each terminal conf
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/keybinding.ts" unbind --dry-run
 ```
 
-Then ask one question. It names `pluginConfigs["brain@acmelabs"].options.statusline` set to `off` in the user settings. When the dry run answers `would-write`, it also names the removal of the Ctrl+X S binding from the `file`, and the copy of the old file. When `fileRemoved` is true, say that the file held only that binding, so the setup removes the file. With `unchanged` the setup has no binding to remove. With `error`, give the person the `message`; the question names only the switch. On a yes, run `disable`, then `unbind` when the dry run answered `would-write`:
+Then ask one question. It names `pluginConfigs["brain@acmelabs"].options.statusline` set to `off` in the user settings. When the dry run answers `would-write`, it also names the removal of the Ctrl+X S binding from the `file`, and the copy of the old file. When `fileRemoved` is true, say that the file held only that binding, so the setup removes the file. With `unchanged` the setup has no binding to remove. With `error`, give the person the `message`; the question names only the switch. On a yes, run `disable`, then `unbind` when the dry run answered `would-write`. The two writes change two different files, so an `error` of one does not stop the other:
 
 ```
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/settings.ts" disable

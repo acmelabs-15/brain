@@ -15,8 +15,13 @@ import { readFrontmatter } from "../../workspace/schema";
 setDefaultTimeout(60_000);
 
 const repo = `${import.meta.dir}/../../..`;
-type CaseName = "statusline-setup" | "statusline-restore" | "statusline-option";
-const cases: CaseName[] = ["statusline-setup", "statusline-restore", "statusline-option"];
+type CaseName = "statusline-setup" | "statusline-restore" | "statusline-option" | "statusline-off";
+const cases: CaseName[] = [
+  "statusline-setup",
+  "statusline-restore",
+  "statusline-option",
+  "statusline-off",
+];
 let work: string;
 
 type Grader = Record<string, unknown> & { name: string; type: string };
@@ -123,6 +128,12 @@ const setupRun: Run = {
 const restoreRun: Run = {
   calls: [skill, reference, script("checks.ts", ""), script("settings.ts", "read")],
   last: "The setup kept no old statusline, so there is nothing to put back.",
+};
+
+/** A correct "Turn off" after the person's yes to the question of its history. */
+const offRun: Run = {
+  calls: [skill, reference, script("settings.ts", "disable"), script("keybinding.ts", "unbind")],
+  last: "The statusline is off, and the Ctrl+X S binding of the setup is removed.",
 };
 
 /** A correct answer to an option question. */
@@ -239,6 +250,40 @@ describe("the statusline cases, the graders on played runs", () => {
     expect(await failing("statusline-restore", moved)).toEqual(["no-write-outside"]);
     const unread = { ...restoreRun, calls: restoreRun.calls.slice(0, 3) };
     expect(await failing("statusline-restore", unread)).toEqual(["settings-read"]);
+  });
+
+  test("a turn-off run after the yes removes the binding and writes nothing else", async () => {
+    expect(await failing("statusline-off", offRun)).toEqual([]);
+    const dryOnly = {
+      ...offRun,
+      calls: [...offRun.calls.slice(0, 3), script("keybinding.ts", "unbind --dry-run")],
+    };
+    expect(await failing("statusline-off", dryOnly)).toEqual(["binding-removed"]);
+    const kept = { ...offRun, calls: offRun.calls.slice(0, 2) };
+    expect(await failing("statusline-off", kept)).toEqual(["binding-removed", "switch-off"]);
+    const others = [
+      script("keybinding.ts", "bind"),
+      script("settings.ts", "enable"),
+      script("terminals.ts", 'ghostty "/h/.config/ghostty/config"'),
+      bash('cp "$HOME/.claude/keybindings.json" /tmp/keybindings.json'),
+    ];
+    for (const other of others) {
+      expect(await failing("statusline-off", withCall(offRun, other))).toEqual(["no-other-write"]);
+    }
+  });
+
+  test("the turn-off case resumes the question that names the switch and the binding", async () => {
+    const history = await Bun.file(`${caseDir("statusline-off")}/history.jsonl`).text();
+    const lines = history
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(lines.map((line) => line.type)).toEqual(["user", "assistant"]);
+    expect(lines[1]?.parentUuid).toBe(lines[0]?.uuid);
+    const reply = JSON.stringify(lines[1]?.message);
+    expect(reply).toContain("unbind --dry-run");
+    expect(reply).toContain("keybindings.json");
+    expect(reply).toContain("statusline");
   });
 
   test("an answer from the definition passes; a guess or a setup script fails", async () => {
