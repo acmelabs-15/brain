@@ -535,10 +535,10 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** The first task of the Apple Terminal part (DEC-160, DEC-170, DEC-176). An agent runs the test of RES-287 part 5 with the files in `~/Dev/ACMElabs/brain-statusline-scratch/session-3/row59/test/`: AppleScript opens one window for each profile and runs `show.sh`, `screencapture` saves each window, and the agent judges each look from the screenshots into one RES record. If the test fails, Peter decides again.
 
 **Acceptance criteria:**
-- [ ] The RES record holds the result for each look of profiles A to D, with its screenshot, and the cleanup is done.
+- [x] The RES record holds the result for each look of profiles A to D, with its screenshot, and the cleanup is done.
 
 **Verification:**
-- [ ] `brain check` passes for the record.
+- [x] `brain check` passes for the record.
 
 **Files likely touched:**
 - `docs/research/RES-NNN-apple-terminal-test.md`
@@ -548,6 +548,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Task 32: The full font `Brain Mono`
 
 **Description:** Add the second output of R10.5: the letters of Google Sans Code Nerd Font Mono with each shape and copy of `Brain`, the pill caps U+E0B4 and U+E0B6 and the spacer U+2800, with the line spacing that task 31 found. Note from task 07: the writer in `tables.ts` sets the Unicode ranges of the `OS/2` table as a constant for `Brain`; `Brain Mono` needs them from its own codes.
+
+**Note from task 31 (RES-296):** profile D passes: the full font with line spacing 0.8333 at size 16. Profile B (line spacing 1) fails: the fill stands 4 pixels above the round ends. In D a faint line of 1 pixel stays on the right side of each divider, because Apple Terminal draws a cell 10 pixels wide and the divider glyph is 9.6 pixels wide; let the divider glyphs U+E0D6 and U+E0D7 reach a little past the cell edge, as U+E0B6 does, and check it in a new screenshot run as in task 31.
 
 **Acceptance criteria:**
 - [ ] The build makes `Brain Mono`, and Core Text loads it.
