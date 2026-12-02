@@ -5,9 +5,10 @@ import type {
   FocusCell,
   FocusState as ReferenceState,
 } from "../../../scripts/statusline/golden/focus-file";
+import { FOCUS_ACTION } from "../../../scripts/statusline/setup/keybinding";
 import { newDrawState } from "../draw";
 import type { SiteProps } from "../draw";
-import { focusKey, newFocusState, toggleFocus } from "../focus";
+import { focusCommand, focusKey, newFocusState, toggleFocus } from "../focus";
 import type { FocusState, FocusStop } from "../focus";
 import { ENGINE, draw, standIn, working } from "./draw-stand-in";
 import type { Node, StandIn } from "./draw-stand-in";
@@ -28,6 +29,10 @@ function focused(stop: FocusStop = "directory"): FocusState {
 }
 
 describe("the command statusline-focus (R15.1)", () => {
+  test("has the name that the key binding of the setup runs (R11.8)", () => {
+    expect(FOCUS_ACTION).toBe(`command:${focusCommand}`);
+  });
+
   test("starts the focus on the directory pill", () => {
     const state = drawing();
 

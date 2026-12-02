@@ -8,6 +8,12 @@
 import type { Cell } from "./layout";
 import type { Color } from "./pill";
 
+/**
+ * The command that starts and ends the focus (R15.1, agent's choice 29). A mod cannot declare a
+ * key binding, so the setup binds Ctrl+X S to `command:statusline-focus` (R11.8, RES-301).
+ */
+export const focusCommand = "statusline-focus";
+
 /** The focus stops in their order (R15.2): the directory pill, then the model pill. */
 export const focusStops = ["directory", "model"] as const;
 
