@@ -29,6 +29,23 @@ function levelOf(value: number, warning: number, critical: number): Level {
   return value >= warning ? "warning" : "good";
 }
 
+/** A share of the window in tokens; a window that is not a positive number has no share. */
+function windowShare(window: number, percent: number): number {
+  const hasWindow = Number.isFinite(window) && window > 0;
+  return hasWindow ? (window * percent) / 100 : Number.POSITIVE_INFINITY;
+}
+
+/**
+ * The critical limit of the context pill in tokens (R3.2): the smaller of the critical tokens and
+ * the critical share of the window. The session-end note names it (DEC-177).
+ */
+export function contextCriticalLimit(window: number, limits: ContextLimits): number {
+  return Math.min(
+    limits.largeWindowCriticalTokens,
+    windowShare(window, limits.smallWindowCriticalPercent),
+  );
+}
+
 /**
  * The level of the context pill (R3.2, DEC-138): warning from the smaller of the warning tokens
  * and the warning share of the window, critical from the smaller of the critical tokens and the
@@ -36,16 +53,10 @@ function levelOf(value: number, warning: number, critical: number): Level {
  * window that is not a positive number leaves only the token limits.
  */
 export function contextLevel(tokens: number, window: number, limits: ContextLimits): Level {
-  const hasWindow = Number.isFinite(window) && window > 0;
-  const share = (percent: number): number =>
-    hasWindow ? (window * percent) / 100 : Number.POSITIVE_INFINITY;
-  const critical = Math.min(
-    limits.largeWindowCriticalTokens,
-    share(limits.smallWindowCriticalPercent),
-  );
+  const critical = contextCriticalLimit(window, limits);
   const warning = Math.min(
     limits.largeWindowWarningTokens,
-    share(limits.smallWindowWarningPercent),
+    windowShare(window, limits.smallWindowWarningPercent),
     critical,
   );
   return levelOf(tokens, warning, critical);

@@ -37,3 +37,4 @@ Peter decided on 2026-12-01, in two answers.
 - The mod keeps its flag in `$.state` with `lasts: "transcript"`, which stays through a resume and a reload of the mod and is lost at `/clear`. The mod removes the flag when it hears a compaction (`session.compact`) (RES-283).
 - A note that waits can be sent after a compaction, when its text is out of date; the type file names no call that removes a note that waits (RES-283). The spec says what the mod does in that case.
 - `wait`, `lasts` and named rows need Claude Code 2.1.333, the version that also has the `StatusLine` site (RES-283). IDEA-022#43 sets the minimum version.
+- Changed by DEC-177 on 2026-12-02: the note also names the critical limit of the context pill and why it matters, after the model test of RES-298.

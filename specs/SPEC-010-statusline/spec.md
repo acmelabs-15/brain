@@ -1,6 +1,6 @@
 ---
 spec: SPEC-010
-sources: [IDEA-022, DEC-122, DEC-123, DEC-124, DEC-125, DEC-126, DEC-127, DEC-128, DEC-129, DEC-130, DEC-131, DEC-132, DEC-133, DEC-134, DEC-135, DEC-136, DEC-137, DEC-138, DEC-139, DEC-140, DEC-141, DEC-142, DEC-143, DEC-144, DEC-145, DEC-146, DEC-147, DEC-148, DEC-149, DEC-150, DEC-151, DEC-152, DEC-153, DEC-154, DEC-155, DEC-156, DEC-157, DEC-158, DEC-159, DEC-160, DEC-161, DEC-162, DEC-163, DEC-164, DEC-165, DEC-166, DEC-167, DEC-168, DEC-169, DEC-170, DEC-171, DEC-172, DEC-173, RES-267, RES-268, RES-269, RES-270, RES-271, RES-272, RES-273, RES-274, RES-275, RES-276, RES-278, RES-279, RES-280, RES-281, RES-282, RES-283, RES-284, RES-285, RES-286, RES-287, RES-288, RES-289, RES-290, RES-291, RES-292, RES-293, RES-294] # the IDEA, DEC and RES files this spec comes from
+sources: [IDEA-022, DEC-122, DEC-123, DEC-124, DEC-125, DEC-126, DEC-127, DEC-128, DEC-129, DEC-130, DEC-131, DEC-132, DEC-133, DEC-134, DEC-135, DEC-136, DEC-137, DEC-138, DEC-139, DEC-140, DEC-141, DEC-142, DEC-143, DEC-144, DEC-145, DEC-146, DEC-147, DEC-148, DEC-149, DEC-150, DEC-151, DEC-152, DEC-153, DEC-154, DEC-155, DEC-156, DEC-157, DEC-158, DEC-159, DEC-160, DEC-161, DEC-162, DEC-163, DEC-164, DEC-165, DEC-166, DEC-167, DEC-168, DEC-169, DEC-170, DEC-171, DEC-172, DEC-173, DEC-177, RES-267, RES-268, RES-269, RES-270, RES-271, RES-272, RES-273, RES-274, RES-275, RES-276, RES-278, RES-279, RES-280, RES-281, RES-282, RES-283, RES-284, RES-285, RES-286, RES-287, RES-288, RES-289, RES-290, RES-291, RES-292, RES-293, RES-294] # the IDEA, DEC and RES files this spec comes from
 ---
 # SPEC-010: The statusline feature of the Brain mod
 
@@ -145,7 +145,7 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150 and D
 
 1. The mod sends the message only while `statusline` and `statuslineSessionEndMessage` are `on` (DEC-145), also in screen reader mode (DEC-161).
 2. The mod checks the context tokens in a `turn.step` hook and in a `session.measure` hook (DEC-144, RES-283). When the tokens get to the critical limit of R3.2 and the flag is not set, it calls `$.session.append({ message: { type: "user", content: [{ type: "text", text }] } })` with no `name`, so nothing shows on the screen (RES-283).
-3. The text is the text of DEC-146, with `{used}` and `{window}` filled. It is fixed and no option.
+3. The text is the text of DEC-177, with `{used}`, `{window}` and `{limit}` filled. `{limit}` is the critical limit of R3.2 at that moment. The text is fixed and no option.
 4. The flag is a `$.state` value with `lasts: "transcript"` (DEC-144). The mod clears it at `session.compact`. `/clear` clears it by itself. After a compaction the message is ready again only from the first token count that differs from the count before the compaction, so that an old count cannot send it again at once **(agent's choice 24)**.
 5. Known limit **(agent's choice to accept it)**: no call removes a note that waits. A note that waits when a compaction comes can reach the agent after the compaction with old figures (DEC-144). The note says the figures of the moment it was made, so the agent can see that.
 

@@ -1,8 +1,8 @@
-// The session-end message of the statusline feature (SPEC-010 R8, DEC-143 to DEC-146): at the
+// The session-end message of the statusline feature (SPEC-010 R8, DEC-143 to DEC-145, DEC-177): at the
 // level critical of the context pill, the mod tells the main agent one time to prepare the end of
 // the session. `api.ts` gives the mods API calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { contextLevel } from "./levels";
+import { contextCriticalLimit, contextLevel } from "./levels";
 import { contextLimits, isStatuslineOn, pickValue } from "./values";
 import type { OptionValues } from "./values";
 import { meetsVersionGate } from "./version-gate";
@@ -41,8 +41,8 @@ export type SessionEndCalls = {
 /** The figures of the context: `$.session.usage().context` or `e.context` of `session.measure`. */
 export type ContextReading = { readonly tokens?: number; readonly window: number };
 
-// The text of DEC-146. It is fixed and no option (R8.3).
-const TEXT = `The context of this session is at its critical level: {used} of {window} tokens are used. Prepare the end of this session now.
+// The text of DEC-177. It is fixed and no option (R8.3).
+const TEXT = `The context of this session is at its critical level: {used} of {window} tokens are used. The critical limit of this session is {limit} tokens. Past this limit, the answers of a model get worse, long before the window is full. Prepare the end of this session now.
 
 1. Tell the user at once that you prepare the end of the session, and why.
 2. Bring the work in progress to a safe point. Wait for each sub-agent and each workflow that runs, and handle its result as usual.
@@ -57,9 +57,11 @@ function groupDigits(value: number): string {
   return String(Math.round(value)).replaceAll(/\B(?=(?:\d{3})+$)/gu, ",");
 }
 
-/** The text of the session-end message with the figures of this moment (R8.3). */
-export function sessionEndText(used: number, window: number): string {
-  return TEXT.replace("{used}", groupDigits(used)).replace("{window}", groupDigits(window));
+/** The text of the session-end message with the figures and the critical limit of this moment (R8.3). */
+export function sessionEndText(used: number, window: number, limit: number): string {
+  return TEXT.replace("{used}", groupDigits(used))
+    .replace("{window}", groupDigits(window))
+    .replace("{limit}", groupDigits(limit));
 }
 
 /** The message goes only while `statusline` and `statuslineSessionEndMessage` are `on` (DEC-145). */
@@ -88,10 +90,11 @@ export async function checkSessionEnd(
   context: ContextReading,
 ): Promise<void> {
   const { tokens, window } = context;
+  const limits = contextLimits(options);
   if (
     !isSessionEndMessageOn(options) ||
     tokens === undefined ||
-    contextLevel(tokens, window, contextLimits(options)) !== "critical"
+    contextLevel(tokens, window, limits) !== "critical"
   ) {
     return;
   }
@@ -104,7 +107,7 @@ export async function checkSessionEnd(
     return;
   }
   try {
-    await calls.append(sessionEndText(tokens, window));
+    await calls.append(sessionEndText(tokens, window, contextCriticalLimit(window, limits)));
   } catch (error) {
     calls.log(`statusline session-end message: ${String(error)}`);
     // A miss here means that another check wrote the flag after this one; its value is newer.

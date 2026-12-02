@@ -10,7 +10,7 @@ import {
 import type { FlagRead, SessionEndCalls, SessionEndFlag } from "../session-end";
 
 // SPEC-010 R8: the session-end message. The mod checks the context tokens after a response of a
-// turn and after each turn. At the level critical it sends the text of DEC-146 one time, as a
+// turn and after each turn. At the level critical it sends the text of DEC-177 one time, as a
 // note with no name. A flag in `$.state` with `lasts: "transcript"` keeps "sent"; a compaction
 // makes the message ready again.
 
@@ -80,30 +80,33 @@ function standInApi(claudeCode = "2.1.334"): Api {
 const ON = { statusline: "on" } as const;
 const LARGE = 1_000_000;
 
-/** The text block of DEC-146, as Peter decided it. */
+/** The text block of DEC-177, as Peter decided it. */
 async function decisionText(): Promise<string> {
   const file = path.join(
     import.meta.dir,
-    "../../../docs/decisions/DEC-146-session-end-message-text.md",
+    "../../../docs/decisions/DEC-177-session-end-note-names-the-critical-limit.md",
   );
   const record = await Bun.file(file).text();
   const match = /```text\n(?<text>[\s\S]*?)\n```/u.exec(record);
   if (match?.groups?.text === undefined) {
-    throw new Error("DEC-146 has no text block");
+    throw new Error("DEC-177 has no text block");
   }
   return match.groups.text;
 }
 
 describe("the text of the session-end message (R8.3)", () => {
-  test("equals DEC-146 with {used} and {window} filled", async () => {
+  test("equals DEC-177 with {used}, {window} and {limit} filled", async () => {
     const decided = await decisionText();
-    const expected = decided.replace("{used}", "412,345").replace("{window}", "1,000,000");
-    expect(sessionEndText(412_345, LARGE)).toBe(expected);
+    const expected = decided
+      .replace("{used}", "412,345")
+      .replace("{window}", "1,000,000")
+      .replace("{limit}", "400,000");
+    expect(sessionEndText(412_345, LARGE, 400_000)).toBe(expected);
   });
 
   test("gives a small count with no separator", () => {
-    expect(sessionEndText(950, 1000)).toStartWith(
-      "The context of this session is at its critical level: 950 of 1,000 tokens are used.",
+    expect(sessionEndText(950, 1000, 800)).toStartWith(
+      "The context of this session is at its critical level: 950 of 1,000 tokens are used. The critical limit of this session is 800 tokens.",
     );
   });
 });
@@ -149,7 +152,7 @@ describe("the check (R8.2)", () => {
     await checkSessionEnd(api, ON, { tokens: 450_000, window: LARGE });
     await checkSessionEnd(api, ON, { tokens: 120_000, window: LARGE });
     await checkSessionEnd(api, ON, { tokens: 500_000, window: LARGE });
-    expect(api.notes).toEqual([sessionEndText(400_000, LARGE)]);
+    expect(api.notes).toEqual([sessionEndText(400_000, LARGE, 400_000)]);
     expect(api.flag.value).toBe("sent");
   });
 
@@ -158,14 +161,14 @@ describe("the check (R8.2)", () => {
     await checkSessionEnd(api, ON, { tokens: 159_999, window: 200_000 });
     expect(api.notes).toEqual([]);
     await checkSessionEnd(api, ON, { tokens: 160_000, window: 200_000 });
-    expect(api.notes).toEqual([sessionEndText(160_000, 200_000)]);
+    expect(api.notes).toEqual([sessionEndText(160_000, 200_000, 160_000)]);
   });
 
   test("uses the limits of the options", async () => {
     const api = standInApi();
     const options = { ...ON, statuslineContextLargeWindowCriticalTokens: 300_000 };
     await checkSessionEnd(api, options, { tokens: 300_000, window: LARGE });
-    expect(api.notes).toEqual([sessionEndText(300_000, LARGE)]);
+    expect(api.notes).toEqual([sessionEndText(300_000, LARGE, 300_000)]);
   });
 
   test("sends the note also in screen reader mode: no call reads that mode (DEC-161)", async () => {
@@ -205,7 +208,7 @@ describe("the check (R8.2)", () => {
     expect(api.flag.value).toBe("open");
     api.failAppend = false;
     await checkSessionEnd(api, ON, { tokens: 410_000, window: LARGE });
-    expect(api.notes).toEqual([sessionEndText(410_000, LARGE)]);
+    expect(api.notes).toEqual([sessionEndText(410_000, LARGE, 400_000)]);
   });
 
   test("a failed append and a failed write back both go to the debug log", async () => {
@@ -245,7 +248,10 @@ describe("a compaction (R8.4, DEC-144)", () => {
     expect(api.flag.value).toEqual({ compactedAtTokens: 400_000 });
     await checkSessionEnd(api, ON, { tokens: 30_000, window: LARGE });
     await checkSessionEnd(api, ON, { tokens: 430_000, window: LARGE });
-    expect(api.notes).toEqual([sessionEndText(400_000, LARGE), sessionEndText(430_000, LARGE)]);
+    expect(api.notes).toEqual([
+      sessionEndText(400_000, LARGE, 400_000),
+      sessionEndText(430_000, LARGE, 400_000),
+    ]);
   });
 
   test("the figures of before the compaction send no note", async () => {
@@ -261,7 +267,10 @@ describe("a compaction (R8.4, DEC-144)", () => {
     await checkSessionEnd(api, ON, { tokens: 190_000, window: 200_000 });
     await noteCompaction(api, ON, 190_000);
     await checkSessionEnd(api, ON, { tokens: 165_000, window: 200_000 });
-    expect(api.notes).toEqual([sessionEndText(190_000, 200_000), sessionEndText(165_000, 200_000)]);
+    expect(api.notes).toEqual([
+      sessionEndText(190_000, 200_000, 160_000),
+      sessionEndText(165_000, 200_000, 160_000),
+    ]);
   });
 
   test("a compaction with no figures makes the message ready at once", async () => {

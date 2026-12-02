@@ -31,7 +31,7 @@ This plan builds the statusline feature of SPEC-010 in six phases, as DEC-126 as
 - DEC-143: The mod tells the main agent to prepare the end of the session, as a part of the statusline spec
 - DEC-144: The session-end message is a note inside the turn, one time for each full context
 - DEC-145: The session-end message has a switch, on by default, and needs the statusline
-- DEC-146: The text of the session-end message
+- DEC-146: The text of the session-end message (superseded by DEC-177)
 - DEC-147: The statusline needs Claude Code 2.1.334
 - DEC-148: The statusline setup supports Ghostty, kitty and iTerm2
 - DEC-149: The statusline setup asks which terminals get the statusline, and asks before it sets a terminal font
@@ -59,6 +59,7 @@ This plan builds the statusline feature of SPEC-010 in six phases, as DEC-126 as
 - DEC-171: The raw usage answer of the test stays in the scratch folder until the build is done
 - DEC-172: An icon option takes the cheat-sheet name or code; the copies keep their own codes
 - DEC-173: The statusline setup supports macOS and Linux
+- DEC-177: The session-end note names the critical limit and its reason
 
 ## Tasks
 This table holds the only status of each task; its block in `todo.md` holds the detail. A resolved row's result is the commit SHA, then the verification command and its outcome.
