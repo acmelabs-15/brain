@@ -185,19 +185,17 @@ describe("the option table", () => {
   });
 
   test("puts each cut switch and its length right after the label of its pill or segment (R9.3)", () => {
-    const after = (label: string) => keys.slice(keys.indexOf(label), keys.indexOf(label) + 3);
-    expect(after("statuslineDirectoryLabel")).toEqual([
-      "statuslineDirectoryLabel",
+    const twoAfter = (label: string) =>
+      keys.slice(keys.indexOf(label) + 1, keys.indexOf(label) + 3);
+    expect(twoAfter("statuslineDirectoryLabel")).toEqual([
       "statuslineDirectoryCut",
       "statuslineDirectoryCutLength",
     ]);
-    expect(after("statuslineRepoLabel")).toEqual([
-      "statuslineRepoLabel",
+    expect(twoAfter("statuslineRepoLabel")).toEqual([
       "statuslineRepoCut",
       "statuslineRepoCutLength",
     ]);
-    expect(after("statuslineRepoBranchLabel")).toEqual([
-      "statuslineRepoBranchLabel",
+    expect(twoAfter("statuslineRepoBranchLabel")).toEqual([
       "statuslineRepoBranchCut",
       "statuslineRepoBranchCutLength",
     ]);

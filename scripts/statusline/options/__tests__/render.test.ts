@@ -82,21 +82,28 @@ describe("the userConfig block of the plugin manifest", () => {
 
   test("holds the cut options of R9.1 with their title, kind and default", () => {
     const config = manifest.userConfig ?? {};
-    const pairs = [
+    const switches = [
       ["statuslineDirectoryCut", "Statusline directory cut"],
       ["statuslineRepoCut", "Statusline repo cut"],
       ["statuslineRepoBranchCut", "Statusline repo branch cut"],
-    ];
-    for (const [key = "", title = ""] of pairs) {
+    ] as const;
+    const lengths = [
+      ["statuslineDirectoryCutLength", "Statusline directory cut length"],
+      ["statuslineRepoCutLength", "Statusline repo cut length"],
+      ["statuslineRepoBranchCutLength", "Statusline repo branch cut length"],
+    ] as const;
+    for (const [key, title] of switches) {
       expect([key, config[key]]).toEqual([
         key,
         expect.objectContaining({ type: "string", title, options: ["on", "off"], default: "on" }),
       ]);
-      expect([key, config[`${key}Length`]]).toEqual([
+    }
+    for (const [key, title] of lengths) {
+      expect([key, config[key]]).toEqual([
         key,
-        expect.objectContaining({ type: "number", title: `${title} length`, default: 20 }),
+        expect.objectContaining({ type: "number", title, default: 20 }),
       ]);
-      expect(config[`${key}Length`]?.options).toBeUndefined();
+      expect([key, config[key]?.options]).toEqual([key, undefined]);
     }
   });
 });
@@ -225,8 +232,8 @@ describe("the definition of each option (R12.2, R12.3)", () => {
       ["statuslineDirectoryCut", "statuslineDirectoryCutLength"],
       ["statuslineRepoCut", "statuslineRepoCutLength"],
       ["statuslineRepoBranchCut", "statuslineRepoBranchCutLength"],
-    ];
-    for (const [cut = "", length = ""] of pairs) {
+    ] as const;
+    for (const [cut, length] of pairs) {
       expect([cut, definitionSpans(cut)]).toEqual([cut, expect.arrayContaining([length, "…"])]);
       expect([length, definitionSpans(length)]).toEqual([length, expect.arrayContaining([cut])]);
     }
