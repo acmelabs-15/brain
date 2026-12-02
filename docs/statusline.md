@@ -105,6 +105,13 @@ https://api.anthropic.com/api/oauth/organizations/<org>/prepaid/credits
 - A session with `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` set shows no account data, because the token can belong to another account. Such a session asks no address, and it reads and writes no shared file. It has no usage pills in fast mode, and the progress icon of its model pill shows the 7-day limit of Claude Code, not the weekly limit of the model.
 - To stop the requests, set `statuslineAccountData` to `off`.
 
+Two cases of the account data are not tested, because no person with such a seat or key was available for the tests. The text below comes from the docs of Claude Code and from tests with dummy values.
+
+- **A Team or Enterprise seat: not tested.** The login of such a seat probably counts as a login, so the mod asks the two addresses as for each other login. It is not known what the credits address gives to a member with no billing access. An address that answers with a status other than 200 gives no account data. When the account data does not come, the usage credits pill shows only its icon and its label.
+- **A Console API key: not tested.** A session with an API key has no login, so the mod asks no address and has no account data. The usage credits pill does not show.
+
+In both cases, with no account data, the usage pills show only the data of Claude Code, and in fast mode no usage pill shows. The progress icon of the model pill shows the 7-day limit of Claude Code, or the robot icon when Claude Code gives no limit. An administrator of a Team or Enterprise plan can also set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`: the mod then asks no address. With `allowManagedModsOnly` set, the mod does not run, and no statusline shows.
+
 ## Statusline shapes in other scripts
 
 The statusline font holds its shapes at the codes of some real scripts, and the terminal config maps these codes to the font. So in a terminal that is set up, real text in these scripts shows statusline shapes:
