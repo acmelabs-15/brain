@@ -10,7 +10,7 @@ import type { HintName } from "../ui/hints";
 import type { Action } from "./actions";
 import { DIALOG_PANE, dialogKey, dialogOf, dialogPane } from "./dialogs";
 import type { DialogState } from "./dialogs";
-import { isHaiku } from "./fast-mode";
+import { canChangeFastMode, isHaiku } from "./fast-mode";
 import type { Cell } from "./layout";
 import type { Color } from "./pill";
 
@@ -247,12 +247,11 @@ const keptKeys: Readonly<Record<FocusStop, readonly string[]>> = {
 };
 
 /**
- * Whether the key `f` of the model pill can act, so that its hint shows (R15.4, R15.7):
- * `$.config.list()` has the `fast` row, the session model is not Haiku, and the account can run
- * fast mode (DEC-190).
+ * Whether the key `f` of the model pill can act, so that its hint shows (R15.4, R15.7): a person
+ * can change fast mode now (`canChangeFastMode`), and the session model is not Haiku.
  */
 function canSwitchFastMode(facts: FocusFacts): boolean {
-  return facts.fastRow !== undefined && !isHaiku(facts.modelId) && facts.accountCanRunFastMode;
+  return canChangeFastMode(facts) && !isHaiku(facts.modelId);
 }
 
 /**
