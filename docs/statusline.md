@@ -73,7 +73,7 @@ The label of the directory pill: a text after its icon and before the name of th
 
 Title in `/config`: Statusline directory cut. Kind: pick.
 
-Turns the fixed cut of the name of the directory in the directory pill on or off. The fixed cut limits the name to the length that `statuslineDirectoryCutLength` sets. With `on`, a name that takes more cells than that length shows its first cells and the mark `…`. A name that does not take more cells shows in full. With `off`, the fixed cut does not cut the name. With `on` and with `off`, the width cut can still cut the name in a row that is too wide for the terminal. The default is `on`. When `settings.json` does not have this option, the mod uses the default. This option changes only how the name shows. The logic of the pill still decides if the name shows. A value that is not in the list gives the default. The session then shows one line that names the option.
+Turns the fixed cut of the name of the directory in the directory pill on or off. The fixed cut limits the name to the length that `statuslineDirectoryCutLength` sets. With `on`, a name that takes more cells than that length shows its first cells and the mark `…`. A name that does not take more cells shows in full. With `off`, the fixed cut does not cut the name. With `on` and with `off`, the width cut can still cut the name in a row that is too wide for the terminal. The default is `on`. When `settings.json` does not have this option, the mod uses the default. This option changes how the name shows. The logic of the pill still decides if the name shows. A value that is not in the list gives the default. The session then shows one line that names the option.
 
 #### `statuslineDirectoryCutLength`
 
@@ -147,7 +147,7 @@ The label of the repo pill: a text after its icon and before the name of the pro
 
 Title in `/config`: Statusline repo cut. Kind: pick.
 
-Turns the fixed cut of the name of the project in the repo pill on or off. The fixed cut limits the name to the length that `statuslineRepoCutLength` sets. With `on`, a name that takes more cells than that length shows its first cells and the mark `…`. A name that does not take more cells shows in full. With `off`, the fixed cut does not cut the name. The width cut does not cut the name of the project, so with `off` the mod does not cut this name. The default is `on`. When `settings.json` does not have this option, the mod uses the default. This option changes only how the name shows. The logic of the pill still decides if the name shows. A value that is not in the list gives the default. The session then shows one line that names the option.
+Turns the fixed cut of the name of the project in the repo pill on or off. The fixed cut limits the name to the length that `statuslineRepoCutLength` sets. With `on`, a name that takes more cells than that length shows its first cells and the mark `…`. A name that does not take more cells shows in full. With `off`, the fixed cut does not cut the name. The width cut does not cut the name of the project, so with `off` the mod does not cut this name. The default is `on`. When `settings.json` does not have this option, the mod uses the default. This option changes how the name shows. The logic of the pill still decides if the name shows. A value that is not in the list gives the default. The session then shows one line that names the option.
 
 #### `statuslineRepoCutLength`
 
@@ -179,7 +179,7 @@ The label of the branch segment of the repo pill: a text after its icon and befo
 
 Title in `/config`: Statusline repo branch cut. Kind: pick.
 
-Turns the fixed cut of the name of the branch in the branch segment of the repo pill on or off. The fixed cut limits the name to the length that `statuslineRepoBranchCutLength` sets. With `on`, a name that takes more cells than that length shows its first cells and the mark `…`. A name that does not take more cells shows in full. With `off`, the fixed cut does not cut the name. With `on` and with `off`, the width cut can still cut the name in a row that is too wide for the terminal. The default is `on`. When `settings.json` does not have this option, the mod uses the default. This option changes only how the name shows. The logic of the pill still decides if the name shows. A value that is not in the list gives the default. The session then shows one line that names the option.
+Turns the fixed cut of the name of the branch in the branch segment of the repo pill on or off. The fixed cut limits the name to the length that `statuslineRepoBranchCutLength` sets. With `on`, a name that takes more cells than that length shows its first cells and the mark `…`. A name that does not take more cells shows in full. With `off`, the fixed cut does not cut the name. With `on` and with `off`, the width cut can still cut the name in a row that is too wide for the terminal. The default is `on`. When `settings.json` does not have this option, the mod uses the default. This option changes how the name shows. The logic of the pill still decides if the name shows. A value that is not in the list gives the default. The session then shows one line that names the option.
 
 #### `statuslineRepoBranchCutLength`
 

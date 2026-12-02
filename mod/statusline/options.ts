@@ -87,7 +87,7 @@ const permits =
   "This option only permits what it names. The logic of the pill still decides if it shows.";
 
 const cutPermits =
-  "This option changes only how the name shows. The logic of the pill still decides if the name shows.";
+  "This option changes how the name shows. The logic of the pill still decides if the name shows.";
 
 const handEdit =
   "Only a hand edit of `settings.json` can store such a value, because `/config` refuses it.";

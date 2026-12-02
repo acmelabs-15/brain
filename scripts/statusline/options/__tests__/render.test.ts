@@ -324,7 +324,7 @@ describe("the definition of each option (R12.2, R12.3)", () => {
       expect([key, definition]).toEqual([
         key,
         expect.stringContaining(
-          "This option changes only how the name shows. The logic of the pill still decides if the name shows.",
+          "This option changes how the name shows. The logic of the pill still decides if the name shows.",
         ),
       ]);
     }
