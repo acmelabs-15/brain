@@ -24,6 +24,10 @@ function standIn(change: Partial<ActionCalls> = {}): ActionCalls & { readonly as
       asked.push(["config.set", row]);
       return Promise.resolve({});
     },
+    run: (argv) => {
+      asked.push(["process.run", argv]);
+      return Promise.resolve({ exitCode: 0, stderr: "" });
+    },
     log: (text) => {
       asked.push(["ui.log", text]);
     },
@@ -42,11 +46,13 @@ describe("runAction", () => {
       value: "off",
     });
     await runAction(calls, { call: "config.set", key: "fast", value: true });
+    await runAction(calls, { call: "process.run", argv: ["/usr/bin/open", "/work/proj"] });
 
     expect(calls.asked).toEqual([
       ["ui.copy", { text: "/work/proj" }],
       ["state.set statuslineSessionDirectoryCut", "off"],
       ["config.set", { key: "fast", value: true }],
+      ["process.run", ["/usr/bin/open", "/work/proj"]],
     ]);
   });
 
@@ -56,13 +62,21 @@ describe("runAction", () => {
       copy: () => Promise.resolve({ isCopied: false, reason: "no-clipboard" }),
     });
     const denied = standIn({ setConfig: () => Promise.resolve({ deny: "a hook refused" }) });
+    // A program that ends with an exit code other than 0, as `open` does for a missing folder.
+    const exited = standIn({
+      run: () => Promise.resolve({ exitCode: 1, stderr: "The file /work/proj does not exist.\n" }),
+    });
 
     await runAction(rejected, { call: "ui.copy", text: "/work/proj" });
     await runAction(refused, { call: "ui.copy", text: "/work/proj" });
     await runAction(denied, { call: "config.set", key: "fast", value: true });
+    await runAction(exited, { call: "process.run", argv: ["/usr/bin/open", "/work/proj"] });
 
     expect(rejected.asked).toEqual([["ui.log", "statusline action ui.copy: Error: no surface"]]);
     expect(refused.asked).toEqual([["ui.log", "statusline action ui.copy: no-clipboard"]]);
     expect(denied.asked).toEqual([["ui.log", "statusline action config.set: a hook refused"]]);
+    expect(exited.asked).toEqual([
+      ["ui.log", "statusline action process.run: exit code 1: The file /work/proj does not exist."],
+    ]);
   });
 });

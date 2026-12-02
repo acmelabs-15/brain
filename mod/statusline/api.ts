@@ -18,6 +18,7 @@ import type { AccountFile, AccountFileData } from "./account-file";
 import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
 import { runAction } from "./actions";
 import type { Action, ActionCalls } from "./actions";
+import { dialogTree } from "./dialogs";
 import {
   drawAtSite,
   forgetSlowFacts,
@@ -292,6 +293,12 @@ function drawCalls($: EngineInterface): DrawCalls {
       const info = await $.session.info();
       return info.isScreenReader === true;
     },
+    platform: async () => {
+      const info = await $.session.info();
+      return info.platform;
+    },
+    // `$.env.get` takes a literal name, so `claude plugin validate` lists it.
+    testDialogVariable: () => $.env.get("BRAIN_STATUSLINE_TEST_DIALOG"),
     version: () => claudeCodeVersion($),
     cwd: () => $.session.cwd(),
     model: () => $.session.model(),
@@ -361,6 +368,32 @@ export function drawStatusline(
 }
 
 /**
+ * The `AbovePrompt` hook (R15.5, DEC-183): the tree of the open dialog in the band above the
+ * prompt, `bodyColumns` wide and in the first form that fits `maxRows`. While no dialog is open
+ * the hook gives `next(e)`. An error goes to the debug log, and the hook then gives `next(e)`
+ * (DEC-164). The statusline has one dialog state, in the focus state of this copy of the mod.
+ * Only the terminal has `Image`, which draws the corners of the panel (R15.13), and only there a
+ * key opens a dialog: on each other surface the hook gives `next(e)`.
+ */
+export function drawStatuslineBand(
+  $: EngineInterface,
+  e: RenderInput<"AbovePrompt">,
+  next: () => Promise<RenderElement>,
+): RenderElement | Promise<RenderElement> {
+  if (drawState.focus.dialog === undefined || e.surface !== "terminal") {
+    return next();
+  }
+  try {
+    const { Box, Text, Image } = $.ui.resolve(e);
+    const site = { columns: e.props.bodyColumns, maxRows: e.props.maxRows };
+    return dialogTree(drawState.focus, site, { Box, Text, Image }) ?? next();
+  } catch (error) {
+    $.ui.log(`statusline dialog: ${String(error)}`, { to: "debug" });
+    return next();
+  }
+}
+
+/**
  * A run of the command of the keyboard focus (R15.1): the focus starts on the directory pill, or
  * ends. While the mod does not draw, nothing changes (agent's choice 41).
  */
@@ -377,6 +410,8 @@ function actionCalls($: EngineInterface): ActionCalls {
     // No `lasts`: the value is for this session only, and it stays through a reload of the mod.
     setSessionDirectoryCut: (value) => $.state.set(SESSION_DIRECTORY_CUT, value),
     setConfig: (change) => $.config.set(change),
+    // No shell and no terminal: the program gets its arguments as they are (R15.6).
+    run: (argv) => $.process.run([...argv]),
     log: (text) => {
       $.ui.log(text, { to: "debug" });
     },
@@ -384,13 +419,17 @@ function actionCalls($: EngineInterface): ActionCalls {
 }
 
 /**
- * Runs an action of a key or of a dialog (R15.6, R15.7), then draws the site again, so that a
- * new value shows at once. A failed action draws nothing and writes one line to the debug log
- * (agent's choice 33). It never rejects.
+ * Runs the actions of a key or of a dialog in their order (R15.6, R15.7): each call ends before
+ * the next one starts (DEC-189). Then it draws the site again, so that a new value shows at
+ * once. A failed action draws nothing and writes one line to the debug log (agent's choice 33),
+ * and the next action runs. It never rejects.
  */
-async function runStatuslineAction($: EngineInterface, action: Action): Promise<void> {
+async function runStatuslineActions($: EngineInterface, actions: readonly Action[]): Promise<void> {
   try {
-    await runAction(actionCalls($), action);
+    const calls = actionCalls($);
+    for (const action of actions) {
+      await runAction(calls, action);
+    }
   } catch (error) {
     $.ui.log(`statusline action: ${String(error)}`, { to: "debug" });
   }
@@ -399,13 +438,14 @@ async function runStatuslineAction($: EngineInterface, action: Action): Promise<
 
 /**
  * A key at the prompt (`ui.key`, R15.3): true when the mod takes the key, so that it does not go
- * on to the prompt. While the focus is off the mod takes no key. The action of a hint key runs
- * beside the hook, so the key is taken at once.
+ * on to the prompt. While the focus is off the mod takes no key. While a dialog is open, it gets
+ * each key (R15.5). The actions of a hint key or of an applied dialog run beside the hook, so the
+ * key is taken at once.
  */
 export function takeStatuslineKey($: EngineInterface, e: UiKeyInput): boolean {
-  const { taken, changed, action } = focusKey(drawState.focus, e.key);
-  if (action !== undefined) {
-    void runStatuslineAction($, action);
+  const { taken, changed, actions } = focusKey(drawState.focus, e.key);
+  if (actions !== undefined) {
+    void runStatuslineActions($, actions);
   }
   if (changed) {
     repaint($);

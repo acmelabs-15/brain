@@ -60,6 +60,13 @@ export type DrawCalls = ReadCalls & {
   readonly statusLineSetting: () => Promise<unknown>;
   /** `isScreenReader` of `$.session.info()`; absent reads as false. */
   readonly isScreenReader: () => Promise<boolean>;
+  /** `platform` of `$.session.info()`: `macos`, `linux`, `wsl`, `windows` or `unknown`. */
+  readonly platform: () => Promise<string | undefined>;
+  /**
+   * `$.env.get("BRAIN_STATUSLINE_TEST_DIALOG")`: `1` turns on the test dialog of the multi
+   * select (R15.8, agent's choice 44).
+   */
+  readonly testDialogVariable: () => Promise<string | undefined>;
   /** The version of Claude Code from `$.session.version()`. */
   readonly version: () => Promise<string | undefined>;
   /** `$.session.cwd()`. */
@@ -93,6 +100,8 @@ export type DrawCalls = ReadCalls & {
 type SlowFacts = {
   readonly commandSet: boolean;
   readonly isScreenReader: boolean;
+  readonly platform?: string;
+  readonly testDialog: boolean;
   readonly version?: string;
   readonly repo?: RepoInput;
   readonly modelLabel?: string;
@@ -169,18 +178,23 @@ export function noteAccountRound(state: DrawState): void {
 }
 
 async function readSlowFacts(calls: DrawCalls, directory: string): Promise<SlowFacts> {
-  const [setting, isScreenReader, version, repo, modelLabel, savedSettings] = await Promise.all([
-    // A failed read counts as a command: the person's command wins (DEC-128).
-    settled(calls.statusLineSetting, "unknown"),
-    settled(calls.isScreenReader, false),
-    settled(calls.version, undefined),
-    directory === "" ? undefined : readRepo(calls, directory),
-    settled(calls.modelLabel, undefined),
-    settled(calls.savedSettings, undefined),
-  ]);
+  const [setting, isScreenReader, platform, testFlag, version, repo, modelLabel, savedSettings] =
+    await Promise.all([
+      // A failed read counts as a command: the person's command wins (DEC-128).
+      settled(calls.statusLineSetting, "unknown"),
+      settled(calls.isScreenReader, false),
+      settled(calls.platform, undefined),
+      settled(calls.testDialogVariable, undefined),
+      settled(calls.version, undefined),
+      directory === "" ? undefined : readRepo(calls, directory),
+      settled(calls.modelLabel, undefined),
+      settled(calls.savedSettings, undefined),
+    ]);
   return {
     commandSet: setting !== undefined && setting !== null,
     isScreenReader,
+    ...(platform === undefined ? {} : { platform }),
+    testDialog: testFlag === "1",
     ...(version === undefined ? {} : { version }),
     ...(repo === undefined ? {} : { repo }),
     ...(modelLabel === undefined ? {} : { modelLabel }),
@@ -339,9 +353,11 @@ async function drawRows(
       directory,
       directoryNameIsLong: isDirectoryNameLong(directory, options),
       directoryCutOn: fixedCutOf(leftOptions, "statuslineDirectoryCut").on,
+      ...(slow.platform === undefined ? {} : { platform: slow.platform }),
       ...(fastRow === undefined ? {} : { fastRow }),
       ...(modelId === undefined ? {} : { modelId }),
       accountCanRunFastMode: accountCanRunFastMode({ facts, options, now }),
+      testDialog: slow.testDialog,
     },
   };
 }

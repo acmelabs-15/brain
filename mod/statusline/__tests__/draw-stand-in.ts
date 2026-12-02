@@ -66,6 +66,11 @@ export type SessionFacts = {
    * first `t`: the option decides the fixed cut of the directory name.
    */
   readonly sessionDirectoryCut?: "on" | "off";
+  /**
+   * The variable `BRAIN_STATUSLINE_TEST_DIALOG` of the session; absent with no variable: the test
+   * dialog of the multi select is off (agent's choice 44).
+   */
+  readonly testDialogVariable?: string;
 };
 
 /** The typical session: a person with no login and no account data, not in fast mode. */
@@ -116,6 +121,9 @@ export function standIn(
     facts,
     statusLineSetting: answer("settings.read statusLine", () => null),
     isScreenReader: answer("session.info", () => false),
+    // The focus reference ran on macOS. A test of the Linux items gives its own answer.
+    platform: () => Promise.resolve("macos"),
+    testDialogVariable: () => Promise.resolve(calls.facts.testDialogVariable),
     version: answer("session.version", () => "2.1.334"),
     cwd: answer("session.cwd", () => ROOT),
     model: answer("session.model", () => "claude-fable-5-2"),

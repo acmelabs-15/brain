@@ -5,8 +5,8 @@
 // recorded calls with the table of RES-303.
 // The stand-in is typed against `ActionCalls`, the action calls of the mod, as the stand-in of
 // the draw is typed against `DrawCalls`. So `runAction` of the mod runs with it: `copy`,
-// `setSessionDirectoryCut`, `setConfig` and `log` are its calls. `command.run` and `process.run`
-// are not in `ActionCalls` yet: the tasks of the dialogs declare them there.
+// `setSessionDirectoryCut`, `setConfig`, `run` and `log` are its calls. `command.run` is not in
+// `ActionCalls` yet: the task of the Model dialog declares it there.
 import type { ActionCalls } from "../../../mod/statusline/actions";
 import type { FocusStateFile } from "./focus-file";
 
@@ -41,11 +41,6 @@ export type FocusStandIn = ActionCalls & {
   readonly command: {
     readonly run: (call: { command: string; args?: string }) => Promise<{ text: string }>;
   };
-  readonly process: {
-    readonly run: (
-      argv: readonly string[],
-    ) => Promise<{ exitCode: number; stdout: string; stderr: string }>;
-  };
 };
 
 /**
@@ -72,6 +67,7 @@ export function focusStandIn(session: FocusSession): FocusStandIn {
         version: 1,
       }),
     setConfig: (change) => record("config.set", [change], {}),
+    run: (argv) => record("process.run", [argv], { exitCode: 0, stderr: "" }),
     log: (text) => {
       logged.push(text);
     },
@@ -80,9 +76,6 @@ export function focusStandIn(session: FocusSession): FocusStandIn {
     },
     command: {
       run: (call) => record("command.run", [call], { text: "" }),
-    },
-    process: {
-      run: (argv) => record("process.run", [argv], { exitCode: 0, stdout: "", stderr: "" }),
     },
   };
 }

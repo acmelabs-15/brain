@@ -16,9 +16,12 @@ describe("focusStandIn", () => {
     await standIn.setConfig({ key: "model", value: "haiku" });
     await standIn.command.run({ command: "effort", args: "max" });
     await standIn.setConfig({ key: "fast", value: true });
-    await standIn.process.run(["/usr/bin/open", "/work/proj"]);
-    await standIn.process.run(["/usr/bin/open", "-a", "Cursor", "/work/proj"]);
     // An action of the mod, run as `api.ts` runs it: the stand-in is the `ActionCalls` of the mod.
+    await runAction(standIn, { call: "process.run", argv: ["/usr/bin/open", "/work/proj"] });
+    await runAction(standIn, {
+      call: "process.run",
+      argv: ["/usr/bin/open", "-a", "Cursor", "/work/proj"],
+    });
     await runAction(standIn, { call: "ui.copy", text: "/work/proj" });
     await runAction(standIn, {
       call: "state.set",
@@ -62,9 +65,8 @@ describe("focusStandIn", () => {
   test("answers each call as a call that worked", async () => {
     const standIn = focusStandIn(SESSION);
 
-    expect(await standIn.process.run(["/usr/bin/open", "/work/proj"])).toEqual({
+    expect(await standIn.run(["/usr/bin/open", "/work/proj"])).toEqual({
       exitCode: 0,
-      stdout: "",
       stderr: "",
     });
     expect(await standIn.copy({ text: "/work/proj" })).toEqual({ isCopied: true });
@@ -74,7 +76,7 @@ describe("focusStandIn", () => {
     const standIn = focusStandIn(SESSION);
     const argv = ["/usr/bin/open", "/work/proj"];
 
-    await standIn.process.run(argv);
+    await standIn.run(argv);
     argv.push("more");
 
     expect(standIn.calls).toEqual([

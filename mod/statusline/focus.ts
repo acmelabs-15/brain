@@ -8,6 +8,8 @@
 import { hintCells } from "../ui/hints";
 import type { HintName } from "../ui/hints";
 import type { Action } from "./actions";
+import { dialogKey, dialogOf } from "./dialogs";
+import type { DialogState } from "./dialogs";
 import { isHaiku } from "./fast-mode";
 import type { Cell } from "./layout";
 import type { Color } from "./pill";
@@ -41,12 +43,22 @@ export type FocusFacts = {
    * sets, else the option `statuslineDirectoryCut` (R15.6).
    */
   readonly directoryCutOn: boolean;
+  /**
+   * `platform` of `$.session.info()`. The items of the Directory dialog and their calls differ
+   * between macOS and Linux (R15.6, agent's choice 32).
+   */
+  readonly platform?: string;
   /** The value of the `fast` row of `$.config.list()`: fast mode is on. Absent with no row. */
   readonly fastRow?: boolean;
   /** `$.session.model()`. */
   readonly modelId?: string;
   /** The account can run fast mode, by the account data (R15.7, `accountCanRunFastMode`). */
   readonly accountCanRunFastMode: boolean;
+  /**
+   * The session has `BRAIN_STATUSLINE_TEST_DIALOG=1`: the key `g` of the directory pill opens the
+   * test dialog of the multi select, and its hint shows (R15.8, agent's choice 44).
+   */
+  readonly testDialog: boolean;
 };
 
 /** The focus of one copy of the mod. A reload of the mod ends the focus. */
@@ -59,6 +71,11 @@ export type FocusState = {
   facts?: FocusFacts;
   /** The focus stop that has the focus. Absent while the focus is off. */
   stop?: FocusStop;
+  /**
+   * The dialog that is open, with the pill that owns it (R15.5). Absent while no dialog is open.
+   * While it is open, the focus stop is its pill, and the dialog gets each key.
+   */
+  dialog?: DialogState;
 };
 
 export function newFocusState(): FocusState {
@@ -73,6 +90,8 @@ export function newFocusState(): FocusState {
 export function toggleFocus(state: FocusState): boolean {
   if (state.stop !== undefined) {
     state.stop = undefined;
+    // The end of the focus also closes an open dialog, as in the prototype.
+    state.dialog = undefined;
     return true;
   }
   if (!state.draws) {
@@ -88,8 +107,11 @@ export type KeyResult = {
   readonly taken: boolean;
   /** The focus changed, so the site draws again. */
   readonly changed: boolean;
-  /** The action of a hint key (R15.6, R15.7), which `api.ts` runs. Absent for each other key. */
-  readonly action?: Action;
+  /**
+   * The actions of a hint key or of an applied dialog (R15.6, R15.7), which `api.ts` runs in
+   * this order, each one after the one before ended. Absent for each other key.
+   */
+  readonly actions?: readonly Action[];
 };
 
 /**
@@ -148,25 +170,89 @@ function hintKeyAction(stop: FocusStop, key: string, facts: FocusFacts): Action 
 }
 
 /**
+ * The focus stop that a draw shows as focused (R15.2, agent's choice 61): the focus stop of the
+ * state, or, while the rows do not show its pill, the first focus stop that they show. The draw
+ * and the keys both read it, so a key acts on the pill that shows the focus. `undefined` while
+ * the focus is off, and while the rows show no focus stop.
+ */
+function shownStop(state: Readonly<FocusState>): FocusStop | undefined {
+  if (state.stop === undefined) {
+    return undefined;
+  }
+  return state.shown.includes(state.stop) ? state.stop : state.shown[0];
+}
+
+/**
+ * A key that opens a dialog on a focused pill: Enter opens the one dialog of that pill (R15.5),
+ * and the pill is its owner. It gives false for a key that opens no dialog there. A dialog reads
+ * the facts of a draw, and the focus is on only after a draw.
+ */
+function openDialog(state: FocusState, stop: FocusStop, name: string): boolean {
+  const dialog = state.facts === undefined ? undefined : dialogOf(stop, name, state.facts);
+  if (dialog === undefined) {
+    return false;
+  }
+  state.stop = stop;
+  state.dialog = dialog;
+  return true;
+}
+
+/**
+ * A key while a dialog is open (R15.5): the dialog takes each key, so none goes on to the prompt.
+ * - Enter applies the dialog and closes it. The focus ends, so the prompt has the keys again,
+ *   and the actions of the dialog run.
+ * - Esc closes the dialog, and the pill that owns it has the focus again.
+ * - Each other key stays in the dialog. The site draws again when the key changed the dialog.
+ */
+function openDialogKey(
+  state: FocusState,
+  dialog: DialogState,
+  name: string,
+  facts: FocusFacts,
+): KeyResult {
+  const result = dialogKey(dialog, name, facts);
+  if ("dialog" in result) {
+    state.dialog = result.dialog;
+    return { taken: true, changed: result.dialog !== dialog };
+  }
+  state.dialog = undefined;
+  if (result.closed === "back-to-pill") {
+    state.stop = dialog.pill;
+    return { taken: true, changed: true };
+  }
+  state.stop = undefined;
+  return { taken: true, changed: true, actions: result.actions };
+}
+
+/**
  * A key at the prompt, as `ui.key` names it (R15.3). While the focus is on, Left and Right move
  * the focus between the focus stops (R15.2), and Esc ends the focus. The mod also takes Enter and
  * the hint keys of the focused pill, so the prompt does not get them; a hint key gives its
- * action. Each other key ends the focus and goes on to the prompt. The prototype reads a key in
- * lower case and does not read the modifier keys, so this function gets none.
+ * action. Each other key ends the focus and goes on to the prompt. The focused pill is the one
+ * that the draw shows as focused (agent's choice 61). Enter opens the dialog of a pill that has
+ * one, and while a dialog is open it gets each key (R15.5). The prototype reads a key in lower
+ * case and does not read the modifier keys, so this function gets none.
  */
 export function focusKey(state: FocusState, key: string): KeyResult {
-  const { stop } = state;
+  // While the rows show no focus stop, the keys read the focus stop of the state.
+  const stop = shownStop(state) ?? state.stop;
   if (stop === undefined) {
     return { taken: false, changed: false };
   }
   const name = key.toLowerCase();
+  if (state.dialog !== undefined && state.facts !== undefined) {
+    return openDialogKey(state, state.dialog, name, state.facts);
+  }
   if (name === "left" || name === "right") {
     state.stop = stopBeside(state, stop, name === "right" ? 1 : -1);
     return { taken: true, changed: true };
   }
+  if (openDialog(state, stop, name)) {
+    return { taken: true, changed: true };
+  }
   if (keptKeys[stop].includes(name)) {
     const action = state.facts === undefined ? undefined : hintKeyAction(stop, name, state.facts);
-    return { taken: true, changed: false, ...(action === undefined ? {} : { action }) };
+    return { taken: true, changed: false, ...(action === undefined ? {} : { actions: [action] }) };
   }
   state.stop = undefined;
   return { taken: name === "escape", changed: true };
@@ -207,6 +293,7 @@ export function noteNoDraw(state: FocusState): void {
   state.shown = [];
   state.facts = undefined;
   state.stop = undefined;
+  state.dialog = undefined;
 }
 
 /**
@@ -235,6 +322,9 @@ function pillHints(stop: FocusStop, facts: FocusFacts): HintName[] {
     hints.push("copy");
     if (facts.directoryNameIsLong) {
       hints.push("truncate");
+    }
+    if (facts.testDialog) {
+      hints.push("test");
     }
   } else if (canSwitchFastMode(facts)) {
     hints.push("fastMode");
@@ -287,18 +377,19 @@ export type FocusSite = { readonly maxRows: number; readonly columns: number };
  * - The hint row of the focused pill comes after its pill row: an empty row, the hint row from
  *   the left edge, and an empty row. An empty row at the end goes while the rows are more than
  *   `maxRows`. When that is not enough, the hint row takes the place of the empty row above it.
- *   When that is not enough either, no hint row shows.
+ *   When that is not enough either, no hint row shows. While a dialog is open, no hint row shows.
  * The prototype's `drawFocus` and `focusRows` hold each case.
  */
 export function focusRows(state: Readonly<FocusState>, rows: Cell[][], site: FocusSite): Cell[][] {
-  const focus =
-    state.stop !== undefined && state.shown.includes(state.stop) ? state.stop : state.shown[0];
-  if (state.stop === undefined || focus === undefined) {
+  const focus = shownStop(state);
+  if (focus === undefined) {
     return rows;
   }
   const dim = rows.map((row) => row.map((cell) => (cell.pill === focus ? cell : dimCell(cell))));
   const at = dim.findIndex((row) => row.some((cell) => cell.pill === focus));
-  if (state.facts === undefined || at === -1) {
+  // While a dialog is open, the pill hints can do nothing: the dialog has the keys and its own
+  // hint row, so the hint row of the pill does not show (R15.4).
+  if (state.dialog !== undefined || state.facts === undefined || at === -1) {
     return dim;
   }
   const hints = hintCells({ hints: pillHints(focus, state.facts) });
