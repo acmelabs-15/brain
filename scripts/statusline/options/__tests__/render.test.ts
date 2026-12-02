@@ -172,6 +172,17 @@ describe("the definition of each option (R12.2, R12.3)", () => {
     }
   });
 
+  test("says what a wrong value of each kind does (RES-278)", () => {
+    const said = {
+      pick: "A value that is not in the list gives the default. The session then shows one line that names the option.",
+      text: "A number or a list in the place of a text stops the full Brain mod at the next session start.",
+      number: "A text in the place of a number stops the full Brain mod at the next session start.",
+    };
+    for (const each of statuslineOptions) {
+      expect([each.key, each.definition.includes(said[each.kind])]).toEqual([each.key, true]);
+    }
+  });
+
   test("pairs each warning limit with its critical limit, and names the pair in both definitions (R3.5)", () => {
     const pairs = statuslineOptions.flatMap((each) =>
       each.kind === "number" && each.criticalLimit !== undefined

@@ -167,7 +167,7 @@ const table: readonly TableRow[] = [
     values: ["on", "off"],
     default: "on",
     about:
-      "Lets the mod get the account data: the usage and usage credits figures of your Anthropic account. With `on`, the mod asks Anthropic with the login of Claude Code: for the usage figures every 30 minutes, and for the usage credits every 5 minutes. With `off`, the mod sends no request. The usage credits pill then shows only its icon and its label. The progress icon of the model pill then shows the 7-day limit that Claude Code gives. In fast mode no usage pill then shows. This option works only while `statusline` is `on`.",
+      "Lets the mod get the account data: the usage and usage credits figures of your Anthropic account. With `on`, the mod asks Anthropic with the login of Claude Code: for the usage figures every 30 minutes, and for the usage credits every 5 minutes. With `off`, the mod sends no request. When the saved account data gets old, the pills act as with no account data: after 2 hours for the usage credits, after 9 hours for the usage figures. The usage credits pill then shows only its icon and its label. The progress icon of the model pill then shows the 7-day limit that Claude Code gives. In fast mode no usage pill then shows. This option works only while `statusline` is `on`.",
   },
   {
     key: "statuslinePullRequest",
@@ -868,7 +868,7 @@ const table: readonly TableRow[] = [
     values: ["on", "off"],
     default: "on",
     about:
-      "Shows the usage credits pill: the usage credits of your account, used this month against the money that the account can spend. It shows only while extra usage is on for your account, and only for a login to an Anthropic account. With `on`, the usage credits pill shows. With `off`, it does not show.",
+      "Shows the usage credits pill: the usage credits of your account, used this month against the money that the account can spend. It does not show while the config file of Claude Code says that extra usage is off. It also does not show with no login to an Anthropic account. With `on`, the usage credits pill shows. With `off`, it does not show.",
   },
   {
     key: "statuslineUsageCreditsIcon",
@@ -901,7 +901,7 @@ const table: readonly TableRow[] = [
     values: ["on", "off"],
     default: "on",
     about:
-      "Shows the progress bar of the usage credits pill: the money used this month against the money that the account can spend. The money that the account can spend is the monthly spend limit, or all the credits when they are less. With auto reload on and no monthly spend limit, the pill has no progress bar. With `on`, the progress bar shows. With `off`, it does not show.",
+      "Shows the progress bar of the usage credits pill: the money used this month against the money that the account can spend. The money that the account can spend is the monthly spend limit. With auto reload off, it is all the credits when they are less than that limit, or when the account has no limit. With auto reload on and no monthly spend limit, the pill has no progress bar. With `on`, the progress bar shows. With `off`, it does not show.",
   },
   {
     key: "statuslineUsageCreditsProgressValue",
@@ -923,7 +923,7 @@ const table: readonly TableRow[] = [
     values: ["on", "off"],
     default: "on",
     about:
-      "Shows the total segment of the usage credits pill: the credits that are left on the account, such as `$38`. With `on`, the total segment shows. With `off`, it does not show.",
+      "Shows the total segment of the usage credits pill: the credits that are left on the account, such as `$38`. It does not show when the progress bar is all the credits, because the progress value then shows them. With `on`, the total segment shows. With `off`, it does not show.",
   },
   {
     key: "statuslineUsageCreditsTotalIcon",
@@ -988,7 +988,7 @@ const table: readonly TableRow[] = [
     default: 75,
     criticalLimit: "statuslineUsageCreditsCriticalPercent",
     about:
-      "The limit from which the usage credits pill gets the level warning. The unit is percent of the money that the account can spend this month: the monthly spend limit, or all the credits when they are less. It is a number from 0 to 100.",
+      "The limit from which the usage credits pill gets the level warning. The unit is percent of the money that the account can spend this month: the monthly spend limit. With auto reload off, it is all the credits when they are less than that limit, or when the account has no limit. It is a number from 0 to 100.",
   },
   {
     key: "statuslineUsageCreditsCriticalPercent",
@@ -1000,7 +1000,7 @@ const table: readonly TableRow[] = [
     default: 90,
     warningLimit: "statuslineUsageCreditsWarningPercent",
     about:
-      "The limit from which the usage credits pill gets the level critical. The unit is percent of the money that the account can spend this month: the monthly spend limit, or all the credits when they are less. It is a number from 0 to 100.",
+      "The limit from which the usage credits pill gets the level critical. The unit is percent of the money that the account can spend this month: the monthly spend limit. With auto reload off, it is all the credits when they are less than that limit, or when the account has no limit. It is a number from 0 to 100.",
   },
 ];
 

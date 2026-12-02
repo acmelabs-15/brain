@@ -29,7 +29,7 @@ Turns the statusline of Brain on or off. With `on`, the mod draws the statusline
 
 Title in `/config`: Statusline account data. Kind: pick. `/config` shows it also while `statuslineAllOptions` is `off`.
 
-Lets the mod get the account data: the usage and usage credits figures of your Anthropic account. With `on`, the mod asks Anthropic with the login of Claude Code: for the usage figures every 30 minutes, and for the usage credits every 5 minutes. With `off`, the mod sends no request. The usage credits pill then shows only its icon and its label. The progress icon of the model pill then shows the 7-day limit that Claude Code gives. In fast mode no usage pill then shows. This option works only while `statusline` is `on`. The default is `on`. When `settings.json` does not have this option, the mod uses the default. A value that is not in the list gives the default. The session then shows one line that names the option.
+Lets the mod get the account data: the usage and usage credits figures of your Anthropic account. With `on`, the mod asks Anthropic with the login of Claude Code: for the usage figures every 30 minutes, and for the usage credits every 5 minutes. With `off`, the mod sends no request. When the saved account data gets old, the pills act as with no account data: after 2 hours for the usage credits, after 9 hours for the usage figures. The usage credits pill then shows only its icon and its label. The progress icon of the model pill then shows the 7-day limit that Claude Code gives. In fast mode no usage pill then shows. This option works only while `statusline` is `on`. The default is `on`. When `settings.json` does not have this option, the mod uses the default. A value that is not in the list gives the default. The session then shows one line that names the option.
 
 #### `statuslinePullRequest`
 
@@ -455,7 +455,7 @@ The limit from which the spend pill gets the level warning. The unit is percent 
 
 Title in `/config`: Statusline usage credits. Kind: pick.
 
-Shows the usage credits pill: the usage credits of your account, used this month against the money that the account can spend. It shows only while extra usage is on for your account, and only for a login to an Anthropic account. With `on`, the usage credits pill shows. With `off`, it does not show. The default is `on`. When `settings.json` does not have this option, the mod uses the default. This option only permits what it names. The logic of the pill still decides if it shows. A value that is not in the list gives the default. The session then shows one line that names the option.
+Shows the usage credits pill: the usage credits of your account, used this month against the money that the account can spend. It does not show while the config file of Claude Code says that extra usage is off. It also does not show with no login to an Anthropic account. With `on`, the usage credits pill shows. With `off`, it does not show. The default is `on`. When `settings.json` does not have this option, the mod uses the default. This option only permits what it names. The logic of the pill still decides if it shows. A value that is not in the list gives the default. The session then shows one line that names the option.
 
 #### `statuslineUsageCreditsIcon`
 
@@ -473,7 +473,7 @@ The label of the usage credits pill: a text after its icon and before its progre
 
 Title in `/config`: Statusline usage credits progress bar. Kind: pick.
 
-Shows the progress bar of the usage credits pill: the money used this month against the money that the account can spend. The money that the account can spend is the monthly spend limit, or all the credits when they are less. With auto reload on and no monthly spend limit, the pill has no progress bar. With `on`, the progress bar shows. With `off`, it does not show. The default is `on`. When `settings.json` does not have this option, the mod uses the default. This option only permits what it names. The logic of the pill still decides if it shows. A value that is not in the list gives the default. The session then shows one line that names the option.
+Shows the progress bar of the usage credits pill: the money used this month against the money that the account can spend. The money that the account can spend is the monthly spend limit. With auto reload off, it is all the credits when they are less than that limit, or when the account has no limit. With auto reload on and no monthly spend limit, the pill has no progress bar. With `on`, the progress bar shows. With `off`, it does not show. The default is `on`. When `settings.json` does not have this option, the mod uses the default. This option only permits what it names. The logic of the pill still decides if it shows. A value that is not in the list gives the default. The session then shows one line that names the option.
 
 #### `statuslineUsageCreditsProgressValue`
 
@@ -487,7 +487,7 @@ The progress value of the usage credits pill: the text after its progress bar. W
 
 Title in `/config`: Statusline usage credits total. Kind: pick.
 
-Shows the total segment of the usage credits pill: the credits that are left on the account, such as `$38`. With `on`, the total segment shows. With `off`, it does not show. The default is `on`. When `settings.json` does not have this option, the mod uses the default. This option only permits what it names. The logic of the pill still decides if it shows. A value that is not in the list gives the default. The session then shows one line that names the option.
+Shows the total segment of the usage credits pill: the credits that are left on the account, such as `$38`. It does not show when the progress bar is all the credits, because the progress value then shows them. With `on`, the total segment shows. With `off`, it does not show. The default is `on`. When `settings.json` does not have this option, the mod uses the default. This option only permits what it names. The logic of the pill still decides if it shows. A value that is not in the list gives the default. The session then shows one line that names the option.
 
 #### `statuslineUsageCreditsTotalIcon`
 
@@ -527,11 +527,11 @@ The label of the reloads segment of the usage credits pill: a text after its ico
 
 Title in `/config`: Statusline usage credits warning percent. Kind: number.
 
-The limit from which the usage credits pill gets the level warning. The unit is percent of the money that the account can spend this month: the monthly spend limit, or all the credits when they are less. It is a number from 0 to 100. The default is `75`. When `settings.json` does not have this option, the mod uses the default. A number below 0 gives the default. A number above 100 counts as 100. When this limit is above `statuslineUsageCreditsCriticalPercent`, it takes the value of that limit, so the pill goes from good to critical. A text in the place of a number stops the full Brain mod at the next session start. Only a hand edit of `settings.json` can store such a value, because `/config` refuses it.
+The limit from which the usage credits pill gets the level warning. The unit is percent of the money that the account can spend this month: the monthly spend limit. With auto reload off, it is all the credits when they are less than that limit, or when the account has no limit. It is a number from 0 to 100. The default is `75`. When `settings.json` does not have this option, the mod uses the default. A number below 0 gives the default. A number above 100 counts as 100. When this limit is above `statuslineUsageCreditsCriticalPercent`, it takes the value of that limit, so the pill goes from good to critical. A text in the place of a number stops the full Brain mod at the next session start. Only a hand edit of `settings.json` can store such a value, because `/config` refuses it.
 
 #### `statuslineUsageCreditsCriticalPercent`
 
 Title in `/config`: Statusline usage credits critical percent. Kind: number.
 
-The limit from which the usage credits pill gets the level critical. The unit is percent of the money that the account can spend this month: the monthly spend limit, or all the credits when they are less. It is a number from 0 to 100. The default is `90`. When `settings.json` does not have this option, the mod uses the default. A number below 0 gives the default. A number above 100 counts as 100. When `statuslineUsageCreditsWarningPercent` is above this limit, the warning limit takes the value of this limit. A text in the place of a number stops the full Brain mod at the next session start. Only a hand edit of `settings.json` can store such a value, because `/config` refuses it.
+The limit from which the usage credits pill gets the level critical. The unit is percent of the money that the account can spend this month: the monthly spend limit. With auto reload off, it is all the credits when they are less than that limit, or when the account has no limit. It is a number from 0 to 100. The default is `90`. When `settings.json` does not have this option, the mod uses the default. A number below 0 gives the default. A number above 100 counts as 100. When `statuslineUsageCreditsWarningPercent` is above this limit, the warning limit takes the value of this limit. A text in the place of a number stops the full Brain mod at the next session start. Only a hand edit of `settings.json` can store such a value, because `/config` refuses it.
 <!-- brain:statusline-options:end -->
