@@ -20,7 +20,10 @@ const WORKTREE_ICON = 0xec_7d;
 /** The capital F: its advance is the width of one cell. */
 const CAPITAL_F = 0x46;
 
-/** Stops the build when the icon source is older than Nerd Fonts 3.5.0 or not a Nerd Font. */
+/**
+ * Stops the build when the icon source is older than Nerd Fonts 3.5.0 or not a Nerd Font. It reads
+ * the outline of U+EC7D on purpose: a composite glyph there stops the build too (R10.2).
+ */
 function checkIconSource(icons: SourceFont): void {
   if (!icons.has(WORKTREE_ICON)) {
     throw new FontBuildError(
@@ -69,7 +72,7 @@ export function buildStatuslineFont({ terminal, icons, copies }: BuildSources): 
     [5, "Version 1.0"],
     [6, postScriptName],
   ]);
-  // The copyright, the license and the license address of the source font.
+  // Name IDs 0, 13 and 14: the copyright, the license and the license address of the source font.
   for (const id of [0, 13, 14]) {
     const text = terminal.nameRecord(id);
     if (text !== null) {

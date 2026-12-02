@@ -52,7 +52,8 @@ function hasBit(flag: number, bit: number): boolean {
 
 // ---------------------------------------------------------------- reader --
 
-type Glyf = { box: Box | null; contours: Contour[] };
+/** The outline of a glyph of a source font: its stored bounding box and its contours. */
+export type SourceOutline = { box: Box | null; contours: Contour[] };
 
 /** A TrueType font file that the build reads: the terminal font or the Nerd Font of the icons. */
 export type SourceFont = {
@@ -68,7 +69,7 @@ export type SourceFont = {
    * outline has the box null and no contour. A composite glyph stops the build: the build reads
    * simple glyphs only (SPEC-010 R10.2).
    */
-  outline: (cp: number) => Glyf;
+  outline: (cp: number) => SourceOutline;
   /** A name record of the Windows platform (3, 1, English), or null. */
   nameRecord: (id: number) => string | null;
 };
@@ -246,7 +247,7 @@ function readContours(v: DataView, from: number, contourCount: number): Contour[
   return contours;
 }
 
-function readOutline(r: Reader, cp: number): Glyf {
+function readOutline(r: Reader, cp: number): SourceOutline {
   const gid = requireGlyph(r, cp);
   const v = r.view;
   const loca = r.table("loca");
@@ -569,7 +570,7 @@ function cmapTable(runs: Run[]): Uint8Array {
   for (const s of segments) {
     f4.u16(s.delta);
   }
-  for (const _segment of segments) {
+  for (let i = 0; i < segCount; i += 1) {
     f4.u16(0);
   }
   const f12 = byteWriter();

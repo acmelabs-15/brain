@@ -7,7 +7,7 @@
 
 import type { Contour, Glyph, Point } from "./tables";
 
-/** The cell of the terminal font in font units: its width, top (ascent), bottom (descent). */
+/** The cell of the terminal font in font units: its width, top (ascent), bottom (descent), and the cap height. */
 export type Cell = { width: number; top: number; bottom: number; capHeight: number };
 
 /** The codes of the dividers: U+E0D6 closes the segment on the left, U+E0D7 opens the next one. */
