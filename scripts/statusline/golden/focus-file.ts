@@ -17,6 +17,13 @@
 // U+10EEEE with the marks of its row and its column. In a file, each character that is not ASCII
 // is an escape.
 
+/** The folder of the focus reference, from the repo root: the states, the pictures, the hashes. */
+export const FOCUS_DATA = "mod/statusline/__tests__/golden-focus";
+/** The folder of the state files, one file for each state. */
+export const FOCUS_STATES = `${FOCUS_DATA}/states`;
+/** The file with the SHA-256 of each file of the frozen prototype that the import read. */
+export const FOCUS_SOURCES = `${FOCUS_DATA}/sources.json`;
+
 /** One cell of the reference, as the test compares it. Each cell is one column wide. */
 export type FocusCell = {
   /** The character, with the marks that follow it. */
@@ -32,6 +39,56 @@ export type FocusCell = {
 
 /** A cell of a row: `null` is a cell that Claude Code draws, which the test does not compare. */
 export type FocusRowCell = FocusCell | null;
+
+/** Where the mod draws rows: under the prompt, in the band above the prompt, or in a pane. */
+export type FocusSite = "statusline" | "band" | "pane";
+
+/**
+ * The rows that the mod draws at one site, top to bottom. Each row is the full row of the screen
+ * as runs: the cells outside the columns of the site are not compared.
+ */
+export type FocusBlock = {
+  readonly site: FocusSite;
+  /** The row of the screen of the first row, from 0. */
+  readonly y: number;
+  readonly rows: readonly (readonly string[])[];
+};
+
+/** A corner of the panel of a dialog; each corner is one picture. */
+export type FocusCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
+
+/**
+ * A picture that the cells of a state show. A picture cell has the id as its color (`#rrggbb` is
+ * the id in hex), because the terminal finds the picture so. The id changes with each send.
+ */
+export type FocusPictureId = { readonly id: number; readonly picture: FocusCorner };
+
+/** One state of the focus reference: a file of `golden-focus/states/`. */
+export type FocusStateFile = {
+  /** The name of the file, and of the capture of the frozen prototype, with no `.json`. */
+  readonly id: string;
+  readonly state: string;
+  /** What the state shows, in the words of the harness of the prototype. */
+  readonly what: string;
+  readonly run: string;
+  /** `full` is fullscreen rendering, `classic` the classic renderer. */
+  readonly renderer: string;
+  readonly screen: { readonly columns: number; readonly rows: number };
+  /** The model alias of the session. */
+  readonly model: string;
+  /** `$.config.list()` has the `fast` row. */
+  readonly fastRow: boolean;
+  /** The name of the directory of the session. */
+  readonly directory: string;
+  /** Each key from the start of the run to this state. The first one is the text `hello`. */
+  readonly keys: readonly string[];
+  /** The text of the prompt row. It shows which keys went on to the prompt. */
+  readonly prompt: string;
+  /** The kitty picture commands since the state before, with no pixel data. */
+  readonly pictureCommands: readonly string[];
+  readonly pictures: readonly FocusPictureId[];
+  readonly blocks: readonly FocusBlock[];
+};
 
 const ATTRIBUTES = ["bold", "italic", "dim", "underline", "inverse"] as const;
 const NOT_COMPARED = "not-compared";
