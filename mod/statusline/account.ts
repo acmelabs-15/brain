@@ -321,6 +321,18 @@ export type AccountEnvironment = {
   readonly home?: string;
 };
 
+/**
+ * A folder path with no `/` at its end. A loop from the end, not the pattern `/\/+$/`: the
+ * pattern starts again at each `/` of a run that is not at the end, which takes quadratic time.
+ */
+function withoutEndSlashes(folder: string): string {
+  let end = folder.length;
+  while (end > 0 && folder[end - 1] === "/") {
+    end -= 1;
+  }
+  return folder.slice(0, end);
+}
+
 /** The config file of Claude Code: `.claude.json` in `CLAUDE_CONFIG_DIR`, else in `HOME` (R6.2). */
 export function configFilePath(environment: {
   readonly configDir?: string;
@@ -329,7 +341,7 @@ export function configFilePath(environment: {
   const folder = [environment.configDir, environment.home].find(
     (value) => value !== undefined && value !== "",
   );
-  return folder === undefined ? undefined : `${folder.replace(/\/+$/u, "")}/.claude.json`;
+  return folder === undefined ? undefined : `${withoutEndSlashes(folder)}/.claude.json`;
 }
 
 /** An organization id is a UUID; any other text could put another path into the address. */

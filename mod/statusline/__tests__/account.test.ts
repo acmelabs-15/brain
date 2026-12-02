@@ -598,6 +598,21 @@ describe("the organization id (R6.2, RES-284)", () => {
     expect(configFilePath({})).toBeUndefined();
   });
 
+  test("the folder loses each `/` at its end, and no other `/`", () => {
+    expect(configFilePath({ configDir: "/c///" })).toBe("/c/.claude.json");
+    expect(configFilePath({ configDir: "/a//b" })).toBe("/a//b/.claude.json");
+    expect(configFilePath({ configDir: "/" })).toBe("/.claude.json");
+  });
+
+  test("a folder with a long run of `/` that is not at its end takes linear time", () => {
+    // The pattern of before started again at each `/` of the run: 50 000 took about 1 second.
+    const folder = `${"/".repeat(50_000)}x`;
+    const start = performance.now();
+    expect(configFilePath({ configDir: folder })).toBe(`${folder}/.claude.json`);
+    expect(configFilePath({ configDir: `/c${"/".repeat(50_000)}` })).toBe("/c/.claude.json");
+    expect(performance.now() - start).toBeLessThan(50);
+  });
+
   test("the id is oauthAccount.organizationUuid", () => {
     const text = JSON.stringify({ oauthAccount: { organizationUuid: ORG } });
     expect(organizationIdOf(text)).toBe(ORG);
