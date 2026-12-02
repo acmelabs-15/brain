@@ -11,14 +11,14 @@ import {
   elements as uiElements,
 } from "../../ui/__tests__/stand-in";
 import type { PictureCell } from "../../ui/__tests__/stand-in";
-import type { DialogProps } from "../../ui/dialog";
+import type { DialogProps, DialogSegmentControl } from "../../ui/dialog";
 import { runAction } from "../actions";
-import { dialogProps, dialogTree } from "../dialogs";
+import { dialogKey, dialogProps, dialogTree } from "../dialogs";
 import type { DialogSite } from "../dialogs";
 import { newDrawState } from "../draw";
 import type { DrawCalls, SiteProps } from "../draw";
 import { focusKey, toggleFocus } from "../focus";
-import { draw, standIn, working } from "./draw-stand-in";
+import { NOW, draw, standIn, working } from "./draw-stand-in";
 import type { Node } from "./draw-stand-in";
 
 // SPEC-010 R15.5 to R15.7: the Directory dialog and the Model dialog in the band above the
@@ -375,21 +375,49 @@ describe("the Model dialog in the focus reference (R15.5, R15.7, R15.11, DEC-185
         expect({ band, statusline }).toEqual(reference(id));
       });
     }
+
+    test(`at ${screen}, main 21-model-enter-applied and 22-prompt-takes-key: Enter applies the dialog with no confirmation, closes it and ends the focus, and the next key goes on to the prompt`, async () => {
+      const applied = await drawnAfter(screen, stepsOf(`main-${screen}-21-model-enter-applied`));
+      const next = await drawnAfter(screen, stepsOf(`main-${screen}-22-prompt-takes-key`));
+
+      expect({ band: applied.band, statusline: applied.statusline }).toEqual(
+        reference(`main-${screen}-21-model-enter-applied`),
+      );
+      // Before the dialog, the run has `c` on the directory pill and `f` on the model pill. In
+      // the dialog only the effort level differs from the level of the session: medium to max.
+      expect(applied.calls).toEqual([
+        { call: "ui.copy", args: [{ text: "/work/proj" }] },
+        { call: "config.set", args: [{ key: "fast", value: true }] },
+        { call: "command.run", args: [{ command: "effort", args: "max" }] },
+      ]);
+      expect({
+        band: next.band,
+        statusline: next.statusline,
+        taken: next.lastKeyTaken,
+        calls: next.calls,
+      }).toEqual({
+        ...reference(`main-${screen}-22-prompt-takes-key`),
+        taken: false,
+        calls: applied.calls,
+      });
+    });
   }
 });
 
 /** The steps that open the Model dialog: Right moves the focus to the model pill. */
 const OPEN_MODEL: readonly Step[] = ["statusline-focus", "right", "return"];
 
+/** The segment controls of a dialog, top to bottom, as `SegmentControl` of `mod/ui` gets them. */
+function segmentControls(dialog: DialogProps | undefined): DialogSegmentControl[] {
+  return (dialog?.children ?? [])
+    .flatMap((child) => (child.type === "sideBySide" ? child.children : [child]))
+    .filter((child) => child.type === "segmentControl");
+}
+
 /** The chosen value of each segment control of a dialog, by the name of the control. */
 function chosenValues(dialog: DialogProps | undefined): Record<string, string | undefined> {
-  const controls = (dialog?.children ?? []).flatMap((child) =>
-    child.type === "sideBySide" ? child.children : [child],
-  );
   return Object.fromEntries(
-    controls.flatMap((control) =>
-      control.type === "segmentControl" ? [[control.label, control.values[control.chosen]]] : [],
-    ),
+    segmentControls(dialog).map((control) => [control.label, control.values[control.chosen]]),
   );
 }
 
@@ -417,6 +445,119 @@ describe("the values that the Model dialog opens with (R15.7)", () => {
     });
 
     expect(chosenValues(dialog)).toMatchObject({ Model: "Opus 5.5" });
+  });
+});
+
+describe('the calls of the Model dialog (R15.7, DEC-189; RES-303, "The calls each action makes")', () => {
+  /** The calls that Enter records after the keys in the Model dialog of the run `main`. */
+  async function callsAfter(keys: readonly Step[], change: Session = {}) {
+    const { calls } = await drawnAfter("full-210x60", [...OPEN_MODEL, ...keys, "return"], change);
+    return calls;
+  }
+
+  const MODEL_FABLE: RecordedCall = {
+    call: "config.set",
+    args: [{ key: "model", value: "fable" }],
+  };
+  const EFFORT_HIGH: RecordedCall = {
+    call: "command.run",
+    args: [{ command: "effort", args: "high" }],
+  };
+  const FAST_ON: RecordedCall = { call: "config.set", args: [{ key: "fast", value: true }] };
+
+  test("Enter records the calls in the order model, effort level, fast mode", async () => {
+    // Fast mode off to on, then medium to high, then Opus 5.5 to Fable 5.2.
+    const keys: Step[] = ["down", "down", "right", "up", "right", "up", "right"];
+
+    expect(await callsAfter(keys)).toEqual([MODEL_FABLE, EFFORT_HIGH, FAST_ON]);
+  });
+
+  test("Enter records a call only for a value that differs from the value of the session", async () => {
+    expect(await callsAfter([])).toEqual([]);
+    // A value that goes away and comes back is the value of the session again.
+    expect(await callsAfter(["right", "left", "down", "right", "left"])).toEqual([]);
+    expect(await callsAfter(["right"])).toEqual([MODEL_FABLE]);
+    expect(await callsAfter(["down", "right"])).toEqual([EFFORT_HIGH]);
+    expect(await callsAfter(["down", "down", "right"])).toEqual([FAST_ON]);
+    // In a session with fast mode on, the value off is the changed one.
+    const fastOn: Session = { calls: { fastMode: () => Promise.resolve(true) } };
+    expect(await callsAfter(["down", "down", "left"], fastOn)).toEqual([
+      { call: "config.set", args: [{ key: "fast", value: false }] },
+    ]);
+  });
+
+  test("no fast mode call goes while Haiku 5.5 is chosen", async () => {
+    // Fast mode off to on, then Opus 5.5 to Haiku 5.5: Right goes round past Fable 5.2.
+    const keys: Step[] = ["down", "down", "right", "up", "up", "right", "right"];
+
+    expect(await callsAfter(keys)).toEqual([
+      { call: "config.set", args: [{ key: "model", value: "haiku" }] },
+    ]);
+  });
+});
+
+describe("the Model dialog while the account cannot run fast mode (R15.7, DEC-190)", () => {
+  // An account with a login whose usage credits are all used.
+  const NO_CREDITS_LEFT: Session = {
+    calls: {
+      hasLogin: () => Promise.resolve(true),
+      accountData: () =>
+        Promise.resolve({ usage: {}, credits: { answeredAt: NOW, figures: { leftUsd: 0 } } }),
+    },
+  };
+
+  test("FAST MODE is disabled, and Down from EFFORT stays on EFFORT", async () => {
+    const usable = await drawnAfter("full-210x60", [...OPEN_MODEL, "down", "down"]);
+    const notUsable = await drawnAfter(
+      "full-210x60",
+      [...OPEN_MODEL, "down", "down"],
+      NO_CREDITS_LEFT,
+    );
+    const focusOf = (drawn: Drawn) =>
+      segmentControls(drawn.dialog).map(({ label, focused, disabled }) => ({
+        label,
+        focused,
+        disabled,
+      }));
+
+    expect(focusOf(usable)).toEqual([
+      { label: "Model", focused: false, disabled: false },
+      { label: "Effort", focused: false, disabled: false },
+      { label: "Fast mode", focused: true, disabled: false },
+    ]);
+    expect(focusOf(notUsable)).toEqual([
+      { label: "Model", focused: false, disabled: false },
+      { label: "Effort", focused: true, disabled: false },
+      { label: "Fast mode", focused: false, disabled: true },
+    ]);
+  });
+
+  test("no fast mode call goes, also for a value that differs from the value of the session", () => {
+    // The account data can change while the dialog is open with the value on chosen.
+    const dialog = {
+      kind: "model",
+      pill: "model",
+      focused: "fastMode",
+      chosen: { model: 2, effort: 1, fastMode: 0 },
+    } as const;
+    const facts = {
+      directory: "/work/proj",
+      directoryNameIsLong: false,
+      directoryCutOn: false,
+      fastRow: false,
+      modelId: "claude-opus-5-5",
+      effort: "medium",
+      testDialog: false,
+    };
+
+    expect(dialogKey(dialog, "return", { ...facts, accountCanRunFastMode: true })).toEqual({
+      closed: "applied",
+      actions: [{ call: "config.set", key: "fast", value: true }],
+    });
+    expect(dialogKey(dialog, "return", { ...facts, accountCanRunFastMode: false })).toEqual({
+      closed: "applied",
+      actions: [],
+    });
   });
 });
 

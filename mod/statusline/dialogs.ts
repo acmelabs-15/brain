@@ -90,7 +90,8 @@ const FAST_MODE_ON = 0;
 const FAST_MODE_OFF = 1;
 
 /**
- * The values of the session in the three controls (R15.7): the dialog opens with them chosen.
+ * The values of the session in the three controls (R15.7): the dialog opens with them chosen, and
+ * Enter makes a call only for a value that differs from them (DEC-189).
  * - The model: the first alias that the id of the session model holds, as the prototype reads
  *   it. A session model that is none of the four counts as Opus 5.5 (`proto.tsx` lines 1770 to
  *   1772).
@@ -227,16 +228,53 @@ export type DialogKeyResult =
   | { readonly closed: "applied"; readonly actions: readonly Action[] };
 
 /**
- * The actions of an applied dialog, in the order of their calls (R15.6; RES-303, "The calls each
- * action makes"). The Directory dialog gives the one action of its chosen item. The test dialog
- * gives none (agent's choice 44).
+ * The actions of an applied Model dialog (R15.7, DEC-189; RES-303, "The calls each action
+ * makes"): one call for each value that differs from the value of the session, the model first,
+ * then the effort level, then fast mode. A value that the person did not change makes no call, so
+ * Enter saves no default again and adds no line to the transcript.
+ * - The model: `$.config.set` of the `model` row with the alias. `/model` opens a question.
+ * - The effort level: the command `/effort <level>`.
+ * - Fast mode: `$.config.set` of the `fast` row, the call of the key `f` of the model pill. No
+ *   call goes while FAST MODE is disabled or does not show: with Haiku 5.5 chosen, while the
+ *   account cannot run fast mode (DEC-190), and with no `fast` row.
+ */
+function modelActions(dialog: ModelDialog, facts: FocusFacts): Action[] {
+  const { chosen } = dialog;
+  const session = sessionValues(facts);
+  const actions: Action[] = [];
+  const model = MODELS[chosen.model];
+  if (model !== undefined && chosen.model !== session.model) {
+    actions.push({ call: "config.set", key: "model", value: model.alias });
+  }
+  const effort = EFFORT_LEVELS[chosen.effort];
+  if (effort !== undefined && chosen.effort !== session.effort) {
+    actions.push({ call: "command.run", command: "effort", args: effort });
+  }
+  const fastMode = modelControls(dialog, facts).find(({ id }) => id === "fastMode");
+  if (fastMode?.disabled === false && chosen.fastMode !== session.fastMode) {
+    actions.push({ call: "config.set", key: "fast", value: chosen.fastMode === FAST_MODE_ON });
+  }
+  return actions;
+}
+
+/**
+ * The actions of an applied dialog, in the order of their calls (R15.6, R15.7; RES-303, "The
+ * calls each action makes"). The Directory dialog gives the one action of its chosen item. The
+ * Model dialog gives one for each changed value. The test dialog gives none (agent's choice 44).
  */
 function appliedActions(dialog: DialogState, facts: FocusFacts): Action[] {
-  if (dialog.kind !== "directory") {
-    return [];
+  switch (dialog.kind) {
+    case "directory": {
+      const item = directoryItems(facts)[dialog.chosen];
+      return item === undefined ? [] : [item.action];
+    }
+    case "model": {
+      return modelActions(dialog, facts);
+    }
+    default: {
+      return [];
+    }
   }
-  const item = directoryItems(facts)[dialog.chosen];
-  return item === undefined ? [] : [item.action];
 }
 
 /**
