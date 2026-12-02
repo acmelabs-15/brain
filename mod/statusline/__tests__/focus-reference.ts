@@ -13,22 +13,14 @@ import {
   rowNodes,
   elements as uiElements,
 } from "../../ui/__tests__/stand-in";
-import type { PictureCell } from "../../ui/__tests__/stand-in";
+import type { PictureCell, Node as UiNode } from "../../ui/__tests__/stand-in";
 import type { DialogProps } from "../../ui/dialog";
-import { runAction } from "../actions";
 import type { ActionCalls } from "../actions";
-import { dialogProps, dialogTree } from "../dialogs";
+import { DIALOG_PANE, dialogProps, dialogTree } from "../dialogs";
 import type { DialogSite } from "../dialogs";
 import { newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
-import {
-  focusKey,
-  noteActionDone,
-  noteBand,
-  notePaneClosed,
-  paneAction,
-  toggleFocus,
-} from "../focus";
+import { drawBand, paneClosed, runFocusCommand, takeKey } from "../focus-hooks";
 import { draw, standIn, working } from "./draw-stand-in";
 import type { Node } from "./draw-stand-in";
 
@@ -232,12 +224,41 @@ function bandAt(screen: string): Band {
 }
 
 /**
- * The steps of a person on a session that drew. Each action of a key runs as `api.ts` runs it:
- * with the calls of `recorder`, and the focus hears each action whose call worked. After each
- * step Claude Code draws the band again, so the mod hears of a collapse and of a survey as
- * `drawStatuslineBand` of `api.ts` does. Then `drawAgain` runs, for the draw of the statusline
- * that follows a step in a session. It gives which keys the mod took: a key that it did not take
- * went on to the prompt.
+ * A session has a site to draw again after a change of the focus. A test has none: `take` draws
+ * the statusline again after each step.
+ */
+export function noRepaint(): void {
+  // Nothing to draw again.
+}
+
+/**
+ * A draw of the band of the terminal: the tree of the mod that shows in the band, or `undefined`
+ * while nothing of the mod shows there. The draw tells the mod of a collapse and of a survey, as
+ * the `AbovePrompt` hook does (`drawBand`).
+ * A collapsed band shows nothing of the mod: Claude Code does not put the tree of the hook on
+ * the screen then, so the tree is dropped here. While the focus is on, that tree is the one row
+ * that lets the band expand (DEC-192). The row that shows, "plugin panel hidden", is a row of
+ * Claude Code, and the reference holds no cell of Claude Code.
+ */
+function drawnBand(state: DrawState, band: Band): UiNode | undefined {
+  const { columns, maxRows } = band.site;
+  const { isCollapsed, hasSurvey } = band;
+  const tree = drawBand(
+    state.focus,
+    noRepaint,
+    { surface: "terminal", isCollapsed, hasSurvey, columns, maxRows },
+    () => uiElements,
+  );
+  return isCollapsed ? undefined : tree;
+}
+
+/**
+ * The steps of a person on a session that drew. Each step calls the function of `focus-hooks.ts`
+ * that the hook of `api.ts` calls in a session, with the calls of `recorder`: `runFocusCommand`
+ * for the command of the focus, `takeKey` for a key, and `paneClosed` for a close of the pane.
+ * After each step Claude Code draws the band again (`drawBand`), so the mod hears of a collapse
+ * and of a survey. Then `drawAgain` runs, for the draw of the statusline that follows a step in
+ * a session. It gives which keys the mod took: a key that it did not take went on to the prompt.
  */
 export async function take(
   state: DrawState,
@@ -250,20 +271,17 @@ export async function take(
   const passedKeys: Step[] = [];
   for (const step of steps) {
     if (step === "statusline-focus") {
-      toggleFocus(state.focus);
-      // The pane follows the focus state, as after the command in `api.ts`.
-      const pane = paneAction(state.focus);
-      if (pane !== undefined) {
-        await runAction(recorder, pane);
-      }
+      await runFocusCommand(state.focus, recorder, noRepaint);
     } else if (step === "pane-close") {
       // Claude Code closes the pane and raises `ui.close` with the origin `person`.
-      notePaneClosed(state.focus);
+      paneClosed(state.focus, noRepaint, { id: DIALOG_PANE, origin: { kind: "person" } });
     } else if (step === "band-toggle") {
       // In the runs of the reference the key collapsed the band with the dialog (state 33), and
-      // the same key did not expand the band, which then had no tree of the mod (state 36): the
-      // mod got no `isCollapsed: false`, and the dialog of state 37 is in the pane. The step
-      // does the same. `band-expand` is the case where the band expands.
+      // the same key did not expand the band, which then had no tree of the prototype (state
+      // 36): the mod got no `isCollapsed: false`, and the dialog of state 37 is in the pane. The
+      // step does the same, so the replay keeps its band collapsed as the runs of the reference
+      // do. In a session the mod gives a collapsed band one row while the focus is on, and the
+      // key expands the band (DEC-192): `band-expand` is that case.
       if (dialogTree(state.focus, band.site, uiElements) !== undefined) {
         band.isCollapsed = !band.isCollapsed;
       }
@@ -272,18 +290,15 @@ export async function take(
     } else if (step === "survey") {
       band.hasSurvey = true;
     } else {
-      const { taken, actions = [] } = focusKey(state.focus, step);
+      const { taken, done } = takeKey(state.focus, recorder, noRepaint, step);
       lastKeyTaken = taken;
       if (!taken) {
         passedKeys.push(step);
       }
-      for (const action of actions) {
-        if (await runAction(recorder, action)) {
-          noteActionDone(state.focus, action);
-        }
-      }
+      // The next step of a test comes after each action of the key ended.
+      await done;
     }
-    noteBand(state.focus, band);
+    drawnBand(state, band);
     await drawAgain();
   }
   return { lastKeyTaken, passedKeys };
@@ -306,10 +321,11 @@ export async function drawnAfter(screen: string, steps: readonly Step[], change:
   });
   const state = newDrawState();
   await draw(calls, REFERENCE_OPTIONS, statusline, state);
-  const taken = await take(state, steps, recorder, bandAt(screen), () =>
+  const bandNow = bandAt(screen);
+  const taken = await take(state, steps, recorder, bandNow, () =>
     draw(calls, REFERENCE_OPTIONS, statusline, state),
   );
-  const tree = dialogTree(state.focus, band, uiElements);
+  const tree = drawnBand(state, bandNow);
   const paneTree = dialogTree(state.focus, pane, uiElements);
   const { dialog, facts } = state.focus;
   const drawn: Drawn = {

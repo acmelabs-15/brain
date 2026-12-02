@@ -17,8 +17,7 @@ import { askAccountData, configFilePath, isAccountDataOn, isLogin, isVariableSet
 import type { AccountCalls, AccountEnvironment } from "./account";
 import type { AccountFile, AccountFileData } from "./account-file";
 import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
-import { runAction } from "./actions";
-import type { Action, ActionCalls } from "./actions";
+import type { ActionCalls } from "./actions";
 import { DIALOG_PANE, PANE_MAX_ROWS, dialogTree } from "./dialogs";
 import {
   drawAtSite,
@@ -29,15 +28,14 @@ import {
   noteWelcome,
 } from "./draw";
 import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
-import {
-  focusKey,
-  noteActionDone,
-  noteBand,
-  notePaneClosed,
-  paneAction,
-  toggleFocus,
-} from "./focus";
 import type { focusCommand } from "./focus";
+import {
+  drawBand,
+  paneClosed,
+  paneDrawnWithNoDialog,
+  runFocusCommand,
+  takeKey,
+} from "./focus-hooks";
 import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
@@ -375,47 +373,6 @@ export function drawStatusline(
   return drawAtSite({ state: drawState, calls, options, props: e.props, elements, pass: next });
 }
 
-/**
- * The `AbovePrompt` hook (R15.5, DEC-183): the tree of the open dialog in the band above the
- * prompt, `bodyColumns` wide and in the first form that fits `maxRows`. While no dialog is open,
- * and while the dialog is in the pane, the hook gives `next(e)`. An error goes to the debug log,
- * and the hook then gives `next(e)` (DEC-164). The statusline has one dialog state, in the focus
- * state of this copy of the mod.
- * Only the terminal has `Image`, which draws the corners of the panel (R15.13), and only there a
- * key opens a dialog: on each other surface the hook gives `next(e)`.
- * Each draw of the band tells the focus of a collapse and of a survey (`isCollapsed` and
- * `hasSurvey` of the site). The dialog closes then, and the hook gives `next(e)`.
- */
-export function drawStatuslineBand(
-  $: EngineInterface,
-  e: RenderInput<"AbovePrompt">,
-  next: () => Promise<RenderElement>,
-): RenderElement | Promise<RenderElement> {
-  try {
-    if (noteBand(drawState.focus, e.props)) {
-      // The statusline draws again: the pill has the focus, and its hint row shows.
-      repaint($);
-    }
-  } catch (error) {
-    $.ui.log(`statusline band: ${String(error)}`, { to: "debug" });
-  }
-  if (drawState.focus.dialog === undefined || e.surface !== "terminal") {
-    return next();
-  }
-  try {
-    const { Box, Text, Image } = $.ui.resolve(e);
-    const site = {
-      place: "band",
-      columns: e.props.bodyColumns,
-      maxRows: e.props.maxRows,
-    } as const;
-    return dialogTree(drawState.focus, site, { Box, Text, Image }) ?? next();
-  } catch (error) {
-    $.ui.log(`statusline dialog: ${String(error)}`, { to: "debug" });
-    return next();
-  }
-}
-
 /** The mods API calls of the actions (R15.5 to R15.7). Each call is spelled at its call site. */
 function actionCalls($: EngineInterface): ActionCalls {
   return {
@@ -436,39 +393,43 @@ function actionCalls($: EngineInterface): ActionCalls {
   };
 }
 
-/**
- * Runs the actions of a key or of a dialog in their order (R15.6, R15.7): each call ends before
- * the next one starts (DEC-189). Then it draws the site again, so that a new value shows at
- * once. A failed action draws nothing and writes one line to the debug log (agent's choice 33),
- * and the next action runs. The focus hears each action whose call worked. It never rejects.
- */
-async function runStatuslineActions($: EngineInterface, actions: readonly Action[]): Promise<void> {
-  try {
-    const calls = actionCalls($);
-    for (const action of actions) {
-      if (await runAction(calls, action)) {
-        noteActionDone(drawState.focus, action);
-      }
-    }
-  } catch (error) {
-    $.ui.log(`statusline action: ${String(error)}`, { to: "debug" });
-  }
-  repaint($);
-}
+// The hooks of the keyboard focus (R15.1, R15.3, R15.5). Each one gives the focus state of this
+// copy of the mod, the calls of the actions and `repaint` to a plain function of
+// `focus-hooks.ts`, which holds what the hook does. The statusline has one dialog state, in that
+// focus state.
 
 /**
- * The pane of the dialogs follows the focus state after a change that is no key (R15.5): the mod
- * closes the pane when its dialog closed. A key gives the pane call with its own actions. It
- * never throws: an error goes to the debug log.
+ * The `AbovePrompt` hook (R15.5, DEC-183): the tree that `drawBand` gives for the band above the
+ * prompt, else `next(e)`. An error goes to the debug log, and the hook then gives `next(e)`
+ * (DEC-164).
  */
-function followPane($: EngineInterface): void {
+export function drawStatuslineBand(
+  $: EngineInterface,
+  e: RenderInput<"AbovePrompt">,
+  next: () => Promise<RenderElement>,
+): RenderElement | Promise<RenderElement> {
   try {
-    const action = paneAction(drawState.focus);
-    if (action !== undefined) {
-      void runStatuslineActions($, [action]);
-    }
+    const { isCollapsed, hasSurvey, bodyColumns, maxRows } = e.props;
+    const band = { surface: e.surface, isCollapsed, hasSurvey, columns: bodyColumns, maxRows };
+    const tree = drawBand(
+      drawState.focus,
+      () => {
+        repaint($);
+      },
+      band,
+      () => {
+        // `drawBand` asks only on the terminal. The check gives `Image` its type.
+        if (e.surface !== "terminal") {
+          throw new Error(`no Image on the surface ${e.surface}`);
+        }
+        const { Box, Text, Image } = $.ui.resolve(e);
+        return { Box, Text, Image };
+      },
+    );
+    return tree ?? next();
   } catch (error) {
-    $.ui.log(`statusline dialog pane: ${String(error)}`, { to: "debug" });
+    $.ui.log(`statusline band: ${String(error)}`, { to: "debug" });
+    return next();
   }
 }
 
@@ -478,7 +439,7 @@ function followPane($: EngineInterface): void {
  * takes its roomiest form. For another pane the hook gives `next(e)`. An error goes to the debug
  * log, and the hook then gives `next(e)` (DEC-164).
  * While the pane has no dialog to draw, the hook also gives `next(e)`, and the mod closes the
- * pane: a draw of the statusline that gives `next(e)` ends the focus and closes the dialog.
+ * pane (`paneDrawnWithNoDialog`).
  */
 export function drawStatuslinePane(
   $: EngineInterface,
@@ -502,50 +463,45 @@ export function drawStatuslinePane(
   } catch (error) {
     $.ui.log(`statusline dialog pane: ${String(error)}`, { to: "debug" });
   }
-  followPane($);
+  // The call of the pane never rejects.
+  void paneDrawnWithNoDialog(drawState.focus, actionCalls($), () => {
+    repaint($);
+  });
   return next();
 }
 
-/**
- * A run of the command of the keyboard focus (R15.1): the focus starts on the directory pill, or
- * ends. While the mod does not draw, nothing changes (agent's choice 41).
- */
+/** A run of the command of the keyboard focus (R15.1, `runFocusCommand`). */
 export function toggleStatuslineFocus($: EngineInterface): void {
-  if (toggleFocus(drawState.focus)) {
-    // The end of the focus closes an open dialog, and so the pane of a dialog.
-    followPane($);
+  // The call of the pane never rejects.
+  void runFocusCommand(drawState.focus, actionCalls($), () => {
     repaint($);
-  }
+  });
 }
 
-/**
- * The person closed a pane (`ui.close`): its ✕ mark, or Esc in a pane that has the keys. When
- * it is the pane of the dialogs, the dialog closes as Esc does (R15.5). A close that the mod
- * asked for has the origin `plugin`: the focus state has it already.
- */
+/** A pane closes (`ui.close`): a close by the person closes the dialog in it (`paneClosed`). */
 export function noteStatuslinePaneClosed($: EngineInterface, e: PaneCloseInput): void {
-  if (e.id !== DIALOG_PANE || e.origin.kind !== "person") {
-    return;
-  }
-  if (notePaneClosed(drawState.focus)) {
-    repaint($);
-  }
+  paneClosed(
+    drawState.focus,
+    () => {
+      repaint($);
+    },
+    e,
+  );
 }
 
 /**
  * A key at the prompt (`ui.key`, R15.3): true when the mod takes the key, so that it does not go
- * on to the prompt. While the focus is off the mod takes no key. While a dialog is open, it gets
- * each key (R15.5). The actions of a hint key or of an applied dialog run beside the hook, so the
- * key is taken at once.
+ * on to the prompt (`takeKey`). The actions of the key run beside the hook.
  */
 export function takeStatuslineKey($: EngineInterface, e: UiKeyInput): boolean {
-  const { taken, changed, actions } = focusKey(drawState.focus, e.key);
-  if (actions !== undefined) {
-    void runStatuslineActions($, actions);
-  }
-  if (changed) {
-    repaint($);
-  }
+  const { taken } = takeKey(
+    drawState.focus,
+    actionCalls($),
+    () => {
+      repaint($);
+    },
+    e.key,
+  );
   return taken;
 }
 

@@ -1,7 +1,8 @@
 // The actions of the keyboard focus and of the dialogs (SPEC-010 R15.5 to R15.7; RES-303, "The
 // calls each action makes"). An action is plain data: one call of the mods API and what the call
-// gets. A key or a dialog gives an action, and `api.ts` runs it with `runAction`. So a test reads
-// an action with no mods API, and a stand-in can record each call (R15.11).
+// gets. A key or a dialog gives an action, and `focus-hooks.ts` runs it with `runAction` and the
+// calls of `api.ts`. So a test reads an action with no mods API, and a stand-in can record each
+// call (R15.11).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 
 /** The value of a cut switch: the fixed cut of a name is on or off (R4.1). */

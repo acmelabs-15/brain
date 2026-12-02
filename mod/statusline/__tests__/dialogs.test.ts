@@ -331,6 +331,26 @@ describe("the Model dialog while the account cannot run fast mode (R15.7, DEC-19
       actions: [],
     });
   });
+
+  test("while fast mode is on, FAST MODE is not disabled, and Enter with off chosen records the one call (DEC-193)", async () => {
+    const fastModeOn: Session = {
+      calls: { ...NO_CREDITS_LEFT.calls, fastMode: () => Promise.resolve(true) },
+    };
+    // Down, Down moves the focus to FAST MODE, and Right changes its value from on to off.
+    const keys: Step[] = [...OPEN_MODEL, "down", "down", "right"];
+
+    const open = await drawnAfter("full-210x60", keys, fastModeOn);
+    const applied = await drawnAfter("full-210x60", [...keys, "return"], fastModeOn);
+
+    expect(segmentControls(open.dialog).at(-1)).toMatchObject({
+      label: "Fast mode",
+      values: ["on", "off"],
+      chosen: 1,
+      focused: true,
+      disabled: false,
+    });
+    expect(applied.calls).toEqual([{ call: "config.set", args: [{ key: "fast", value: false }] }]);
+  });
 });
 
 describe("an open dialog when the focus ends in another way (R15.1, R15.5)", () => {
@@ -402,6 +422,20 @@ describe("the description of the Directory dialog (R15.6)", () => {
   });
 });
 
+/** The arguments of the program that Open in Finder starts for a directory, on macOS. */
+function openInFinder(directory: string): unknown {
+  const dialog = { kind: "directory", pill: "directory", chosen: 0 } as const;
+  const result = dialogKey(dialog, "return", {
+    directory,
+    directoryNameIsLong: false,
+    directoryCutOn: false,
+    accountCanRunFastMode: true,
+    testDialog: false,
+  });
+  const [action] = "actions" in result ? result.actions : [];
+  return action?.call === "process.run" ? action.argv : action;
+}
+
 describe('the actions of the Directory dialog (R15.6; RES-303, "The calls each action makes")', () => {
   test("Enter records the call of the chosen item: Open in Finder, Open in Cursor and Copy path", async () => {
     const finder = await drawnAfter("full-210x60", [...OPEN, "return"]);
@@ -415,6 +449,14 @@ describe('the actions of the Directory dialog (R15.6; RES-303, "The calls each a
       { call: "process.run", args: [["/usr/bin/open", "-a", "Cursor", "/work/proj"]] },
     ]);
     expect(copy.calls).toEqual([{ call: "ui.copy", args: [{ text: "/work/proj" }] }]);
+  });
+
+  test("Open in Finder selects a directory whose name has an ending in its parent folder, and opens each other directory (DEC-194)", () => {
+    // macOS starts a package directory, such as `x.app`, when `open` gets it with no `-R`.
+    expect(openInFinder("/work/x.app")).toEqual(["/usr/bin/open", "-R", "/work/x.app"]);
+    // A dot that is the first character of the name is no ending.
+    expect(openInFinder("/work/.config")).toEqual(["/usr/bin/open", "/work/.config"]);
+    expect(openInFinder("/work/proj")).toEqual(["/usr/bin/open", "/work/proj"]);
   });
 });
 

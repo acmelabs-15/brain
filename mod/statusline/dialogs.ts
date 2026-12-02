@@ -19,6 +19,7 @@ import { itemAfter, toggled } from "../ui/select";
 import type { SelectItem } from "../ui/select";
 import type { Action, DialogPane } from "./actions";
 import { limitNoCellRuns, printable } from "./cut";
+import { canChangeFastMode } from "./fast-mode";
 import type { FocusFacts, FocusStop } from "./focus";
 import { lastName } from "./pills-left";
 
@@ -123,8 +124,10 @@ type ModelControlNow = {
 /**
  * The controls that the Model dialog shows now, top to bottom (R15.7).
  * - FAST MODE shows only while `$.config.list()` has the `fast` row.
- * - FAST MODE is disabled while Haiku 5.5 is chosen in the dialog, and while the account cannot
- *   run fast mode (DEC-190, `accountCanRunFastMode`).
+ * - FAST MODE is disabled while Haiku 5.5 is chosen in the dialog, and while a person cannot
+ *   change fast mode (`canChangeFastMode`): the account cannot run fast mode, and fast mode is
+ *   off (DEC-190). While fast mode is on, the control stays usable for the change to off
+ *   (DEC-193).
  */
 function modelControls(dialog: ModelDialog, facts: FocusFacts): ModelControlNow[] {
   const controls: ModelControlNow[] = [
@@ -136,7 +139,7 @@ function modelControls(dialog: ModelDialog, facts: FocusFacts): ModelControlNow[
       id: "fastMode",
       label: "Fast mode",
       values: FAST_MODE_VALUES,
-      disabled: dialog.chosen.model === HAIKU || !facts.accountCanRunFastMode,
+      disabled: dialog.chosen.model === HAIKU || !canChangeFastMode(facts),
     });
   }
   return controls;
@@ -174,6 +177,29 @@ type DirectoryItem = SelectItem & { readonly action: Action };
 const LINUX_PLATFORMS: ReadonlySet<string | undefined> = new Set(["linux", "wsl"]);
 
 /**
+ * Whether the name of a directory has an ending (DEC-194): its last path part holds a dot that is
+ * not its first and not its last character. `tool.app` and `example.com` have one; `.config`,
+ * `proj` and `v1.` have none.
+ */
+function hasNameEnding(directory: string): boolean {
+  return lastName(directory).slice(1, -1).includes(".");
+}
+
+/**
+ * The call of Open in Finder on macOS (R15.6, DEC-194). `open <directory>` gives the directory
+ * to Launch Services, which starts a package directory, such as `tool.app`, as a program. A
+ * directory is a package by the ending of its name. So for a name with an ending the call has
+ * `-R`, which shows the directory selected in its parent folder and never starts it. Each other
+ * directory opens in a Finder window.
+ */
+function openInFinder(directory: string): Action {
+  const argv = hasNameEnding(directory)
+    ? ["/usr/bin/open", "-R", directory]
+    : ["/usr/bin/open", directory];
+  return { call: "process.run", argv };
+}
+
+/**
  * The items of the Directory dialog with their actions (R15.6; RES-303, "Select" and "The calls
  * each action makes"). No shell runs: each program gets the path of the directory as one argument.
  * On Linux the first item names the file manager and runs `xdg-open`, and Open in Cursor runs
@@ -192,7 +218,7 @@ function directoryItems(facts: FocusFacts): readonly DirectoryItem[] {
       : {
           title: "Open in Finder",
           description: "Shows the directory in a new Finder window.",
-          action: { call: "process.run", argv: ["/usr/bin/open", directory] },
+          action: openInFinder(directory),
         },
     {
       title: "Open in Cursor",
@@ -223,7 +249,7 @@ export type DialogKeyResult =
   | { readonly closed: "back-to-pill" }
   /**
    * Enter applied the dialog and closed it: the focus ends, and the prompt has the keys again.
-   * `actions` are the calls of the dialog in their order, which `api.ts` runs.
+   * `actions` are the calls of the dialog in their order, which `runActions` runs.
    */
   | { readonly closed: "applied"; readonly actions: readonly Action[] };
 
@@ -235,8 +261,8 @@ export type DialogKeyResult =
  * - The model: `$.config.set` of the `model` row with the alias. `/model` opens a question.
  * - The effort level: the command `/effort <level>`.
  * - Fast mode: `$.config.set` of the `fast` row, the call of the key `f` of the model pill. No
- *   call goes while FAST MODE is disabled or does not show: with Haiku 5.5 chosen, while the
- *   account cannot run fast mode (DEC-190), and with no `fast` row.
+ *   call goes while FAST MODE is disabled or does not show (`modelControls`): with Haiku 5.5
+ *   chosen, while a person cannot change fast mode (DEC-190, DEC-193), and with no `fast` row.
  */
 function modelActions(dialog: ModelDialog, facts: FocusFacts): Action[] {
   const { chosen } = dialog;

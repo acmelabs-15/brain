@@ -45,7 +45,11 @@ A hint row under the pills shows the keys of the pill with the focus. Each hint 
 
 - `c` copies the path of the directory.
 - `t` turns the fixed cut of the directory name on or off, for this session only. `settings.json` does not change. The hint shows while the directory name takes more cells than its cut length.
-- `f` turns fast mode on or off. The hint shows while fast mode is available and the model of the session is not Haiku.
+- `f` turns fast mode on or off. The hint shows while all of these hold:
+  - Claude Code lists fast mode in `/config`.
+  - The model of the session is not Haiku.
+  - The account can run fast mode, or fast mode is on. So `f` can turn fast mode off also when the account cannot run it.
+- The account can run fast mode while its usage credits are on, usage credits are left, and its monthly limit is not reached. The mod reads this from the [account data](#account-data). With no account data, the account counts as able to run fast mode.
 
 ### The dialogs
 
@@ -55,7 +59,12 @@ Enter on a pill with the focus opens the one dialog of that pill. The dialog has
 - Enter applies the dialog with no confirmation. It then closes the dialog, ends the focus and gives the keys back to the prompt.
 - Esc closes the dialog. The focus stays on its pill.
 
-The dialog shows in the band above the prompt, in the first form that fits the band. Claude Code draws its `[-]` mark beside the band. A click on `[-]`, or Ctrl+X Ctrl+A, collapses the band and closes the dialog, as Esc does. While the band stays collapsed, Enter opens the dialog in a pane, and the ✕ mark of the pane closes it.
+The dialog shows in the band above the prompt, in the first form that fits the band. Claude Code draws its `[-]` mark beside the band.
+
+- A click on `[-]`, or Ctrl+X Ctrl+A, collapses the band and closes the dialog, as Esc does.
+- While the band stays collapsed, Enter opens the dialog in a pane, and the ✕ mark of the pane closes it.
+- While the focus is on and the band is collapsed, Claude Code shows its row "plugin panel hidden · ctrl+x ctrl+a or click to show". That key or a click then expands the band again. With the focus off, the mod gives the band nothing, so the row does not show: start the focus first.
+- A survey of Claude Code that takes the band acts as a collapse. The dialog closes, and while the survey holds the band, Enter opens the dialog in a pane.
 
 The **Directory dialog** has one select with three items. Up and Down stop at the first and the last item.
 
@@ -64,6 +73,8 @@ The **Directory dialog** has one select with three items. Up and Down stop at th
 | Open in Finder | Shows the directory in Finder. On Linux the item is "Open in file manager" and runs `xdg-open`. |
 | Open in Cursor | Opens the directory in Cursor. On Linux it runs `cursor`, which is not verified. |
 | Copy path | Copies the path of the directory, as `c` does. |
+
+On macOS, Open in Finder does not open a directory with a dotted name, such as `tool.app` or `example.com`: it shows that directory selected in its parent folder. A name is dotted when it has a dot that is not its first and not its last character. The reason is a risk: macOS starts a directory with a name such as `tool.app` as a program. For a folder that git cloned, macOS makes no check first.
 
 An action that fails shows nothing on the screen and writes one line to the debug log of Claude Code.
 
@@ -76,11 +87,12 @@ The **Model dialog** has three segment controls. Left and Right change the value
 | FAST MODE | on, off |
 
 - The dialog opens with the model, the effort level and fast mode of the session. A model that is none of the four opens with Opus 5.5.
-- FAST MODE shows only while fast mode is available. It is disabled while Haiku 5.5 is chosen, and Up and Down skip it.
+- FAST MODE shows only while Claude Code lists fast mode in `/config`. It is disabled while Haiku 5.5 is chosen, and Up and Down skip it.
+- FAST MODE is also disabled while fast mode is off and the account cannot run fast mode: its usage credits are off, no usage credits are left, or its monthly limit is reached. With no account data, the account counts as able to run fast mode. While fast mode is on, this rule does not disable FAST MODE, so you can change it to off.
 - Enter changes only a value that differs from the session's value, in this order: the model, the effort level, fast mode.
 - A new model is also the default model for new sessions.
 - A new effort level applies when the session is idle. It adds one line to the transcript and becomes the default effort level of that model, except `max`.
-- Enter changes no fast mode while Haiku 5.5 is chosen.
+- Enter changes no fast mode while FAST MODE is disabled.
 
 ## Name cuts
 

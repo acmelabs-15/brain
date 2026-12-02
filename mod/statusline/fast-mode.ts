@@ -1,5 +1,5 @@
-// Fast mode in the keyboard focus of the statusline (SPEC-010 R15.4, R15.7, DEC-187, DEC-190):
-// the rules that say whether fast mode can be used now. The hint `f` and the key `f` of the model
+// Fast mode in the keyboard focus of the statusline (SPEC-010 R15.4, R15.7, DEC-187, DEC-190,
+// DEC-193): the rules that say whether fast mode can be used now. The hint `f` and the key `f` of the model
 // pill use them (`focus.ts`), and the FAST MODE control of the Model dialog.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { accountCredits, takesPartInAccountData } from "./account";
@@ -51,6 +51,25 @@ export function accountCanRunFastMode(account: FastModeAccount): boolean {
   const amounts = accountCredits(freshFigures(facts.data, "usage", now), credits);
   const limit = amounts?.monthlyLimitUsd;
   return amounts === undefined || limit === undefined || !(limit > 0) || amounts.usedUsd < limit;
+}
+
+/** What `canChangeFastMode` reads of the facts of a draw. */
+export type FastModeFacts = {
+  /** The value of the `fast` row of `$.config.list()`: fast mode is on. Absent with no row. */
+  readonly fastRow?: boolean;
+  /** The account can run fast mode, by the account data (`accountCanRunFastMode`). */
+  readonly accountCanRunFastMode: boolean;
+};
+
+/**
+ * Whether a person can change fast mode now (R15.4, R15.7): `$.config.list()` has the `fast` row,
+ * and the account can run fast mode (DEC-190) or fast mode is on. While fast mode is on, the
+ * change is to off, which stays usable when the account cannot run fast mode (DEC-193). The hint
+ * `f` with its key and the FAST MODE control of the Model dialog both ask here. Each adds its own
+ * Haiku rule: the model of the session for the hint, the chosen model for the control.
+ */
+export function canChangeFastMode(facts: FastModeFacts): boolean {
+  return facts.fastRow !== undefined && (facts.accountCanRunFastMode || facts.fastRow);
 }
 
 /**

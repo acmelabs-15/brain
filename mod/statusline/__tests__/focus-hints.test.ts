@@ -190,13 +190,20 @@ describe("the key t on the directory pill (R15.6, agent's choices 31 and 42)", (
   });
 });
 
-describe("the key f on the model pill (R15.4, R15.7, DEC-190)", () => {
+describe("the key f on the model pill (R15.4, R15.7, DEC-190, DEC-193)", () => {
   /** The hint row of the focused model pill in a session, and what the key `f` gives there. */
   async function modelPillIn(calls: StandIn): Promise<{ hints: string; key: unknown }> {
     const state = newDrawState();
     const tree = await drawAfter(calls, ["statusline-focus", "right"], {}, state);
     return { hints: hintRowText(tree), key: focusKey(state.focus, "f") };
   }
+
+  // An account with a login whose usage credits are all used: it cannot run fast mode (DEC-190).
+  const noCreditsLeft: SessionFacts = {
+    ...typicalFacts,
+    hasLogin: true,
+    data: { usage: {}, credits: { answeredAt: NOW, figures: { leftUsd: 0 } } },
+  };
 
   test("turns fast mode on, and off while it is on, with the fast row of /config", async () => {
     const off = await modelPillIn(session({ fastRow: false }));
@@ -214,12 +221,6 @@ describe("the key f on the model pill (R15.4, R15.7, DEC-190)", () => {
       hints: hintText(["open", "close", "toggle"]),
       key: { taken: true, changed: false },
     };
-    // An account with a login whose usage credits are all used (R15.7, DEC-190).
-    const noCreditsLeft: SessionFacts = {
-      ...typicalFacts,
-      hasLogin: true,
-      data: { usage: {}, credits: { answeredAt: NOW, figures: { leftUsd: 0 } } },
-    };
 
     const usable = await modelPillIn(session());
     expect(usable.hints).toBe(withF);
@@ -228,6 +229,18 @@ describe("the key f on the model pill (R15.4, R15.7, DEC-190)", () => {
       nothing,
     );
     expect(await modelPillIn(session({}, noCreditsLeft))).toEqual(nothing);
+  });
+
+  test("while fast mode is on and the account cannot run it, the hint shows and the key turns fast mode off", async () => {
+    // The person has no other way out of a setting that cannot work (DEC-193).
+    expect(await modelPillIn(session({ fastRow: true }, noCreditsLeft))).toEqual({
+      hints: hintText(["open", "fastMode", "close", "toggle"]),
+      key: {
+        taken: true,
+        changed: false,
+        actions: [{ call: "config.set", key: "fast", value: false }],
+      },
+    });
   });
 });
 

@@ -10,7 +10,7 @@ import type { HintName } from "../ui/hints";
 import type { Action } from "./actions";
 import { DIALOG_PANE, dialogKey, dialogOf, dialogPane } from "./dialogs";
 import type { DialogState } from "./dialogs";
-import { isHaiku } from "./fast-mode";
+import { canChangeFastMode, isHaiku } from "./fast-mode";
 import type { Cell } from "./layout";
 import type { Color } from "./pill";
 
@@ -83,8 +83,8 @@ export type FocusState = {
    */
   dialog?: DialogState;
   /**
-   * The band cannot show a dialog, by the last draw of the band (R15.5): the person collapsed
-   * it, or a survey of Claude Code holds it (agent's choice 62).
+   * The band cannot show a dialog, by the last draw of the band of the terminal (R15.5): the
+   * person collapsed it, or a survey of Claude Code holds it (agent's choice 62).
    */
   bandHidden: boolean;
   /**
@@ -176,8 +176,8 @@ export function notePaneClosed(state: FocusState): boolean {
 /**
  * The pane call that the focus state needs now (R15.5), or `undefined` while the pane is as the
  * state needs it. The pane is open while a dialog is open in the pane, and for no longer. A key
- * gives this call with its actions (`focusKey`). `api.ts` asks here where a dialog can close
- * with no key: after the command of the focus, and at a draw of the pane with no dialog.
+ * gives this call with its actions (`focusKey`). `focus-hooks.ts` asks here where a dialog can
+ * close with no key: after the command of the focus, and at a draw of the pane with no dialog.
  */
 export function paneAction(state: FocusState): Action | undefined {
   const { dialog, facts } = state;
@@ -218,7 +218,7 @@ export type KeyResult = {
   /** The focus changed, so the site draws again. */
   readonly changed: boolean;
   /**
-   * The actions of a hint key or of an applied dialog (R15.6, R15.7), which `api.ts` runs in
+   * The actions of a hint key or of an applied dialog (R15.6, R15.7), which `runActions` runs in
    * this order, each one after the one before ended. A key that opens a dialog in the pane, or
    * closes a dialog there, has the call of the pane as its first action (R15.5). Absent for each
    * other key.
@@ -247,12 +247,11 @@ const keptKeys: Readonly<Record<FocusStop, readonly string[]>> = {
 };
 
 /**
- * Whether the key `f` of the model pill can act, so that its hint shows (R15.4, R15.7):
- * `$.config.list()` has the `fast` row, the session model is not Haiku, and the account can run
- * fast mode (DEC-190).
+ * Whether the key `f` of the model pill can act, so that its hint shows (R15.4, R15.7): a person
+ * can change fast mode now (`canChangeFastMode`), and the session model is not Haiku.
  */
 function canSwitchFastMode(facts: FocusFacts): boolean {
-  return facts.fastRow !== undefined && !isHaiku(facts.modelId) && facts.accountCanRunFastMode;
+  return canChangeFastMode(facts) && !isHaiku(facts.modelId);
 }
 
 /**

@@ -28,7 +28,7 @@
  * "written", "unchanged" and "would-write"; exit 1 for "bound-to-other" and for result "error" (a
  * file that the script cannot read), with nothing written; exit 2 for a usage error.
  */
-import { constants, copyFile, lstat, rm } from "node:fs/promises";
+import { constants, copyFile, lstat, readFile, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -123,16 +123,33 @@ function isBlock(value: unknown): value is Block {
 }
 
 /**
+ * The bytes of the keybindings file, or null when there is none. Only a path that does not exist
+ * counts as absent (ENOENT). Each other refusal of the read stops the script, so that a write
+ * does not replace a file that the script did not read (agent's choice 50): no permission on the
+ * file or on its folder, a sandbox that refuses the read, or a folder at the path.
+ */
+async function readBytes(file: string): Promise<Uint8Array | null> {
+  try {
+    return await readFile(file);
+  } catch (error) {
+    const { code, message } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT") {
+      return null;
+    }
+    throw new KeybindingsError(file, `cannot be read (${code ?? message})`);
+  }
+}
+
+/**
  * The text of the keybindings file, or null when there is none. The script compares and writes
  * text, so it reads only a file whose text gives back each byte: a byte that is not valid UTF-8,
  * or a byte order mark at the start, stops the script.
  */
 async function readText(file: string): Promise<string | null> {
-  const found = Bun.file(file);
-  if (!(await found.exists())) {
+  const bytes = await readBytes(file);
+  if (bytes === null) {
     return null;
   }
-  const bytes = await found.bytes();
   let text: string;
   try {
     text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
