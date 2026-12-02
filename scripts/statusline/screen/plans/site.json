@@ -1,0 +1,20 @@
+{
+  "description": "The StatusLine site is reached with the Brain mod loaded: the site mod draws its pill there, in fullscreen rendering and in the classic renderer, with the same cells.",
+  "cols": 120,
+  "rows": 30,
+  "renderers": ["fullscreen", "classic"],
+  "mods": ["site-mod"],
+  "site": {
+    "marker": "brain-screen-site isFullscreen=",
+    "pill": [
+      { "text": "{U+E0B6}", "fg": "#ff6b80", "bg": "default" },
+      { "text": " {U+100010} site ", "fg": "#ffe8ee", "bg": "#ff6b80" },
+      { "text": "{U+E0B4}", "fg": "#ff6b80", "bg": "default" }
+    ]
+  },
+  "steps": [
+    { "waitFor": "brain-screen-site isFullscreen=", "timeoutMs": 60000 },
+    { "wait": 1500 },
+    { "snap": "idle", "checkSite": true }
+  ]
+}

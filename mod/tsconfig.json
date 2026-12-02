@@ -19,7 +19,13 @@
     "typeRoots": ["../.claude-plugin/types"],
     "types": ["claude-code"]
   },
-  "include": ["**/*.ts", "**/*.tsx", "../types/index.d.ts"],
+  // The site mod of the screen test is no part of the shipped mod, but it runs in the same place.
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "../types/index.d.ts",
+    "../scripts/statusline/screen/site-mod/hooks/*.ts"
+  ],
   // The bun:test files of the mod import Bun; the root tsconfig.json checks them.
   "exclude": ["**/__tests__"]
 }
