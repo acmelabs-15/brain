@@ -633,3 +633,40 @@ describe("the text that the layout draws", () => {
     expect(icon(-10)).toEqual([" ", "\u{16C0}"]);
   });
 });
+
+describe("a name with wide characters (R4.1, R4.4, the agent's choices 26 and 45)", () => {
+  // `日本語プロジェクト` has 9 characters of two cells: 18 cells. With the model pill the left row
+  // takes 49 cells: 24 for the directory pill, the gap of 2, and 23.
+  const wide = { directory: "/Users/peter/日本語プロジェクト", repo: undefined };
+  const leftRow = (columns: number): string | undefined =>
+    views(statuslineRows({ left: typicalLeft(wide), right: [], columns, maxRows: 5 }))[0];
+
+  test("takes two cells for each wide character in the measure of the row", () => {
+    expect(leftRow(49)).toBe("( * 日本語プロジェクト )  ( @@Fable 5.2 ][ high )");
+    // One cell too few: the width cut leaves 16 cells and the mark.
+    expect(leftRow(48)).toBe("( * 日本語プロジェク… )  ( @@Fable 5.2 ][ high )");
+  });
+
+  test("is not split by the width cut: the name and the mark then take one cell less", () => {
+    // 10 cells for the name: 9 cells before the mark would split the fifth character.
+    expect(leftRow(41)).toBe("( * 日本語プ… )  ( @@Fable 5.2 ][ high )");
+    expect(leftRow(40)).toBe("( * 日本語プ… )  ( @@Fable 5.2 ][ high )");
+    // Below 8 cells and the mark the effort segment goes, and the name takes the room back.
+    expect(leftRow(39)).toBe("( * 日本語プロジェ… )  ( @@Fable 5.2 )");
+  });
+
+  test("leaves the right group at the right edge of one row", () => {
+    // The left group takes 49 cells and the context pill 28: 3 cells are between them at 80.
+    const [row] = views(
+      statuslineRows({
+        left: typicalLeft(wide),
+        right: typicalRight().slice(0, 1),
+        columns: 80,
+        maxRows: 5,
+      }),
+    );
+    expect(row).toBe(
+      `( * 日本語プロジェクト )  ( @@Fable 5.2 ][ high )${spaces(3)}( @@ctx ========== 286k/1M )`,
+    );
+  });
+});

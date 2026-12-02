@@ -11,7 +11,8 @@ import type { Color, CutName, Part, Pill, PillColors, PillId, PillOf, SegmentIds
 /**
  * One cell of a row: one character with its colors, as the script prints it (R13). A cell with no
  * `bg` is on the background of the terminal; a cell with no `fg` has the text color of the
- * terminal.
+ * terminal. A wide character of a name is one `Cell` that takes two cells of the terminal, and
+ * the layout measures it so (`widthOf`).
  */
 export type Cell = {
   /** One code point. An icon cell holds the copy code of its icon (R5.3). */
@@ -290,6 +291,18 @@ function pillCells(pill: Pill, form: Form): Cell[] {
 
 const blank = (count: number): Cell[] => Array.from({ length: count }, () => ({ char: " " }));
 
+/**
+ * The width of drawn characters, in cells of the terminal: the unit of `columns` and of a cut
+ * length (R4.1). A wide character in a name takes two cells, and a combining mark takes none.
+ */
+function widthOf(cells: readonly Cell[]): number {
+  let width = 0;
+  for (const cell of cells) {
+    width += cellsOf(cell.char);
+  }
+  return width;
+}
+
 /** The pills of a group with a gap between two of them. A pill with no cell is left out. */
 function groupCells(pills: readonly Pill[], form: Form): Cell[] {
   const drawn = pills.map((pill) => pillCells(pill, form)).filter((cells) => cells.length > 0);
@@ -321,9 +334,9 @@ function pullRequestCells(row: RowPills, form: Form): Cell[] {
  * shows the number only in that room. This is a rule of the measure, not of the draw.
  */
 function rowWidth(row: RowPills, form: Form): number {
-  const left = groupCells(row.left, form).length;
-  const right = groupCells(row.right, form).length;
-  const pullRequest = pullRequestCells(row, form).length;
+  const left = widthOf(groupCells(row.left, form));
+  const right = widthOf(groupCells(row.right, form));
+  const pullRequest = widthOf(pullRequestCells(row, form));
   if (pullRequest > 0 && left > 0) {
     return left + PULL_REQUEST_ROOM + pullRequest + right;
   }
@@ -343,7 +356,7 @@ function rowCells(row: RowPills, form: Form, columns: number): Cell[] {
   if (left.length === 0 || right.length === 0) {
     return [...left, ...right];
   }
-  return [...left, ...blank(Math.max(GAP, columns - left.length - right.length)), ...right];
+  return [...left, ...blank(Math.max(GAP, columns - widthOf(left) - widthOf(right))), ...right];
 }
 
 /**

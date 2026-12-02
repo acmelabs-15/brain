@@ -21,8 +21,17 @@ const NO_CELL = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Mn}\p{Me}ᅠ-ᇿힰ-퟿]/u;
 const TWO_CELLS =
   /[ᄀ-ᅟ〈〉☰-☷⚊-⚏⺀-〾ぁ-㉇㉐-꓏ꥠ-꥿가-힣豈-﫿︐-︙︰-﹯＀-｠￠-￦\u{16FE0}-\u{16FE4}\u{16FF0}-\u{16FF6}\u{17000}-\u{18DFF}\u{1AFF0}-\u{1B2FF}\u{1D300}-\u{1D376}\u{1F200}-\u{1F2FF}\u{20000}-\u{3FFFD}]|(?![\u{1F1E6}-\u{1F1FF}])\p{Emoji_Presentation}/u;
 
+// The printable characters of ASCII, from the space to `~`: each takes one cell.
+const ASCII_FIRST = 0x20;
+const ASCII_LAST = 0x7e;
+
 /** The cells that one character takes: 0, 1 or 2. */
 function cellsOfCharacter(character: string): number {
+  // Most characters of a row are ASCII: the layout measures each cell of each row at each draw.
+  const code = character.codePointAt(0) ?? 0;
+  if (code >= ASCII_FIRST && code <= ASCII_LAST) {
+    return 1;
+  }
   if (NO_CELL.test(character)) {
     return 0;
   }
