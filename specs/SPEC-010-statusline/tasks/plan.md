@@ -117,7 +117,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 33, 34, 35, 36, 47, 53, 55, 56 | — |
 | 38 | Checkpoint: the release is ready | checkpoint | open | 37 | — |
 | 39 | The six cut options in the option table | task | resolved | 04, 05, 17, 20 | 4019f86c (merge of ef94e107); 85 options (34 picks, 39 free texts, 12 numbers); `bun run check` on 4019f86c: 1904 tests pass, 0 fail, 4 skip, "every output matches the option table"; `bun run validate`: accepted with one approved warning; `/config` screen plan on the branch: 5 rows off and 85 on, in both renderers |
-| 40 | The fixed cut and the mark `…` in the pills and the layout | task | open | 13, 20, 39 | — |
+| 40 | The fixed cut and the mark `…` in the pills and the layout | task | resolved | 13, 20, 39 | e3542f04 (merge of dacc94a7); `bun test mod/statusline`: 682 pass on the branch, the default look test included; `bun run check` on e3542f04: 2027 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning |
 | 41 | The colors of the level warning and the effort `medium` | task | resolved | 11, 12, 14, 20 | 8fb90541 (merge of 9452cc49); `bun test mod/statusline`: 553 pass on the branch; `bun run check` on 8fb90541: 1893 tests pass, 0 fail, 4 skip |
 | 42 | The focus reference in the repo: the import and the golden data | task | open | 14, 20, 23, 25 | — |
 | 43 | `mod/ui`: the glyph codes, the labels and `Hints` | task | open | 20, 23, 25, 42 | — |
@@ -138,24 +138,23 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 40 |
-| 2 | 25 (checkpoint) |
-| 3 | 36, 42, 54 |
-| 4 | 43, 48, 55 |
-| 5 | 44, 46, 49 |
-| 6 | 45, 47 |
-| 7 | 50 |
-| 8 | 51 |
-| 9 | 52 |
-| 10 | 53 |
-| 11 | 56 (checkpoint) |
-| 12 | 30 (checkpoint) |
-| 13 | 33, 35 |
-| 14 | 34 (checkpoint) |
-| 15 | 37 |
-| 16 | 38 (checkpoint) |
+| 1 | 25 (checkpoint) |
+| 2 | 36, 42, 54 |
+| 3 | 43, 48, 55 |
+| 4 | 44, 46, 49 |
+| 5 | 45, 47 |
+| 6 | 50 |
+| 7 | 51 |
+| 8 | 52 |
+| 9 | 53 |
+| 10 | 56 (checkpoint) |
+| 11 | 30 (checkpoint) |
+| 12 | 33, 35 |
+| 13 | 34 (checkpoint) |
+| 14 | 37 |
+| 15 | 38 (checkpoint) |
 
-Critical path, 16 rows: 40, 25, 42, 43, 44, 45, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
+Critical path, 15 rows: 25, 42, 43, 44, 45, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 

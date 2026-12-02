@@ -633,6 +633,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 **Notes from task 23:** (1) The credits amounts need usage figures that are not older than 9 hours, because `accountCredits` of task 22 takes the used amount from the usage answer; R6.6 gives the credits amounts 2 hours of their own. Check this against R6.6. (2) `account-file.ts` has no range check of a saved figure; the mod alone writes the file. (3) With a token variable set, a session saves the usage figures of that token in the shared file, and another session of the config folder shows them. (4) The definition of `statuslineAccountData` does not say that `off` hides saved account data at once.
 
+**Notes from task 40:** (1) A name made of characters with no cell (a lone middle or end part of a Hangul syllable, a run of combining marks) is not shortened by a cut, and a terminal can draw it wider than the measure. Decide after a screen test with such a name shows how Claude Code measures it. (2) `cellsOf` in `mod/statusline/cut.ts` is the mod's own table; no test compared it with a real session. A screen test case with a wide directory name can do that. (3) The ids of four golden cases (`left-cut-branch`, `left-hide-branch`, `left-cut-directory`, `left-hide-effort`) no longer say what the case shows; rename them at the next capture. (4) `pills-left.ts` keeps a private `pickValue` and `isOn` beside the ones of `values.ts`.
+
 **Note from task 29:** in the `claude plugin eval` sandbox on macOS, `/usr/bin/git` (the Xcode shim) fails with `couldn't create cache file ... xcrun_db` and `xcode-select: Failed to locate 'git'`, so the case `setup/migrate-08` stops before its migration in most runs. Give the eval a usable git, or run these cases on the Ubuntu CI. The graders `overlap-ran` (migrate-08) and `reports-unchanged` (second-run) and the second-run scaffold failed before task 29 too; update them.
 
 **Acceptance criteria:**
@@ -677,13 +679,13 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R4.1 and the changed R4.4 as plain functions: the fixed cut of the directory name, the repo name and the branch name by their switches and lengths, with the length rules of agent's choices 25 and 26; the mark `…` for the width cut too; the 9-cell rule; no width cut for the repo name. Check the place of each group of DEC-181 with a test. Add the cut exceptions to the default look test of R13, each with its decision.
 
 **Acceptance criteria:**
-- [ ] With the defaults, a name of 21 cells shows 19 cells and `…`; a name of 20 cells shows in full; with a switch `off` the name shows in full.
-- [ ] A length below 9, not finite, below 0 or not whole gives the value of agent's choice 25; a wide character is never split.
-- [ ] The width cut cuts the directory name and the branch name to 8 characters and `…`, never a name of 9 cells or fewer, and never the repo name.
-- [ ] In one row the right group ends at the right edge; in a second row it starts at the left edge.
+- [x] With the defaults, a name of 21 cells shows 19 cells and `…`; a name of 20 cells shows in full; with a switch `off` the name shows in full.
+- [x] A length below 9, not finite, below 0 or not whole gives the value of agent's choice 25; a wide character is never split.
+- [x] The width cut cuts the directory name and the branch name to 8 characters and `…`, never a name of 9 cells or fewer, and never the repo name.
+- [x] In one row the right group ends at the right edge; in a second row it starts at the left edge.
 
 **Verification:**
-- [ ] `bun test mod/statusline`, the default look test included.
+- [x] `bun test mod/statusline`, the default look test included.
 
 **Files likely touched:**
 - `mod/statusline/cut.ts`
