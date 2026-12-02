@@ -397,11 +397,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Note from task 21:** the account file keeps any `figures` object today. Make the figures a concrete type and check it on read, so that the file can hold no token, handle or id (R6.5). The file interface for this task is in `mod/statusline/account-file.ts` and `api.ts`.
 
 **Acceptance criteria:**
-- [ ] The model match finds `Fable` for `claude-fable-5-2`, prefers a text `scope.model.id`, and falls back to the limit for all models.
-- [ ] No request goes out when a gate fails; no request sends the client name of Claude Code.
+- [x] The model match finds `Fable` for `claude-fable-5-2`, prefers a text `scope.model.id`, and falls back to the limit for all models.
+- [x] No request goes out when a gate fails; no request sends the client name of Claude Code.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate` lists `$.session.authorize` and `$.http.fetch`.
+- [x] `bun test mod/statusline`; `bun run validate` lists `$.session.authorize` and `$.http.fetch`.
 
 **Files likely touched:**
 - `mod/statusline/account.ts`
