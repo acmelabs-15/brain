@@ -90,9 +90,10 @@ const cutPermits =
   "This option changes how the name shows. The logic of the pill still decides if the name shows.";
 
 /**
- * The least length of a fixed cut, in cells (R4.1, the agent's choice 25): the 8 cells and the
- * mark `…` that the width cut keeps (R4.4), so the fixed cut never cuts shorter than the width
- * cut. The definition of each cut length names this number.
+ * The least length of a fixed cut, in cells (R4.1, the agent's choice 25): the cut length of the
+ * width cut (R4.4), which keeps 8 cells and the mark `…`, or one cell less before a character of
+ * two cells. So the fixed cut never cuts shorter than the width cut. The definition of each cut
+ * length names this number.
  */
 export const leastCutLength = 9;
 

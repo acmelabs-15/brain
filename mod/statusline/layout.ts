@@ -378,9 +378,9 @@ function withEntry(form: Form, entry: HideEntry): Form {
       return { ...form, hiddenPills: new Set([...form.hiddenPills, entry.pill]) };
     }
     default: {
-      // The width cut leaves a name 8 cells and the mark `…` at least (R4.4, DEC-178, DEC-141
-      // reading 3). That is the least length of a fixed cut, so a name of 9 cells or fewer is
-      // not cut.
+      // The width cut gives a name the cut length 9: 8 cells and the mark `…`, or one cell less
+      // before a character of two cells (R4.4, DEC-178, DEC-141 reading 3). That is the least
+      // length of a fixed cut, so a name of 9 cells or fewer is not cut.
       return { ...form, cuts: new Map([...form.cuts, [entry.name, leastCutLength]]) };
     }
   }
