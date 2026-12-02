@@ -262,4 +262,47 @@ describe.skipIf(process.platform !== "darwin")("the iTerm2 settings, with plutil
       ],
     });
   });
+
+  async function write(...flags: string[]): Promise<{ code: number; answer: { result?: string } }> {
+    const script = path.join(import.meta.dir, "..", "iterm2.ts");
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        script,
+        "write",
+        ...flags,
+        "--prefs",
+        paths.prefs,
+        "--profiles-dir",
+        paths.profilesDir,
+        "--backup-dir",
+        paths.backupDir,
+      ],
+      { env: { PATH: process.env.PATH, HOME: path.join(work, "home") } },
+    );
+    const answer = JSON.parse(await new Response(child.stdout).text());
+    return { code: await child.exited, answer };
+  }
+
+  test("the command with no --profile writes the profile for the default profile", async () => {
+    await writePrefs();
+
+    const { code, answer } = await write();
+
+    expect(code).toBe(0);
+    expect(answer.result).toBe("written");
+    expect(await profileFile()).toEqual({ Profiles: [defaultStatuslineProfile] });
+  });
+
+  test("the command exits 1 for a profile that does not exist, and writes nothing", async () => {
+    await writePrefs();
+
+    const { code, answer } = await write("--profile", "ZZZZ-9");
+
+    expect(code).toBe(1);
+    expect(answer.result).toBe("error");
+    expect(await Bun.file(path.join(paths.profilesDir, "brain-statusline.json")).exists()).toBe(
+      false,
+    );
+  });
 });
