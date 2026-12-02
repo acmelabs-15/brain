@@ -334,7 +334,7 @@ import { startStatusline, drawStatusline, describeStatuslineRow } from "./status
 
 export function register(on, options) {
   on("session.start", ($, e, next) => {
-    try { startStatusline($, options); } catch (error) { $.log.error("statusline", error); }
+    try { startStatusline($, options); } catch (error) { $.ui.log(`statusline: ${error}`, { to: "debug" }); }
     return next(e);
   });
   on("ui.render", { component: "StatusLine" }, ($, e, next) => drawStatusline($, e, next, options));
@@ -349,7 +349,7 @@ export function contextLevel(tokens: number, window: number, limits: ContextLimi
 }
 ```
 
-The exact names of the API calls in the snippet (`$.log.error`) are checked against the type file in Phase 0.
+Task 01 checked the call names against the type file of 2.1.334: it has no `$.log`, and a hook logs with `$.ui.log(text, { to: "debug" })`.
 
 ## Testing Strategy
 
