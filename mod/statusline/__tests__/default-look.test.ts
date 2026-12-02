@@ -220,6 +220,7 @@ const editsOfCase: Readonly<Record<string, readonly Edit[]>> = {
   "level-usage-warning": [reloads],
   "level-empty-and-full": [reloads],
   "context-no-window": [reloads],
+  "model-weekly-limit": [reloads],
   "level-credits-warning": [reloads],
   "level-credits-critical": [reloads],
   "credits-auto-reload-no-limit": [reloads],
@@ -403,11 +404,10 @@ function modCell(cell: Cell): GoldenCell {
     ...(cell.bg === undefined ? {} : { bg: cell.bg }),
   };
   if (cell.icon !== undefined) {
-    return {
-      char: "",
-      icon: nameOfCode.get(cell.icon.source) ?? `U+${cell.icon.source.toString(16)}`,
-      ...colors,
-    };
+    const name = nameOfCode.get(cell.icon.source) ?? `U+${cell.icon.source.toString(16)}`;
+    // The golden form has no dim icon: the script draws none. A dim icon of the mod gets another
+    // name, so that it differs from each golden icon.
+    return { char: "", icon: cell.dim === true ? `${name} (dim)` : name, ...colors };
   }
   return { char: cell.char, ...colors, ...(cell.dim === true ? { dim: true as const } : {}) };
 }
@@ -598,6 +598,9 @@ function parsePillRow(cells: readonly GoldenCell[], separator: GoldenCell[]): Pi
     const cell = cells[at] as GoldenCell;
     if (cell.char === LEFT_END) {
       const end = cells.findIndex((next, index) => index > at && next.char === RIGHT_END);
+      if (end === -1) {
+        throw new Error("a pill with no right end");
+      }
       const pill = parsePill(cells.slice(at, end + 1));
       (RIGHT_PILLS.has(pill.name) ? row.right : row.left).push(pill);
       at = end + 1;
@@ -873,6 +876,20 @@ function noEmptyRow(layout: Layout): Layout {
   return layout;
 }
 
+/**
+ * The rows of a case whose credits amounts are new. The script's rows of the two cases must differ
+ * only in the usage credits pill, so that the swap cannot hide a difference of another pill.
+ */
+function freshCredits(layout: Layout, golden: string): Layout {
+  const fresh = parseLayout(goldenOf(golden));
+  const otherPills = (rows: Layout): string =>
+    JSON.stringify(allPills(rows).filter((pill) => pill.name !== "usageCredits"));
+  if (otherPills(layout) !== otherPills(fresh)) {
+    throw new Error(`the script's rows of ${golden} differ in more than the usage credits pill`);
+  }
+  return fresh;
+}
+
 /** How each edit changes the rows. */
 const editHandlers: {
   readonly [Op in Edit["op"]]: (layout: Layout, edit: Extract<Edit, { readonly op: Op }>) => Layout;
@@ -895,7 +912,7 @@ const editHandlers: {
       ),
     ),
   noUsageCreditsPill: (layout) => hidePill(layout, "usageCredits"),
-  freshCredits: (_layout, edit) => parseLayout(goldenOf(edit.golden)),
+  freshCredits: (layout, edit) => freshCredits(layout, edit.golden),
   oneRow: (layout) => mergeRows(layout),
   step: (layout, edit) => applyStep(layout, edit.step),
   hideSegment: (layout, edit) => hideSegment(layout, edit.pill, edit.segment),

@@ -304,6 +304,12 @@ export const goldenCases: readonly GoldenCase[] = [
   },
   {
     ...full,
+    id: "model-weekly-limit",
+    title: "model pill: the weekly limit of the model, not the 7-day limit for all models",
+    account: { ...account, models: [{ name: "Fable", percent: 63, resetMinutes: 3 * DAY }] },
+  },
+  {
+    ...full,
     id: "context-no-window",
     title: "context pill with no window size: measured against the critical tokens",
     context: { tokens: 120_000, window: 0 },
