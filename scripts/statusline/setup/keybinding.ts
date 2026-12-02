@@ -32,7 +32,6 @@ import { constants, copyFile, lstat, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { readIfPresent } from "../../lib/files";
 import { stamp, writeWithBackup } from "./write";
 
 /** One binding of a keybindings file. `keys` is the text of the file. */
@@ -113,12 +112,38 @@ function isBlock(value: unknown): value is Block {
 }
 
 /**
- * The content of the keybindings file; no block when the file is absent. A file that is empty, is
- * not plain JSON, or has another form than the docs give stops the script, so that no line of the
- * person is lost.
+ * The text of the keybindings file, or null when there is none. The script compares and writes
+ * text, so it reads only a file whose text gives back each byte: a byte that is not valid UTF-8,
+ * or a byte order mark at the start, stops the script.
+ */
+async function readText(file: string): Promise<string | null> {
+  const found = Bun.file(file);
+  if (!(await found.exists())) {
+    return null;
+  }
+  const bytes = await found.bytes();
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new KeybindingsError(file, "is not UTF-8 text: it has a byte that is not valid UTF-8");
+  }
+  if (text.startsWith("\uFEFF")) {
+    throw new KeybindingsError(
+      file,
+      "starts with a byte order mark. The setup reads plain JSON with no such mark",
+    );
+  }
+  return text;
+}
+
+/**
+ * The content of the keybindings file; no block when the file is absent. A file that is not plain
+ * UTF-8 text, is empty, is not plain JSON, or has another form than the docs give stops the
+ * script, so that no byte of the person is lost.
  */
 async function readKeybindings(file: string): Promise<Keybindings> {
-  const text = await readIfPresent(file);
+  const text = await readText(file);
   if (text === null) {
     return { text, root: {}, blocks: [] };
   }

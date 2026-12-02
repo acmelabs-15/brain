@@ -695,7 +695,24 @@ describe("turn it off: the binding of the setup goes", () => {
 });
 
 describe("a keybindings file that the setup cannot read stays as it is", () => {
-  const cases: [name: string, text: string, message: RegExp][] = [
+  // U+00E9 in Latin-1 is the byte E9 alone, which is not valid UTF-8.
+  const notUtf8 = Buffer.from(
+    chatFile(`        "ctrl+x s": "command:statusline-focus",
+        "ctrl+e": "caf\u00E9"`),
+    "latin1",
+  );
+
+  const cases: [name: string, content: string | Buffer, message: RegExp][] = [
+    [
+      "a file with a byte that is not valid UTF-8",
+      notUtf8,
+      /keybindings\.json: is not UTF-8 text/u,
+    ],
+    [
+      "a file that starts with a byte order mark",
+      `\uFEFF${personFileWithTheFocusKey}`,
+      /keybindings\.json: starts with a byte order mark/u,
+    ],
     ["an empty file", "", /keybindings\.json: is empty/u],
     ["a file with only spaces and line ends", " \n\n", /keybindings\.json: is empty/u],
     ["a file that stops in the middle", `{ "bindings": [`, /keybindings\.json: not valid JSON/u],
@@ -720,12 +737,14 @@ describe("a keybindings file that the setup cannot read stays as it is", () => {
     ],
   ];
 
-  test.each(cases)("%s", async (_name, text, message) => {
-    await Bun.write(file, text);
+  test.each(cases)("%s", async (_name, content, message) => {
+    await Bun.write(file, content);
+    const bytes = Buffer.from(content);
 
     await expect(bindFocusKey(file, { replace: true, now: firstWrite })).rejects.toThrow(message);
+    expect(Buffer.from(await Bun.file(file).arrayBuffer())).toEqual(bytes);
     await expect(unbindFocusKey(file, { now: firstWrite })).rejects.toThrow(message);
-    expect(await Bun.file(file).text()).toBe(text);
+    expect(Buffer.from(await Bun.file(file).arrayBuffer())).toEqual(bytes);
     expect(await readdir(path.dirname(file))).toEqual(["keybindings.json"]);
   });
 });
