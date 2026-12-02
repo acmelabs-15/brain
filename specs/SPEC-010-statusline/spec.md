@@ -319,7 +319,7 @@ The final focus prototype, version 5.0, is the exact reference (DEC-185). It is 
    - Enter on a focused pill opens the one dialog of that pill. The dialog draws in the band above the prompt (`AbovePrompt`), `bodyColumns − 1` wide. It takes the first form that fits the band, roomiest first (RES-303, "Fitting the band").
    - Each dialog has a title, a description, its controls and a hint row. The dialog hints are `↑/↓` move, `←/→` change (Model dialog only), `enter` apply and `esc` close.
    - Enter applies the dialog with no confirmation, closes it, ends the focus and gives the keys back to the prompt. Esc closes the dialog, and the focus stays on its pill.
-   - **The collapse** (DEC-183): a click on the band's `[-]` mark, or Ctrl+X Ctrl+A, collapses the band. The mod then closes the dialog, as Esc does. While the band stays collapsed, Enter opens the dialog in a pane (`$.ui.open` with `focus`, `closeOnEscape`, `holdToasts` and `rows: 24`), and its ✕ mark closes it.
+   - **The collapse** (DEC-183): a click on the band's `[-]` mark, or Ctrl+X Ctrl+A, collapses the band. The mod then closes the dialog, as Esc does. While the band stays collapsed, Enter opens the dialog in a pane (`$.ui.open` with `focus`, `closeOnEscape`, `holdToasts` and `rows: 24`), and its ✕ mark closes it. A survey of Claude Code that holds the band (`hasSurvey` of the site) acts as a collapse: the hook yields to it, the mod closes the dialog, and while the survey holds the band, Enter opens the dialog in the pane **(agent's choice 62)**.
 6. **The Directory dialog** (DEC-186): the title "Directory", the description, and one single select with three items: Open in Finder, Open in Cursor and Copy path. The texts are in RES-303, "Select". Up and Down move the chosen item and stop at the ends. Each action applies with no confirmation:
 
    | Action | Call |
@@ -682,7 +682,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 41 | The focus command does nothing while the mod does not draw | R15.1 |
 | 42 | The session value of `t` is a `$.state` value | R15.6 |
 | 43 | Reversed by Peter on 2026-12-02 ("Build both now"): `Select` gets its single and its multi form now | R15.8 |
-| 44 | The test dialog of the multi select: with the variable `BRAIN_STATUSLINE_TEST_DIALOG` set to `1`, the key `g` on the focused directory pill opens "Test: multi select" with the three items of the Directory dialog; no action runs, and the hint `g` shows only with the variable | R15.8 |
+| 44 | The test dialog of the multi select: with the variable `BRAIN_STATUSLINE_TEST_DIALOG` set to `1`, the key `g` on the focused directory pill opens "Test: multi select" with the three items of the Directory dialog; no action runs, and the hint `g` shows only with the variable. It has the description "A test of the multi select: Enter runs no action." and opens as the multi select of version 4.21 did: items 1 and 3 chosen, the cursor on item 1 (task 50 asked) | R15.8 |
 | 45 | The width cut counts cells, as the fixed cut does, and does not split a character that takes two cells (task 39 asked; DEC-178 writes "8 characters and `…`, 9 cells") | R4.4 |
 | 46 | The weekly limit for all models comes first from `rateLimits` and then from the account data, in the order of the script (task 23 asked) | R6.4 |
 | 47 | A session with no login, or with `statuslineAccountData` `off`, shows no saved account data of the shared file | R6.7 |
@@ -700,6 +700,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 59 | In the multi form of `Select`, Up and Down stop at the ends, as in the single form (task 44 asked; R15.8 does not say) | R15.8 |
 | 60 | The key `f` does nothing while its hint does not show, on Haiku too. The prototype makes the fast mode call on Haiku with no hint; a key that turns on a paid mode with no hint is the worse outcome (task 49 asked) | R15.7 |
 | 61 | The keys act on the focus stop that the draw shows as focused. The prototype's keys read the hidden focus stop: with the directory pill off, the model pill shows as focused with the hint `f`, and `f` ends the focus while `c` copies the path (task 49 asked; task 50 builds it) | R15.2, R15.3 |
+| 62 | A survey that holds the band acts as a collapse of the band: the `AbovePrompt` hook yields to it, as the mods API types say, an open dialog closes, and Enter opens the dialog in the pane. The prototype does not read `hasSurvey`: its dialog then takes each key and does not show (task 50 asked; task 52 builds it) | R15.5 |
 
 ## Open Questions
 
