@@ -297,6 +297,8 @@ function drawCalls($: EngineInterface): DrawCalls {
       const info = await $.session.info();
       return info.platform;
     },
+    // `$.env.get` takes a literal name, so `claude plugin validate` lists it.
+    testDialogVariable: () => $.env.get("BRAIN_STATUSLINE_TEST_DIALOG"),
     version: () => claudeCodeVersion($),
     cwd: () => $.session.cwd(),
     model: () => $.session.model(),

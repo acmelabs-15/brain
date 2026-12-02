@@ -34,6 +34,9 @@ const HINTS = [
   { name: "copy", chords: [["c"]], word: "copy" },
   { name: "truncate", chords: [["t"]], word: "truncate" },
   { name: "fastMode", chords: [["f"]], word: "fast mode" },
+  // The key of the test dialog of the multi select, which a caller shows only with a test flag
+  // (SPEC-010 agent's choice 44). Prototype version 4.20 had this word for the key `g`.
+  { name: "test", chords: [["g"]], word: "test" },
   { name: "close", chords: [["esc"]], word: "close" },
   { name: "toggle", chords: [["ctrl", "x"], ["s"]], word: "toggle" },
 ] as const;

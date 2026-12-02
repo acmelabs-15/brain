@@ -54,6 +54,11 @@ export type FocusFacts = {
   readonly modelId?: string;
   /** The account can run fast mode, by the account data (R15.7, `accountCanRunFastMode`). */
   readonly accountCanRunFastMode: boolean;
+  /**
+   * The session has `BRAIN_STATUSLINE_TEST_DIALOG=1`: the key `g` of the directory pill opens the
+   * test dialog of the multi select, and its hint shows (R15.8, agent's choice 44).
+   */
+  readonly testDialog: boolean;
 };
 
 /** The focus of one copy of the mod. A reload of the mod ends the focus. */
@@ -178,12 +183,12 @@ function shownStop(state: Readonly<FocusState>): FocusStop | undefined {
 }
 
 /**
- * Enter on a focused pill (R15.5): the one dialog of that pill opens, and the pill is its owner.
- * It gives false for a pill with no dialog. A dialog reads the facts of a draw, and the focus is
- * on only after a draw.
+ * A key that opens a dialog on a focused pill: Enter opens the one dialog of that pill (R15.5),
+ * and the pill is its owner. It gives false for a key that opens no dialog there. A dialog reads
+ * the facts of a draw, and the focus is on only after a draw.
  */
-function openDialog(state: FocusState, stop: FocusStop): boolean {
-  const dialog = state.facts === undefined ? undefined : dialogOf(stop);
+function openDialog(state: FocusState, stop: FocusStop, name: string): boolean {
+  const dialog = state.facts === undefined ? undefined : dialogOf(stop, name, state.facts);
   if (dialog === undefined) {
     return false;
   }
@@ -224,8 +229,9 @@ function openDialogKey(
  * the focus between the focus stops (R15.2), and Esc ends the focus. The mod also takes Enter and
  * the hint keys of the focused pill, so the prompt does not get them; a hint key gives its
  * action. Each other key ends the focus and goes on to the prompt. The focused pill is the one
- * that the draw shows as focused (agent's choice 61). The prototype reads a key in lower case
- * and does not read the modifier keys, so this function gets none.
+ * that the draw shows as focused (agent's choice 61). Enter opens the dialog of a pill that has
+ * one, and while a dialog is open it gets each key (R15.5). The prototype reads a key in lower
+ * case and does not read the modifier keys, so this function gets none.
  */
 export function focusKey(state: FocusState, key: string): KeyResult {
   // While the rows show no focus stop, the keys read the focus stop of the state.
@@ -241,7 +247,7 @@ export function focusKey(state: FocusState, key: string): KeyResult {
     state.stop = stopBeside(state, stop, name === "right" ? 1 : -1);
     return { taken: true, changed: true };
   }
-  if (name === "return" && openDialog(state, stop)) {
+  if (openDialog(state, stop, name)) {
     return { taken: true, changed: true };
   }
   if (keptKeys[stop].includes(name)) {
@@ -316,6 +322,9 @@ function pillHints(stop: FocusStop, facts: FocusFacts): HintName[] {
     hints.push("copy");
     if (facts.directoryNameIsLong) {
       hints.push("truncate");
+    }
+    if (facts.testDialog) {
+      hints.push("test");
     }
   } else if (canSwitchFastMode(facts)) {
     hints.push("fastMode");

@@ -7,9 +7,11 @@ import type { RecordedCall } from "../../../scripts/statusline/golden/focus-stan
 import {
   dialogCellsOf,
   goldenDialogCells,
+  rowNodes,
   elements as uiElements,
 } from "../../ui/__tests__/stand-in";
 import type { PictureCell } from "../../ui/__tests__/stand-in";
+import type { DialogProps } from "../../ui/dialog";
 import { runAction } from "../actions";
 import { dialogProps, dialogTree } from "../dialogs";
 import type { DialogSite } from "../dialogs";
@@ -92,7 +94,7 @@ const SCREENS: Readonly<Record<string, { statusline: SiteProps; band: DialogSite
 };
 
 /** A step of a person at the prompt: the command of the focus, or a key as `ui.key` names it. */
-type Step = "statusline-focus" | "return" | "escape" | "up" | "down";
+type Step = "statusline-focus" | "return" | "escape" | "up" | "down" | "space" | "g";
 
 /** What the mod draws at the two sites, and each call that its actions made. */
 type Drawn = {
@@ -101,6 +103,12 @@ type Drawn = {
   /** The rows of the statusline, each as wide as its site. */
   readonly statusline: FocusCell[][];
   readonly calls: readonly RecordedCall[];
+  /** The rows that the mod draws in the band: 0 while it draws nothing there. */
+  readonly bandRows: number;
+  /** The props of the open dialog for `Dialog` of `mod/ui`, or `undefined` with no dialog. */
+  readonly dialog: DialogProps | undefined;
+  /** The mod took the key of the last step, so that it did not go on to the prompt. */
+  readonly lastKeyTaken: boolean | undefined;
 };
 
 /** The cells of each row of the statusline tree, as the reference holds a cell. */
@@ -134,29 +142,41 @@ async function drawnAfter(screen: string, steps: readonly Step[], change: Sessio
   });
   const state = newDrawState();
   await draw(calls, REFERENCE_OPTIONS, statusline, state);
+  let lastKeyTaken: boolean | undefined;
   for (const step of steps) {
     if (step === "statusline-focus") {
       toggleFocus(state.focus);
     } else {
-      for (const action of focusKey(state.focus, step).actions ?? []) {
+      const { taken, actions = [] } = focusKey(state.focus, step);
+      lastKeyTaken = taken;
+      for (const action of actions) {
         await runAction(recorder, action);
       }
     }
   }
   const tree = dialogTree(state.focus, band, uiElements);
+  const { dialog, facts } = state.focus;
   const drawn: Drawn = {
-    band: tree === undefined ? undefined : dialogCellsOf(tree),
+    // Read only where a test compares it: the cells of the reference have no picture but the
+    // corners of the panel, and the item at the cursor of a multi select is a picture.
+    get band() {
+      return tree === undefined ? undefined : dialogCellsOf(tree);
+    },
     statusline: statuslineRowsOf(
       await draw(calls, REFERENCE_OPTIONS, statusline, state),
       statusline.columns,
     ),
     calls: recorder.calls,
+    bandRows: tree === undefined ? 0 : rowNodes(tree).length,
+    dialog:
+      dialog === undefined || facts === undefined ? undefined : dialogProps(dialog, facts, band),
+    lastKeyTaken,
   };
   return drawn;
 }
 
 /** The rows of the mod at the two sites in a state of the reference, as `drawnAfter` gives them. */
-function reference(id: string): Omit<Drawn, "calls"> {
+function reference(id: string): Pick<Drawn, "band" | "statusline"> {
   const { blocks } = loadFocusState(id);
   const rows = blocks.find((block) => block.site === "statusline")?.rows ?? [];
   return {
@@ -171,6 +191,11 @@ function bandText(drawn: Drawn): string {
   return (drawn.band ?? [])
     .map((row) => row.map((cell) => ("char" in cell ? cell.char : " ")).join(""))
     .join("\n");
+}
+
+/** The text of the rows of the statusline. */
+function statuslineText(drawn: Drawn): string {
+  return drawn.statusline.map((row) => row.map((cell) => cell.char).join("")).join("\n");
 }
 
 /** The steps that open the Directory dialog: the focus starts on the directory pill. */
@@ -273,6 +298,7 @@ describe("the description of the Directory dialog (R15.6)", () => {
       directoryNameIsLong: false,
       directoryCutOn: true,
       accountCanRunFastMode: true,
+      testDialog: false,
     };
     const dialog = { kind: "directory", pill: "directory", chosen: 0 } as const;
 
@@ -295,5 +321,100 @@ describe('the actions of the Directory dialog (R15.6; RES-303, "The calls each a
       { call: "process.run", args: [["/usr/bin/open", "-a", "Cursor", "/work/proj"]] },
     ]);
     expect(copy.calls).toEqual([{ call: "ui.copy", args: [{ text: "/work/proj" }] }]);
+  });
+});
+
+describe("the test dialog of the multi select (R15.8, agent's choice 44)", () => {
+  /** A session of Claude Code that started with `BRAIN_STATUSLINE_TEST_DIALOG=1`. */
+  const TEST_DIALOG: Session = { calls: { testDialogVariable: () => Promise.resolve("1") } };
+
+  // The hint of the key `g` with its word "test" (RES-303, "Hints"): the key letter U+2C47
+  // between the two ends of its outline, a blank cell, and the small letters of the word.
+  const G_HINT = "\u{16D4}\u{2C47}\u{16D5}\u{2800}\u{101274}\u{101265}\u{101273}\u{101274}";
+
+  /** The multi select of the test dialog after the keys, as `Select` of `mod/ui` gets it. */
+  async function selectAfter(...keys: readonly Step[]): Promise<unknown> {
+    const steps: readonly Step[] = ["statusline-focus", "g", ...keys];
+    const { dialog } = await drawnAfter("full-210x60", steps, TEST_DIALOG);
+    return dialog?.children[0];
+  }
+
+  test("with the variable, the hint g shows on the focused directory pill, and g opens the dialog with the three items of the Directory dialog", async () => {
+    const focused = await drawnAfter("full-210x60", ["statusline-focus"], TEST_DIALOG);
+    const open = await drawnAfter("full-210x60", ["statusline-focus", "g"], TEST_DIALOG);
+
+    expect(statuslineText(focused)).toContain(G_HINT);
+    expect(open.lastKeyTaken).toBe(true);
+    // The band draws the dialog: the panel 2 rows, the plain title 1, the description 1, the
+    // three items 12, the hint row 1, and the two blank rows.
+    expect(open.bandRows).toBe(19);
+    // While the dialog is open, the hint row of the pill does not show.
+    expect(statuslineText(open)).not.toContain(G_HINT);
+    expect(open.dialog).toEqual({
+      title: "Test: multi select",
+      description: "A test of the multi select: Enter runs no action.",
+      hints: ["move", "select", "apply", "close"],
+      columns: 205,
+      maxRows: 23,
+      children: [
+        {
+          type: "select",
+          form: "multi",
+          // As the multi select of prototype version 4.21 opened: a chosen item with the cursor,
+          // an item that is not chosen, and a chosen item.
+          chosen: [0, 2],
+          cursor: 0,
+          items: [
+            { title: "Open in Finder", description: "Shows the directory in a new Finder window." },
+            { title: "Open in Cursor", description: "Opens the directory as a project in Cursor." },
+            {
+              title: "Copy path",
+              description: "Puts the full path of the directory on the clipboard.",
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  test("Down and Up move the cursor and stop at the ends, and Space turns the choice of the item at the cursor on or off", async () => {
+    expect(await selectAfter("down")).toMatchObject({ chosen: [0, 2], cursor: 1 });
+    expect(await selectAfter("down", "down", "down")).toMatchObject({ cursor: 2 });
+    expect(await selectAfter("down", "up", "up")).toMatchObject({ cursor: 0 });
+    expect(await selectAfter("space")).toMatchObject({ chosen: [2], cursor: 0 });
+    expect(await selectAfter("down", "space")).toMatchObject({ chosen: [0, 1, 2], cursor: 1 });
+  });
+
+  test("Enter closes the dialog, ends the focus and runs no action; Esc gives the directory pill the focus again", async () => {
+    const applied = await drawnAfter(
+      "full-210x60",
+      ["statusline-focus", "g", "down", "space", "return"],
+      TEST_DIALOG,
+    );
+    const closed = await drawnAfter(
+      "full-210x60",
+      ["statusline-focus", "g", "escape"],
+      TEST_DIALOG,
+    );
+
+    expect({ dialog: applied.dialog, calls: applied.calls }).toEqual({
+      dialog: undefined,
+      calls: [],
+    });
+    expect(statuslineText(applied)).not.toContain(G_HINT);
+    expect(closed.dialog).toBeUndefined();
+    expect(statuslineText(closed)).toContain(G_HINT);
+  });
+
+  test("without the variable there is no g key and no g hint", async () => {
+    const focused = await drawnAfter("full-210x60", ["statusline-focus"]);
+    const afterG = await drawnAfter("full-210x60", ["statusline-focus", "g"]);
+
+    expect(statuslineText(focused)).not.toContain(G_HINT);
+    // `g` is a key as each other: it ends the focus and goes on to the prompt.
+    expect({ taken: afterG.lastKeyTaken, dialog: afterG.dialog }).toEqual({
+      taken: false,
+      dialog: undefined,
+    });
   });
 });
