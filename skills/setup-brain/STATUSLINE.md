@@ -101,7 +101,8 @@ The focus key Ctrl+X S gives the statusline the keyboard focus. The setup binds 
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/keybinding.ts" bind --dry-run
 ```
 
-- `would-write` or `unchanged`: the plan lists the binding when it is `would-write`.
+- `would-write`: the plan lists the binding.
+- `unchanged`: the binding is there already, so the plan needs no write for it.
 - `bound-to-other`: `ctrl+x s` already starts another action. Name each binding of `other`, and ask in a question of its own if the setup may put the focus key in its place. On a yes, the plan lists that change, and step 6 runs `bind --replace`. On a no, the plan has no binding.
 - `error`: the setup cannot read the file and leaves it as it is. Give the person the `message`. The plan has no binding, and the setup goes on with the rest.
 
