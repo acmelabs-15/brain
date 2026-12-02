@@ -20,6 +20,7 @@ export function rangeText([first, last]: readonly [number, number]): string {
 
 /**
  * The name of an old statusline font, which the setup removes from a config (DEC-158): the family
- * names "Statusline Bar 4" to "Statusline Bar 18", and their PostScript form "StatuslineBar18".
+ * names "Statusline Bar 4" to "Statusline Bar 18", and their PostScript names such as
+ * "StatuslineBar18-Regular".
  */
-export const OLD_FONT = String.raw`Statusline ?Bar ?\d+`;
+export const OLD_FONT = String.raw`Statusline ?Bar ?\d+(?:-\S+)?`;

@@ -38,7 +38,10 @@ export type ConfigResult = {
   file: string;
   /** The copy of the old file, or null when nothing was written or there was no old file. */
   backup: string | null;
-  /** The old map lines that the write takes out, the block of an earlier write not included. */
+  /**
+   * The lines that the write takes out: each map line of an old font, and each line that the person
+   * added to the block. The map lines of the block itself are not included.
+   */
   removed: string[];
   /** The lines of the block, the two comments not included. */
   added: string[];
@@ -85,6 +88,10 @@ function withoutStatuslineLines(
       inBlock = true;
     } else if (inBlock) {
       inBlock = line !== BLOCK_END;
+      // A line that the person added to the block goes with it; the answer names it.
+      if (inBlock && !MAP_LINES[terminal].includes(line)) {
+        removed.push(line);
+      }
     } else if (OLD_LINE[terminal].test(line)) {
       removed.push(line);
     } else {

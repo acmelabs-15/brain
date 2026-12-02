@@ -139,6 +139,15 @@ describe("the Dynamic Profile of the statusline", () => {
     expect(await readdir(paths.profilesDir)).toEqual(["brain-statusline.json"]);
   });
 
+  test("refuses a profile with no normal font, because the non-ASCII font would change", async () => {
+    const bare = { ...defaultProfile, normalFont: null };
+
+    await expect(writeStatuslineProfile(paths, bare, { now: firstWrite })).rejects.toThrow(
+      "Normal Font",
+    );
+    expect(await readdir(work)).toEqual([]);
+  });
+
   test("a dry run writes nothing", async () => {
     const answer = await writeStatuslineProfile(paths, workProfile, {
       dryRun: true,
@@ -167,9 +176,9 @@ describe("the Dynamic Profile of the statusline", () => {
 });
 
 /** The iTerm2 settings of two profiles, as a binary property list like the real file. */
-async function writePrefs(): Promise<void> {
+async function writePrefs(defaultGuid = "AAAA-1"): Promise<void> {
   const settings = {
-    "Default Bookmark Guid": "AAAA-1",
+    "Default Bookmark Guid": defaultGuid,
     "New Bookmarks": [
       {
         Guid: "AAAA-1",
@@ -292,6 +301,16 @@ describe.skipIf(process.platform !== "darwin")("the iTerm2 settings, with plutil
     expect(code).toBe(0);
     expect(answer.result).toBe("written");
     expect(await profileFile()).toEqual({ Profiles: [defaultStatuslineProfile] });
+  });
+
+  test("with the statusline profile as the default, the command with no --profile uses its parent", async () => {
+    await writePrefs("brain-statusline-BBBB-2");
+
+    const { code, answer } = await write();
+
+    expect(code).toBe(0);
+    expect(answer.result).toBe("written");
+    expect(await profileFile()).toEqual({ Profiles: [workStatuslineProfile] });
   });
 
   test("the command exits 1 for a profile that does not exist, and writes nothing", async () => {

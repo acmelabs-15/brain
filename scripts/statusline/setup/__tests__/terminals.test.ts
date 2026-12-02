@@ -167,6 +167,60 @@ theme = One Dark Two
   });
 });
 
+describe("the Ghostty config, the edge cases", () => {
+  const block = `# brain statusline: start. The statusline setup of the brain plugin writes these lines.
+font-codepoint-map = U+16A0-U+16DF=Brain
+font-codepoint-map = U+E0D6-U+E0D7=Brain
+font-codepoint-map = U+100000-U+10FFFF=Brain
+# brain statusline: end
+`;
+
+  test("removes a map line to the PostScript name of an old font", async () => {
+    const file = path.join(work, "config");
+    await Bun.write(file, "font-size = 16\nfont-codepoint-map = U+E000=StatuslineBar18-Regular\n");
+
+    const answer = await writeTerminalConfig("ghostty", file, { now: firstWrite });
+
+    expect(answer.removed).toEqual(["font-codepoint-map = U+E000=StatuslineBar18-Regular"]);
+    expect(await Bun.file(file).text()).toBe(`font-size = 16\n\n${block}`);
+  });
+
+  test("names a line that the person added inside the block as removed", async () => {
+    const file = path.join(work, "config");
+    await Bun.write(
+      file,
+      `font-size = 16\n\n${block.replace("# brain statusline: end", "theme = Dark\n# brain statusline: end")}`,
+    );
+
+    const answer = await writeTerminalConfig("ghostty", file, { now: firstWrite });
+
+    expect(answer.result).toBe("written");
+    expect(answer.removed).toEqual(["theme = Dark"]);
+  });
+
+  test("moves a block in the middle of the file to the end, and keeps the other lines", async () => {
+    const file = path.join(work, "config");
+    await Bun.write(file, `font-size = 16\n${block}theme = Dark\n`);
+
+    await writeTerminalConfig("ghostty", file, { now: firstWrite });
+
+    expect(await Bun.file(file).text()).toBe(`font-size = 16\ntheme = Dark\n\n${block}`);
+  });
+
+  test("an empty file and a file with no final newline get the block once", async () => {
+    const empty = path.join(work, "empty");
+    const noNewline = path.join(work, "no-newline");
+    await Bun.write(empty, "");
+    await Bun.write(noNewline, "font-size = 16");
+
+    await writeTerminalConfig("ghostty", empty, { now: firstWrite });
+    await writeTerminalConfig("ghostty", noNewline, { now: firstWrite });
+
+    expect(await Bun.file(empty).text()).toBe(block);
+    expect(await Bun.file(noNewline).text()).toBe(`font-size = 16\n\n${block}`);
+  });
+});
+
 describe("the kitty config", () => {
   test("a write twice gives the same file, with the map to Brain and no line of Statusline Bar", async () => {
     const file = path.join(work, "kitty.conf");

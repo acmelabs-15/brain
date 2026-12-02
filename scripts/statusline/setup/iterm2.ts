@@ -89,6 +89,8 @@ export type ProfileResult = {
 };
 
 export const PROFILE_FILE = "brain-statusline.json";
+/** The start of the Guid of a statusline profile; the Guid of its parent follows. */
+const GUID_PREFIX = "brain-statusline-";
 /** The version of FontTable.Config that iTerm2 writes (FontTable.swift, latestKnownVersion). */
 const FONT_CONFIG_VERSION = 2;
 
@@ -139,7 +141,8 @@ export function readProfiles(prefs: string): ParentProfile[] {
     profiles.push({
       guid,
       name: value("Name") ?? guid,
-      isDefault: guid === defaultGuid,
+      // The statusline profile of this profile as the default counts as this profile.
+      isDefault: defaultGuid === guid || defaultGuid === `${GUID_PREFIX}${guid}`,
       normalFont: value("Normal Font"),
       useNonAsciiFont: ["true", "1"].includes(value("Use Non-ASCII Font") ?? ""),
       nonAsciiFont: value("Non Ascii Font"),
@@ -235,17 +238,20 @@ export function specialFontConfig(parent: ParentProfile): string {
 
 /** The Dynamic Profile of the statusline for one profile of the person. */
 export function statuslineProfile(parent: ParentProfile): Record<string, unknown> {
+  if (!parent.useNonAsciiFont && parent.normalFont === null) {
+    throw new ItermConfigError(
+      `the profile ${parent.name} has no Normal Font, so the non-ASCII font cannot stay as it is`,
+    );
+  }
   return {
     Name: `${parent.name} (Brain statusline)`,
-    Guid: `brain-statusline-${parent.guid}`,
+    Guid: `${GUID_PREFIX}${parent.guid}`,
     "Dynamic Profile Parent Name": parent.name,
     "Dynamic Profile Parent GUID": parent.guid,
     "Use Non-ASCII Font": true,
     // With the non-ASCII font off, the profile draws each code with its normal font. The same font
     // as the non-ASCII font keeps each other code as it was.
-    ...(parent.useNonAsciiFont || parent.normalFont === null
-      ? {}
-      : { "Non Ascii Font": parent.normalFont }),
+    ...(parent.useNonAsciiFont ? {} : { "Non Ascii Font": parent.normalFont }),
     "Special Font Config": specialFontConfig(parent),
   };
 }
