@@ -27,7 +27,7 @@ Brain ships Peter's Claude Code statusline as one feature of its one mod (DEC-16
    - The option `statusline` is `on`. Its default is `off` (DEC-131).
    - No `statusLine` command is set (DEC-128). The mod reads the setting `statusLine` with `$.settings.read`, and also takes `e.props.text !== null` or `e.props.isManaged` as a command **(agent's choice)**: a command that prints nothing gives `text: null`, so the prop alone is not enough.
    - The session is not in screen reader mode (`$.session.info().isScreenReader`, DEC-161).
-   - The Claude Code version is 2.1.334 or newer, when the mod can read the version (DEC-147). With an unknown version it draws, because the site exists only from 2.1.333 **(agent's choice)**.
+   - The Claude Code version is 2.1.334 or newer, when the mod can read the version (DEC-147). The mod reads it with `$.session.version()` (RES-295). With an unknown version it draws, because the site exists only from 2.1.332 (RES-295) **(agent's choice)**. This one version gate holds for the whole feature: below 2.1.334 the mod also asks no address (R6), writes no file (R6.5) and sends no session-end message (R8), because on 2.1.332 and older `$.fs.write` ignores `ifVersion` (RES-295) **(agent's choice 23)**.
 3. Otherwise the hook returns `next(e)`, so a person's own command shows unchanged. On an older version, in the Desktop app and in VS Code nothing shows and no error shows (DEC-131, DEC-147).
 4. The mod repaints with its own 1-second timer (`$.clock.every` and `$.ui.invalidate('ui.render')`), because the hook does not run on a clock (RES-285). The timer starts in the start function of the feature and stops at a reload.
 5. The mod does not react to `isWorking`. It is true for about 10 ms at each slash command, and a pill that follows it blinks (RES-285).
@@ -244,7 +244,7 @@ DEC-170 left these tests to the spec and the plan. Each test with Peter's login,
 | The screen-test harness runs in CI on Ubuntu | DEC-155 | Phase 0, first task. If it cannot run, Peter decides again. | Nothing |
 | The entry file outside `hooks/` loads from a marketplace install | RES-288 | Phase 0 | Nothing |
 | A mod reads `.claude.json` and the name list file, writes into `CLAUDE_PLUGIN_DATA`, reads `statusLine` with `$.settings.read`, reads `isScreenReader` and the version | RES-284, RES-291, DEC-161 | Phase 0, in a session with a dummy key | Nothing |
-| The mod loads on a version before 2.1.333 with the `StatusLine` matcher | RES-288 | Phase 0 | Nothing |
+| The mod loads on a version before 2.1.333 with the `StatusLine` matcher | RES-288 | Phase 0. Done in RES-295: 2.1.330 and 2.1.331 load the mod and draw nothing; the site exists from 2.1.332. | Nothing |
 | A change of an option keeps the row on the screen; the start runs again | RES-288, RES-290 | Phase 2, screen test | Nothing |
 | An open permission dialog hides the statusline | RES-285 | Phase 2, screen test with no model | Nothing |
 | The look of the icons, the worktree icon and the center line in Ghostty | DEC-122, DEC-154, RES-291 B5 | Font checkpoint | Peter starts it |
@@ -325,12 +325,12 @@ licenses/                                 the Nerd Fonts notice for the name lis
 The rules of `AGENTS.md` hold: Bun, `bun:test`, tests in `__tests__/<file>.test.ts`, oxlint and oxfmt. For the mod:
 
 - The logic is plain functions with no call of the mods API and no import of `claude-code`, so `bun:test` can import them (DEC-155, RES-288). Only `api.ts` and `register.ts` call the API.
-- No `node:`, no `Bun`, no `setTimeout`, no `require`, static imports only (RES-288).
+- No `node:`, no `Bun`, no `setTimeout`, no `require`, static imports only, with no file extension: an import that ends in `.ts` fails `bun run validate` with TS5097 (RES-288, RES-295).
 - Each hook catches its own error, because one error stops the full mod (DEC-164).
 
 ```ts
 // mod/register.ts — each hook is a short call (DEC-164)
-import { startStatusline, drawStatusline, describeStatuslineRow } from "./statusline/api.ts";
+import { startStatusline, drawStatusline, describeStatuslineRow } from "./statusline/api";
 
 export function register(on, options) {
   on("session.start", ($, e, next) => {
@@ -490,6 +490,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 20 | The CI workflow runs for a pull request that touches the mod, before a release and each day | Commands (DEC-155) |
 | 21 | The setup moves only the `statusLine` entry of the user settings, and names an entry of a repo's settings | R11.3 |
 | 22 | At step 3 a person's own icon, or `none`, stays in the place of the progress icon | R4.2 |
+| 23 | One version gate for the whole feature: below 2.1.334 no draw, no request, no file write and no session-end message | R1.2 (RES-295) |
 
 ## Open Questions
 

@@ -54,11 +54,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** With a probe in the empty mod and the screen harness, prove each call of SPEC-010 R14 rows 2 to 4, and write the findings to one RES record: the entry outside `hooks/` loads from a local marketplace install; `$.fs.read` reads `.claude.json` of the config folder and a text file of the plugin of 300 KB; `$.fs.write` with `ifVersion` writes in `CLAUDE_PLUGIN_DATA` and how the mod gets that path; `$.settings.read({ key: "statusLine" })`; `$.session.info().isScreenReader`; the source of the Claude Code version; the module loads on a version before 2.1.333 with the `StatusLine` matcher; the exact names of the log and clock calls.
 
 **Acceptance criteria:**
-- [ ] A RES record answers each call with its evidence, on Claude Code 2.1.334.
-- [ ] A call that does not work is named with its effect on the spec, and goes to Peter as one decision before a task uses it.
+- [x] A RES record answers each call with its evidence, on Claude Code 2.1.334.
+- [x] A call that does not work is named with its effect on the spec, and goes to Peter as one decision before a task uses it. None fails on 2.1.334 (RES-295). On 2.1.330 to 2.1.332 `$.fs.write` ignores `ifVersion`; the one version gate of agent's choice 23 (R1.2) keeps the feature off there, within DEC-147.
 
 **Verification:**
-- [ ] `brain check` passes for the RES record; the probe is removed from `mod/` after the task.
+- [x] `brain check` passes for the RES record; the probe is removed from `mod/` after the task.
 
 **Files likely touched:**
 - `docs/research/RES-NNN-statusline-mod-call-probe.md`

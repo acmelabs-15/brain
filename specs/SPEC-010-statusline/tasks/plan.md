@@ -67,7 +67,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 |---|---|---|---|---|---|
 | 01 | Prefactor: an empty Brain mod loads, and the checks cover `mod/` | task | resolved | — | 1772738d (merge of 1e1bbb84); `bun run check`: 1087 tests, 0 fail; `bun run validate`: accepted with one approved warning |
 | 02 | The screen-test harness runs from the repo and in CI | task | resolved | 01 | 73da4523 (merge of 43fc93ec); CI run https://github.com/acmelabs-15/brain/actions/runs/46821242561: success on Ubuntu; `bun run statusline:screen` on 73da4523: pass in both renderers; `bun run check`: 1190 tests, 0 fail |
-| 03 | Probe the mod calls that the spec needs | task | open | 01, 02 | — |
+| 03 | Probe the mod calls that the spec needs | task | resolved | 01, 02 | 000a8376 (merge of 47b0c058): RES-295; `brain check`: no finding; `bun run check`: 1309 tests, 0 fail; the probe is gone from `mod/` |
 | 04 | The option table and the generated `userConfig` | task | resolved | 01 | 953b01fe (merge of aa417381); `bun run check`: 1137 tests, 0 fail, "every output matches the option table"; `bun run validate`: accepted with one approved warning |
 | 05 | The definition of each option in the three places | task | open | 04 | — |
 | 06 | The name list file and the copy code rule | task | resolved | 01 | 95757ee9 (merge of 72ab181e); `bun test mod/statusline scripts/statusline/font`: 56 pass; `bun run check` on a7682894: 1180 tests, 0 fail |
@@ -107,10 +107,10 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 03, 05, 11, 12, 26, 31 |
-| 2 | 13, 21, 29, 32 |
-| 3 | 14, 15, 22 |
-| 4 | 16, 17, 18, 19, 24 |
+| 1 | 05, 11, 12, 21, 26, 31 |
+| 2 | 13, 22, 29, 32 |
+| 3 | 14, 15, 24 |
+| 4 | 16, 17, 18, 19 |
 | 5 | 20 (checkpoint) |
 | 6 | 23 |
 | 7 | 25 (checkpoint) |
@@ -123,15 +123,14 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 Critical path, 12 rows: 11, 13, 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
-- Wave 3: `mod/statusline/api.ts` (15, 22)
 - Wave 4: `mod/register.ts` (17, 19)
 
 Phases that share a wave, each named by its checkpoint row:
-- 20 and 25: waves 2, 3, 4
+- 20 and 25: waves 1, 2, 3
 - 20 and 30: waves 1, 2
 - 20 and 34: waves 1, 2
-- 25 and 30: wave 2
-- 25 and 34: wave 2
+- 25 and 30: waves 1, 2
+- 25 and 34: waves 1, 2
 - 30 and 34: waves 1, 2
 
 ## Risks
