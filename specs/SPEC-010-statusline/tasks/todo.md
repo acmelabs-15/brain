@@ -367,9 +367,9 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** S
 
 ## Checkpoint 20: The pills without the account data
-- [ ] All tests pass, `bun run check`, `bun run validate` and the CI screen test pass.
-- [ ] Peter looks at the pills in Ghostty in fullscreen rendering and in the classic renderer, in a test window with the built font and no `statusLine` command (DEC-126, DEC-161).
-- [ ] With Peter's approval at that time: the session-end message with a real model (DEC-144). If the model does not follow the note, a new record changes DEC-144.
+- [x] All tests pass, `bun run check`, `bun run validate` and the CI screen test pass. On df5e4a14: 1895 tests, 0 fail; validate accepted with one approved warning; CI screen test https://github.com/acmelabs-15/brain/actions/runs/46841780279 success.
+- [x] Peter looks at the pills in Ghostty in fullscreen rendering and in the classic renderer, in a test window with the built font and no `statusLine` command (DEC-126, DEC-161). Peter: "Looks right" for both renderers on 2026-12-02, with the launcher in ~/Dev/ACMElabs/brain-statusline-scratch/session-5/checkpoint-20/ (`--dry`).
+- [ ] With Peter's approval at that time: the session-end message with a real model (DEC-144). If the model does not follow the note, a new record changes DEC-144. **Open, 2026-12-02:** the test ran on Peter's login (RES-298). The note arrived, but the model judged it wrong (28,463 of 1,000,000 tokens with a test limit of 2000) and did not prepare the end. Peter decides the new note text first; the proposal adds the limit and its reason ("This is the critical limit that the user set for this session: {limit} tokens. Past it, the answers of a model get worse."). Then a new record replaces DEC-146 and changes DEC-144, the mod fills `{limit}`, and the one-turn test runs again with his approval, with a critical limit just above the start size of a session (about 28,000 tokens).
 - [ ] Review with Peter before the account data.
 
 ## Task 21: The shared account file, the rates and the age limits

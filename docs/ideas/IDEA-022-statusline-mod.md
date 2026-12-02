@@ -1,6 +1,6 @@
 ---
 id: IDEA-022
-status: specced # define | specced | done | parked
+status: define # define | specced | done | parked
 result: # with status: done, the DEC-NNN or the commit SHA this idea produced
 ---
 # IDEA-022: Statusline as a Brain mod
@@ -30,6 +30,8 @@ Work happens in the worktree `~/Dev/ACMElabs/brain-statusline-mod` on branch `fe
 - No commit and no push before Peter asks. Stage files by name.
 - 2026-12-01, for the build of SPEC-010: Peter approved one local commit for each verified slice on `feat/statusline-mod`, after a first commit of the records, the spec and the plan. No push before he asks.
 - 2026-12-01: a push of a branch for a CI run of SPEC-010 needs no separate ask (Peter, about the CI run of task 02). This does not cover a push to `main` or a pull request.
+- 2026-12-02: Peter does not run a test himself. After his approval of a test, the agent runs it (DEC-176, and the evaluation of task 29). Each use of his login, each real model call and each run in fast mode still needs his approval at its time.
+- 2026-12-02: the build session stays in its worktree. A `/cd` into another worktree stops the session's commands; the agent then calls ExitWorktree (keep) and EnterWorktree with the build worktree's path. Peter reads a sub-agent's worktree with `/add-dir` or an editor.
 - Peter cannot see the agent's screen. For a visual change, open a test window or say what to open. Say when he must load the Ghostty config again and open a new window.
 - `~/.claude/statusline.ts` must keep working until the mod replaces it. Peter uses it each day.
 - Other worktrees of this repo hold work that is not committed. Leave them as they are.
@@ -144,6 +146,14 @@ Work happens in the worktree `~/Dev/ACMElabs/brain-statusline-mod` on branch `fe
 | 77 | Do, for the spec (DEC-170): one session with Peter's login and one request to the usage address. Which values do `kind`, `group` and `scope.model.display_name` have, and which keys do `scope` and `scope.model` have, for each entry of `limits`; and does the answer hold a model id that the mod can compare with `$.session.model()` (RES-284, follow-up 1)? | task | resolved | 76 | RES-294 |
 | 78 | Which code does each icon copy get in the statusline font: the code of the icon in the Nerd Font, or a code in U+100000 to U+10FFFF (DEC-159); and can an icon option take the code from the Nerd Fonts cheat sheet? | interview | resolved | — | DEC-172 |
 | 79 | Which platforms does the statusline setup of the first version support: macOS only, or macOS and Linux? | interview | resolved | — | DEC-173 |
+| 80 | Peter's items 1, 6 and 7 of 2026-12-02: is the directory name always cut at a set length with "…", with an option for the length and a switch for the cut? How does this fit the cut of DEC-150, which cuts a name only in a row that is too wide? | interview | open | — | — |
+| 81 | Peter's items 2, 6 and 7: the same for the repo name, the project on its host. | interview | open | 80 | — |
+| 82 | Peter's items 3, 6 and 7: the same for the branch name. | interview | open | 80 | — |
+| 83 | Can a mod get a click and a double click on a part of its tree at the `StatusLine` site, in both renderers and in the supported terminals; and can it open a folder in Finder on macOS and in the file manager on Linux? | research | open | — | — |
+| 84 | Peter's item 4: a click on a cut name shows it in full for a short time (5 to 10 seconds), and a second click in that time cuts it again. Which time, and what shows in a row that is too narrow for the full name? | interview | open | 80, 81, 82, 83 | — |
+| 85 | Peter's item 5: a double click on the directory name opens the folder in Finder, and it does not change the cut. | interview | open | 83 | — |
+| 86 | Peter's item 8: the left group sits at the left edge and the right group at the right edge; in a narrow terminal with one row, the least gap between the two groups is the gap between two pills of one group, so that the two groups look like one row. How does this change DEC-133 and DEC-141? | interview | open | — | — |
+| 87 | Do: add the answers of rows 80 to 86 to SPEC-010 (requirements, choices, success criteria) and to its plan as new tasks, so that the build of SPEC-010 builds them. | task | open | 80, 81, 82, 83, 84, 85, 86 | — |
 
 ## Not yet specified
 None.
