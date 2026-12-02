@@ -241,3 +241,199 @@ describe("the binding of the focus key, in the keybindings file of a person", ()
 }`);
   });
 });
+
+/** A keybindings file with one Chat block that holds `bindings`, in the form of the setup. */
+function chatFile(bindings: string): string {
+  return `{
+  "bindings": [
+    {
+      "context": "Chat",
+      "bindings": {
+${bindings}
+      }
+    }
+  ]
+}
+`;
+}
+
+describe("a binding of ctrl+x s to another action", () => {
+  const stashFile = chatFile(`        "ctrl+x s": "chat:stash",
+        "ctrl+e": "chat:externalEditor"`);
+
+  test("is named, and the write changes nothing without replace", async () => {
+    await Bun.write(file, stashFile);
+
+    const plan = await bindFocusKey(file, { dryRun: true });
+    const answer = await bindFocusKey(file, { now: firstWrite });
+
+    expect(plan.result).toBe("bound-to-other");
+    expect(answer.result).toBe("bound-to-other");
+    expect(answer.other).toEqual([{ context: "Chat", keys: "ctrl+x s", action: "chat:stash" }]);
+    expect(answer.backup).toBeNull();
+    expect(await Bun.file(file).text()).toBe(stashFile);
+    expect(await readdir(path.dirname(file))).toEqual(["keybindings.json"]);
+  });
+
+  test("changes in its place with replace, after a copy of the old file", async () => {
+    await Bun.write(file, stashFile);
+
+    const plan = await bindFocusKey(file, { replace: true, dryRun: true });
+    const first = await bindFocusKey(file, { replace: true, now: firstWrite });
+    const second = await bindFocusKey(file, { replace: true, now: secondWrite });
+
+    expect(plan.result).toBe("would-write");
+    expect(plan.other).toEqual([{ context: "Chat", keys: "ctrl+x s", action: "chat:stash" }]);
+    expect(first.result).toBe("written");
+    expect(first.other).toEqual([{ context: "Chat", keys: "ctrl+x s", action: "chat:stash" }]);
+    expect(await Bun.file(first.backup ?? "").text()).toBe(stashFile);
+    expect(second.result).toBe("unchanged");
+    expect(second.other).toEqual([]);
+    expect(await Bun.file(file).text()).toBe(
+      chatFile(`        "ctrl+x s": "command:statusline-focus",
+        "ctrl+e": "chat:externalEditor"`),
+    );
+  });
+
+  test("is found in another spelling of the keys, and replace writes the keys of the setup", async () => {
+    await Bun.write(
+      file,
+      chatFile(`        "ctrl+e": "chat:externalEditor",
+        "Control+X  S": "command:compact"`),
+    );
+
+    const answer = await bindFocusKey(file, { now: firstWrite });
+    await bindFocusKey(file, { replace: true, now: firstWrite });
+
+    expect(answer.result).toBe("bound-to-other");
+    expect(answer.other).toEqual([
+      { context: "Chat", keys: "Control+X  S", action: "command:compact" },
+    ]);
+    expect(await Bun.file(file).text()).toBe(
+      chatFile(`        "ctrl+e": "chat:externalEditor",
+        "ctrl+x s": "command:statusline-focus"`),
+    );
+  });
+
+  test("is named when the action is null, which takes the keys from each action", async () => {
+    await Bun.write(file, chatFile(`        "ctrl+x s": null`));
+
+    const answer = await bindFocusKey(file, { now: firstWrite });
+
+    expect(answer.result).toBe("bound-to-other");
+    expect(answer.other).toEqual([{ context: "Chat", keys: "ctrl+x s", action: null }]);
+  });
+
+  test("goes from each Chat block with replace, and the first place gets the binding of the setup", async () => {
+    const twoBlocks = `{
+  "bindings": [
+    {
+      "context": "Chat",
+      "bindings": {
+        "ctrl+e": "chat:externalEditor",
+        "ctrl+x s": "chat:stash"
+      }
+    },
+    {
+      "context": "Chat",
+      "bindings": {
+        "CTRL+X S": "command:compact",
+        "meta+g": "command:compact"
+      }
+    }
+  ]
+}
+`;
+    await Bun.write(file, twoBlocks);
+
+    const answer = await bindFocusKey(file, { replace: true, now: firstWrite });
+
+    expect(answer.other).toEqual([
+      { context: "Chat", keys: "ctrl+x s", action: "chat:stash" },
+      { context: "Chat", keys: "CTRL+X S", action: "command:compact" },
+    ]);
+    expect(await Bun.file(file).text()).toBe(`{
+  "bindings": [
+    {
+      "context": "Chat",
+      "bindings": {
+        "ctrl+e": "chat:externalEditor",
+        "ctrl+x s": "command:statusline-focus"
+      }
+    },
+    {
+      "context": "Chat",
+      "bindings": {
+        "meta+g": "command:compact"
+      }
+    }
+  ]
+}
+`);
+  });
+});
+
+describe("a binding that the write does not change", () => {
+  test("the binding of the setup in another spelling of the keys counts as written", async () => {
+    const spelled = chatFile(`        "Ctrl+X S": "command:statusline-focus"`);
+    await Bun.write(file, spelled);
+
+    const answer = await bindFocusKey(file, { now: firstWrite });
+
+    expect(answer.result).toBe("unchanged");
+    expect(await Bun.file(file).text()).toBe(spelled);
+  });
+
+  test("ctrl+x s in another context and ctrl+x alone are named and stay", async () => {
+    await Bun.write(
+      file,
+      `{
+  "bindings": [
+    {
+      "context": "Global",
+      "bindings": {
+        "ctrl+x s": "app:toggleTodos"
+      }
+    },
+    {
+      "context": "Chat",
+      "bindings": {
+        "ctrl+x": "chat:newline"
+      }
+    }
+  ]
+}
+`,
+    );
+
+    const plan = await bindFocusKey(file, { dryRun: true });
+    const answer = await bindFocusKey(file, { now: firstWrite });
+
+    const named = [
+      { context: "Global", keys: "ctrl+x s", action: "app:toggleTodos" },
+      { context: "Chat", keys: "ctrl+x", action: "chat:newline" },
+    ];
+    expect(plan.result).toBe("would-write");
+    expect(plan.notChanged).toEqual(named);
+    expect(answer.result).toBe("written");
+    expect(answer.notChanged).toEqual(named);
+    expect(await Bun.file(file).text()).toBe(`{
+  "bindings": [
+    {
+      "context": "Global",
+      "bindings": {
+        "ctrl+x s": "app:toggleTodos"
+      }
+    },
+    {
+      "context": "Chat",
+      "bindings": {
+        "ctrl+x": "chat:newline",
+        "ctrl+x s": "command:statusline-focus"
+      }
+    }
+  ]
+}
+`);
+  });
+});

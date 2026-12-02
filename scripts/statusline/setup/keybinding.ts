@@ -15,13 +15,26 @@ import { stamp, writeWithBackup } from "./write";
 export type Binding = { context: string; keys: string; action: unknown };
 
 export type BindResult = {
-  result: "written" | "unchanged" | "would-write";
+  /**
+   * "bound-to-other": the Chat context binds the keys to another action, and the write did not get
+   * `replace`. Nothing is written.
+   */
+  result: "written" | "unchanged" | "would-write" | "bound-to-other";
   file: string;
   /** The copy of the old file, or null when nothing was written or there was no old file. */
   backup: string | null;
   /** The binding of the setup. */
   binding: Binding;
+  /**
+   * Each binding of the keys to another action in the Chat context. A write with `replace` puts
+   * the binding of the setup in the place of the first one and removes the rest.
+   */
   other: Binding[];
+  /**
+   * Each binding that a write leaves as it is, and that the person must know of: the keys in
+   * another context, and ctrl+x alone. Claude Code keeps the first key of a chord for the chord,
+   * so a binding of ctrl+x alone stops where the chord is active.
+   */
   notChanged: Binding[];
   /** True when the write changes more of the file than the binding: its indent or its line ends. */
   reformatted: boolean;
@@ -31,6 +44,8 @@ export type WriteOptions = { dryRun?: boolean; now?: Date };
 /** The context of the prompt, where the focus key works. */
 const CONTEXT = "Chat";
 export const FOCUS_KEYS = "ctrl+x s";
+/** The first key of the chord. */
+const FIRST_KEY = "ctrl+x";
 /** The command that the mod registers (R15.1). */
 export const FOCUS_ACTION = "command:statusline-focus";
 const FOCUS_BINDING: Binding = { context: CONTEXT, keys: FOCUS_KEYS, action: FOCUS_ACTION };
@@ -57,41 +72,99 @@ function jsonText(value: JsonObject, like: string | null): string {
   return JSON.stringify(value, null, indent) + end;
 }
 
-function hasFocusKey(block: Block): boolean {
-  return block.context === CONTEXT && block.bindings[FOCUS_KEYS] === FOCUS_ACTION;
+/**
+ * The keys of a binding in one spelling: lower case, one space between two keystrokes, and
+ * "control" as "ctrl". Claude Code reads key names with no regard to case, and "ctrl" or "control"
+ * for the Control key (keybindings.md, "Keystroke syntax").
+ */
+function spelling(keys: string): string {
+  return keys
+    .trim()
+    .toLowerCase()
+    .split(/\s+/u)
+    .map((keystroke) => keystroke.replace(/^control\+/u, "ctrl+"))
+    .join(" ");
+}
+
+function isFocusKeys(keys: string): boolean {
+  return spelling(keys) === FOCUS_KEYS;
+}
+
+type Found = { own: Binding[]; other: Binding[]; notChanged: Binding[] };
+
+/** The bindings of the file that have to do with the focus key, in the order of the file. */
+function findBindings(blocks: Block[]): Found {
+  const found: Found = { own: [], other: [], notChanged: [] };
+  for (const block of blocks) {
+    const context = String(block.context);
+    for (const [keys, action] of Object.entries(block.bindings)) {
+      const binding = { context, keys, action };
+      if (isFocusKeys(keys) && context === CONTEXT) {
+        (action === FOCUS_ACTION ? found.own : found.other).push(binding);
+      } else if (isFocusKeys(keys) || spelling(keys) === FIRST_KEY) {
+        found.notChanged.push(binding);
+      }
+    }
+  }
+  return found;
 }
 
 /**
- * The blocks with the binding of the setup: at the end of the first Chat block, or in a new Chat
- * block at the end of the list when there is none.
+ * The blocks with the binding of the setup and with no binding of the keys to another action in
+ * the Chat context. The binding goes to the place of the first such binding. With none, it goes
+ * to the end of the first Chat block, or into a new Chat block at the end of the list.
  */
 function withFocusKey(blocks: Block[]): Block[] {
-  const index = blocks.findIndex((block) => block.context === CONTEXT);
-  const chat = blocks[index];
-  if (!chat) {
-    return [...blocks, { context: CONTEXT, bindings: { [FOCUS_KEYS]: FOCUS_ACTION } }];
-  }
-  return blocks.with(index, {
-    ...chat,
-    bindings: { ...chat.bindings, [FOCUS_KEYS]: FOCUS_ACTION },
+  let placed = false;
+  const next = blocks.map((block) => {
+    if (block.context !== CONTEXT) {
+      return block;
+    }
+    const kept: [string, unknown][] = [];
+    for (const [keys, action] of Object.entries(block.bindings)) {
+      if (!isFocusKeys(keys)) {
+        kept.push([keys, action]);
+      } else if (!placed) {
+        kept.push([FOCUS_KEYS, FOCUS_ACTION]);
+        placed = true;
+      }
+    }
+    return { ...block, bindings: Object.fromEntries(kept) };
   });
+  if (placed) {
+    return next;
+  }
+  const index = next.findIndex((block) => block.context === CONTEXT);
+  const chat = next[index];
+  if (!chat) {
+    return [...next, { context: CONTEXT, bindings: { [FOCUS_KEYS]: FOCUS_ACTION } }];
+  }
+  return next.with(index, { ...chat, bindings: { ...chat.bindings, [FOCUS_KEYS]: FOCUS_ACTION } });
 }
 
 /**
  * Writes the binding of the focus key into `file`, or with dryRun only answers what it would do.
+ * A binding of the keys to another action stops the write; with `replace` the write changes it.
  * Each other key and value and the key order stay.
  */
-export async function bindFocusKey(file: string, options: WriteOptions = {}): Promise<BindResult> {
+export async function bindFocusKey(
+  file: string,
+  options: WriteOptions & { replace?: boolean } = {},
+): Promise<BindResult> {
   const { text, root, blocks } = await readKeybindings(file);
+  const { own, other, notChanged } = findBindings(blocks);
   const answer = {
     file,
     backup: null,
     binding: FOCUS_BINDING,
-    other: [],
-    notChanged: [],
+    other,
+    notChanged,
     reformatted: false,
   };
-  if (blocks.some(hasFocusKey)) {
+  if (other.length > 0 && !options.replace) {
+    return { ...answer, result: "bound-to-other" };
+  }
+  if (own.length > 0 && other.length === 0) {
     return { ...answer, result: "unchanged" };
   }
   const reformatted = text !== null && jsonText(root, text) !== text;
