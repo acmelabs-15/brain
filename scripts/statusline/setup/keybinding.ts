@@ -8,6 +8,8 @@
  * object with a `bindings` list. Each block of the list has a `context` and a `bindings` map from
  * keys to an action, or to null for no action. "command:<name>" in a Chat block runs /<name>.
  */
+import { constants, copyFile, lstat, rm } from "node:fs/promises";
+
 import { readIfPresent } from "../../lib/files";
 import { stamp, writeWithBackup } from "./write";
 
@@ -39,6 +41,18 @@ export type BindResult = {
   /** True when the write changes more of the file than the binding: its indent or its line ends. */
   reformatted: boolean;
 };
+export type UnbindResult = {
+  result: "written" | "unchanged" | "would-write";
+  file: string;
+  /** The copy of the old file, or null when nothing was written. */
+  backup: string | null;
+  /** Each binding that the write takes out: the keys to the focus command in the Chat context. */
+  removed: Binding[];
+  /** True when the write removes the file, because it held nothing but the binding of the setup. */
+  fileRemoved: boolean;
+  /** True when the write changes more of the file than the binding: its indent or its line ends. */
+  reformatted: boolean;
+};
 export type WriteOptions = { dryRun?: boolean; now?: Date };
 
 /** The context of the prompt, where the focus key works. */
@@ -63,6 +77,11 @@ async function readKeybindings(file: string): Promise<Keybindings> {
   }
   const root = JSON.parse(text) as JsonObject;
   return { text, root, blocks: (root.bindings ?? []) as Block[] };
+}
+
+/** The path of the copy of the old file, for a write at `now`. */
+function copyPath(now: Date = new Date()): (target: string) => string {
+  return (target) => `${target}.before-brain-${stamp(now)}`;
 }
 
 /** The text of `value` in the indent and the end of line of `like`. */
@@ -171,10 +190,64 @@ export async function bindFocusKey(
   if (options.dryRun) {
     return { ...answer, reformatted, result: "would-write" };
   }
-  const time = stamp(options.now ?? new Date());
   const next = jsonText({ ...root, bindings: withFocusKey(blocks) }, text);
-  const backup = await writeWithBackup(file, next, {
-    backupOf: (target) => `${target}.before-brain-${time}`,
+  const backup = await writeWithBackup(file, next, { backupOf: copyPath(options.now) });
+  return { ...answer, reformatted, result: "written", backup };
+}
+
+function isOwnBinding(keys: string, action: unknown): boolean {
+  return isFocusKeys(keys) && action === FOCUS_ACTION;
+}
+
+/**
+ * The blocks with no binding of the setup. A Chat block that held only that binding goes with it,
+ * because the setup made it. A block with one more key than `context` and `bindings` stays.
+ */
+function withoutFocusKey(blocks: Block[]): Block[] {
+  return blocks.flatMap((block) => {
+    const all = Object.entries(block.bindings);
+    const kept = all.filter(([keys, action]) => !isOwnBinding(keys, action));
+    if (block.context !== CONTEXT || kept.length === all.length) {
+      return [block];
+    }
+    const onlyTheBinding = kept.length === 0 && Object.keys(block).length === 2;
+    return onlyTheBinding ? [] : [{ ...block, bindings: Object.fromEntries(kept) }];
+  });
+}
+
+/**
+ * The branch "turn it off": removes the binding of the setup from `file`, or with dryRun only
+ * answers what it would do. It removes no binding of the keys to another action, and no binding
+ * in another context. A file that then holds nothing but an empty `bindings` list is the file that
+ * the setup made, so it goes too. A symlink stays, and its target gets the empty list.
+ */
+export async function unbindFocusKey(
+  file: string,
+  options: WriteOptions = {},
+): Promise<UnbindResult> {
+  const { text, root, blocks } = await readKeybindings(file);
+  const { own } = findBindings(blocks);
+  const answer = { file, backup: null, removed: own, fileRemoved: false, reformatted: false };
+  if (own.length === 0) {
+    return { ...answer, result: "unchanged" };
+  }
+  const next = withoutFocusKey(blocks);
+  const found = await lstat(file);
+  const fileRemoved =
+    next.length === 0 && Object.keys(root).length === 1 && !found.isSymbolicLink();
+  const reformatted = !fileRemoved && jsonText(root, text) !== text;
+  if (options.dryRun) {
+    return { ...answer, fileRemoved, reformatted, result: "would-write" };
+  }
+  const backupOf = copyPath(options.now);
+  if (fileRemoved) {
+    const backup = backupOf(file);
+    await copyFile(file, backup, constants.COPYFILE_EXCL);
+    await rm(file);
+    return { ...answer, fileRemoved, result: "written", backup };
+  }
+  const backup = await writeWithBackup(file, jsonText({ ...root, bindings: next }, text), {
+    backupOf,
   });
   return { ...answer, reformatted, result: "written", backup };
 }

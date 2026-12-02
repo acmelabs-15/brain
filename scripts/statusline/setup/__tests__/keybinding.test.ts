@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readdir, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { bindFocusKey } from "../keybinding";
+import { bindFocusKey, unbindFocusKey } from "../keybinding";
 
 // Each test has a throwaway config folder. No test reads or writes the real ~/.claude.
 let work: string;
@@ -433,6 +433,170 @@ describe("a binding that the write does not change", () => {
       }
     }
   ]
+}
+`);
+  });
+});
+
+describe("turn it off: the binding of the setup goes", () => {
+  const focusBinding = { context: "Chat", keys: "ctrl+x s", action: "command:statusline-focus" };
+
+  test("gives back the keybindings file of the start, after a copy of the old file", async () => {
+    await Bun.write(file, personFile);
+    await bindFocusKey(file, { now: firstWrite });
+
+    const answer = await unbindFocusKey(file, { now: secondWrite });
+
+    const copy = `${file}.before-brain-2026-12-02T11-00-00-000Z`;
+    expect(answer).toEqual({
+      result: "written",
+      file,
+      backup: copy,
+      removed: [focusBinding],
+      fileRemoved: false,
+      reformatted: false,
+    });
+    expect(await Bun.file(file).text()).toBe(personFile);
+    expect(await Bun.file(copy).text()).toBe(personFileWithTheFocusKey);
+  });
+
+  test("removes the file that the setup made, so the config folder is as at the start", async () => {
+    await bindFocusKey(file, { now: firstWrite });
+
+    const answer = await unbindFocusKey(file, { now: secondWrite });
+
+    expect(answer.result).toBe("written");
+    expect(answer.fileRemoved).toBe(true);
+    expect(await Bun.file(answer.backup ?? "").text()).toBe(onlyTheFocusKey);
+    expect(await readdir(path.dirname(file))).toEqual([
+      "keybindings.json.before-brain-2026-12-02T11-00-00-000Z",
+    ]);
+  });
+
+  test("removes the Chat block that the setup made, and gives back the file of the start", async () => {
+    const noChatBlock = `{
+  "$docs": "https://code.claude.com/docs/en/keybindings",
+  "bindings": [
+    {
+      "context": "Select",
+      "bindings": {
+        "ctrl+q": "select:cancel"
+      }
+    }
+  ]
+}
+`;
+    await Bun.write(file, noChatBlock);
+    await bindFocusKey(file, { now: firstWrite });
+
+    const answer = await unbindFocusKey(file, { now: secondWrite });
+
+    expect(answer.fileRemoved).toBe(false);
+    expect(await Bun.file(file).text()).toBe(noChatBlock);
+  });
+
+  test("a dry run answers would-write and writes nothing", async () => {
+    await Bun.write(file, personFileWithTheFocusKey);
+
+    const plan = await unbindFocusKey(file, { dryRun: true });
+
+    expect(plan.result).toBe("would-write");
+    expect(plan.removed).toEqual([focusBinding]);
+    expect(await Bun.file(file).text()).toBe(personFileWithTheFocusKey);
+    expect(await readdir(path.dirname(file))).toEqual(["keybindings.json"]);
+  });
+
+  test("changes nothing when the file has no binding of the setup", async () => {
+    const stashFile = chatFile(`        "ctrl+x s": "chat:stash"`);
+    await Bun.write(file, stashFile);
+
+    const answer = await unbindFocusKey(file, { now: firstWrite });
+
+    expect(answer).toEqual({
+      result: "unchanged",
+      file,
+      backup: null,
+      removed: [],
+      fileRemoved: false,
+      reformatted: false,
+    });
+    expect(await Bun.file(file).text()).toBe(stashFile);
+    expect(await readdir(path.dirname(file))).toEqual(["keybindings.json"]);
+  });
+
+  test("changes nothing and makes no file when there is no keybindings file", async () => {
+    const answer = await unbindFocusKey(file, { now: firstWrite });
+
+    expect(answer.result).toBe("unchanged");
+    expect(await readdir(path.dirname(file))).toEqual([]);
+  });
+
+  test("leaves the same keys and command in another context", async () => {
+    const globalFile = `{
+  "bindings": [
+    {
+      "context": "Global",
+      "bindings": {
+        "ctrl+x s": "command:statusline-focus"
+      }
+    }
+  ]
+}
+`;
+    await Bun.write(file, globalFile);
+
+    const answer = await unbindFocusKey(file, { now: firstWrite });
+
+    expect(answer.result).toBe("unchanged");
+    expect(await Bun.file(file).text()).toBe(globalFile);
+  });
+
+  test("keeps a block that has more than its context and its bindings", async () => {
+    await Bun.write(
+      file,
+      `{
+  "bindings": [
+    {
+      "context": "Chat",
+      "note": "my keys",
+      "bindings": {
+        "Ctrl+X S": "command:statusline-focus"
+      }
+    }
+  ]
+}
+`,
+    );
+
+    const answer = await unbindFocusKey(file, { now: firstWrite });
+
+    expect(answer.removed).toEqual([
+      { context: "Chat", keys: "Ctrl+X S", action: "command:statusline-focus" },
+    ]);
+    expect(await Bun.file(file).text()).toBe(`{
+  "bindings": [
+    {
+      "context": "Chat",
+      "note": "my keys",
+      "bindings": {}
+    }
+  ]
+}
+`);
+  });
+
+  test("keeps a symlinked keybindings file, and writes an empty list into its target", async () => {
+    const target = path.join(work, "dotfiles-keybindings.json");
+    await Bun.write(target, onlyTheFocusKey);
+    await symlink(target, file);
+
+    const answer = await unbindFocusKey(file, { now: firstWrite });
+
+    const link = await lstat(file);
+    expect(answer.fileRemoved).toBe(false);
+    expect(link.isSymbolicLink()).toBe(true);
+    expect(await Bun.file(target).text()).toBe(`{
+  "bindings": []
 }
 `);
   });
