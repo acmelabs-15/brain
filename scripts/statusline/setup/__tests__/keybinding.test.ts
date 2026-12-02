@@ -571,6 +571,78 @@ describe("turn it off: the binding of the setup goes", () => {
     expect(await Bun.file(file).text()).toBe(globalFile);
   });
 
+  test("removes only the binding of the Chat context to the focus command", async () => {
+    await Bun.write(
+      file,
+      `{
+  "bindings": [
+    {
+      "context": "Global",
+      "bindings": {
+        "ctrl+x s": "command:statusline-focus"
+      }
+    },
+    {
+      "context": "Chat",
+      "bindings": {
+        "ctrl+x s": "command:statusline-focus",
+        "Ctrl+X S": "chat:stash"
+      }
+    }
+  ]
+}
+`,
+    );
+
+    const answer = await unbindFocusKey(file, { now: firstWrite });
+
+    expect(answer.removed).toEqual([focusBinding]);
+    expect(await Bun.file(file).text()).toBe(`{
+  "bindings": [
+    {
+      "context": "Global",
+      "bindings": {
+        "ctrl+x s": "command:statusline-focus"
+      }
+    },
+    {
+      "context": "Chat",
+      "bindings": {
+        "Ctrl+X S": "chat:stash"
+      }
+    }
+  ]
+}
+`);
+  });
+
+  test("keeps a file that has one more key than its list, with an empty list", async () => {
+    await Bun.write(
+      file,
+      `{
+  "$docs": "https://code.claude.com/docs/en/keybindings",
+  "bindings": [
+    {
+      "context": "Chat",
+      "bindings": {
+        "ctrl+x s": "command:statusline-focus"
+      }
+    }
+  ]
+}
+`,
+    );
+
+    const answer = await unbindFocusKey(file, { now: firstWrite });
+
+    expect(answer.fileRemoved).toBe(false);
+    expect(await Bun.file(file).text()).toBe(`{
+  "$docs": "https://code.claude.com/docs/en/keybindings",
+  "bindings": []
+}
+`);
+  });
+
   test("keeps a block that has more than its context and its bindings", async () => {
     await Bun.write(
       file,
