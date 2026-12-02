@@ -83,8 +83,8 @@ export type FocusState = {
    */
   dialog?: DialogState;
   /**
-   * The band cannot show a dialog, by the last draw of the band (R15.5): the person collapsed
-   * it, or a survey of Claude Code holds it (agent's choice 62).
+   * The band cannot show a dialog, by the last draw of the band of the terminal (R15.5): the
+   * person collapsed it, or a survey of Claude Code holds it (agent's choice 62).
    */
   bandHidden: boolean;
   /**

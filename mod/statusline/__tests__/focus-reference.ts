@@ -227,7 +227,7 @@ function bandAt(screen: string): Band {
  * A session has a site to draw again after a change of the focus. A test has none: `take` draws
  * the statusline again after each step.
  */
-function noRepaint(): void {
+export function noRepaint(): void {
   // Nothing to draw again.
 }
 

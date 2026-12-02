@@ -157,11 +157,13 @@ export type BandDraw = BandFacts & {
  * A draw of the band above the prompt (`AbovePrompt`, R15.5, DEC-183): the tree of the open
  * dialog, `columns` wide and in the first form that fits `maxRows`, or `undefined` where the hook
  * gives `next(e)`: while no dialog is open, and while the dialog is in the pane.
- * - Each draw of the band tells the focus of a collapse and of a survey (`isCollapsed` and
- *   `hasSurvey` of the site). A dialog in the band closes then, and the site draws again: the
- *   pill has the focus, and its hint row shows.
- * - Only the terminal has `Image`, which draws the corners of the panel (R15.13), and only there
- *   a key opens a dialog: on each other surface the hook gives `next(e)`.
+ * - Claude Code raises `AbovePrompt` on each attached surface. Only the terminal has the
+ *   statusline, its keys and `Image`, which draws the corners of the panel (R15.13). So only the
+ *   band of the terminal counts: on each other surface the hook gives `next(e)`, and the focus
+ *   state stays as it is.
+ * - Each draw of the band of the terminal tells the focus of a collapse and of a survey
+ *   (`isCollapsed` and `hasSurvey` of the site). A dialog in the band closes then, and the site
+ *   draws again: the pill has the focus, and its hint row shows.
  * `elements` gives the elements of the site; it is asked only for a tree.
  */
 export function drawBand<Tree>(
@@ -170,10 +172,13 @@ export function drawBand<Tree>(
   band: BandDraw,
   elements: () => Elements<Tree>,
 ): Tree | undefined {
+  if (band.surface !== "terminal") {
+    return undefined;
+  }
   if (noteBand(state, band)) {
     repaint();
   }
-  if (state.dialog === undefined || band.surface !== "terminal") {
+  if (state.dialog === undefined) {
     return undefined;
   }
   const site = { place: "band", columns: band.columns, maxRows: band.maxRows } as const;
