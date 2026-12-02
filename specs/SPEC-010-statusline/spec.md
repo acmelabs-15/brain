@@ -229,6 +229,7 @@ With each option at its default, the mod draws the same pills as `~/.claude/stat
 | No vim mode text; the pull request number has no review state | DEC-127 |
 | No usage credits pill for a person with no login | DEC-157 |
 | Credits amounts stay for 2 hours, not 1 | DEC-157 |
+| Usage figures stay up to 9 hours; the script drops all account data after 1 hour | DEC-157 |
 | The steps and the hide order in a narrow row | DEC-133, DEC-140, DEC-141, DEC-150, DEC-167 |
 | The rows in a low terminal | DEC-140, DEC-161 |
 | No effort segment before the first turn when no source gives one | DEC-151 |

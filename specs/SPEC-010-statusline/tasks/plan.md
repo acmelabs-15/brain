@@ -78,7 +78,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 11 | The directory pill, the repo pill and the model pill | task | resolved | 10 | c252fcda (merge of 332f23b6); `bun test mod/statusline`: 132 pass on the branch; `bun run check`: 1369 tests, 0 fail |
 | 12 | The context pill, the usage pills and the usage credits pill | task | resolved | 10 | 3585238d (merge of 01441cb5); `bun test mod/statusline`: 171 pass on the branch; `bun run check`: 1452 tests, 0 fail |
 | 13 | The layout of the pill rows | task | resolved | 11, 12 | bbd24197 (merge of e36f5dc3); `bun test mod/statusline`: 310 pass on the branch; `bun run check`: 1593 tests, 0 fail |
-| 14 | The default look check against the script | task | open | 13 | — |
+| 14 | The default look check against the script | task | resolved | 13 | d856dedd (merge of fb885794); `bun test mod/statusline/__tests__/default-look.test.ts`: 66 pass; the `shasum` of `~/.claude/settings.json` and `~/.claude/statusline.ts` equal before and after; `bun run check`: 1805 tests, 0 fail |
 | 15 | The mod draws at the `StatusLine` site | task | resolved | 03, 13 | aabdaee6 (merge of 2bf00bd6); `bun test mod/statusline`: 428 pass on the branch; `bun run check`: 1739 tests, 0 fail; `bun run validate`: accepted with one approved warning; a real session drew the pills in both renderers with 0 requests |
 | 16 | The screen test of the draw rules | task | open | 02, 15 | — |
 | 17 | `/config` hides the detail rows | task | open | 04, 15 | — |
@@ -107,7 +107,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 14, 16, 17, 18, 19, 29 |
+| 1 | 16, 17, 18, 19, 29 |
 | 2 | 20 (checkpoint) |
 | 3 | 23 |
 | 4 | 25 (checkpoint) |
@@ -117,7 +117,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 8 | 37 |
 | 9 | 38 (checkpoint) |
 
-Critical path, 9 rows: 14, 20, 23, 25, 30, 33, 34, 37, 38.
+Critical path, 9 rows: 16, 20, 23, 25, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
 - Wave 1: `mod/register.ts` (17, 19)

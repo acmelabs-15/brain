@@ -257,11 +257,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Note from task 12:** the spend pill shows a percent only, because the mods API gives no dollar amounts (DEC-165 row 62). The check names this as an exception against the script, or gives the script no `used_usd` and `limit_usd` for the spend limit.
 
 **Acceptance criteria:**
-- [ ] The capture never reads Peter's own data files and does not change `~/.claude`.
-- [ ] The test passes, and a difference outside the exception table fails it.
+- [x] The capture never reads Peter's own data files and does not change `~/.claude`.
+- [x] The test passes, and a difference outside the exception table fails it.
 
 **Verification:**
-- [ ] `bun test mod/statusline/__tests__/default-look.test.ts`; `shasum` of `~/.claude/settings.json` and `~/.claude/statusline.ts` before and after the capture are equal.
+- [x] `bun test mod/statusline/__tests__/default-look.test.ts`; `shasum` of `~/.claude/settings.json` and `~/.claude/statusline.ts` before and after the capture are equal.
 
 **Files likely touched:**
 - `scripts/statusline/golden/capture.ts`
