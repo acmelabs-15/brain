@@ -208,6 +208,8 @@ function drawCalls($: EngineInterface): DrawCalls {
     exists: (path) => $.fs.exists(path),
     // A git file of one line: a path or a branch. The working tree is not trusted (task 15 review).
     read: (path) => $.fs.read(path, { length: 1024 }),
+    // The pull request read of R7: `git rev-parse` and `git ls-remote`, no shell (DEC-127).
+    run: (argv, init) => $.process.run(argv, init),
     now: () => $.clock.now(),
     log: (text) => {
       $.ui.log(text, { to: "debug" });
