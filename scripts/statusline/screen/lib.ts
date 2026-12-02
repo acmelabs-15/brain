@@ -71,7 +71,7 @@ export type Plan = {
   settings?: Settings;
   env?: Record<string, string>;
   steps?: Step[];
-  cases?: (Partial<Case> & { name: string })[];
+  cases?: { name: string; settings?: Settings; env?: Record<string, string>; steps?: Step[] }[];
 };
 
 /**
@@ -95,30 +95,6 @@ export function mergeSettings(base: Settings, patch: Settings): Settings {
     merged[key] = isPlainObject(old) && isPlainObject(value) ? mergeSettings(old, value) : value;
   }
   return merged;
-}
-
-/**
- * The cases of a plan. A plan with no `cases` is one case. A case merges its settings and its
- * variables over the plan's, and its renderers and steps replace the plan's.
- */
-export function planCases(name: string, plan: Plan): Case[] {
-  const base: Case = {
-    name,
-    renderers: plan.renderers,
-    settings: plan.settings ?? {},
-    env: plan.env ?? {},
-    steps: plan.steps ?? [],
-  };
-  if (plan.cases === undefined) {
-    return [base];
-  }
-  return plan.cases.map((c) => ({
-    name: `${name}-${c.name}`,
-    renderers: c.renderers ?? base.renderers,
-    settings: mergeSettings(base.settings, c.settings ?? {}),
-    env: { ...base.env, ...c.env },
-    steps: c.steps ?? base.steps,
-  }));
 }
 
 /**
@@ -373,6 +349,80 @@ export function screenEnv(
   };
 }
 
+/**
+ * Settings that can give a session a login, a key, another API or other variables. A plan never
+ * sets them, so no plan can end the isolation of a session (SPEC-010 "Boundaries").
+ */
+const isolationSettings = [
+  "env",
+  "apiKeyHelper",
+  "awsCredentialExport",
+  "awsAuthRefresh",
+  "gcpAuthRefresh",
+  "forceLoginMethod",
+  "forceLoginOrgUUID",
+  "otelHeadersHelper",
+];
+
+/** The variables that the harness sets for each session; a plan does not replace them. */
+function harnessVariables(): string[] {
+  return Object.keys(screenEnv("", "fullscreen", ""));
+}
+
+/** The errors of a case that could end the isolation of its sessions. */
+function isolationErrors(testCase: Case): string[] {
+  const errors = harnessVariables()
+    .filter((key) => key in testCase.env)
+    .map((key) => `the plan sets ${key}, which the harness sets to keep the session isolated`);
+  const settings = [
+    testCase.settings,
+    ...testCase.steps.flatMap((s) => ("settings" in s ? [s.settings] : [])),
+  ];
+  for (const key of isolationSettings) {
+    if (settings.some((s) => key in s)) {
+      errors.push(`the plan sets the setting ${key}, which can end the isolation of the session`);
+    }
+  }
+  for (const step of testCase.steps) {
+    if ("run" in step && step.run[0] !== "git") {
+      errors.push(`the step run takes git only, not ${step.run[0] ?? "nothing"}`);
+    }
+  }
+  return errors;
+}
+
+/**
+ * The cases of a plan. A plan with no `cases` is one case. A case merges its settings and its
+ * variables over the plan's, and its steps replace the plan's. It throws when the plan has an
+ * empty list of cases, or when a case could end the isolation of its sessions.
+ */
+export function planCases(name: string, plan: Plan): Case[] {
+  const base: Case = {
+    name,
+    renderers: plan.renderers,
+    settings: plan.settings ?? {},
+    env: plan.env ?? {},
+    steps: plan.steps ?? [],
+  };
+  if (plan.cases?.length === 0) {
+    throw new Error(`${name}: no case in the list of cases`);
+  }
+  const cases = plan.cases?.map((c) => ({
+    name: `${name}-${c.name}`,
+    renderers: base.renderers,
+    settings: mergeSettings(base.settings, c.settings ?? {}),
+    env: { ...base.env, ...c.env },
+    steps: c.steps ?? base.steps,
+  })) ?? [base];
+  for (const testCase of cases) {
+    const errors = isolationErrors(testCase);
+    if (errors.length > 0) {
+      throw new Error(`${name}: ${errors.join("; ")}`);
+    }
+  }
+  return cases;
+}
+
 /** The user settings file of a session, in its throwaway config folder. */
 export function settingsFile(work: string): string {
   return path.join(work, "config", "settings.json");
@@ -517,9 +567,18 @@ export async function startSession(options: SessionOptions) {
     await writeFile(file, `${JSON.stringify(mergeSettings(old, patch))}\n`);
   }
 
-  /** Runs a command in the project, with the variables of the session. Fails when it fails. */
+  /**
+   * Runs a command in the project, with the variables of the session, for 10 s at most. Fails
+   * when it fails. `planCases` permits git only.
+   */
   function run(command: string[]): void {
-    const done = Bun.spawnSync(command, { cwd: project, env, stdout: "pipe", stderr: "pipe" });
+    const done = Bun.spawnSync(command, {
+      cwd: project,
+      env,
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 10_000,
+    });
     if (done.exitCode !== 0) {
       throw new Error(
         `${command.join(" ")} ended with ${done.exitCode}: ${done.stderr.toString()}`,

@@ -279,24 +279,53 @@ describe("the cases of a plan", () => {
     ]);
   });
 
-  test("a case merges its settings and its variables over the plan's, and can replace the rest", () => {
+  test("a case merges its settings and its variables over the plan's, and can replace the steps", () => {
     const off = { pluginConfigs: { "brain@inline": { options: { statusline: "off" } } } };
     const cases = planCases("gates", {
       ...plan,
       cases: [
         { name: "off", settings: off },
-        { name: "reader", env: { B: "2" }, renderers: ["classic"], steps: [{ wait: 2 }] },
+        { name: "reader", env: { B: "2" }, steps: [{ wait: 2 }] },
       ],
     });
     expect(cases).toEqual([
       { name: "gates-off", renderers, settings: off, env: { A: "1" }, steps: [{ wait: 1 }] },
       {
         name: "gates-reader",
-        renderers: ["classic"],
+        renderers,
         settings: plan.settings,
         env: { A: "1", B: "2" },
         steps: [{ wait: 2 }],
       },
     ]);
+  });
+
+  test("an empty list of cases is an error, so a plan cannot pass with no session", () => {
+    expect(() => planCases("gates", { ...plan, cases: [] })).toThrow("gates: no case");
+  });
+
+  test("a variable of the harness, such as the home or the key, is an error", () => {
+    expect(() => planCases("p", { ...plan, env: { HOME: "/Users/x" } })).toThrow(
+      "p: the plan sets HOME, which the harness sets to keep the session isolated",
+    );
+    expect(() => planCases("p", { ...plan, env: { ANTHROPIC_BASE_URL: "https://x" } })).toThrow(
+      "ANTHROPIC_BASE_URL",
+    );
+  });
+
+  test("a setting that changes the login, the API or the variables is an error, also in a step", () => {
+    expect(() => planCases("p", { ...plan, settings: { env: { HOME: "/" } } })).toThrow(
+      "p: the plan sets the setting env, which can end the isolation of the session",
+    );
+    expect(() =>
+      planCases("p", { ...plan, steps: [{ settings: { apiKeyHelper: "echo key" } }] }),
+    ).toThrow("apiKeyHelper");
+  });
+
+  test("a command other than git is an error", () => {
+    expect(() => planCases("p", { ...plan, steps: [{ run: ["curl", "https://x"] }] })).toThrow(
+      "p: the step run takes git only, not curl",
+    );
+    expect(planCases("p", { ...plan, steps: [{ run: ["git", "init"] }] })).toHaveLength(1);
   });
 });
