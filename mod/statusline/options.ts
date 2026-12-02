@@ -188,7 +188,7 @@ const table: readonly TableRow[] = [
     values: ["on", "off"],
     default: "on",
     about:
-      "Lets the mod get the account data: the usage and usage credits figures of your Anthropic account. With `on`, the mod asks Anthropic with the login of Claude Code: for the usage figures every 30 minutes, and for the usage credits every 5 minutes. With `off`, the mod sends no request. When the saved account data gets old, the pills act as with no account data: after 2 hours for the usage credits, after 9 hours for the usage figures. The usage credits pill then shows only its icon and its label. The progress icon of the model pill then shows the 7-day limit that Claude Code gives. In fast mode no usage pill then shows. This option works only while `statusline` is `on`.",
+      "Lets the mod get the account data: the usage and usage credits figures of your Anthropic account. With `on`, the mod asks Anthropic with the login of Claude Code: for the usage figures every 30 minutes, and for the usage credits every 5 minutes. With `off`, the mod sends no request, and the pills act as with no account data at once. With `on`, the pills act as with no account data when the saved account data gets old: after 2 hours for the usage credits, after 9 hours for the usage figures. The usage credits pill then shows only its icon and its label. The progress icon of the model pill then shows the 7-day limit that Claude Code gives. In fast mode no usage pill then shows. This option works only while `statusline` is `on`.",
   },
   {
     key: "statuslinePullRequest",
