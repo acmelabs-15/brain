@@ -13,6 +13,8 @@ import { leftPills } from "./pills-left";
 import type { RepoInput } from "./pills-left";
 import { rightPills } from "./pills-right";
 import type { RateLimit } from "./pills-right";
+import { newPullRequestState, pullRequestOf } from "./pull-request";
+import type { PullRequestCalls, PullRequestState } from "./pull-request";
 import { statuslineTree } from "./tree";
 import type { TreeElements } from "./tree";
 import { isStatuslineOn } from "./values";
@@ -39,8 +41,11 @@ export type UsageReading = {
   readonly rateLimits: readonly RateLimit[];
 };
 
+/** The calls of the reads beside a draw: the git facts and the pull request number. */
+type ReadCalls = GitCalls & PullRequestCalls;
+
 /** The mods API calls of a draw, each as `api.ts` spells it. */
-export type DrawCalls = GitCalls & {
+export type DrawCalls = ReadCalls & {
   /** `$.settings.read({ key: "statusLine" })`: no value with no command (RES-295). */
   readonly statusLineSetting: () => Promise<unknown>;
   /** `isScreenReader` of `$.session.info()`; absent reads as false. */
@@ -90,6 +95,8 @@ export type DrawState = {
   /** The name list and the font record; `undefined` inside after a failed read of the list. */
   icons?: Promise<Icons | undefined>;
   slow?: SlowRead;
+  /** The pull request number of the branch and its read (R7). */
+  pullRequest?: PullRequestState;
 };
 
 /** The slow facts of one directory and one model: the last answer and a read that runs. */
@@ -241,6 +248,24 @@ async function icons(state: DrawState, calls: DrawCalls): Promise<Icons> {
 
 const NO_USAGE: UsageReading = { context: { window: 0 }, rateLimits: [] };
 
+/**
+ * The git facts with the pull request number of the branch, when a read gave one (R7). The call
+ * comes after the gates of R1.2, so a draw that gives `next(e)` starts no read.
+ */
+function withPullRequest(
+  state: DrawState,
+  calls: DrawCalls,
+  input: { readonly repo?: RepoInput; readonly options: OptionValues; readonly now: number },
+): RepoInput | undefined {
+  const { repo, options, now } = input;
+  if (repo === undefined) {
+    return undefined;
+  }
+  state.pullRequest ??= newPullRequestState();
+  const pullRequest = pullRequestOf(state.pullRequest, calls, { repo, options, now });
+  return pullRequest === undefined ? repo : { ...repo, pullRequest };
+}
+
 /** The rows of the statusline, or `undefined` when a gate of R1.2 fails after the props. */
 async function drawRows(
   state: DrawState,
@@ -274,9 +299,10 @@ async function drawRows(
   // With no account data the progress icon shows the `seven_day` limit (R6.4); task 23 adds the
   // account data.
   const weeklyPercent = rateLimits.find((limit) => limit.kind === "seven_day")?.percentUsed;
+  const repo = withPullRequest(state, calls, { repo: slow.repo, options, now });
   const left = leftPills({
     directory,
-    ...(slow.repo === undefined ? {} : { repo: slow.repo }),
+    ...(repo === undefined ? {} : { repo }),
     model: {
       ...(modelId === undefined ? {} : { id: modelId }),
       ...(slow.modelLabel === undefined ? {} : { name: slow.modelLabel }),

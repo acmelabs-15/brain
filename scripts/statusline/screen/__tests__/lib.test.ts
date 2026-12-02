@@ -6,6 +6,7 @@ import {
   checkPills,
   checkSite,
   compareCells,
+  countRows,
   mergeSettings,
   modelRequests,
   planCases,
@@ -347,5 +348,28 @@ describe("the cases of a plan", () => {
       "p: the step run takes git only, not curl",
     );
     expect(planCases("p", { ...plan, steps: [{ run: ["git", "init"] }] })).toHaveLength(1);
+  });
+});
+
+// The menu lines come from the screens of RES-290 and of the config plan in the classic renderer.
+describe("the count of the rows of a menu", () => {
+  test("counts each row of the screen that holds the text", () => {
+    const lines = [
+      "  │ ⌕ brain",
+      "  ❯ Statusline · brain     off ›",
+      "    Statusline repo · brain  on ›",
+      "    Theme                  dark ›",
+    ];
+    expect(countRows(lines, " · brain")).toBe(2);
+  });
+
+  test("adds the rows that a menu names below and above its edge", () => {
+    const lines = [
+      "    ↑ 3 more",
+      "    Statusline repo · brain  on ›",
+      "    ↓ 58 more",
+      "  ↓ to navigate · ↑ to switch tabs · Esc to clear",
+    ];
+    expect(countRows(lines, " · brain")).toBe(62);
   });
 });

@@ -21,16 +21,20 @@
  *   {waitFor: "text", timeoutMs?}  wait until a row holds the text
  *   {wait: ms}                     wait
  *   {keys: "text"}                 type into the session
- *   {snap: "name", checkSite?: true, pills?: {texts: [...]} | false, holds?: [...]}
- *                                  save the screen and check the site mod or the pills of the Brain
- *                                  mod (or that no glyph of the statusline shows), and texts
+ *   {snap: "name", checkSite?: true, pills?: {texts: [...]} | false, holds?: [...],
+ *    countRows?: {text, expect}}   save the screen and check the site mod or the pills of the Brain
+ *                                  mod (or that no glyph of the statusline shows), texts, and the
+ *                                  count of the rows of a menu that hold `text`, such as the rows
+ *                                  of the Brain plugin in `/config` (`countRows` in lib.ts)
  *   {watch: ms, sees?: [...]}      read the screen each 40 ms: each frame must hold a pill row,
  *                                  each text must show in a frame, and 1 s must follow the last
  *   {settings: {...}}              write over the user settings file, as a hand edit does
  *   {run: ["git", ...]}            run git in the project, for 10 s at most
  *
- * It fails when a check fails, when the pill cells differ between the renderers, when the Brain
- * mod did not load, or when a request went to the model API.
+ * `site` is needed only by a snap with `checkSite`.
+ *
+ * It fails when a check fails, when a count of rows differs, when the pill cells differ between
+ * the renderers, when the Brain mod did not load, or when a request went to the model API.
  */
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -44,6 +48,7 @@ import {
   checkSite,
   compareCells,
   copyMod,
+  countRows,
   isBlank,
   makeWork,
   modelRequests,
@@ -145,6 +150,15 @@ function checkSnap(
       pass(`${label}: a row holds "${text}"`);
     } else {
       fail(`${label}: no row holds "${text}"`);
+    }
+  }
+  if (step.countRows !== undefined) {
+    const { text, expect } = step.countRows;
+    const count = countRows(screen.lines, text);
+    if (count === expect) {
+      pass(`${label}: ${count} rows hold "${text}"`);
+    } else {
+      fail(`${label}: ${count} rows hold "${text}", not ${expect}`);
     }
   }
   return cells;

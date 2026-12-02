@@ -146,7 +146,7 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150 and D
 1. The mod sends the message only while `statusline` and `statuslineSessionEndMessage` are `on` (DEC-145), also in screen reader mode (DEC-161).
 2. The mod checks the context tokens in a `turn.step` hook and in a `session.measure` hook (DEC-144, RES-283). When the tokens get to the critical limit of R3.2 and the flag is not set, it calls `$.session.append({ message: { type: "user", content: [{ type: "text", text }] } })` with no `name`, so nothing shows on the screen (RES-283).
 3. The text is the text of DEC-146, with `{used}` and `{window}` filled. It is fixed and no option.
-4. The flag is a `$.state` value with `lasts: "transcript"` (DEC-144). The mod clears it at `session.compact`. `/clear` clears it by itself.
+4. The flag is a `$.state` value with `lasts: "transcript"` (DEC-144). The mod clears it at `session.compact`. `/clear` clears it by itself. After a compaction the message is ready again only from the first token count that differs from the count before the compaction, so that an old count cannot send it again at once **(agent's choice 24)**.
 5. Known limit **(agent's choice to accept it)**: no call removes a note that waits. A note that waits when a compaction comes can reach the agent after the compaction with old figures (DEC-144). The note says the figures of the moment it was made, so the agent can see that.
 
 ### R9. Options
@@ -229,6 +229,7 @@ With each option at its default, the mod draws the same pills as `~/.claude/stat
 | No vim mode text; the pull request number has no review state | DEC-127 |
 | No usage credits pill for a person with no login | DEC-157 |
 | Credits amounts stay for 2 hours, not 1 | DEC-157 |
+| Usage figures stay up to 9 hours; the script drops all account data after 1 hour | DEC-157 |
 | The steps and the hide order in a narrow row | DEC-133, DEC-140, DEC-141, DEC-150, DEC-167 |
 | The rows in a low terminal | DEC-140, DEC-161 |
 | No effort segment before the first turn when no source gives one | DEC-151 |
@@ -326,7 +327,7 @@ licenses/                                 the Nerd Fonts notice for the name lis
 
 The rules of `AGENTS.md` hold: Bun, `bun:test`, tests in `__tests__/<file>.test.ts`, oxlint and oxfmt. For the mod:
 
-- The logic is plain functions with no call of the mods API and no import of `claude-code`, so `bun:test` can import them (DEC-155, RES-288). Only `api.ts` and `register.ts` call the API.
+- The logic is plain functions with no call of the mods API and no import of `claude-code`, so `bun:test` can import them (DEC-155, RES-288). Only `api.ts` and `register.ts` call the API. `register.ts` may import a plain function directly (such as `config-rows.ts`), because `bun:test` cannot import `api.ts` (task 17).
 - No `node:`, no `Bun`, no `setTimeout`, no `require`, static imports only, with no file extension: an import that ends in `.ts` fails `bun run validate` with TS5097 (RES-288, RES-295).
 - Each hook catches its own error, because one error stops the full mod (DEC-164).
 
@@ -493,6 +494,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 21 | The setup moves only the `statusLine` entry of the user settings, and names an entry of a repo's settings | R11.3 |
 | 22 | At step 3 a person's own icon, or `none`, stays in the place of the progress icon | R4.2 |
 | 23 | One version gate for the whole feature: below 2.1.334 no draw, no request, no file write and no session-end message | R1.2 (RES-295) |
+| 24 | After a compaction the session-end message is ready again from the first changed token count | R8.4 |
 
 ## Open Questions
 

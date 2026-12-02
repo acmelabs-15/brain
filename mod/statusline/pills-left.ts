@@ -47,7 +47,7 @@ export type RepoInput = {
    * `rebase-apply/head-name` during a rebase, or of `BISECT_START` during a bisect.
    */
   readonly savedHead?: string;
-  /** The number of the open pull request of the branch (R7), from the read of task 18. */
+  /** The number of the open pull request of the branch (R7): the read of `pull-request.ts`. */
   readonly pullRequest?: number;
 };
 
@@ -259,11 +259,21 @@ function branchName(repo: RepoInput, state: RepoState): string {
   return saved === "" ? textOf(repo.revision).slice(0, SHORT_ID) : saved;
 }
 
+/** A host whose name holds `github`: github.com, or a GitHub Enterprise host. */
+function isGitHubHost(host: string | undefined): boolean {
+  return host !== undefined && host.toLowerCase().includes("github");
+}
+
+/** The host of a URL of `origin` is GitHub: the GitHub logo shows, and R7 reads pull requests. */
+export function isGitHubRemote(remote: string | null | undefined): boolean {
+  return isGitHubHost(REMOTE_URL.exec(textOf(remote))?.groups?.host);
+}
+
 /** The project name and whether its host is GitHub. With no URL: the main working tree's folder. */
 function project(repo: RepoInput): { readonly name: string; readonly onGitHub: boolean } {
   const groups = REMOTE_URL.exec(textOf(repo.remote))?.groups;
   if (groups?.host !== undefined && groups.name !== undefined) {
-    return { name: groups.name, onGitHub: groups.host.toLowerCase().includes("github") };
+    return { name: groups.name, onGitHub: isGitHubHost(groups.host) };
   }
   return { name: lastName(mainRootOf(repo)).replace(/\.git$/u, ""), onGitHub: false };
 }

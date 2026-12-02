@@ -84,6 +84,8 @@ function standIn(change: Partial<DrawCalls> = {}): StandIn {
     kind: (file) => Promise.resolve(file === `${ROOT}/.git` ? "dir" : undefined),
     exists: () => Promise.resolve(false),
     read: (file) => Promise.reject(new Error(`no file ${file}`)),
+    // No git process in the stand-in: the pull request read fails and shows no number (R7.4).
+    run: () => Promise.reject(new Error("no git in the stand-in")),
     now: () => Promise.resolve(calls.time),
     log: (text) => {
       asked.push(`log ${text}`);
@@ -379,5 +381,55 @@ describe("the effort chain before the first turn (R2.3, DEC-151)", () => {
     const state = newDrawState();
     noteTurnStep(state, { effort: 12 });
     expect(await draw(standIn(), ON, PROPS, state)).toEqual(expectedTree());
+  });
+});
+
+describe("the pull request number at the site (R7)", () => {
+  const pushed = working.revision ?? "";
+  const merge = "c85118e0000000000000000000000000000000bb";
+
+  /** A stand-in whose made-up `git ls-remote` output has the open pull request 31 of the branch. */
+  function withPullRequest(
+    change: Partial<DrawCalls> = {},
+  ): StandIn & { readonly argvs: string[][] } {
+    const argvs: string[][] = [];
+    const calls = standIn({
+      run: (argv) => {
+        argvs.push([...argv]);
+        const stdout =
+          argv[1] === "rev-parse"
+            ? `${pushed}\n`
+            : `${pushed}\trefs/pull/31/head\n${merge}\trefs/pull/31/merge\n`;
+        return Promise.resolve({ exitCode: 0, stdout });
+      },
+      ...change,
+    });
+    return Object.assign(calls, { argvs });
+  }
+
+  test("the number of the open pull request shows after its read, which the draw does not wait for", async () => {
+    const state = newDrawState();
+    const calls = withPullRequest();
+    expect(textOf(await draw(calls, ON, PROPS, state))).not.toContain("#31");
+    await state.pullRequest?.reading;
+    expect(textOf(await draw(calls, ON, PROPS, state))).toContain("#31");
+    expect(calls.argvs.map((argv) => argv[1])).toEqual(["rev-parse", "ls-remote"]);
+  });
+
+  test("with statuslinePullRequest off the draw runs no read and shows no number", async () => {
+    const state = newDrawState();
+    const calls = withPullRequest();
+    const off = { ...ON, statuslinePullRequest: "off" };
+    await draw(calls, off, PROPS, state);
+    await state.pullRequest?.reading;
+    expect(textOf(await draw(calls, off, PROPS, state))).not.toContain("#31");
+    expect(calls.argvs).toHaveLength(0);
+  });
+
+  test("a gate of R1.2 that fails runs no read", async () => {
+    const state = newDrawState();
+    const calls = withPullRequest({ isScreenReader: () => Promise.resolve(true) });
+    expect(await draw(calls, ON, PROPS, state)).toBe(ENGINE);
+    expect(calls.argvs).toHaveLength(0);
   });
 });

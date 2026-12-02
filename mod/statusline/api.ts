@@ -2,7 +2,14 @@
 // turns the answers of the API into plain inputs for the plain functions. Each call here catches
 // its own error, because one error stops the full mod (DEC-164).
 // Mod code: no `node:`, no `Bun`, no `setTimeout`, static imports with no extension (RES-295).
-import type { ClassicResultOf, EngineInterface, RenderElement, RenderInput } from "claude-code";
+import type {
+  ClassicResultOf,
+  EngineInterface,
+  RenderElement,
+  RenderInput,
+  SessionCompactInput,
+  SessionCompactResult,
+} from "claude-code";
 
 import { askAccountData, isAccountDataOn, isVariableSet } from "./account";
 import type { AccountCalls, AccountEnvironment } from "./account";
@@ -11,6 +18,8 @@ import { accountFileAt, accountFilePath } from "./account-file";
 import { drawAtSite, forgetSlowFacts, newDrawState, noteTurnStep, noteWelcome } from "./draw";
 import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
 import { gitWatchPaths } from "./git";
+import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
+import type { ContextReading, SessionEndCalls } from "./session-end";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
 import type { TreeElements } from "./tree";
@@ -208,6 +217,8 @@ function drawCalls($: EngineInterface): DrawCalls {
     exists: (path) => $.fs.exists(path),
     // A git file of one line: a path or a branch. The working tree is not trusted (task 15 review).
     read: (path) => $.fs.read(path, { length: 1024 }),
+    // The pull request read of R7: `git rev-parse` and `git ls-remote`, no shell (DEC-127).
+    run: (argv, init) => $.process.run(argv, init),
     now: () => $.clock.now(),
     log: (text) => {
       $.ui.log(text, { to: "debug" });
@@ -247,6 +258,93 @@ export function noteStatuslineStep(step: TurnStep): void {
 /** A draw of the `Welcome` site: its text names the effort before the first turn (R2.3). */
 export function noteStatuslineWelcome(props: WelcomeProps): void {
   noteWelcome(drawState, props);
+}
+
+/** The flag of the session-end message (R8.4). `claude plugin validate` lists it. */
+const SESSION_END_FLAG = { plugin: "brain", key: "statuslineSessionEnd" } as const;
+
+/** The mods API calls of the session-end message (R8). Each call is spelled at its call site. */
+function sessionEndCalls($: EngineInterface): SessionEndCalls {
+  return {
+    version: () => claudeCodeVersion($),
+    readFlag: async () => {
+      const { value, version } = await $.state.get(SESSION_END_FLAG);
+      return value === undefined ? { version } : { value, version };
+    },
+    writeFlag: (value, ifVersion) =>
+      $.state.set(SESSION_END_FLAG, value, { lasts: "transcript", ifVersion }),
+    // No `name` on the row, so nothing shows on the screen (RES-283).
+    append: async (text) => {
+      await $.session.append({ message: { type: "user", content: [{ type: "text", text }] } });
+    },
+    log: (text) => {
+      $.ui.log(text, { to: "debug" });
+    },
+  };
+}
+
+/**
+ * The check of the session-end message (R8.2), from `turn.step` with the figures of
+ * `$.session.usage()` or from `session.measure` with its own. With a switch off it calls no API.
+ * It never rejects: an error goes to the debug log.
+ */
+export async function checkStatuslineSessionEnd(
+  $: EngineInterface,
+  options: OptionValues,
+  context?: ContextReading,
+): Promise<void> {
+  if (!isSessionEndMessageOn(options)) {
+    return;
+  }
+  try {
+    let reading = context;
+    if (reading === undefined) {
+      const usage = await $.session.usage();
+      reading = usage.context;
+    }
+    await checkSessionEnd(sessionEndCalls($), options, reading);
+  } catch (error) {
+    $.ui.log(`statusline session-end message: ${String(error)}`, { to: "debug" });
+  }
+}
+
+/** The token count of the context, or `undefined` when it cannot be read. */
+async function contextTokens($: EngineInterface): Promise<number | undefined> {
+  try {
+    const usage = await $.session.usage();
+    return usage.context.tokens;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The answer to `session.compact` (R8.4): what `next(e)` gives, unchanged. After a compaction of
+ * the main conversation the session-end message is ready again when critical comes again.
+ * `precompute` installs nothing, and a skip leaves the conversation as it is. The token count is
+ * read before the compaction: until the next answer the figures can stay those. An error of the
+ * flag goes to the debug log. With a switch off it calls no API.
+ */
+export async function noteStatuslineCompaction(
+  $: EngineInterface,
+  e: SessionCompactInput,
+  pass: () => Promise<SessionCompactResult>,
+  options: OptionValues,
+): Promise<SessionCompactResult> {
+  if (!isSessionEndMessageOn(options) || e.agentId !== undefined || e.trigger === "precompute") {
+    return pass();
+  }
+  const tokens = await contextTokens($);
+  const result = await pass();
+  if (result.skip !== undefined) {
+    return result;
+  }
+  try {
+    await noteCompaction(sessionEndCalls($), options, tokens);
+  } catch (error) {
+    $.ui.log(`statusline compaction: ${String(error)}`, { to: "debug" });
+  }
+  return result;
 }
 
 /** Whether this copy of the mod watches git files: it named some in `watchPaths`. */
