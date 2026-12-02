@@ -513,11 +513,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Follow `docs/maintainers/changes.md`. Load skill-creator and writing-for-agents. Write `skills/setup-brain/STATUSLINE.md` with the branches of R11.1 and the steps of R11, each question through ask-user-question. Add the pointer and the description words of R11.11 to `skills/setup-brain/SKILL.md`, and the final report note of R11.10. Use the result of checkpoint 9 for the reload or restart step (DEC-158). Compare the old and the new skill bundle with the evaluation loop of skill-creator.
 
 **Acceptance criteria:**
-- [ ] The evaluation shows that "set up the statusline" and "turn my old statusline on again" reach setup-brain and its reference file, and that a repo setup does not read it.
-- [ ] Each write outside the repo is behind one question.
+- [x] The evaluation shows that "set up the statusline" and "turn my old statusline on again" reach setup-brain and its reference file, and that a repo setup does not read it.
+- [x] Each write outside the repo is behind one question.
 
 **Verification:**
-- [ ] The evaluation report; `bun run check`; `bun run validate`.
+- [x] The evaluation report; `bun run check`; `bun run validate`.
 
 **Files likely touched:**
 - `skills/setup-brain/STATUSLINE.md`
@@ -628,6 +628,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Run `bun run check`, `bun run validate` and the screen test on 2.1.334 and the newest version. Run code-review-and-quality on the branch and fix the findings. Delete the raw usage answer of RES-294 from the scratch folder, as DEC-171 says, with Peter's yes.
 
 **Note from tasks 11 and 12:** `pills-left.ts` and `pills-right.ts` each have small helpers for a switch, a label and an icon (`pickValue`, `labelValue`); move them into one shared file.
+
+**Note from task 29:** in the `claude plugin eval` sandbox on macOS, `/usr/bin/git` (the Xcode shim) fails with `couldn't create cache file ... xcrun_db` and `xcode-select: Failed to locate 'git'`, so the case `setup/migrate-08` stops before its migration in most runs. Give the eval a usable git, or run these cases on the Ubuntu CI. The graders `overlap-ran` (migrate-08) and `reports-unchanged` (second-run) and the second-run scaffold failed before task 29 too; update them.
 
 **Acceptance criteria:**
 - [ ] Each check passes; the review has no open finding of severity important.
