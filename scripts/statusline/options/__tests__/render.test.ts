@@ -210,7 +210,7 @@ describe("the definition of each option (R12.2, R12.3)", () => {
       expect([key, definition[key]]).toEqual([
         key,
         expect.stringContaining(
-          "the width cut can cut the name further: it keeps at least 8 cells and `…`.",
+          "the width cut can cut the name further: it keeps at least 8 cells and `…`, or one cell less before a character that takes two cells.",
         ),
       ]);
     }
