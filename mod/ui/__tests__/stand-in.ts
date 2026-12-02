@@ -40,6 +40,15 @@ export function cellsOf(row: Node): FocusCell[] {
   return children.flatMap((child: Node) => textCells(child));
 }
 
+/** The props of each `Image` of a row of a tree, left to right. */
+export function picturesOf(row: Node): Record<string, unknown>[] {
+  const { children } = row.props;
+  if (row.type !== "Box" || !Array.isArray(children)) {
+    throw new Error(`the tree is no row Box: ${row.type}`);
+  }
+  return children.filter((child: Node) => child.type === "Image").map((child: Node) => child.props);
+}
+
 /** The rows of a column of a tree, top to bottom. */
 export function rowNodes(column: Node): Node[] {
   const { flexDirection, children } = column.props;

@@ -107,11 +107,15 @@ export function fitCells(cells: readonly UiCell[], width: number, bg: Color): Ui
 /** The first code of plane 16, where Ghostty keeps a glyph inside its cell (R15.9). */
 const PLANE_16 = 0x10_00_00;
 
-/** A row with U+2800, not a space, in each blank cell right after a plane-16 glyph (R15.9). */
+/**
+ * A row with U+2800, not a space, in each blank cell right after a plane-16 glyph (R15.9). A
+ * cell of a picture stays as it is.
+ */
 export function safeBlanks(cells: readonly UiCell[]): UiCell[] {
   return cells.map((cell, index) => {
     const before = cells[index - 1]?.char.codePointAt(0) ?? 0;
-    return cell.char === " " && before >= PLANE_16 ? { ...cell, char: BLANK } : cell;
+    const isBlankText = cell.char === " " && cell.picture === undefined && cell.covered !== true;
+    return isBlankText && before >= PLANE_16 ? { ...cell, char: BLANK } : cell;
   });
 }
 
