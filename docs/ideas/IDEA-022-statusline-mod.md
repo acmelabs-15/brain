@@ -29,6 +29,7 @@ Work happens in the worktree `~/Dev/ACMElabs/brain-statusline-mod` on branch `fe
 - Research first, then a spec, and no build work before the spec. His words: "this should also be looked up as research and a spec should be created before any work is started".
 - No commit and no push before Peter asks. Stage files by name.
 - 2026-12-01, for the build of SPEC-010: Peter approved one local commit for each verified slice on `feat/statusline-mod`, after a first commit of the records, the spec and the plan. No push before he asks.
+- 2026-12-01: a push of a branch for a CI run of SPEC-010 needs no separate ask (Peter, about the CI run of task 02). This does not cover a push to `main` or a pull request.
 - Peter cannot see the agent's screen. For a visual change, open a test window or say what to open. Say when he must load the Ghostty config again and open a new window.
 - `~/.claude/statusline.ts` must keep working until the mod replaces it. Peter uses it each day.
 - Other worktrees of this repo hold work that is not committed. Leave them as they are.
