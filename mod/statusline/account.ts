@@ -5,14 +5,26 @@
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288). `api.ts` gives the calls.
 import type {
   AccountAddress,
+  AccountFile,
   AskOutcome,
   CreditsFigures,
   FiguresOf,
   UsageFigures,
   UsageLimit,
 } from "./account-file";
-import { creditsFiguresOf, isoTimeOf, usageFiguresOf } from "./account-file";
+import {
+  claimAsk,
+  creditsFiguresOf,
+  freshFigures,
+  isAskDue,
+  isoTimeOf,
+  readAccountData,
+  recordOutcome,
+  usageFiguresOf,
+} from "./account-file";
+import { statuslineOptions } from "./options";
 import type { AccountCredits } from "./pills-right";
+import type { OptionValues } from "./values";
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -230,4 +242,225 @@ export function weeklyLimitOfModel(usage: UsageFigures, modelId?: string): Usage
   }
   const all = usage.allModels ?? usage.sevenDay;
   return all === undefined ? undefined : plainLimit(all);
+}
+
+/** The usage address (RES-275). It needs no organization id. */
+export const USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
+
+/** The credits address of one organization (RES-275). */
+export function creditsUrl(organizationId: string): string {
+  return `https://api.anthropic.com/api/oauth/organizations/${encodeURIComponent(organizationId)}/prepaid/credits`;
+}
+
+/** The time that one request may take, redirects and body included (R6.2). */
+const REQUEST_TIMEOUT = 15_000;
+
+/** The value of a pick option; a value out of its list gives the default (DEC-134). */
+function pickValue(options: OptionValues, key: string): string | undefined {
+  const option = statuslineOptions.find((row) => row.key === key);
+  if (option?.kind !== "pick") {
+    return undefined;
+  }
+  const value = options[key];
+  return typeof value === "string" && option.values.includes(value) ? value : option.default;
+}
+
+/** The two switches of R6.1: `statusline` (default `off`) and `statuslineAccountData` (`on`). */
+export function isAccountDataOn(options: OptionValues): boolean {
+  return (
+    pickValue(options, "statusline") === "on" &&
+    pickValue(options, "statuslineAccountData") === "on"
+  );
+}
+
+/**
+ * Whether a variable is set: any value that is not empty, `0` and `false` included, as Claude Code
+ * reads `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` (RES-284).
+ */
+export function isVariableSet(value?: string): boolean {
+  return value !== undefined && value !== "";
+}
+
+/**
+ * The facts of the environment that the gates need. `api.ts` reads each variable by its literal
+ * name and keeps only whether a token variable is set, never its value.
+ */
+export type AccountEnvironment = {
+  /** `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set: a request with the handle is refused. */
+  readonly nonessentialTrafficOff: boolean;
+  /** `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set (agent's choice 8). */
+  readonly tokenVariableSet: boolean;
+  /** `CLAUDE_CONFIG_DIR`. */
+  readonly configDir?: string;
+  /** `HOME`. */
+  readonly home?: string;
+};
+
+/** The config file of Claude Code: `.claude.json` in `CLAUDE_CONFIG_DIR`, else in `HOME` (R6.2). */
+export function configFilePath(environment: {
+  readonly configDir?: string;
+  readonly home?: string;
+}): string | undefined {
+  const folder = [environment.configDir, environment.home].find(
+    (value) => value !== undefined && value !== "",
+  );
+  return folder === undefined ? undefined : `${folder.replace(/\/+$/u, "")}/.claude.json`;
+}
+
+/** An organization id is a UUID; any other text could put another path into the address. */
+const ORGANIZATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/**
+ * The organization id for the credits address: `oauthAccount.organizationUuid` of the config file
+ * (RES-284 part 1). The mod keeps it in memory for one round and writes it nowhere (R6.5).
+ */
+export function organizationIdOf(configText?: string): string | undefined {
+  if (configText === undefined) {
+    return undefined;
+  }
+  let config: unknown;
+  try {
+    config = JSON.parse(configText);
+  } catch {
+    return undefined;
+  }
+  const account = isPlainObject(config) ? config.oauthAccount : undefined;
+  const id = isPlainObject(account) ? account.organizationUuid : undefined;
+  return typeof id === "string" && ORGANIZATION_ID.test(id) ? id : undefined;
+}
+
+/** A plugin version as `plugin.json` has it; any other text stays out of the header. */
+const VERSION = /^[0-9A-Za-z.+-]{1,40}$/u;
+
+/** The client name of the requests: Brain's, never the one of Claude Code (R6.2, IDEA-022). */
+function userAgent(version: string | undefined): string {
+  return version !== undefined && VERSION.test(version)
+    ? `brain-statusline/${version}`
+    : "brain-statusline";
+}
+
+/** The second argument of `$.http.fetch` for one request (R6.2). */
+export type AccountFetchInit = {
+  readonly auth: string;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly timeoutMs: number;
+  readonly redirect: "manual";
+};
+
+/** What `$.session.authorize()` answers: an opaque handle and its kind, or null. */
+export type Authorization = { readonly handle: string; readonly kind: string } | null;
+
+/** The mods API calls that one round needs. `api.ts` gives them; a test gives stand-ins. */
+export type AccountCalls = {
+  readonly environment: () => Promise<AccountEnvironment>;
+  readonly authorize: () => Promise<Authorization>;
+  /** `$.fs.read` of the config file. */
+  readonly readText: (path: string) => Promise<string>;
+  readonly fetch: (url: string, init: AccountFetchInit) => Promise<FetchAnswer>;
+};
+
+/** What one round needs. */
+export type AccountRound = {
+  readonly calls: AccountCalls;
+  readonly file: AccountFile;
+  readonly options: OptionValues;
+  /** The version of the plugin, for the client name. */
+  readonly version?: string;
+  /** The clock time, in milliseconds since 1970. */
+  readonly now: number;
+};
+
+/** The handle, when the session has a login: a handle of the kind `bearer` (R6.1, DEC-157). */
+async function loginHandle(calls: AccountCalls): Promise<string | undefined> {
+  try {
+    const authorization = await calls.authorize();
+    return authorization?.kind === "bearer" ? authorization.handle : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The organization id from the config file, or `undefined` when the file gives none. */
+async function readOrganizationId(
+  calls: AccountCalls,
+  environment: AccountEnvironment,
+): Promise<string | undefined> {
+  const path = configFilePath(environment);
+  if (path === undefined) {
+    return undefined;
+  }
+  try {
+    return organizationIdOf(await calls.readText(path));
+  } catch {
+    return undefined;
+  }
+}
+
+/** The status and the body of one request; a rejected request is no answer. */
+async function send(
+  calls: AccountCalls,
+  url: string,
+  init: AccountFetchInit,
+): Promise<FetchAnswer | undefined> {
+  try {
+    return await calls.fetch(url, init);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * One round of the account data (R6.1 to R6.3). With each gate open, it asks each address that is
+ * due, after it took the turn in the shared file: first the credits address, so that the usage
+ * figures keep the credits left of their time. It never throws: a failed call is no answer.
+ *
+ * The gates, in order, each one before any later call: the two switches; no
+ * `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`; a handle of the kind `bearer`. The credits address
+ * also needs no token variable (agent's choice 8) and an organization id.
+ */
+export async function askAccountData(round: AccountRound): Promise<void> {
+  const { calls, file, now } = round;
+  if (!isAccountDataOn(round.options)) {
+    return;
+  }
+  let environment: AccountEnvironment;
+  try {
+    environment = await calls.environment();
+  } catch {
+    return;
+  }
+  if (environment.nonessentialTrafficOff) {
+    return;
+  }
+  const handle = await loginHandle(calls);
+  if (handle === undefined) {
+    return;
+  }
+  const init: AccountFetchInit = {
+    auth: handle,
+    headers: { "anthropic-beta": "oauth-2025-04-20", "user-agent": userAgent(round.version) },
+    timeoutMs: REQUEST_TIMEOUT,
+    redirect: "manual",
+  };
+  const data = await readAccountData(file);
+
+  if (!environment.tokenVariableSet && isAskDue(data, "credits", now)) {
+    const id = await readOrganizationId(calls, environment);
+    if (id !== undefined && (await claimAsk(file, "credits", now))) {
+      const answer = await send(calls, creditsUrl(id), init);
+      const outcome =
+        answer === undefined ? { kind: "failed" as const } : answerOutcome("credits", answer);
+      await recordOutcome(file, "credits", outcome, now);
+    }
+  }
+
+  if (isAskDue(data, "usage", now) && (await claimAsk(file, "usage", now))) {
+    const answer = await send(calls, USAGE_URL, init);
+    const credits = freshFigures(await readAccountData(file), "credits", now);
+    const outcome =
+      answer === undefined
+        ? { kind: "failed" as const }
+        : answerOutcome("usage", answer, credits?.leftUsd);
+    await recordOutcome(file, "usage", outcome, now);
+  }
 }
