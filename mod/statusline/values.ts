@@ -4,6 +4,7 @@
 // forms of R5.1, and a value that the mod cannot use gives the default (R5.4).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { CopyCodeError, copyCode } from "./copy-code";
+import type { FixedCut } from "./cut";
 import { iconSource } from "./icons";
 import type { NameList } from "./icons";
 import type { ContextLimits, UsageCreditsLimits } from "./levels";
@@ -87,6 +88,24 @@ export function usageCreditsLimits(options: OptionValues): UsageCreditsLimits {
       criticalPercent,
     ),
     criticalPercent,
+  };
+}
+
+/** The length option of each cut switch (R9.1). */
+const cutLengthKeys = {
+  statuslineDirectoryCut: "statuslineDirectoryCutLength",
+  statuslineRepoCut: "statuslineRepoCutLength",
+  statuslineRepoBranchCut: "statuslineRepoBranchCutLength",
+} as const;
+
+/** The switch option of a fixed cut: of the directory name, the repo name or the branch name. */
+export type CutSwitchKey = keyof typeof cutLengthKeys;
+
+/** The fixed cut that the options give a name (R4.1): its switch and its length. */
+export function fixedCutOf(options: OptionValues, key: CutSwitchKey): FixedCut {
+  return {
+    on: pickValue(options, key) === "on",
+    length: numberValue(options, cutLengthKeys[key]),
   };
 }
 

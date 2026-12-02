@@ -5,14 +5,14 @@
 // turns the pills into cells.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { copyCode } from "./copy-code";
-import { fixedCut, fixedCutOf } from "./cut";
+import { fixedCut } from "./cut";
 import { effortLevel } from "./effort";
 import type { EffortSources } from "./effort";
 import type { NameList } from "./icons";
 import { statuslineOptions } from "./options";
 import { pillColors } from "./pill";
 import type { IconPart, LabelPart, Part, Pill, PillOf, Segment } from "./pill";
-import { iconValue } from "./values";
+import { fixedCutOf, iconValue } from "./values";
 import type { IconValue, OptionValues } from "./values";
 
 /**

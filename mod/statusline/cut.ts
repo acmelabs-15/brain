@@ -2,10 +2,8 @@
 // terminal, a name cut to a number of cells with the mark `…`, and the fixed cut of the directory
 // name, the repo name and the branch name (DEC-178, DEC-179, DEC-180). `pills-left.ts` applies the
 // fixed cut before the layout measures; the width cut of `layout.ts` cuts a name further in a row
-// that is too wide.
-// Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { numberValue, pickValue } from "./values";
-import type { OptionValues } from "./values";
+// that is too wide. `fixedCutOf` in `values.ts` reads the switch and the length from the options.
+// Mod code: no `node:`, no `Bun`, no mods API, no import (RES-288).
 
 /** The mark at the end of a cut name: U+2026, which takes one cell (DEC-178). */
 export const CUT_MARK = "…";
@@ -154,7 +152,7 @@ export function cutToCells(name: string, cells: number): string {
   return `${kept}${CUT_MARK}`;
 }
 
-/** The switch and the length of a fixed cut, as its two options give them (R9.1). */
+/** The switch and the length of a fixed cut, as its two options give them (R9.1, `fixedCutOf`). */
 export type FixedCut = {
   /**
    * The cut switch is `on`. It is an input, so that a caller can give the value of one session
@@ -171,22 +169,4 @@ export type FixedCut = {
  */
 export function fixedCut(name: string, cut: FixedCut): string {
   return cut.on ? cutToCells(name, cut.length) : name;
-}
-
-/** The length option of each cut switch (R9.1). */
-const lengthKeyOf = {
-  statuslineDirectoryCut: "statuslineDirectoryCutLength",
-  statuslineRepoCut: "statuslineRepoCutLength",
-  statuslineRepoBranchCut: "statuslineRepoBranchCutLength",
-} as const;
-
-/** The switch option of a fixed cut: of the directory name, the repo name or the branch name. */
-export type CutSwitchKey = keyof typeof lengthKeyOf;
-
-/** The fixed cut that the options give a name: its switch and its length. */
-export function fixedCutOf(options: OptionValues, key: CutSwitchKey): FixedCut {
-  return {
-    on: pickValue(options, key) === "on",
-    length: numberValue(options, lengthKeyOf[key]),
-  };
 }
