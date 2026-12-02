@@ -404,3 +404,142 @@ describe("the hide order of the left row (R4.4, DEC-150, DEC-141 readings 2 and 
     expect(leftRow(41, eleven)).toBe("( * playground1 )  ( @@Fable 5.2 )");
   });
 });
+
+describe("the rows by maxRows (R4.6, DEC-140)", () => {
+  // At width 154 the typical content needs two pill rows. In one shared row, the step 3 form is
+  // 156 cells, so the usage credits pill loses its segments (63 cells on the right).
+  const rows = (maxRows: number, columns = 150): string[] =>
+    views(statuslineRows({ left: typicalLeft(), right: typicalRight(), columns, maxRows }));
+  const sharedRow = `${typicalLeftRow}${spaces(15)}( @@ctx )  ( @@5h ][ 2h 30m )  ( @@7d ][ 3d 4h )  ( @@credits )`;
+
+  test("5 and 4: the two pill rows, each with its empty row", () => {
+    expect(rows(5)).toEqual([typicalLeftRow, "~", rightStep1, "~"]);
+    expect(rows(4)).toEqual([typicalLeftRow, "~", rightStep1, "~"]);
+  });
+
+  test("5: only the rows that the width needs, the pill row and its empty row", () => {
+    expect(rows(5, 235)).toEqual([`${typicalLeftRow}${spaces(2)}${rightStep0}`, "~"]);
+  });
+
+  test("3 and 2: one pill row with all pills, and its empty row", () => {
+    expect(rows(3)).toEqual([sharedRow, "~"]);
+    expect(rows(2)).toEqual([sharedRow, "~"]);
+  });
+
+  test("1: one pill row with all pills, with no empty row", () => {
+    expect(rows(1)).toEqual([sharedRow]);
+  });
+
+  test("0: nothing", () => {
+    expect(rows(0)).toEqual([]);
+  });
+
+  test("a value above 5 counts as 5; a value that is not a number draws nothing", () => {
+    expect(rows(9)).toEqual([typicalLeftRow, "~", rightStep1, "~"]);
+    expect(rows(Number.NaN)).toEqual([]);
+    expect(rows(5, Number.NaN)).toEqual([]);
+  });
+});
+
+describe("the one shared row of a low terminal (DEC-141 reading 9)", () => {
+  const row = (columns: number): string[] =>
+    views(statuslineRows({ left: typicalLeft(), right: typicalRight(), columns, maxRows: 2 }));
+
+  test("applies the whole right list before the first entry of the left list", () => {
+    expect(row(100)).toEqual([
+      "( * brain )  ( * brain ][ feat/statusli... )  ( @@Fable 5.2 ][ high )  ( @@ctx )  ( @@5h ][ 2h 30m )",
+      "~",
+    ]);
+  });
+
+  test("then hides each pill whole from the right end of the row", () => {
+    expect(row(60)).toEqual([
+      `( * brain )  ( * brain )  ( @@Fable 5.2 )${spaces(10)}( @@ctx )`,
+      "~",
+    ]);
+  });
+});
+
+describe("the pull request number (R4.2, R7, the script's PR segment)", () => {
+  const withNumber = (): Pill[] =>
+    typicalLeft({
+      repo: {
+        root: "/Users/peter/Dev/brain",
+        branch: "feat/statusline-mod",
+        defaultBranch: "main",
+        remote: "https://github.com/example/brain.git",
+        markers: [],
+        pullRequest: 1234,
+      },
+    });
+  const rows = (columns: number): Cell[][] =>
+    statuslineRows({ left: withNumber(), right: typicalRight(), columns, maxRows: 5 });
+
+  test("draws dim and amber after the left group, two cells after the last pill", () => {
+    const [row = []] = rows(245);
+    expect(row.slice(72, 79)).toEqual([
+      { char: " " },
+      { char: " " },
+      { char: "#", fg: "#dcb464", dim: true },
+      { char: "1", fg: "#dcb464", dim: true },
+      { char: "2", fg: "#dcb464", dim: true },
+      { char: "3", fg: "#dcb464", dim: true },
+      { char: "4", fg: "#dcb464", dim: true },
+    ]);
+    expect(view(row)).toBe(`${typicalLeftRow}  #1234${spaces(5)}${rightStep0}`);
+  });
+
+  test("goes first, before step 1, when the row has less than 7 cells more than it", () => {
+    expect(views(rows(244))[0]).toBe(`${typicalLeftRow}${spaces(11)}${rightStep0}`);
+  });
+
+  test("shows in the left row of two rows while that row has the room", () => {
+    expect(views(rows(84))[0]).toBe(`${typicalLeftRow}  #1234`);
+    expect(views(rows(83))[0]).toBe(typicalLeftRow);
+  });
+});
+
+describe("the text that the layout draws", () => {
+  test("loses its terminal control characters", () => {
+    const left = typicalLeft({
+      directory: "/Users/peter/Dev/bra\u001B[31min",
+      repo: {
+        root: "/Users/peter/Dev/brain",
+        branch: "feat/\u0007status\u009Bline",
+        remote: "https://github.com/example/brain.git",
+        markers: [],
+      },
+      model: {
+        name: "Fable\u0000 5.2",
+        effort: { turnStep: { effort: "hi\u001Bgh" } },
+        fast: false,
+        weeklyPercent: 40,
+      },
+      options: { statuslineDirectoryLabel: "dir\u007F" },
+    });
+    const [row = []] = statuslineRows({ left, right: [], columns: 200, maxRows: 1 });
+    expect(view(row)).toBe(
+      "( * dir bra[31min )  ( * brain ][ feat/statusline )  ( @@Fable 5.2 ][ high )",
+    );
+  });
+
+  test("leaves out a text that is only control characters", () => {
+    const left = typicalLeft({ directory: "/Users/peter/\u001B", repo: undefined });
+    const [row = []] = statuslineRows({ left, right: [], columns: 200, maxRows: 1 });
+    expect(view(row)).toBe("( * )  ( @@Fable 5.2 ][ high )");
+  });
+
+  test("clamps the weekly figure of the model pill to the full and the empty progress icon", () => {
+    const icon = (weeklyPercent: number): string[] => {
+      const left = typicalLeft({
+        directory: "",
+        repo: undefined,
+        model: { name: "Fable 5.2", effort: {}, fast: false, weeklyPercent },
+      });
+      const [row = []] = statuslineRows({ left, right: [], columns: 200, maxRows: 1 });
+      return row.slice(2, 4).map((cell) => cell.char);
+    };
+    expect(icon(150)).toEqual(["\u{16B4}", " "]);
+    expect(icon(-10)).toEqual([" ", "\u{16C0}"]);
+  });
+});

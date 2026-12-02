@@ -51,6 +51,13 @@ const BAR_CELLS = 10;
 const SPACER = "\u{2800}";
 // Two cells between two pills, and at least two between the groups (the script's `MIN_GAP`).
 const GAP = 2;
+// The pull request number: dim and amber (the script's `DIM` and `WARN_FG`), two cells after the
+// left group. It shows only while the row has its width and 7 cells more: the gap of 4 and the
+// separator of 3 in the room of the script's aux segments (`~/.claude/statusline.ts:873-879`).
+const PULL_REQUEST_COLOR: Color = "#dcb464";
+const PULL_REQUEST_ROOM = 7;
+// The most rows that the layout uses: two pill rows, each with its empty row (DEC-140).
+const MOST_ROWS = 4;
 // A cut name keeps 8 characters at least, and ends with `...` (DEC-141 reading 3, DEC-150).
 const CUT_KEEP = 8;
 const CUT_END = "...";
@@ -91,6 +98,8 @@ type Step = 0 | 1 | 2 | 3;
 
 /** What the layout leaves out of the pills of a row, at one level of its order. */
 type Form = {
+  /** The pull request number shows: only at the first level (R4.2). */
+  readonly pullRequest: boolean;
   readonly step: Step;
   readonly hiddenPills: ReadonlySet<PillId>;
   /** Each hidden segment as `<pill>.<segment>`. */
@@ -100,6 +109,7 @@ type Form = {
 };
 
 const fullForm: Form = {
+  pullRequest: false,
   step: 0,
   hiddenPills: new Set(),
   hiddenSegments: new Set(),
@@ -113,13 +123,41 @@ function clamp(fraction: number): number {
   return Number.isNaN(fraction) ? 0 : Math.min(1, Math.max(0, fraction));
 }
 
-/** The parts of a division at a step: no progress value from step 1, no progress bar at step 3. */
+/**
+ * A text with no terminal control character (C0, DEL and C1): a branch name, a directory name, an
+ * effort level or a label can hold one, and it must not reach the terminal.
+ */
+function printable(text: string): string {
+  return [...text]
+    .filter((letter) => {
+      const code = letter.codePointAt(0) ?? 0;
+      return code > 0x1f && (code < 0x7f || code > 0x9f);
+    })
+    .join("");
+}
+
+/** A part with each text printable, or `undefined` for a text that is then empty. */
+function drawable(part: Part): Part | undefined {
+  if (part.kind !== "text" && part.kind !== "label" && part.kind !== "progressValue") {
+    return part;
+  }
+  const text = printable(part.text);
+  return text === "" ? undefined : { ...part, text };
+}
+
+/**
+ * The parts of a division at a step, with printable texts: no progress value from step 1, no
+ * progress bar at step 3.
+ */
 function partsAt(parts: readonly Part[], form: Form): Part[] {
-  return parts.filter(
-    (part) =>
-      !(part.kind === "progressValue" && form.step >= 1) &&
-      !(part.kind === "progressBar" && form.step >= 3),
-  );
+  return parts
+    .filter(
+      (part) =>
+        !(part.kind === "progressValue" && form.step >= 1) &&
+        !(part.kind === "progressBar" && form.step >= 3),
+    )
+    .map((part) => drawable(part))
+    .filter((part) => part !== undefined);
 }
 
 /**
@@ -264,19 +302,39 @@ type RowPills = {
   readonly right: readonly Pill[];
 };
 
+/** The cells of the pull request number of the row's repo pill, when the form shows it. */
+function pullRequestCells(row: RowPills, form: Form): Cell[] {
+  const repo = row.left.find((pill) => pill.id === "repo");
+  if (!form.pullRequest || repo?.id !== "repo" || repo.pullRequest === undefined) {
+    return [];
+  }
+  return [...`#${repo.pullRequest}`].map((letter) => ({
+    char: letter,
+    fg: PULL_REQUEST_COLOR,
+    dim: true,
+  }));
+}
+
 /** The cells that a row needs in a form, without the padding of the one-row layout. */
 function rowWidth(row: RowPills, form: Form): number {
   const left = groupCells(row.left, form).length;
   const right = groupCells(row.right, form).length;
+  const pullRequest = pullRequestCells(row, form).length;
+  if (pullRequest > 0 && left > 0) {
+    return left + PULL_REQUEST_ROOM + pullRequest + right;
+  }
   return left + right + (left > 0 && right > 0 ? GAP : 0);
 }
 
 /**
- * The cells of a row in a form. With both groups, spaces fill the row to `columns`, so the right
- * group ends at the right end of the row (the script's one-row layout).
+ * The cells of a row in a form: the left group and the pull request number, then the right group.
+ * With both groups, spaces fill the row to `columns`, so the right group ends at the right end of
+ * the row (the script's one-row layout).
  */
 function rowCells(row: RowPills, form: Form, columns: number): Cell[] {
-  const left = groupCells(row.left, form);
+  const pills = groupCells(row.left, form);
+  const number = pills.length > 0 ? pullRequestCells(row, form) : [];
+  const left = number.length > 0 ? [...pills, ...blank(GAP), ...number] : pills;
   const right = groupCells(row.right, form);
   if (left.length === 0 || right.length === 0) {
     return [...left, ...right];
@@ -284,9 +342,13 @@ function rowCells(row: RowPills, form: Form, columns: number): Cell[] {
   return [...left, ...blank(Math.max(GAP, columns - left.length - right.length)), ...right];
 }
 
-/** The first levels of a row in their order: the full pills, then step 1, step 2 and step 3. */
+/**
+ * The first levels of a row in their order: the full pills with the pull request number, the full
+ * pills, then step 1, step 2 and step 3 (R4.2).
+ */
 function stepForms(): Form[] {
-  return ([0, 1, 2, 3] as const).map((step) => ({ ...fullForm, step }));
+  const steps = ([0, 1, 2, 3] as const).map((step) => ({ ...fullForm, step }));
+  return [{ ...fullForm, pullRequest: true }, ...steps];
 }
 
 function withEntry(form: Form, entry: HideEntry): Form {
@@ -375,19 +437,27 @@ function layoutRow(row: RowPills, order: readonly HideEntry[], columns: number):
 }
 
 /**
- * The rows of the statusline at a draw (R4): one pill row while the steps make it fit, else the
- * left group and the right group each in a row of its own. An empty row follows each pill row.
+ * The rows of the statusline at a draw (R4.6, DEC-140). With 4 rows or more: one pill row while
+ * the steps make it fit, else the left group and the right group each in a row of its own. With 2
+ * or 3 rows: one shared pill row. An empty row follows each pill row, except with 1 row. With 0
+ * rows, or a width or a row count that is not a number, nothing.
  */
 export function statuslineRows(input: LayoutInput): Cell[][] {
-  const { left, right, columns } = input;
+  const { left, right } = input;
+  if (!Number.isFinite(input.columns) || !Number.isFinite(input.maxRows)) {
+    return [];
+  }
+  const columns = Math.max(0, Math.floor(input.columns));
+  const maxRows = Math.min(MOST_ROWS, Math.max(0, Math.floor(input.maxRows)));
+  if (maxRows === 0) {
+    return [];
+  }
   const both: RowPills = { left, right };
-  if (
-    firstFit(both, stepForms(), columns) !== undefined ||
-    left.length === 0 ||
-    right.length === 0
-  ) {
+  const oneRowFits = firstFit(both, stepForms(), columns) !== undefined;
+  if (maxRows < MOST_ROWS || oneRowFits || left.length === 0 || right.length === 0) {
     // In one shared row the right list goes first, then the left list (DEC-141 reading 9).
-    return [layoutRow(both, [...rightHideOrder, ...leftHideOrder], columns), emptyRow()];
+    const row = layoutRow(both, [...rightHideOrder, ...leftHideOrder], columns);
+    return maxRows === 1 ? [row] : [row, emptyRow()];
   }
   return [
     layoutRow({ left, right: [] }, leftHideOrder, columns),
