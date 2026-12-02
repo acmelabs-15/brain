@@ -218,11 +218,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write the plain functions that build the right group: the context pill, the usage pills `5h`, `7d` and `spend` with their reset segments, and the usage credits pill with the total segment and the reloads segment (R2.6). The account figures are a plain input here; task 23 supplies them.
 
 **Acceptance criteria:**
-- [ ] Each option of these pills changes the pill as DEC-165 says, the progress bar and the progress value included.
-- [ ] A usage pill has no level critical; the usage credits pill has warning from 75 % and critical from 90 %.
+- [x] Each option of these pills changes the pill as DEC-165 says, the progress bar and the progress value included.
+- [x] A usage pill has no level critical; the usage credits pill has warning from 75 % and critical from 90 %.
 
 **Verification:**
-- [ ] `bun test mod/statusline`.
+- [x] `bun test mod/statusline`.
 
 **Files likely touched:**
 - `mod/statusline/pills-right.ts`
@@ -233,6 +233,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Task 13: The layout of the pill rows
 
 **Description:** Write the plain layout of R4: the three steps, the move of the right group to a second row, the hide order of each row, the cut of the branch name and the directory name, the hide of a whole pill from the right end, and the rows by `maxRows`.
+
+**Notes from tasks 11 and 12:** a branch name, a directory name, an effort text or a label can hold terminal control characters; the layout removes them before it draws. The weekly figure of the model pill comes in unclamped; the layout clamps it. The pull request number draws where the script draws it, after the left group (R13).
 
 **Acceptance criteria:**
 - [ ] With the typical content of RES-279, one row holds from a width of 211 after step 1, 204 after step 2 and 160 after step 3.
@@ -251,6 +253,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Task 14: The default look check against the script
 
 **Description:** Write the capture tool of R13 (`bun run statusline:golden`, on Peter's machine only) and run it for the cases of R13.4, with a throwaway `HOME`, a throwaway git repo and `STATUSLINE_COLUMNS`. Commit the golden files. Write the test that compares the cells of the mod with the golden cells by icon name, with the exception table of R13 in the test.
+
+**Note from task 12:** the spend pill shows a percent only, because the mods API gives no dollar amounts (DEC-165 row 62). The check names this as an exception against the script, or gives the script no `used_usd` and `limit_usd` for the spend limit.
 
 **Acceptance criteria:**
 - [ ] The capture never reads Peter's own data files and does not change `~/.claude`.
@@ -616,6 +620,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Task 37: The full checks, the review and the cleanup of DEC-171
 
 **Description:** Run `bun run check`, `bun run validate` and the screen test on 2.1.334 and the newest version. Run code-review-and-quality on the branch and fix the findings. Delete the raw usage answer of RES-294 from the scratch folder, as DEC-171 says, with Peter's yes.
+
+**Note from tasks 11 and 12:** `pills-left.ts` and `pills-right.ts` each have small helpers for a switch, a label and an icon (`pickValue`, `labelValue`); move them into one shared file.
 
 **Acceptance criteria:**
 - [ ] Each check passes; the review has no open finding of severity important.
