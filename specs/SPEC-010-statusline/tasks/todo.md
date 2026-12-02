@@ -861,6 +861,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 ## Task 49: The pill hints and the keys `c`, `t` and `f`
 
+**Note (DEC-190, 2026-12-02):** this task also builds the rule of SPEC-010 R15.7 "When the account cannot run fast mode": the hint `f` does not show, and the key `f` does nothing, while the account cannot run fast mode. The condition is one plain function on the account facts (the agent's choice 54), with one test for each of the three cases and one for no account data.
+
 **Description:** Write R15.4 and the pill keys of R15.6 and R15.7: the hint row through `Hints`, the hint conditions (agent's choice 31 for `t`), the rows for each `maxRows`, `c` with `$.ui.copy`, `t` with a `$.state` value of the session (agent's choice 42, declared in `types/index.d.ts`), and `f` with `$.config.set`. The actions are plain data that `api.ts` runs.
 
 **Acceptance criteria:**
@@ -900,6 +902,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Task 51: The Model dialog and its actions
+
+**Note (DEC-190, 2026-12-02):** this task also builds the rule of SPEC-010 R15.7 "When the account cannot run fast mode": the FAST MODE control is disabled, and no fast mode call goes, while the account cannot run fast mode. The condition is one plain function on the account facts (the agent's choice 54), with one test for each of the three cases and one for no account data.
 
 **Description:** Write R15.7: the three segment controls, FAST MODE only with the `fast` row and disabled while Haiku is chosen, the session values chosen at open, and the calls of RES-303's table only for a changed value (agent's choice 34). `f` on the model pill uses the same fast mode call.
 

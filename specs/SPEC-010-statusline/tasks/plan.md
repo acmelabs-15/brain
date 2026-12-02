@@ -74,6 +74,7 @@ Rows 39 to 56 add the answers of rows 80 to 92 of IDEA-022 (row 87, a draft for 
 - DEC-187: The model pill takes the focus and opens the Model dialog
 - DEC-188: A session with a token variable takes no part in the account data
 - DEC-189: The Model dialog makes a call only for a changed value
+- DEC-190: The statusline shows fast mode as not usable when the account cannot run it
 
 ## Tasks
 This table holds the only status of each task; its block in `todo.md` holds the detail. A resolved row's result is the commit SHA, then the verification command and its outcome.
