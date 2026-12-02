@@ -265,6 +265,32 @@ describe("the Directory dialog in the focus reference (R15.5, R15.6, R15.11, DEC
   }
 });
 
+describe("an open dialog when the focus ends in another way (R15.1, R15.5)", () => {
+  // A dialog that stays in the band with no focus is a panel that no key can close.
+  test("the command of the focus closes the dialog and ends the focus", async () => {
+    const { band, statusline } = await drawnAfter("full-210x60", [...OPEN, "statusline-focus"]);
+
+    expect({ band, statusline }).toEqual(reference("main-full-210x60-31-focus-esc-idle"));
+  });
+
+  test("a draw that gives next(e) closes the dialog, also for the draws after it", async () => {
+    const { statusline, band } = SCREENS["full-210x60"] as (typeof SCREENS)[string];
+    const calls = session(RUNS.main.directory, RUNS.main.branch);
+    const state = newDrawState();
+    await draw(calls, REFERENCE_OPTIONS, statusline, state);
+    toggleFocus(state.focus);
+    focusKey(state.focus, "return");
+    const open = dialogTree(state.focus, band, uiElements);
+
+    // A `statusLine` command that prints nothing gives the text "": a gate of R1.2 fails.
+    await draw(calls, REFERENCE_OPTIONS, { ...statusline, text: "" }, state);
+    await draw(calls, REFERENCE_OPTIONS, statusline, state);
+
+    expect(open).toBeDefined();
+    expect(dialogTree(state.focus, band, uiElements)).toBeUndefined();
+  });
+});
+
 describe("the Directory dialog on Linux (R15.6, agent's choice 32)", () => {
   /** A session on a stand-in Linux platform, as `$.session.info()` names it. */
   const LINUX: Session = { calls: { platform: () => Promise.resolve("linux") } };
