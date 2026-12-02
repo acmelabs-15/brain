@@ -1,0 +1,26 @@
+{
+  "description": "An open permission dialog hides the statusline, and the pills come back when it closes (RES-285). No model answers: the turn mod answers the turn itself with one Bash call, and the permission mode default asks for it.",
+  "cols": 120,
+  "rows": 30,
+  "renderers": ["fullscreen", "classic"],
+  "mods": ["turn-mod"],
+  "settings": {
+    "pluginConfigs": { "brain@inline": { "options": { "statusline": "on" } } },
+    "permissions": { "defaultMode": "default" }
+  },
+  "steps": [
+    { "waitFor": "ctx", "timeoutMs": 60000 },
+    { "wait": 1500 },
+    { "snap": "before", "pills": { "texts": ["project", "ctx"] } },
+    { "keys": "run the screen test" },
+    { "wait": 500 },
+    { "keys": "\r" },
+    { "waitFor": "Do you want to proceed?", "timeoutMs": 30000 },
+    { "wait": 2500 },
+    { "snap": "dialog", "pills": false, "holds": ["brain-screen-dialog"] },
+    { "keys": "\u001b" },
+    { "waitFor": "ctx", "timeoutMs": 20000 },
+    { "wait": 1500 },
+    { "snap": "after", "pills": { "texts": ["project", "ctx"] } }
+  ]
+}

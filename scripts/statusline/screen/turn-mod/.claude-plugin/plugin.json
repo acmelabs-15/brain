@@ -1,0 +1,5 @@
+{
+  "name": "brain-screen-turn",
+  "version": "0.0.0",
+  "description": "A test mod for the screen test of the Brain statusline: it answers each step of a turn itself, so no model answers. It is not shipped."
+}

@@ -393,7 +393,11 @@ export async function prepareWork(
     settingsFile(work),
     `${JSON.stringify(mergeSettings(sessionSettings(renderer), settings))}\n`,
   );
-  await writeFile(path.join(config, ".claude.json"), sessionConfig(real));
+  // A plan that sets a permission mode other than auto would get the dialog "Make auto mode your
+  // default permission mode?" at the start, which takes the keys of the plan (2.1.334). The
+  // config marks it as seen.
+  const globalConfig = { ...JSON.parse(sessionConfig(real)), hasSeenAutoDefaultNudge: true };
+  await writeFile(path.join(config, ".claude.json"), JSON.stringify(globalConfig));
   return real;
 }
 
