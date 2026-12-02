@@ -25,6 +25,28 @@ export type FontMetrics = {
   underlineThickness: number;
 };
 
+/**
+ * The fields of the OS/2 table beside the metrics. The full font `Brain Mono` copies them from its
+ * source, so that it keeps the line of that font (R10.5); the statusline font `Brain` has fixed
+ * values (`statuslineOs2`).
+ */
+export type Os2Fields = {
+  weightClass: number;
+  widthClass: number;
+  /** The 10 bytes of the PANOSE classification. */
+  panose: number[];
+  /** The numbers of the Unicode range bits that are set, 0 to 127. */
+  unicodeRanges: number[];
+  fsSelection: number;
+  typoAscender: number;
+  typoDescender: number;
+  typoLineGap: number;
+  winAscent: number;
+  winDescent: number;
+  /** The two 32-bit words of the code page ranges. */
+  codePageRanges: number[];
+};
+
 /** An error that stops the font build, with a message for the person. */
 export class FontBuildError extends Error {
   override name = "FontBuildError";
@@ -50,6 +72,24 @@ function hasBit(flag: number, bit: number): boolean {
   return Math.floor(flag / bit) % 2 === 1;
 }
 
+/** The bounding box of all points, off-curve points too, as fontTools computes it. */
+export function boxOf(contours: Contour[]): Box | null {
+  let box: Box | null = null;
+  for (const contour of contours) {
+    for (const { x, y } of contour) {
+      box = box
+        ? {
+            xMin: Math.min(box.xMin, x),
+            yMin: Math.min(box.yMin, y),
+            xMax: Math.max(box.xMax, x),
+            yMax: Math.max(box.yMax, y),
+          }
+        : { xMin: x, yMin: y, xMax: x, yMax: y };
+    }
+  }
+  return box;
+}
+
 // ---------------------------------------------------------------- reader --
 
 /** The outline of a glyph of a source font: its stored bounding box and its contours. */
@@ -70,6 +110,15 @@ export type SourceFont = {
    * simple glyphs only (SPEC-010 R10.2).
    */
   outline: (cp: number) => SourceOutline;
+  /**
+   * The outline of the glyph of a code, with each part of a composite glyph turned into simple
+   * contours. The box is the box of the points. The full font reads its letters so (R10.5).
+   */
+  flatOutline: (cp: number) => SourceOutline;
+  /** Each code that has a glyph, in order. */
+  codes: () => number[];
+  /** The fields of the OS/2 table that `writeFont` takes. */
+  os2: () => Os2Fields;
   /** A name record of the Windows platform (3, 1, English), or null. */
   nameRecord: (id: number) => string | null;
 };
@@ -117,8 +166,8 @@ function lookupFormat4(v: DataView, sub: number, cp: number): number {
   return 0;
 }
 
-/** The glyph index of a code: 0 when the font has no glyph for it. */
-function glyphIndex(r: Reader, cp: number): number {
+/** The places of the cmap subtables of format 4 and 12; 0 for a format that the font lacks. */
+function cmapSubtables(r: Reader): { format4: number; format12: number } {
   const v = r.view;
   const cmap = r.table("cmap");
   let format4 = 0;
@@ -132,6 +181,43 @@ function glyphIndex(r: Reader, cp: number): number {
       format4 = sub;
     }
   }
+  return { format4, format12 };
+}
+
+/** Each code that has a glyph, in order: from format 12, else from format 4. */
+function readCodes(r: Reader): number[] {
+  const v = r.view;
+  const { format4, format12 } = cmapSubtables(r);
+  const codes: number[] = [];
+  if (format12) {
+    for (let i = 0; i < v.getUint32(format12 + 12); i += 1) {
+      const group = format12 + 16 + i * 12;
+      const first = v.getUint32(group + 8);
+      for (let cp = v.getUint32(group); cp <= v.getUint32(group + 4); cp += 1) {
+        // A group that starts at glyph 0 maps its first code to no glyph.
+        if (first + (cp - v.getUint32(group)) !== 0) {
+          codes.push(cp);
+        }
+      }
+    }
+  } else if (format4) {
+    const segX2 = v.getUint16(format4 + 6);
+    const starts = format4 + 14 + segX2 + 2;
+    for (let i = 0; i < segX2; i += 2) {
+      for (let cp = v.getUint16(starts + i); cp <= v.getUint16(format4 + 14 + i); cp += 1) {
+        if (cp !== 0xff_ff && lookupFormat4(v, format4, cp) !== 0) {
+          codes.push(cp);
+        }
+      }
+    }
+  }
+  return codes.toSorted((a, b) => a - b);
+}
+
+/** The glyph index of a code: 0 when the font has no glyph for it. */
+function glyphIndex(r: Reader, cp: number): number {
+  const v = r.view;
+  const { format4, format12 } = cmapSubtables(r);
   if (format12) {
     return lookupFormat12(v, format12, cp);
   }
@@ -247,8 +333,8 @@ function readContours(v: DataView, from: number, contourCount: number): Contour[
   return contours;
 }
 
-function readOutline(r: Reader, cp: number): SourceOutline {
-  const gid = requireGlyph(r, cp);
+/** The place of the record of a glyph in the glyf table, or null for a glyph with no outline. */
+function glyphRecord(r: Reader, gid: number): number | null {
   const v = r.view;
   const loca = r.table("loca");
   const glyf = r.table("glyf");
@@ -256,9 +342,15 @@ function readOutline(r: Reader, cp: number): SourceOutline {
   const at = (i: number) =>
     longOffsets ? v.getUint32(loca + i * 4) : v.getUint16(loca + i * 2) * 2;
   const start = glyf + at(gid);
-  if (glyf + at(gid + 1) === start) {
+  return glyf + at(gid + 1) === start ? null : start;
+}
+
+function readOutline(r: Reader, cp: number): SourceOutline {
+  const start = glyphRecord(r, requireGlyph(r, cp));
+  if (start === null) {
     return { box: null, contours: [] };
   }
+  const v = r.view;
   const contourCount = v.getInt16(start);
   if (contourCount < 0) {
     throw new FontBuildError(
@@ -272,6 +364,148 @@ function readOutline(r: Reader, cp: number): SourceOutline {
     yMax: v.getInt16(start + 8),
   };
   return { box, contours: readContours(v, start + 10, contourCount) };
+}
+
+// The flags of a part of a composite glyph.
+const ARGS_ARE_WORDS = 1;
+const ARGS_ARE_XY_VALUES = 2;
+const HAS_SCALE = 8;
+const MORE_COMPONENTS = 32;
+const HAS_X_AND_Y_SCALE = 64;
+const HAS_TWO_BY_TWO = 128;
+const SCALED_COMPONENT_OFFSET = 2048;
+const UNSCALED_COMPONENT_OFFSET = 4096;
+/** A composite glyph deeper than this stops the build: a loop of parts has no end. */
+const MAX_COMPOSITE_DEPTH = 16;
+const F2DOT14 = 2 ** 14;
+
+/** The transform of a part: x' = x·xx + y·yx + dx, y' = x·xy + y·yy + dy, as fontTools reads it. */
+type Transform = { xx: number; xy: number; yx: number; yy: number; dx: number; dy: number };
+
+/** Reads one part of a composite glyph at `p`: its glyph, its transform and the next place. */
+function readPart(
+  r: Reader,
+  p: number,
+  cp: number,
+): { flags: number; gid: number; transform: Transform; next: number } {
+  const v = r.view;
+  const flags = v.getUint16(p);
+  const gid = v.getUint16(p + 2);
+  let at = p + 4;
+  if (!hasBit(flags, ARGS_ARE_XY_VALUES)) {
+    throw new FontBuildError(
+      `the glyph at ${codeText(cp)} of ${r.label} places a part on a point; the build reads offsets only`,
+    );
+  }
+  const words = hasBit(flags, ARGS_ARE_WORDS);
+  let dx = words ? v.getInt16(at) : v.getInt8(at);
+  let dy = words ? v.getInt16(at + 2) : v.getInt8(at + 1);
+  at += words ? 4 : 2;
+  const f2 = (offset: number) => v.getInt16(at + offset) / F2DOT14;
+  const t = { xx: 1, xy: 0, yx: 0, yy: 1 };
+  if (hasBit(flags, HAS_SCALE)) {
+    t.xx = f2(0);
+    t.yy = t.xx;
+    at += 2;
+  } else if (hasBit(flags, HAS_X_AND_Y_SCALE)) {
+    t.xx = f2(0);
+    t.yy = f2(2);
+    at += 4;
+  } else if (hasBit(flags, HAS_TWO_BY_TWO)) {
+    t.xx = f2(0);
+    t.xy = f2(2);
+    t.yx = f2(4);
+    t.yy = f2(6);
+    at += 8;
+  }
+  if (hasBit(flags, SCALED_COMPONENT_OFFSET) && !hasBit(flags, UNSCALED_COMPONENT_OFFSET)) {
+    [dx, dy] = [dx * t.xx + dy * t.yx, dx * t.xy + dy * t.yy];
+  }
+  return { flags, gid, transform: { ...t, dx, dy }, next: at };
+}
+
+/** The contours of a glyph, with the parts of a composite glyph placed and not yet rounded. */
+function flatContours(r: Reader, gid: number, cp: number, depth: number): Contour[] {
+  if (depth > MAX_COMPOSITE_DEPTH) {
+    throw new FontBuildError(
+      `the glyph at ${codeText(cp)} of ${r.label} has parts deeper than ${MAX_COMPOSITE_DEPTH} levels`,
+    );
+  }
+  const start = glyphRecord(r, gid);
+  if (start === null) {
+    return [];
+  }
+  const v = r.view;
+  const contourCount = v.getInt16(start);
+  if (contourCount >= 0) {
+    return readContours(v, start + 10, contourCount);
+  }
+  const contours: Contour[] = [];
+  let p = start + 10;
+  let more = true;
+  while (more) {
+    const part = readPart(r, p, cp);
+    const { xx, xy, yx, yy, dx, dy } = part.transform;
+    for (const contour of flatContours(r, part.gid, cp, depth + 1)) {
+      contours.push(
+        contour.map(({ x, y, on }) => ({ x: x * xx + y * yx + dx, y: x * xy + y * yy + dy, on })),
+      );
+    }
+    more = hasBit(part.flags, MORE_COMPONENTS);
+    p = part.next;
+  }
+  return contours;
+}
+
+/** fontTools' otRound(): a half goes up. */
+function otRound(x: number): number {
+  return Math.floor(x + 0.5);
+}
+
+function readFlatOutline(r: Reader, cp: number): SourceOutline {
+  const contours = flatContours(r, requireGlyph(r, cp), cp, 0).map((contour) =>
+    contour.map(({ x, y, on }) => ({ x: otRound(x), y: otRound(y), on })),
+  );
+  return { box: boxOf(contours), contours };
+}
+
+/** The numbers of the bits that are set in 32-bit words, the first word for bits 0 to 31. */
+function setBits(words: number[]): number[] {
+  const bits: number[] = [];
+  for (const [k, word] of words.entries()) {
+    for (let b = 0; b < 32; b += 1) {
+      if (hasBit(word, 2 ** b)) {
+        bits.push(k * 32 + b);
+      }
+    }
+  }
+  return bits;
+}
+
+function readOs2(r: Reader): Os2Fields {
+  const v = r.view;
+  const os2 = r.table("OS/2");
+  if (v.getUint16(os2) < 2) {
+    throw new FontBuildError(`${r.label} has an OS/2 table older than version 2: no cap height`);
+  }
+  const panose: number[] = [];
+  for (let i = 0; i < 10; i += 1) {
+    panose.push(v.getUint8(os2 + 32 + i));
+  }
+  const ranges = [42, 46, 50, 54].map((at) => v.getUint32(os2 + at));
+  return {
+    weightClass: v.getUint16(os2 + 4),
+    widthClass: v.getUint16(os2 + 6),
+    panose,
+    unicodeRanges: setBits(ranges),
+    fsSelection: v.getUint16(os2 + 62),
+    typoAscender: v.getInt16(os2 + 68),
+    typoDescender: v.getInt16(os2 + 70),
+    typoLineGap: v.getInt16(os2 + 72),
+    winAscent: v.getUint16(os2 + 74),
+    winDescent: v.getUint16(os2 + 76),
+    codePageRanges: [v.getUint32(os2 + 78), v.getUint32(os2 + 82)],
+  };
 }
 
 function readNameRecord(r: Reader, id: number): string | null {
@@ -348,6 +582,9 @@ export function readSourceFont(bytes: Uint8Array, label: string): SourceFont {
         return view.getUint16(reader.table("hmtx") + Math.min(gid, metricsCount - 1) * 4);
       }),
     outline: (cp) => guarded(label, () => readOutline(reader, cp)),
+    flatOutline: (cp) => guarded(label, () => readFlatOutline(reader, cp)),
+    codes: () => guarded(label, () => readCodes(reader)),
+    os2: () => guarded(label, () => readOs2(reader)),
     nameRecord: (id) => guarded(label, () => readNameRecord(reader, id)),
   };
 }
@@ -437,24 +674,6 @@ function checksum(b: Uint8Array): number {
     sum = (sum + view.getUint32(i)) % WORD;
   }
   return sum;
-}
-
-/** The bounding box of all points, off-curve points too, as fontTools computes it. */
-export function boxOf(contours: Contour[]): Box | null {
-  let box: Box | null = null;
-  for (const contour of contours) {
-    for (const { x, y } of contour) {
-      box = box
-        ? {
-            xMin: Math.min(box.xMin, x),
-            yMin: Math.min(box.yMin, y),
-            xMax: Math.max(box.xMax, x),
-            yMax: Math.max(box.yMax, y),
-          }
-        : { xMin: x, yMin: y, xMax: x, yMax: y };
-    }
-  }
-  return box;
 }
 
 function coordinate(n: number, cp: number | null): number {
@@ -642,8 +861,60 @@ function nameTable(records: Map<number, string>): Uint8Array {
 
 // 2026-01-01 in seconds from 1904: a fixed date, so two builds give the same bytes.
 const FIXED_DATE = 3_850_070_400;
-// The OS/2 Unicode ranges: bit 60 private use; bit 79 Runic; bit 90 supplementary private use.
-const UNICODE_RANGES = [0, 2 ** 28, 2 ** 15 + 2 ** 26, 0];
+// The OS/2 Unicode range bits of the blocks that the shapes, the icon copies and the spacer use:
+// [bit, first code, last code]. Bit 60 private use; bit 79 Runic; bit 82 Braille; bit 90
+// supplementary private use (planes 15 and 16).
+const UNICODE_RANGE_BLOCKS: [number, number, number][] = [
+  [60, 0xe0_00, 0xf8_ff],
+  [79, 0x16_a0, 0x16_ff],
+  [82, 0x28_00, 0x28_ff],
+  [90, 0xf_00_00, 0x10_ff_ff],
+];
+
+/**
+ * The Unicode range bits of the blocks of `UNICODE_RANGE_BLOCKS` that hold one of the codes, in
+ * order. A code of another block sets no bit: the full font takes those bits from its source.
+ */
+export function unicodeRangeBits(codes: Iterable<number>): number[] {
+  const bits = new Set<number>();
+  for (const cp of codes) {
+    for (const [bit, first, last] of UNICODE_RANGE_BLOCKS) {
+      if (cp >= first && cp <= last) {
+        bits.add(bit);
+      }
+    }
+  }
+  return [...bits].toSorted((a, b) => a - b);
+}
+
+/** The four 32-bit words of the Unicode ranges, from the numbers of the bits that are set. */
+function rangeWords(bits: number[]): number[] {
+  const words = [0, 0, 0, 0];
+  for (const bit of new Set(bits)) {
+    const k = Math.floor(bit / 32);
+    words[k] = (words[k] ?? 0) + 2 ** (bit % 32);
+  }
+  return words;
+}
+
+/** The OS/2 fields of the statusline font `Brain`: a regular monospaced font with its own codes. */
+export function statuslineOs2(m: FontMetrics, codes: Iterable<number>): Os2Fields {
+  return {
+    weightClass: 400,
+    widthClass: 5,
+    // PANOSE: Latin text, monospaced.
+    panose: [2, 0, 0, 9, 0, 0, 0, 0, 0, 0],
+    unicodeRanges: unicodeRangeBits(codes),
+    // Regular.
+    fsSelection: 0x00_40,
+    typoAscender: m.ascent,
+    typoDescender: m.descent,
+    typoLineGap: m.lineGap,
+    winAscent: m.ascent,
+    winDescent: -m.descent,
+    codePageRanges: [0, 0],
+  };
+}
 
 function headTable(m: FontMetrics, all: Box): Uint8Array {
   const out = byteWriter();
@@ -686,11 +957,11 @@ function maxpTable(glyphs: Glyph[]): Uint8Array {
   return out.done();
 }
 
-function os2Table(m: FontMetrics, glyphs: Glyph[], runs: Run[]): Uint8Array {
+function os2Table(m: FontMetrics, os2: Os2Fields, glyphs: Glyph[], runs: Run[]): Uint8Array {
   const em = m.unitsPerEm;
   const average = glyphs.reduce((n, g) => n + g.advance, 0) / glyphs.length;
   const out = byteWriter();
-  out.u16(4).i16(Math.round(average)).u16(400).u16(5).u16(0);
+  out.u16(4).i16(Math.round(average)).u16(os2.weightClass).u16(os2.widthClass).u16(0);
   // The subscript and the superscript.
   out
     .i16(Math.round(em * 0.65))
@@ -707,18 +978,25 @@ function os2Table(m: FontMetrics, glyphs: Glyph[], runs: Run[]): Uint8Array {
     .i16(m.underlineThickness)
     .i16(Math.round(m.xHeight * 0.6))
     .i16(0);
-  // PANOSE: Latin text, monospaced.
-  for (const v of [2, 0, 0, 9, 0, 0, 0, 0, 0, 0]) {
+  for (const v of os2.panose) {
     out.u8(v);
   }
-  for (const range of UNICODE_RANGES) {
+  for (const range of rangeWords(os2.unicodeRanges)) {
     out.u32(range);
   }
   const first = runs[0]?.start ?? 0;
   const last = runs.at(-1)?.end ?? 0;
-  out.tag("    ").u16(0x00_40).u16(Math.min(0xff_ff, first)).u16(Math.min(0xff_ff, last));
-  out.i16(m.ascent).i16(m.descent).i16(m.lineGap).u16(m.ascent).u16(-m.descent);
-  out.u32(0).u32(0).i16(m.xHeight).i16(m.capHeight).u16(0).u16(0).u16(0);
+  out.tag("    ").u16(os2.fsSelection).u16(Math.min(0xff_ff, first)).u16(Math.min(0xff_ff, last));
+  out.i16(os2.typoAscender).i16(os2.typoDescender).i16(os2.typoLineGap);
+  out.u16(os2.winAscent).u16(os2.winDescent);
+  out
+    .u32(os2.codePageRanges[0] ?? 0)
+    .u32(os2.codePageRanges[1] ?? 0)
+    .i16(m.xHeight)
+    .i16(m.capHeight)
+    .u16(0)
+    .u16(0)
+    .u16(0);
   return out.done();
 }
 
@@ -727,6 +1005,11 @@ function postTable(m: FontMetrics): Uint8Array {
   out.u32(0x00_03_00_00).u32(0).i16(m.underlinePosition).i16(m.underlineThickness);
   // A fixed pitch, and no glyph names.
   return out.u32(1).u32(0).u32(0).u32(0).u32(0).done();
+}
+
+/** The codes of the glyphs; `.notdef` has none. */
+function glyphCodes(glyphs: Glyph[]): number[] {
+  return glyphs.flatMap((g) => (g.cp === null ? [] : [g.cp]));
 }
 
 function checkGlyphs(glyphs: Glyph[]): void {
@@ -745,9 +1028,15 @@ function checkGlyphs(glyphs: Glyph[]): void {
 /**
  * A TrueType font file with the given glyphs. Glyph 0 must be `.notdef`: no code and no outline.
  * The metrics give the cell, the cap height and the x-height; `names` gives the name records of
- * the Windows platform, by name ID.
+ * the Windows platform, by name ID; `os2` gives the other fields of the OS/2 table, by default the
+ * fields of the statusline font.
  */
-export function writeFont(glyphs: Glyph[], m: FontMetrics, names: Map<number, string>): Uint8Array {
+export function writeFont(
+  glyphs: Glyph[],
+  m: FontMetrics,
+  names: Map<number, string>,
+  os2: Os2Fields = statuslineOs2(m, glyphCodes(glyphs)),
+): Uint8Array {
   checkGlyphs(glyphs);
   const runs = codeRuns(glyphs);
   const boxes = glyphs.map((g) => boxOf(g.contours));
@@ -767,7 +1056,7 @@ export function writeFont(glyphs: Glyph[], m: FontMetrics, names: Map<number, st
   }
 
   const tables: [string, Uint8Array][] = [
-    ["OS/2", os2Table(m, glyphs, runs)],
+    ["OS/2", os2Table(m, os2, glyphs, runs)],
     ["cmap", cmapTable(runs)],
     ["glyf", glyf.done()],
     ["head", headTable(m, all)],

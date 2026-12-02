@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { FontBuildError, readSourceFont, writeFont } from "../tables";
-import type { FontMetrics, Glyph } from "../tables";
+import { FontBuildError, readSourceFont, unicodeRangeBits, writeFont } from "../tables";
+import type { FontMetrics, Glyph, Os2Fields } from "../tables";
 
 // A small font built inside the test, so the test needs no font file on the machine.
 const METRICS: FontMetrics = {
@@ -210,5 +210,126 @@ describe("readSourceFont", () => {
   test("stops with a message for a table directory that is cut short", () => {
     const bytes = smallFont().slice(0, 40);
     expect(() => readSourceFont(bytes, "short.ttf")).toThrow("short.ttf is damaged or cut short");
+  });
+});
+
+/**
+ * A font whose glyph 2 (U+00C5) is a composite glyph of two parts of glyph 1 (U+0041, the square):
+ * one moved by (10, 20) with offsets as words, one at half size moved by (-5, 0) with offsets as
+ * bytes. Glyph 2 is written as a large simple glyph first, then its record is replaced in place.
+ */
+function compositeFont(): Uint8Array {
+  const room = [Array.from({ length: 20 }, (_, i) => ({ x: i, y: i, on: true }))];
+  const bytes = writeFont(
+    [
+      { cp: null, contours: [], advance: 1200 },
+      { cp: 0x41, contours: SQUARE, advance: 1200 },
+      { cp: 0xc5, contours: room, advance: 1200 },
+    ],
+    METRICS,
+    new Map(),
+  );
+  const glyf = directory(bytes).find((entry) => entry.tag === "glyf");
+  const loca = directory(bytes).find((entry) => entry.tag === "loca");
+  if (!(glyf && loca)) {
+    throw new Error("the font has no glyf or loca table");
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let at = glyf.offset + view.getUint32(loca.offset + 2 * 4);
+  const record = [
+    // The contour count -1 and a box.
+    [-1, 0, 0, 0, 0],
+    // Flags: offsets as words (1), offsets are x and y (2), more parts (32); glyph 1; dx 10, dy 20.
+    [35, 1, 10, 20],
+  ];
+  for (const value of record.flat()) {
+    view.setInt16(at, value);
+    at += 2;
+  }
+  // Flags: offsets are x and y (2), one scale (8); glyph 1; dx -5 and dy 0 as bytes; scale 0.5.
+  view.setUint16(at, 10);
+  view.setUint16(at + 2, 1);
+  view.setInt8(at + 4, -5);
+  view.setInt8(at + 5, 0);
+  view.setInt16(at + 6, 8192);
+  return bytes;
+}
+
+describe("readSourceFont of a full font (R10.5)", () => {
+  test("lists each code that has a glyph, in order", () => {
+    const font = readSourceFont(smallFont(), "small");
+    expect(font.codes()).toEqual([0x46, 0x16_d8, 0xec_7d, 0x10_ec_7d]);
+  });
+
+  test("turns each part of a composite glyph into simple contours", () => {
+    const font = readSourceFont(compositeFont(), "composite");
+    expect(font.flatOutline(0xc5)).toEqual({
+      box: { xMin: 45, yMin: 0, xMax: 1110, yMax: 1452 },
+      contours: [
+        [
+          { x: 110, y: 20, on: true },
+          { x: 110, y: 1452, on: true },
+          { x: 1110, y: 1452, on: true },
+          { x: 1110, y: 20, on: true },
+        ],
+        [
+          { x: 45, y: 0, on: true },
+          { x: 45, y: 716, on: true },
+          { x: 545, y: 716, on: true },
+          { x: 545, y: 0, on: true },
+        ],
+      ],
+    });
+  });
+
+  test("gives the outline of a simple glyph as it is", () => {
+    const font = readSourceFont(compositeFont(), "composite");
+    expect(font.flatOutline(0x41).contours).toEqual(SQUARE);
+  });
+
+  test("reads back the OS/2 fields that the writer wrote", () => {
+    const os2: Os2Fields = {
+      weightClass: 600,
+      widthClass: 5,
+      panose: [2, 11, 5, 9, 3, 5, 2, 4, 2, 4],
+      unicodeRanges: [0, 1, 29, 31, 33, 60, 79, 127],
+      fsSelection: 0x01_80,
+      typoAscender: 1900,
+      typoDescender: -600,
+      typoLineGap: 10,
+      winAscent: 2340,
+      winDescent: 868,
+      codePageRanges: [0x01_01, 0x80_00_00_00],
+    };
+    const bytes = writeFont([{ cp: null, contours: [], advance: 1200 }], METRICS, new Map(), os2);
+    expect(readSourceFont(bytes, "os2").os2()).toEqual(os2);
+  });
+});
+
+describe("the OS/2 fields of the statusline font", () => {
+  test("set the Unicode ranges of private use, Runic and planes 15 and 16 (bits 60, 79, 90)", () => {
+    expect(readSourceFont(smallFont(), "small").os2().unicodeRanges).toEqual([60, 79, 90]);
+  });
+
+  test("take the line from the metrics, with no flag for the typo metrics", () => {
+    const os2 = readSourceFont(smallFont(), "small").os2();
+    expect(os2).toMatchObject({
+      weightClass: 400,
+      fsSelection: 0x40,
+      typoAscender: 1932,
+      typoDescender: -572,
+      typoLineGap: 0,
+      winAscent: 1932,
+      winDescent: 572,
+    });
+  });
+});
+
+describe("unicodeRangeBits", () => {
+  test("gives the bit of each block that holds a code, and none for another block", () => {
+    expect(unicodeRangeBits([0x41, 0x28_00, 0xe0_b4, 0x10_00_10, 0x16_a1])).toEqual([
+      60, 79, 82, 90,
+    ]);
+    expect(unicodeRangeBits([0x41])).toEqual([]);
   });
 });
