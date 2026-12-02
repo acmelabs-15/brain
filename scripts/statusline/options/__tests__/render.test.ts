@@ -300,6 +300,27 @@ describe("the definition of each option (R12.2, R12.3)", () => {
     }
   });
 
+  test("says that a cut switch changes how the name shows, not that it permits a part (DEC-135)", () => {
+    const cuts = ["statuslineDirectoryCut", "statuslineRepoCut", "statuslineRepoBranchCut"];
+    const permits = "This option only permits what it names.";
+    const saidPermits = statuslineOptions
+      .filter((each) => each.definition.includes(permits))
+      .map((each) => each.key);
+    // The options that permit a part: the 34 picks less the 5 main options and the 3 cut
+    // switches, and the 39 free texts.
+    expect(saidPermits).toHaveLength(65);
+    expect(saidPermits.filter((key) => cuts.includes(key))).toEqual([]);
+    for (const key of cuts) {
+      const definition = statuslineOptions.find((each) => each.key === key)?.definition;
+      expect([key, definition]).toEqual([
+        key,
+        expect.stringContaining(
+          "This option changes only how the name shows. The logic of the pill still decides if the name shows.",
+        ),
+      ]);
+    }
+  });
+
   test("uses no word that GLOSSARY.md marks Avoid for the statusline", () => {
     const avoid = [
       /status bar/iu,

@@ -43,6 +43,8 @@ export type PickOption = Row & {
   readonly kind: "pick";
   readonly values: readonly string[];
   readonly default: string;
+  /** The switch of a fixed cut (R4.1). It changes how a name shows, and permits no part (DEC-135). */
+  readonly cut?: true;
 };
 
 /** A text with no list. */
@@ -83,6 +85,9 @@ const labelForms = "The value is a text. `none` shows no label.";
 
 const permits =
   "This option only permits what it names. The logic of the pill still decides if it shows.";
+
+const cutPermits =
+  "This option changes only how the name shows. The logic of the pill still decides if the name shows.";
 
 const handEdit =
   "Only a hand edit of `settings.json` can store such a value, because `/config` refuses it.";
@@ -150,7 +155,7 @@ function define(row: TableRow): string {
     "When `settings.json` does not have this option, the mod uses the default.",
   );
   if (row.group !== mainGroup && row.kind !== "number") {
-    out.push(permits);
+    out.push(row.kind === "pick" && row.cut ? cutPermits : permits);
   }
   return [...out, ...wrongValue(row)].join(" ");
 }
@@ -249,6 +254,7 @@ const table: readonly TableRow[] = [
     group: "Directory pill",
     visible: false,
     kind: "pick",
+    cut: true,
     values: ["on", "off"],
     default: "on",
     about:
@@ -374,6 +380,7 @@ const table: readonly TableRow[] = [
     group: "Repo pill",
     visible: false,
     kind: "pick",
+    cut: true,
     values: ["on", "off"],
     default: "on",
     about:
@@ -428,6 +435,7 @@ const table: readonly TableRow[] = [
     group: "Repo pill, branch segment",
     visible: false,
     kind: "pick",
+    cut: true,
     values: ["on", "off"],
     default: "on",
     about:
