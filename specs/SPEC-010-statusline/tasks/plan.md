@@ -131,7 +131,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 48 | The focus: the command, the focus stops, the keys and the dim pills | task | resolved | 15, 20, 23, 25, 42 | 217c0691 (merge of 3dfe642f); the pill rows of `focus-directory`, `focus-model` and `focus-esc-idle` equal the golden states at the three screens; `bun run check` on 217c0691: 2225 tests pass, 0 fail; `bun run validate`: accepted with one approved warning, the `ui.key` hook adds notes only; `bun run statusline:screen`: 68 checks pass; the wave review has not run (Open questions) |
 | 49 | The pill hints and the keys `c`, `t` and `f` | task | resolved | 20, 25, 40, 41, 43, 48 | 9d30336e (merge of 3a699c8c); the hint rows of 5 golden states equal the reference at the three screens; `t`, `c`, `f` and the rule of DEC-190 have their tests; `bun test mod/statusline`: 775 pass; `bun run check` on 9d30336e: 2308 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; the agent's choices 60 and 61 answer its two questions |
 | 50 | The Directory dialog and its actions | task | resolved | 20, 25, 45, 49 | 16432b67 (merge of 05904158); 15 tests compare the band and the statusline rows with the golden states of the Directory dialog, 5 at each of the three screens, and no cell or picture differs; Enter records the call of each item, for macOS and for Linux; the test dialog opens with `g` only with the variable; `bun test mod/statusline`: 801 pass; `bun run check` on 05904158, the same tree as the merge: 2334 tests pass, 0 fail; `bun run validate`: accepted with one approved warning, the `AbovePrompt` hook adds notes only; the agent's choices 44 and 62 answer its two questions |
-| 51 | The Model dialog and its actions | task | open | 20, 25, 45, 49, 50 | — |
+| 51 | The Model dialog and its actions | task | resolved | 20, 25, 45, 49, 50 | 82fd9e57 (merge of 25cb32a9); 75 tests compare 26 states of the Model dialog in the runs `main`, `nofast` and `haiku` at the three screens, and no cell or picture differs; Enter records model, effort level and fast mode in that order, only for a changed value, and no fast mode call with Haiku 5.5 chosen; `bun test mod/statusline`: 885 pass; `bun run check` on 25cb32a9, the same tree as the merge: 2418 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; the agent's choices 63 and 64; two questions for Peter (Open questions) |
 | 52 | The collapse of the band and the pane | task | open | 20, 25, 51 | — |
 | 53 | The replay of the 174 golden states, and the focus plan of the screen test | task | open | 16, 20, 25, 52 | — |
 | 54 | The setup: the Ctrl+X S binding and the four new code ranges | task | resolved | 23, 25 | b1bb83b2 (merge of fda683d3), then a3e8ece0 (the two defects of the five-axis review); `bun test scripts/statusline/setup`: 141 pass, 3 skip; `bun run check` on a3e8ece0: 2191 tests pass, 0 fail; Peter's real config files have the same SHA-256 before and after |
@@ -141,17 +141,16 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 51 |
-| 2 | 52 |
-| 3 | 53 |
-| 4 | 56 (checkpoint) |
-| 5 | 30 (checkpoint) |
-| 6 | 33, 35 |
-| 7 | 34 (checkpoint) |
-| 8 | 37 |
-| 9 | 38 (checkpoint) |
+| 1 | 52 |
+| 2 | 53 |
+| 3 | 56 (checkpoint) |
+| 4 | 30 (checkpoint) |
+| 5 | 33, 35 |
+| 6 | 34 (checkpoint) |
+| 7 | 37 |
+| 8 | 38 (checkpoint) |
 
-Critical path, 9 rows: 51, 52, 53, 56, 30, 33, 34, 37, 38.
+Critical path, 8 rows: 52, 53, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
@@ -179,4 +178,5 @@ Phases that share a wave: none.
 - Rows 39 to 56 (row 87 of IDEA-022): Peter chose their place on 2026-12-02, option B: rows 39 to 41 before checkpoint 25, rows 42 to 56 after checkpoint 25 and before checkpoint 30. He also reversed choice 43: `Select` gets its multi form now (task 44). On 2026-12-02 Peter approved the blocking edges of rows 39 to 56, in the chat: "consider all of the later edges approved". He has not reviewed the size and the boundaries of those rows.
 - The review of tasks 43, 44, 46, 48 and 55: by Peter's rule of 2026-12-02 the main session runs one review for a wave on the merged change, and a task agent runs none. That review has not run for these five tasks. The next session runs it one time on the merged change of all five (fixed point `9b7fca13`), fixes only a required finding or a defect, and puts each suggestion into the notes of task 37. One defect is already known for that fix: the note of task 55 in the block of task 37.
 - For Peter at checkpoint 56, from task 45: in a dialog form with blank rows, the description above an item box is drawn with raised glyphs, and the font has them for the characters "!" to "~" only. So a directory name with another character, such as "café", shows a blank cell for it in the description of the Directory dialog, as the prototype does (`proto.tsx` lines 1554 to 1559). The build follows the prototype (DEC-185). The agent's recommendation: draw such a line as plain text, 60 px above the first item, not 69 px; the cost is about 3 lines and one test. It is a difference from the reference, so Peter decides. `T45-result.md`, part "Question".
+- For Peter, from task 51 (`T51-result.md`, part "Questions"): (1) After the Model dialog sets an effort level, the model pill shows the old level until the next `turn.step`, because the pill learns a level only there (R2.3). The agent's recommendation: the pill also shows the level that the dialog set, at once. The pill rows of the golden states `main` 21 to 39 then differ from the reference in the replay, so Peter decides (DEC-185). (2) While the account cannot run fast mode, FAST MODE is disabled and `f` does nothing (DEC-190), so a person cannot turn fast mode off there with the mod; `/fast off` still works. The agent's recommendation: let the call that turns fast mode off go. It changes DEC-190, so Peter decides.
 - Row 36 is closed with both cases marked as not tested (R14): Peter's kick-off prompt of 2026-12-02 gave no seat and no key. When a person with a Team or Enterprise seat or a Console API key is available, the tests of RES-284 can still run, with Peter's approval.

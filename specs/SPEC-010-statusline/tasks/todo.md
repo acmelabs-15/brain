@@ -926,11 +926,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R15.7: the three segment controls, FAST MODE only with the `fast` row and disabled while Haiku is chosen, the session values chosen at open, and the calls of RES-303's table only for a changed value (agent's choice 34). `f` on the model pill uses the same fast mode call.
 
 **Acceptance criteria:**
-- [ ] The golden states of the Model dialog, in the runs `main`, `nofast` and `haiku`, draw the same cells and pictures.
-- [ ] Enter records the calls in the order model, effort, fast mode, only for changed values, and no fast mode call while Haiku is chosen.
+- [x] The golden states of the Model dialog, in the runs `main`, `nofast` and `haiku`, draw the same cells and pictures.
+- [x] Enter records the calls in the order model, effort, fast mode, only for changed values, and no fast mode call while Haiku is chosen.
 
 **Verification:**
-- [ ] `bun test mod/statusline`.
+- [x] `bun test mod/statusline`.
 
 **Files likely touched:**
 - `mod/statusline/dialogs.ts`
@@ -963,6 +963,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Notes from task 42:** `T42-result.md` in the build results folder has the part "For the later tasks": the loader `loadFocusState`, `pictureOf`, the stand-in `focusStandIn`, and the table of the site props (`columns`, `maxRows`, `bodyColumns`) of the three screens, which the replay holds as constants (agent's choice 53). A picture id changes with each run, so the replay compares the corner and the pixel hash of a picture, not its id. The bytes of a glyph hash for task 46 are in the part "Which bytes go into a glyph hash".
 
 **Notes from tasks 49 and 50:** (1) The replay runs `for (const action of focusKey(state, key).actions ?? []) await runAction(standIn, action)`; `focusStandIn(...).run(argv)` records `{ call: "process.run", args: [argv] }`. (2) RES-303 has no call for `t` in its table: with the cut switches `off`, `t` gives the action `state.set` with the value `"on"`, and the replay takes it as the expected call of `longname-*-03-focus-directory-truncate`. (3) `focus.test.ts`, `focus-hints.test.ts` and `dialogs.test.ts` each have a copy of the reference session and the row helpers; the replay can share one.
+
+**Notes from task 51:** `T51-result.md` has the part "The interface, for tasks 52 and 53". (1) `runAction` gives true when its call worked, and the replay must then call `noteActionDone(state.focus, action)`, as `api.ts` does; without it the states `main` 32, 34 and 37 differ (the dialog opens with `max` in EFFORT). `take(state, steps, recorder)` and `stepsOf(id)` of `dialogs.test.ts` are this loop and the steps of a golden state. (2) The table "The expected calls of the golden states of the Model dialog" gives the calls of each state of `main`, `nofast` and `haiku`. (3) `focusStandIn(...).runEffortCommand(level)` records `{ call: "command.run", args: [{ command: "effort", args: level }] }`.
 
 **Description:** Write the reference test of R15.11: one test that replays the key sequence of each of the 174 states and compares every cell, each picture and each recorded call. Add the focus plan of the screen test (agent's choice 40): Ctrl+X S bound in the throwaway config folder, the focus, a dialog, Enter and Esc in both renderers, and the prompt text kept. A difference that no decision names goes to Peter (DEC-185).
 
