@@ -27,9 +27,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The screen test of the statusline runs before each release (DEC-155).
+  # The screen test of the statusline runs before each release (DEC-155), on the minimum
+  # Claude Code version only (DEC-174). The daily run also tests the newest version.
   screen:
     uses: ./.github/workflows/statusline-screen.yml
+    with:
+      versions: '["2.1.334"]'
 
   release:
     needs: screen

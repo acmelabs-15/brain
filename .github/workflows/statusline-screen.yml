@@ -11,6 +11,7 @@ name: Statusline screen
 #
 # It runs for each pull request that changes the mod, the manifest, the hooks file or the
 # harness and its dependency; before each release (release.yml calls it); and one time each day.
+# The release gate runs only the 2.1.334 leg (DEC-174): release.yml passes it in `versions`.
 
 on:
   pull_request:
@@ -27,6 +28,11 @@ on:
   schedule:
     - cron: "23 4 * * *"
   workflow_call:
+    inputs:
+      versions:
+        description: The Claude Code versions to test, as a JSON list.
+        type: string
+        default: '["2.1.334", "latest"]'
   workflow_dispatch:
 
 permissions:
@@ -40,7 +46,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        claude: ["2.1.334", "latest"]
+        # A pull request, the daily run and a manual run have no inputs, so they test both versions.
+        claude: ${{ fromJSON(inputs.versions || '["2.1.334", "latest"]') }}
     steps:
       - uses: actions/checkout@v5
         with:
