@@ -198,7 +198,8 @@ function drawCalls($: EngineInterface): DrawCalls {
       return stat.kind;
     },
     exists: (path) => $.fs.exists(path),
-    read: (path) => $.fs.read(path),
+    // A git file of one line: a path or a branch. The working tree is not trusted (task 15 review).
+    read: (path) => $.fs.read(path, { length: 1024 }),
     now: () => $.clock.now(),
     log: (text) => {
       $.ui.log(text, { to: "debug" });

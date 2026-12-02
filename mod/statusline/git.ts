@@ -25,7 +25,10 @@ export type GitCalls = {
   readonly kind: (path: string) => Promise<"file" | "dir" | "other" | undefined>;
   /** `$.fs.exists(path)`. */
   readonly exists: (path: string) => Promise<boolean>;
-  /** `$.fs.read(path)`. */
+  /**
+   * The start of a small file: `$.fs.read(path, { length })`. The working tree is not trusted, so
+   * the read takes a few hundred bytes at most, and only of a regular file.
+   */
   readonly read: (path: string) => Promise<string>;
 };
 
@@ -55,27 +58,37 @@ async function kindOf(calls: GitCalls, path: string): Promise<string | undefined
 }
 
 /**
+ * The first line of a regular file, or `undefined`. A pipe, a device or a folder is not read, so a
+ * planted `.git` entry cannot stop the draw (the working tree is not trusted).
+ */
+async function firstLineOf(calls: GitCalls, path: string): Promise<string | undefined> {
+  if ((await kindOf(calls, path)) !== "file") {
+    return undefined;
+  }
+  try {
+    const text = await calls.read(path);
+    const line = text.split("\n")[0]?.trim();
+    return line === undefined || line === "" ? undefined : line;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * The git dir of a working tree: its `.git` folder, or in a linked worktree the folder that its
  * `.git` file names. `undefined` when the mod cannot find it.
  */
 async function gitDirOf(calls: GitCalls, root: string): Promise<string | undefined> {
   const dotGit = `${root}/.git`;
-  const kind = await kindOf(calls, dotGit);
-  if (kind === "dir") {
+  if ((await kindOf(calls, dotGit)) === "dir") {
     return dotGit;
   }
-  if (kind !== "file") {
+  const named = /^gitdir: (?<path>.+)$/u.exec((await firstLineOf(calls, dotGit)) ?? "")?.groups
+    ?.path;
+  if (named === undefined) {
     return undefined;
   }
-  try {
-    const named = /^gitdir: (?<path>.+)$/mu.exec(await calls.read(dotGit))?.groups?.path?.trim();
-    if (named === undefined || named === "") {
-      return undefined;
-    }
-    return named.startsWith("/") ? named : `${root}/${named}`;
-  } catch {
-    return undefined;
-  }
+  return named.startsWith("/") ? named : `${root}/${named}`;
 }
 
 async function markersIn(calls: GitCalls, gitDir: string | undefined): Promise<GitMarker[]> {
@@ -104,13 +117,7 @@ async function savedHeadOf(
   if (gitDir === undefined || file === undefined) {
     return undefined;
   }
-  try {
-    const text = await calls.read(`${gitDir}/${file}`);
-    const line = text.split("\n")[0]?.trim();
-    return line === undefined || line === "" ? undefined : line;
-  } catch {
-    return undefined;
-  }
+  return await firstLineOf(calls, `${gitDir}/${file}`);
 }
 
 /**

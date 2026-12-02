@@ -137,6 +137,43 @@ describe("the git reads of the repo pill (R2.1)", () => {
     expect(repo?.savedHead).toBeUndefined();
   });
 
+  test("a saved-branch file that is a pipe is not read, so the draw cannot wait on it", async () => {
+    const pipe = `${ROOT}/.git/BISECT_START`;
+    const read: string[] = [];
+    const stand: GitCalls = {
+      ...calls(copy({ branch: null }), { [`${ROOT}/.git/BISECT_LOG`]: "# bad\n" }),
+      kind: (path) => {
+        if (path === pipe) {
+          return Promise.resolve("other");
+        }
+        return Promise.resolve(path.endsWith(".git") ? "dir" : "file");
+      },
+      read: (path) => {
+        read.push(path);
+        return Promise.withResolvers<string>().promise;
+      },
+    };
+    const repo = await readRepo(stand, ROOT);
+    expect(repo?.markers).toEqual(["BISECT_LOG"]);
+    expect(repo?.savedHead).toBeUndefined();
+    expect(read).toEqual([]);
+  });
+
+  test("a .git entry that is a pipe gives no git dir and is not read", async () => {
+    const read: string[] = [];
+    const stand: GitCalls = {
+      ...calls(copy()),
+      kind: () => Promise.resolve("other"),
+      read: (path) => {
+        read.push(path);
+        return Promise.withResolvers<string>().promise;
+      },
+    };
+    const repo = await readRepo(stand, ROOT);
+    expect(repo?.markers).toEqual([]);
+    expect(read).toEqual([]);
+  });
+
   test("a failed detect gives no repo, and no error", async () => {
     const stand: GitCalls = {
       ...calls(copy()),
