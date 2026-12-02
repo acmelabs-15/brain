@@ -11,7 +11,7 @@ import type {
   SessionCompactResult,
 } from "claude-code";
 
-import { askAccountData, configFilePath, isAccountDataOn, isVariableSet } from "./account";
+import { askAccountData, configFilePath, isAccountDataOn, isLogin, isVariableSet } from "./account";
 import type { AccountCalls, AccountEnvironment } from "./account";
 import type { AccountFile, AccountFileData } from "./account-file";
 import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
@@ -255,11 +255,8 @@ function drawCalls($: EngineInterface): DrawCalls {
     read: (path) => $.fs.read(path, { length: 1024 }),
     // The pull request read of R7: `git rev-parse` and `git ls-remote`, no shell (DEC-127).
     run: (argv, init) => $.process.run(argv, init),
-    // A handle of the kind `bearer` is a login (DEC-157). The draw keeps the kind, not the handle.
-    hasLogin: async () => {
-      const authorization = await $.session.authorize();
-      return authorization?.kind === "bearer";
-    },
+    // The draw gets only the answer of the login rule (DEC-157): the handle is dropped here.
+    hasLogin: async () => isLogin(await $.session.authorize()),
     configText: () => configText($),
     accountData: () => sharedAccountData($),
     now: () => $.clock.now(),

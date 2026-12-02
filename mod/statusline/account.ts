@@ -367,11 +367,20 @@ export type AccountRound = {
   readonly now: number;
 };
 
-/** The handle, when the session has a login: a handle of the kind `bearer` (R6.1, DEC-157). */
+/**
+ * The login rule of DEC-157: the person has a login when `$.session.authorize()` gives a handle of
+ * the kind `bearer`. No handle, and a handle of the kind `api-key`, are no login. The round of the
+ * account data and the draw (`api.ts`) both use this one rule.
+ */
+export function isLogin(authorization: Authorization): authorization is NonNullable<Authorization> {
+  return authorization?.kind === "bearer";
+}
+
+/** The handle, when the session has a login (R6.1). */
 async function loginHandle(calls: AccountCalls): Promise<string | undefined> {
   try {
     const authorization = await calls.authorize();
-    return authorization?.kind === "bearer" ? authorization.handle : undefined;
+    return isLogin(authorization) ? authorization.handle : undefined;
   } catch {
     return undefined;
   }

@@ -11,6 +11,7 @@ import {
   creditsAnswerFigures,
   creditsUrl,
   isAccountDataOn,
+  isLogin,
   isVariableSet,
   modelLimitOf,
   organizationIdOf,
@@ -372,6 +373,12 @@ describe("the gates (R6.1): no request goes out when a gate fails", () => {
     expect(isVariableSet("0")).toBe(true);
     expect(isVariableSet("")).toBe(false);
     expect(isVariableSet()).toBe(false);
+  });
+
+  test("a login is a handle of the kind bearer; no handle and an API key are no login", () => {
+    expect(isLogin({ handle: HANDLE, kind: "bearer" })).toBe(true);
+    expect(isLogin({ handle: HANDLE, kind: "api-key" })).toBe(false);
+    expect(isLogin(null)).toBe(false);
   });
 });
 
