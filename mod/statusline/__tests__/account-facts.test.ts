@@ -126,18 +126,38 @@ describe("what one read gives", () => {
     });
   });
 
-  test("with statuslineAccountData off the mod does not read the shared file", async () => {
+  test("with statuslineAccountData off the mod reads no shared file and no token variable", async () => {
     const calls = standIn();
+    calls.token = true;
     const options = { ...ON, statuslineAccountData: "off" };
+    // No pill needs the token variables then, so the mod does not read them: the fact is false.
     expect(await accountFacts(newAccountFactsState(), calls, options, NOW)).toEqual({
       hasLogin: true,
       tokenVariableSet: false,
     });
-    expect(calls.asked).toEqual([
-      "env.get token variables",
-      "session.authorize",
-      "fs.read .claude.json",
-    ]);
+    expect(calls.asked).toEqual(["session.authorize", "fs.read .claude.json"]);
+  });
+
+  test("with the usage credits pill and the account data off the mod asks for no handle", async () => {
+    const calls = standIn();
+    const options = { ...ON, statuslineUsageCredits: "off", statuslineAccountData: "off" };
+    // No pill needs the login then: the fact is false, and the mod makes no call.
+    expect(await accountFacts(newAccountFactsState(), calls, options, NOW)).toEqual({
+      hasLogin: false,
+      tokenVariableSet: false,
+    });
+    expect(calls.asked).toEqual([]);
+  });
+
+  test("with a token variable and the usage credits pill off the mod asks for no handle", async () => {
+    const calls = standIn();
+    calls.token = true;
+    const options = { ...ON, statuslineUsageCredits: "off" };
+    expect(await accountFacts(newAccountFactsState(), calls, options, NOW)).toEqual({
+      hasLogin: false,
+      tokenVariableSet: true,
+    });
+    expect(calls.asked).toEqual(["env.get token variables"]);
   });
 
   test("with the usage credits pill off the mod does not read the config file", async () => {

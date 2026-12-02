@@ -41,7 +41,7 @@ export type AccountFactCalls = {
 /**
  * The account facts, as the last read gave them. The login and the token variable are the facts
  * of the rule `takesPartInAccountData`. The draw reads them here, one time each minute, so that
- * no draw makes a call for them.
+ * no draw makes a call for them. A fact that no pill needs is not read and is false.
  */
 export type AccountFacts = AccountSession & {
   /** `cachedExtraUsageDisabledReason` of the config file; absent when the key is absent. */
@@ -81,8 +81,17 @@ export function markStale(state: AccountFactsState): void {
   state.stale = true;
 }
 
+/** The facts of a session with a login, for the question if the rule can let it take part. */
+function withLogin(tokenVariableSet: boolean): AccountSession {
+  return { hasLogin: true, tokenVariableSet };
+}
+
 /**
  * One read of the account facts. It never rejects: each read has its fallback.
+ * - It asks for a fact only while a pill needs the answer. With the option
+ *   `statuslineAccountData` `off` it reads no token variable. With that option `off`, or with a
+ *   token variable, and the usage credits pill `off`, it does not ask for the login handle. A
+ *   fact that it does not ask for is false.
  * - Variables that cannot be read count as a token variable, and a failed `authorize` counts as
  *   no login: the session then takes no part in the account data.
  * - A person with no login gets no usage credits pill and no account data (DEC-157), so the mod
@@ -98,14 +107,21 @@ async function readAccountFacts(
   options: OptionValues,
   previous: AccountFacts | undefined,
 ): Promise<AccountFacts> {
-  const tokenVariableSet = await settled(calls.tokenVariableSet, true);
-  const hasLogin = await settled(calls.hasLogin, false);
+  const showsCreditsPill = pickValue(options, "statuslineUsageCredits") === "on";
+  // The token variables decide something only while a session with a login can take part.
+  const tokenVariableSet = takesPartInAccountData(options, withLogin(false))
+    ? await settled(calls.tokenVariableSet, true)
+    : false;
+  // The login decides something only for the usage credits pill and for the account data.
+  const needsLogin =
+    showsCreditsPill || takesPartInAccountData(options, withLogin(tokenVariableSet));
+  const hasLogin = needsLogin ? await settled(calls.hasLogin, false) : false;
   const session: AccountSession = { hasLogin, tokenVariableSet };
   if (!hasLogin) {
     return session;
   }
   const [reason, data] = await Promise.all([
-    pickValue(options, "statuslineUsageCredits") === "on"
+    showsCreditsPill
       ? settled(
           async () => extraUsageDisabledReasonOf(await calls.configText()),
           previous?.extraUsageDisabledReason,
