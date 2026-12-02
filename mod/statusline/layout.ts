@@ -1,0 +1,259 @@
+// The plain layout of the statusline (SPEC-010 R4): it measures the pills of `pills-left.ts` and
+// `pills-right.ts` against the width and the rows that the `StatusLine` site permits, applies the
+// three width steps, moves the right group to a second row, applies the hide order of each row,
+// and turns the pills into rows of cells. Task 15 turns the cells into the `Box` and `Text` tree;
+// the default look check of task 14 compares them with the cells of `~/.claude/statusline.ts`.
+// Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import type { Color, Part, Pill, PillColors } from "./pill";
+
+/**
+ * One cell of a row: one character with its colors, as the script prints it (R13). A cell with no
+ * `bg` is on the background of the terminal; a cell with no `fg` has the text color of the
+ * terminal.
+ */
+export type Cell = {
+  /** One code point. An icon cell holds the copy code of its icon (R5.3). */
+  readonly char: string;
+  readonly fg?: Color;
+  readonly bg?: Color;
+  /** Dim text: the pull request number (the script's `DIM`). */
+  readonly dim?: true;
+  /** On an icon cell: the source code and the copy code, so that a test can name the icon. */
+  readonly icon?: { readonly source: number; readonly copy: number };
+};
+
+/** What the layout needs at a draw (R4.1). */
+export type LayoutInput = {
+  /** The pills of the left group, in the order of the screen (`leftPills`). */
+  readonly left: readonly Pill[];
+  /** The pills of the right group, in the order of the screen (`rightPills`). */
+  readonly right: readonly Pill[];
+  /** `e.props.columns`: the usable width of the row (RES-279). */
+  readonly columns: number;
+  /** `e.props.maxRows`: the rows that Claude Code permits (DEC-140). */
+  readonly maxRows: number;
+};
+
+// The glyphs of the script (`~/.claude/statusline.ts`) and of the statusline font (R10.3).
+const LEFT_END = 0xe0_b6;
+const RIGHT_END = 0xe0_b4;
+const DIVIDER_CLOSE = 0xe0_d6;
+const DIVIDER_OPEN = 0xe0_d7;
+const BAR_LEFT = 0x16_d8;
+const BAR_MID = 0x16_d9;
+const BAR_RIGHT = 0x16_da;
+const BAR_BOTH = 0x16_db;
+const RING_FILL = 0x16_a0;
+const RING_TRACK = 0x16_c0;
+const RING_STEPS = 20;
+const BAR_CELLS = 10;
+// U+2800 draws as empty, but Claude Code does not trim it (the script's `SPACER`).
+const SPACER = "\u{2800}";
+// Two cells between two pills, and at least two between the groups (the script's `MIN_GAP`).
+const GAP = 2;
+
+/** The width steps of R4.2: 0 is the full pill. */
+type Step = 0 | 1 | 2 | 3;
+
+/** What the layout leaves out of the pills of a row, at one level of its order. */
+type Form = {
+  readonly step: Step;
+};
+
+const char = (code: number): string => String.fromCodePoint(code);
+
+/** A fraction from 0 to 1. A value that is not a number is 0 (pill.ts). */
+function clamp(fraction: number): number {
+  return Number.isNaN(fraction) ? 0 : Math.min(1, Math.max(0, fraction));
+}
+
+/** The parts of a division at a step: no progress value from step 1, no progress bar at step 3. */
+function partsAt(parts: readonly Part[], form: Form): Part[] {
+  return parts.filter(
+    (part) =>
+      !(part.kind === "progressValue" && form.step >= 1) &&
+      !(part.kind === "progressBar" && form.step >= 3),
+  );
+}
+
+/** The divisions of a pill that show: the parts, then each segment. An empty division does not show. */
+function divisions(pill: Pill, form: Form): Part[][] {
+  const segments = pill.segments.map((segment) =>
+    partsAt(form.step >= 2 ? (segment.short ?? segment.parts) : segment.parts, form),
+  );
+  return [partsAt(pill.parts, form), ...segments].filter((parts) => parts.length > 0);
+}
+
+/** The step of the progress icon: 0 and the last step show only at 0 % and at 100 %. */
+function ringStep(value: number): number {
+  if (value <= 0 || value >= 1) {
+    return value <= 0 ? 0 : RING_STEPS;
+  }
+  return Math.min(RING_STEPS - 1, Math.max(1, Math.round(value * RING_STEPS)));
+}
+
+/** The piece of a cell of the progress bar, by the round ends that it has. */
+function barPiece(roundLeft: boolean, roundRight: boolean): number {
+  if (roundLeft) {
+    return roundRight ? BAR_BOTH : BAR_LEFT;
+  }
+  return roundRight ? BAR_RIGHT : BAR_MID;
+}
+
+/** The progress icon: the filled part, then the track, in two cells (the script's `ringOf`). */
+function progressIconCells(fraction: number, colors: PillColors): Cell[] {
+  const step = ringStep(clamp(fraction));
+  return [
+    { char: step > 0 ? char(RING_FILL + step) : " ", fg: colors.progressUsed, bg: colors.fill },
+    {
+      char: step < RING_STEPS ? char(RING_TRACK + step) : " ",
+      fg: colors.progressFree,
+      bg: colors.fill,
+    },
+  ];
+}
+
+/** The progress bar: ten cells that break at the tip and at each limit ahead of it (`barOf`). */
+function progressBarCells(fraction: number, limits: readonly number[], colors: PillColors): Cell[] {
+  const filled = Math.round(clamp(fraction) * BAR_CELLS);
+  const edges = limits
+    .filter((limit) => limit > 0 && limit < 1)
+    .map((limit) => Math.min(BAR_CELLS - 1, Math.max(1, Math.round(limit * BAR_CELLS))))
+    .filter((edge) => edge > filled);
+  const breaks = new Set([filled, ...edges]);
+  breaks.delete(0);
+  breaks.delete(BAR_CELLS);
+  return Array.from({ length: BAR_CELLS }, (_, index) => {
+    const roundLeft = index === 0 || breaks.has(index);
+    const roundRight = index === BAR_CELLS - 1 || breaks.has(index + 1);
+    const piece = barPiece(roundLeft, roundRight);
+    const fg = index < filled ? colors.progressUsed : colors.progressFree;
+    return { char: char(piece), fg, bg: colors.fill };
+  });
+}
+
+function textCells(text: string, colors: PillColors): Cell[] {
+  return [...text].map((letter) => ({ char: letter, fg: colors.text, bg: colors.fill }));
+}
+
+function partCells(part: Part, colors: PillColors): Cell[] {
+  switch (part.kind) {
+    case "icon": {
+      const icon = { source: part.source, copy: part.copy };
+      return [{ char: char(part.copy), fg: colors.text, bg: colors.fill, icon }];
+    }
+    case "progressIcon": {
+      return progressIconCells(part.fraction, colors);
+    }
+    case "progressBar": {
+      return progressBarCells(part.fraction, part.breaks, colors);
+    }
+    default: {
+      return textCells(part.text, colors);
+    }
+  }
+}
+
+/**
+ * The cells of a pill in a form: the round ends, a space of fill at each end, the divisions with a
+ * divider between two of them, and one space between two parts. The progress icon takes the space
+ * after it as its second cell. A pill with no division has no cell.
+ */
+function pillCells(pill: Pill, form: Form): Cell[] {
+  const shown = divisions(pill, form);
+  if (shown.length === 0) {
+    return [];
+  }
+  const { colors } = pill;
+  const space: Cell = { char: " ", fg: colors.text, bg: colors.fill };
+  const edge = (code: number): Cell => ({ char: char(code), fg: colors.fill });
+  const cells: Cell[] = [edge(LEFT_END), space];
+  for (const [index, parts] of shown.entries()) {
+    if (index > 0) {
+      cells.push(space, edge(DIVIDER_CLOSE), edge(DIVIDER_OPEN), space);
+    }
+    for (const [at, part] of parts.entries()) {
+      if (at > 0 && parts[at - 1]?.kind !== "progressIcon") {
+        cells.push(space);
+      }
+      cells.push(...partCells(part, colors));
+    }
+  }
+  cells.push(space, edge(RIGHT_END));
+  return cells;
+}
+
+const blank = (count: number): Cell[] => Array.from({ length: count }, () => ({ char: " " }));
+
+/** The pills of a group with a gap between two of them. A pill with no cell is left out. */
+function groupCells(pills: readonly Pill[], form: Form): Cell[] {
+  const drawn = pills.map((pill) => pillCells(pill, form)).filter((cells) => cells.length > 0);
+  return drawn.flatMap((cells, index) => (index === 0 ? cells : [...blank(GAP), ...cells]));
+}
+
+/** The pills of one row: the left group, the right group, or both (the one-row layout). */
+type RowPills = {
+  readonly left: readonly Pill[];
+  readonly right: readonly Pill[];
+};
+
+/** The cells that a row needs in a form, without the padding of the one-row layout. */
+function rowWidth(row: RowPills, form: Form): number {
+  const left = groupCells(row.left, form).length;
+  const right = groupCells(row.right, form).length;
+  return left + right + (left > 0 && right > 0 ? GAP : 0);
+}
+
+/**
+ * The cells of a row in a form. With both groups, spaces fill the row to `columns`, so the right
+ * group ends at the right end of the row (the script's one-row layout).
+ */
+function rowCells(row: RowPills, form: Form, columns: number): Cell[] {
+  const left = groupCells(row.left, form);
+  const right = groupCells(row.right, form);
+  if (left.length === 0 || right.length === 0) {
+    return [...left, ...right];
+  }
+  return [...left, ...blank(Math.max(GAP, columns - left.length - right.length)), ...right];
+}
+
+/** The levels of a row in their order: the full pills, then step 1, step 2 and step 3. */
+function stepForms(): Form[] {
+  return [{ step: 0 }, { step: 1 }, { step: 2 }, { step: 3 }];
+}
+
+function firstFit(row: RowPills, forms: readonly Form[], columns: number): Form | undefined {
+  return forms.find((form) => rowWidth(row, form) <= columns);
+}
+
+/** A row that holds no pill: the spacer of the empty row. */
+const emptyRow = (): Cell[] => [{ char: SPACER }];
+
+/** The cells of a row at the first level that fits, or the empty row. */
+function layoutRow(row: RowPills, columns: number): Cell[] {
+  const form = firstFit(row, stepForms(), columns) ?? { step: 3 };
+  const cells = rowCells(row, form, columns);
+  return cells.length > 0 ? cells : emptyRow();
+}
+
+/**
+ * The rows of the statusline at a draw (R4): one pill row while the steps make it fit, else the
+ * left group and the right group each in a row of its own. An empty row follows each pill row.
+ */
+export function statuslineRows(input: LayoutInput): Cell[][] {
+  const { left, right, columns } = input;
+  const both: RowPills = { left, right };
+  if (
+    firstFit(both, stepForms(), columns) !== undefined ||
+    left.length === 0 ||
+    right.length === 0
+  ) {
+    return [layoutRow(both, columns), emptyRow()];
+  }
+  return [
+    layoutRow({ left, right: [] }, columns),
+    emptyRow(),
+    layoutRow({ left: [], right }, columns),
+    emptyRow(),
+  ];
+}
