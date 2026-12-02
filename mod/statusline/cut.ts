@@ -1,8 +1,8 @@
 // The cut of a name of the statusline (SPEC-010 R4.1, R4.4): the cells that a text takes in the
 // terminal, a name cut to a number of cells with the mark `…`, and the fixed cut of the directory
 // name, the repo name and the branch name (DEC-178, DEC-179, DEC-180). `pills-left.ts` applies the
-// fixed cut before the layout measures; the width cut of `layout.ts` cuts a name further in a row
-// that is too wide. `fixedCutOf` in `values.ts` reads the switch and the length from the options.
+// limit of `limitNoCellRuns` and then the fixed cut, before the layout measures; the width cut of
+// `layout.ts` cuts a name further in a row that is too wide. `fixedCutOf` in `values.ts` reads the switch and the length from the options.
 // `printable` is here too: the measure and it take one list of the characters that a text loses.
 // Mod code: no `node:`, no `Bun`, no mods API, no import (RES-288).
 
@@ -152,6 +152,30 @@ export function cellsOf(text: string): number {
     cells += cellsOfCharacter(character);
   }
   return cells;
+}
+
+// The most characters in a row that take no cell and that a name keeps: the limit of the
+// Stream-Safe Text Format of Unicode (UAX #15).
+const NO_CELL_RUN_LIMIT = 30;
+
+/**
+ * A name with at most 30 characters in a row that take no cell: the characters after the 30th of
+ * such a run go (R4.1, the agent's choice 48). A real name has no such run, so it stays as it is.
+ * The cells of the result then bound its characters: at most 31 for each cell, and 30 at the
+ * start. So a cut to a number of cells bounds the characters that a row gets, and the hide order
+ * can hide a name that is too wide. Without the limit, a name of one letter and 100 000 combining
+ * marks takes one cell, passes each cut, and gives each mark to the terminal at each draw.
+ */
+export function limitNoCellRuns(name: string): string {
+  let kept = "";
+  let run = 0;
+  for (const character of name) {
+    run = cellsOfCharacter(character) === 0 ? run + 1 : 0;
+    if (run <= NO_CELL_RUN_LIMIT) {
+      kept += character;
+    }
+  }
+  return kept;
 }
 
 /**
