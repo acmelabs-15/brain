@@ -90,6 +90,20 @@ async function isTokenVariableSet($: EngineInterface): Promise<boolean> {
 }
 
 /**
+ * The two variables that give the config folder of Claude Code: `CLAUDE_CONFIG_DIR`, else `HOME`
+ * (R6.2). `configFilePath` picks the folder. The round of the account data and the read of the
+ * config file both ask here.
+ */
+async function configFolders(
+  $: EngineInterface,
+): Promise<Pick<AccountEnvironment, "configDir" | "home">> {
+  return {
+    configDir: await $.env.get("CLAUDE_CONFIG_DIR"),
+    home: await $.env.get("HOME"),
+  };
+}
+
+/**
  * The facts of the environment for the gates of R6.1 and R6.2. `$.env.get` takes literal names,
  * so `claude plugin validate` lists them.
  */
@@ -100,8 +114,7 @@ async function accountEnvironment($: EngineInterface): Promise<AccountEnvironmen
   return {
     nonessentialTrafficOff,
     tokenVariableSet: await isTokenVariableSet($),
-    configDir: await $.env.get("CLAUDE_CONFIG_DIR"),
-    home: await $.env.get("HOME"),
+    ...(await configFolders($)),
   };
 }
 
@@ -195,10 +208,7 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
  * folder, with no file and for a file above 4 MiB; the draw takes each as an absent key.
  */
 async function configText($: EngineInterface): Promise<string> {
-  const path = configFilePath({
-    configDir: await $.env.get("CLAUDE_CONFIG_DIR"),
-    home: await $.env.get("HOME"),
-  });
+  const path = configFilePath(await configFolders($));
   if (path === undefined) {
     throw new Error("no config folder of Claude Code");
   }
