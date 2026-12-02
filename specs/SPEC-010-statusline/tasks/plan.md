@@ -116,7 +116,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 33 | The setup for Apple Terminal | task | open | 29, 30, 31, 32 | — |
 | 34 | Checkpoint 4: Apple Terminal | checkpoint | open | 30, 31, 32, 33 | — |
 | 35 | The user docs, the README and the Changeset | task | open | 05, 29, 30 | — |
-| 36 | The tests for a Team or Enterprise seat and a Console API key | task | open | 22, 25 | — |
+| 36 | The tests for a Team or Enterprise seat and a Console API key | task | resolved | 22, 25 | fde57697 (merge of 761d37d8); no seat and no key were given, so no test ran and no RES record exists; `docs/statusline.md`, part "Account data", marks both cases as not tested (R14); `brain check`: no finding; `bun run check` on 761d37d8, the same tree as the merge: 2259 tests pass, 0 fail |
 | 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 33, 34, 35, 36, 47, 53, 55, 56 | — |
 | 38 | Checkpoint: the release is ready | checkpoint | open | 37 | — |
 | 39 | The six cut options in the option table | task | resolved | 04, 05, 17, 20 | 4019f86c (merge of ef94e107); 85 options (34 picks, 39 free texts, 12 numbers); `bun run check` on 4019f86c: 1904 tests pass, 0 fail, 4 skip, "every output matches the option table"; `bun run validate`: accepted with one approved warning; `/config` screen plan on the branch: 5 rows off and 85 on, in both renderers |
@@ -141,7 +141,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 36, 45, 47, 49 |
+| 1 | 45, 47, 49 |
 | 2 | 50 |
 | 3 | 51 |
 | 4 | 52 |
@@ -180,4 +180,4 @@ Phases that share a wave: none.
 - None for rows 01 to 38. Peter approved the spec and this plan on 2026-12-01: the task size ("Size is correct"), the blocking edges ("Edges are correct") and the task boundaries ("Keep the boundaries"). The build starts when Peter asks.
 - Rows 39 to 56 (row 87 of IDEA-022): Peter chose their place on 2026-12-02, option B: rows 39 to 41 before checkpoint 25, rows 42 to 56 after checkpoint 25 and before checkpoint 30. He also reversed choice 43: `Select` gets its multi form now (task 44). On 2026-12-02 Peter approved the blocking edges of rows 39 to 56, in the chat: "consider all of the later edges approved". He has not reviewed the size and the boundaries of those rows.
 - The review of tasks 43, 44, 46, 48 and 55: by Peter's rule of 2026-12-02 the main session runs one review for a wave on the merged change, and a task agent runs none. That review has not run for these five tasks. The next session runs it one time on the merged change of all five (fixed point `9b7fca13`), fixes only a required finding or a defect, and puts each suggestion into the notes of task 37. One defect is already known for that fix: the note of task 55 in the block of task 37.
-- Row 36 needs another person's seat or a Console API key, and Peter's approval. Without them the docs mark the case as not tested (R14).
+- Row 36 is closed with both cases marked as not tested (R14): Peter's kick-off prompt of 2026-12-02 gave no seat and no key. When a person with a Team or Enterprise seat or a Console API key is available, the tests of RES-284 can still run, with Peter's approval.

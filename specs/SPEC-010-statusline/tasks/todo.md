@@ -614,10 +614,10 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Ask Peter if a person with a Team or Enterprise seat or a valid Console API key is available for the tests of RES-284. With his approval, run them with the method of RES-284 and write the result to a RES record. Without them, `docs/statusline.md` marks the two cases as not tested.
 
 **Acceptance criteria:**
-- [ ] Each case has a result or a "not tested" line in the docs.
+- [x] Each case has a result or a "not tested" line in the docs.
 
 **Verification:**
-- [ ] `brain check`; `bun run check`.
+- [x] `brain check`; `bun run check`.
 
 **Files likely touched:**
 - `docs/research/RES-NNN-team-seat-and-api-key.md`
