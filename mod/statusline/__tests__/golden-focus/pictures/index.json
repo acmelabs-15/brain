@@ -1,0 +1,41 @@
+{
+  "what": "The corner pictures of the panel of a dialog, as the frozen focus prototype sent them (SPEC-010 R15.11). A state names a picture by its corner.",
+  "pictures": [
+    {
+      "picture": "top-left",
+      "file": "picture-38x40-8a4863668647b43e.png",
+      "width": 38,
+      "height": 40,
+      "columns": 2,
+      "rows": 1,
+      "rgbaSha256": "8a4863668647b43e426710d3e8d4dbcc0aae34049b44cf9892439c78a16d8a3d"
+    },
+    {
+      "picture": "top-right",
+      "file": "picture-38x40-d3e2b69db0275d9f.png",
+      "width": 38,
+      "height": 40,
+      "columns": 2,
+      "rows": 1,
+      "rgbaSha256": "d3e2b69db0275d9f00b052b6423983f2b65ae05f620b1b144da4286085cef200"
+    },
+    {
+      "picture": "bottom-left",
+      "file": "picture-38x40-e043cda4e69ad3d7.png",
+      "width": 38,
+      "height": 40,
+      "columns": 2,
+      "rows": 1,
+      "rgbaSha256": "e043cda4e69ad3d7397363f9baa729b744027c8093c72ff82819e7307e59883d"
+    },
+    {
+      "picture": "bottom-right",
+      "file": "picture-38x40-592c96a25157263e.png",
+      "width": 38,
+      "height": 40,
+      "columns": 2,
+      "rows": 1,
+      "rgbaSha256": "592c96a25157263e9d60e0f881abf8199dd5085de3990ab2b6c8722019b4dafa"
+    }
+  ]
+}

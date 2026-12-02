@@ -1,0 +1,325 @@
+{
+  "id": "main-classic-210x60-29-directory-dialog-again",
+  "state": "directory-dialog-again",
+  "what": "Ctrl+X S, Enter: the Directory dialog",
+  "run": "main",
+  "renderer": "classic",
+  "screen": {
+    "columns": 210,
+    "rows": 60
+  },
+  "model": "opus",
+  "fastRow": true,
+  "directory": "proj",
+  "keys": [
+    "hello",
+    "ctrl+x",
+    "s",
+    "c",
+    "right",
+    "f",
+    "enter",
+    "right",
+    "right",
+    "down",
+    "right",
+    "right",
+    "right",
+    "right",
+    "left",
+    "down",
+    "up",
+    "left",
+    "left",
+    "down",
+    "down",
+    "right",
+    "right",
+    "enter",
+    "Y",
+    "ctrl+x",
+    "s",
+    "enter",
+    "down",
+    "down",
+    "down",
+    "up",
+    "enter",
+    "ctrl+x",
+    "s",
+    "enter"
+  ],
+  "prompt": "\u276f\u00a0helloY",
+  "pictureCommands": [
+    "a=T,U=1,q=2,f=32,s=38,v=40,i=7747887,c=2,r=1,m=1",
+    "a=T,U=1,q=2,f=32,s=38,v=40,i=7747888,c=2,r=1,m=1",
+    "a=T,U=1,q=2,f=32,s=38,v=40,i=7747889,c=2,r=1,m=1",
+    "a=T,U=1,q=2,f=32,s=38,v=40,i=7747890,c=2,r=1,m=1"
+  ],
+  "pictures": [
+    {
+      "id": 7747887,
+      "picture": "top-left"
+    },
+    {
+      "id": 7747888,
+      "picture": "top-right"
+    },
+    {
+      "id": 7747889,
+      "picture": "bottom-left"
+    },
+    {
+      "id": 7747890,
+      "picture": "bottom-right"
+    }
+  ],
+  "blocks": [
+    {
+      "site": "band",
+      "y": 9,
+      "rows": [
+        [
+          "#76392f|||\udbfb\udeee\u0305\u0305\udbfb\udeee\u0305\u030d",
+          "#41454e|#2f3239|*200|\u16d6",
+          "#763930|||\udbfb\udeee\u0305\u0305\udbfb\udeee\u0305\u030d",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#e6e6e6|#2f3239||\u1410\u1411\u1412\u1413\u1414\u1415\u1416\u1417\u1418\u1419\u141a\u141b\u141c\u141d",
+          "|#2f3239|*186| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#e6e6e6|#2f3239||\u141e\u141f\u1420\u1421\u1422\u1423\u1424\u1425\u1426\u1427\u1428\u1429\u142a\u142b",
+          "|#2f3239|*186| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#abb2bf|#2f3239||\u1533\u1547\u1544 \u1543\u1548\u1551\u1544\u1542\u1553\u154e\u1551\u1558 \u154f\u1551\u154e\u1549 \u154e\u1545 \u1553\u1547\u1548\u1552 \u1552\u1544\u1552\u1552\u1548\u154e\u154d\u1519 \u154e\u154f\u1544\u154d \u1548\u1553 \u154e\u1551 \u1542\u154e\u154f\u1558 \u1548\u1553\u1552 \u154f\u1540\u1553\u1547\u150d",
+          "|#2f3239|*139| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239|*202| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#ff6b80|#2f3239||\udbc4\udcba\udbc4\udcbc",
+          "#ff6b80|#2f3239|*194|\udbc4\udcbe",
+          "#ff6b80|#2f3239||\udbc4\udcbd\udbc4\udcbb",
+          "|#2f3239||\u2800 ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "|#ff6b80||  ",
+          "#ffffff|#ff6b80|bold|Open in Finder",
+          "|#ff6b80|*182| ",
+          "|#2f3239||  ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "|#ff6b80||  ",
+          "#ffe8ee|#ff6b80||Shows the directory in a new Finder window.",
+          "|#ff6b80|*153| ",
+          "|#2f3239||  ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#2f3239|#ff6b80||\udbc4\udcbf\udbc4\udcc1",
+          "#2f3239|#ff6b80|*194|\udbc4\udcc3",
+          "#2f3239|#ff6b80||\udbc4\udcc2\udbc4\udcc0",
+          "|#2f3239||\u2800 ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#464a54|#2f3239||\udbc4\udcc4\udbc4\udcc6",
+          "#464a54|#2f3239|*194|\udbc4\udcc8",
+          "#464a54|#2f3239||\udbc4\udcc7\udbc4\udcc5",
+          "|#2f3239||\u2800 ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#464a54|#2f3239||\udbc4\udc96",
+          "|#2f3239||\u2800",
+          "#ffffff|#2f3239|bold|Open in Cursor",
+          "|#2f3239|*181| ",
+          "#464a54|#2f3239||\udbc4\udc97",
+          "|#2f3239||\u2800 ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#464a54|#2f3239||\udbc4\udc96",
+          "|#2f3239||\u2800",
+          "#abb2bf|#2f3239||Opens the directory as a project in Cursor.",
+          "|#2f3239|*152| ",
+          "#464a54|#2f3239||\udbc4\udc97",
+          "|#2f3239||\u2800 ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#464a54|#2f3239||\udbc4\udcc9\udbc4\udccb",
+          "#464a54|#2f3239|*194|\udbc4\udccd",
+          "#464a54|#2f3239||\udbc4\udccc\udbc4\udcca",
+          "|#2f3239||\u2800 ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#464a54|#2f3239||\udbc4\udcc4\udbc4\udcc6",
+          "#464a54|#2f3239|*194|\udbc4\udcc8",
+          "#464a54|#2f3239||\udbc4\udcc7\udbc4\udcc5",
+          "|#2f3239||\u2800 ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#464a54|#2f3239||\udbc4\udc96",
+          "|#2f3239||\u2800",
+          "#ffffff|#2f3239|bold|Copy path",
+          "|#2f3239|*186| ",
+          "#464a54|#2f3239||\udbc4\udc97",
+          "|#2f3239||\u2800 ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#464a54|#2f3239||\udbc4\udc96",
+          "|#2f3239||\u2800",
+          "#abb2bf|#2f3239||Puts the full path of the directory on the clipboard.",
+          "|#2f3239|*142| ",
+          "#464a54|#2f3239||\udbc4\udc97",
+          "|#2f3239||\u2800 ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#464a54|#2f3239||\udbc4\udcc9\udbc4\udccb",
+          "#464a54|#2f3239|*194|\udbc4\udccd",
+          "#464a54|#2f3239||\udbc4\udccc\udbc4\udcca",
+          "|#2f3239||\u2800 ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239|*202| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#7f848e|#2f3239||\u1560\u1649\u1570\u164b\u1561\u2800\u160e\u1610\u1617\u1606\u2800\u2800\u1620\u2800\u2800\u1560\u15a6\u15af\u15b5\u15a6\u15b3\u1561\u2800\u1602\u1611\u1611\u160d\u161a\u2800\u2800\u1620\u2800\u2800\u1560\u15a6\u15b4\u15a4\u1561\u2800\u1604\u160d\u1610\u1614\u1606",
+          "|#2f3239|*156| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#763931|||\udbfb\udeee\u0305\u0305\udbfb\udeee\u0305\u030d",
+          "#41454e|#2f3239|*200|\u16d7",
+          "#763932|||\udbfb\udeee\u0305\u0305\udbfb\udeee\u0305\u030d",
+          "|||\u2800",
+          "||not-compared*5|"
+        ]
+      ]
+    },
+    {
+      "site": "statusline",
+      "y": 33,
+      "rows": [
+        [
+          "||not-compared*2|",
+          "#ff6b80|||\ue0b6",
+          "#ffe8ee|#ff6b80|| \udbd0\ude56 proj ",
+          "#ff6b80|||\ue0b4",
+          "|||  ",
+          "#7b414c|||\ue0b6",
+          "#7b7378|#7b414c|| \udbf9\udf25 proj ",
+          "#7b414c|||\ue0d6\ue0d7",
+          "#7b7378|#7b414c|| feat/statusline-focus ",
+          "#7b414c|||\ue0b4",
+          "|||  ",
+          "#7b414c|||\ue0b6",
+          "#7b7378|#7b414c|| \udbd5\ude7a Opus 5.5 ",
+          "#7b414c|||\ue0d6\ue0d7",
+          "#7b7378|#7b414c|| medium ",
+          "#7b414c|||\ue0b4",
+          "||*105| ",
+          "#7b414c|||\ue0b6",
+          "#7b7378|#7b414c||  ",
+          "#633740|#7b414c||\u16c0",
+          "#7b7378|#7b414c||ctx ",
+          "#633740|#7b414c||\u16d8\u16da\u16d8\u16da\u16d8",
+          "#633740|#7b414c|*4|\u16d9",
+          "#633740|#7b414c||\u16da",
+          "#7b7378|#7b414c||   0k/1M ",
+          "#7b414c|||\ue0b4",
+          "||not-compared*2|"
+        ],
+        ["||not-compared*2|", "|||\u2800", "||*205| ", "||not-compared*2|"]
+      ]
+    }
+  ]
+}

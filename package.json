@@ -24,6 +24,7 @@
     "statusline:options": "bun run scripts/statusline/options/render.ts",
     "statusline:font": "bun run scripts/statusline/font/build.ts",
     "statusline:golden": "bun run scripts/statusline/golden/capture.ts",
+    "statusline:golden-focus": "bun run scripts/statusline/golden/import-focus.ts",
     "setup:write": "bun run scripts/setup/write.ts",
     "lifecycle:check": "bun run scripts/lifecycle/check-refs.ts",
     "new-doc": "bun scripts/brain.ts new-doc",

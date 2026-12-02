@@ -1,0 +1,202 @@
+{
+  "id": "main-full-160x44-14-down-skips-disabled-fast",
+  "state": "down-skips-disabled-fast",
+  "what": "Down on Haiku: fast mode is disabled, the cursor stays on Effort",
+  "run": "main",
+  "renderer": "full",
+  "screen": {
+    "columns": 160,
+    "rows": 44
+  },
+  "model": "opus",
+  "fastRow": true,
+  "directory": "proj",
+  "keys": [
+    "hello",
+    "ctrl+x",
+    "s",
+    "c",
+    "right",
+    "f",
+    "enter",
+    "right",
+    "right",
+    "down",
+    "right",
+    "right",
+    "right",
+    "right",
+    "left",
+    "down"
+  ],
+  "prompt": "\u276f\u00a0hello",
+  "pictureCommands": [],
+  "pictures": [
+    {
+      "id": 7456132,
+      "picture": "top-left"
+    },
+    {
+      "id": 7456133,
+      "picture": "top-right"
+    },
+    {
+      "id": 7456134,
+      "picture": "bottom-left"
+    },
+    {
+      "id": 7456135,
+      "picture": "bottom-right"
+    }
+  ],
+  "blocks": [
+    {
+      "site": "band",
+      "y": 29,
+      "rows": [
+        [
+          "#71c584|||\udbfb\udeee\u0305\u0305\udbfb\udeee\u0305\u030d",
+          "#41454e|#2f3239|*150|\u16d6",
+          "#71c585|||\udbfb\udeee\u0305\u0305\udbfb\udeee\u0305\u030d",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#e6e6e6|#2f3239|bold|Model",
+          "|#2f3239|*145| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#abb2bf|#2f3239||The model, its effort and fast mode, from the next turn on.",
+          "|#2f3239|*91| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#abb2bf|#2f3239||Model",
+          "|#2f3239|*6| ",
+          "#ffffff|#2f3239|bold|  ",
+          "|#393d46|| ",
+          "#ff6b80|#393d46||\ue0d7",
+          "#ffffff|#ff6b80|bold| Haiku 5.5 ",
+          "#ff6b80|#393d46||\ue0d6",
+          "|#393d46|| ",
+          "#ffffff|#393d46|bold| Sonnet 5.5 ",
+          "|#393d46||  ",
+          "#ffffff|#393d46|bold| Opus 5.5 ",
+          "|#393d46||  ",
+          "#ffffff|#393d46|bold| Fable 5.2 ",
+          "|#393d46||  ",
+          "|#2f3239|*83| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#ffffff|#2f3239|bold|Effort",
+          "|#2f3239|*5| ",
+          "#ffffff|#2f3239|bold|\u203a ",
+          "|#393d46||  ",
+          "#ffffff|#393d46|bold| low ",
+          "|#393d46||  ",
+          "#ffffff|#393d46|bold| medium ",
+          "|#393d46||  ",
+          "#ffffff|#393d46|bold| high ",
+          "|#393d46||  ",
+          "#ffffff|#393d46|bold| xhigh ",
+          "|#393d46|| ",
+          "#ff6b80|#393d46||\ue0d7",
+          "#ffffff|#ff6b80|bold| max ",
+          "#ff6b80|#393d46||\ue0d6",
+          "|#393d46|| ",
+          "|#2f3239|*94| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#7f848e|#2f3239||Fast mode",
+          "|#2f3239||  ",
+          "#ffffff|#2f3239|bold|  ",
+          "|#393d46||  ",
+          "#7f848e|#393d46|bold| on ",
+          "|#393d46|| ",
+          "#393d46|#393d46||\ue0d7",
+          "#7f848e|#393d46|bold| off ",
+          "#393d46|#393d46||\ue0d6",
+          "|#393d46|| ",
+          "|#2f3239|*122| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#7f848e|#2f3239||\u16d4\u2c83\u2c0f\u2c85\u16d5\u2800\udbc4\ude6d\udbc4\ude6f\udbc4\ude76\udbc4\ude65\u2800\u2800\udbc4\udeb7\u2800\u2800\u16d4\u2c82\u2c0f\u2c84\u16d5\u2800\udbc4\ude63\udbc4\ude68\udbc4\ude61\udbc4\ude6e\udbc4\ude67\udbc4\ude65\u2800\u2800\udbc4\udeb7\u2800\u2800\u16d4\u2c45\u2c4e\u2c54\u2c45\u2c52\u16d5\u2800\udbc4\ude61\udbc4\ude70\udbc4\ude70\udbc4\ude6c\udbc4\ude79\u2800\u2800\udbc4\udeb7\u2800\u2800\u16d4\u2c45\u2c53\u2c43\u16d5\u2800\udbc4\ude63\udbc4\ude6c\udbc4\ude6f\udbc4\ude73\udbc4\ude65",
+          "|#2f3239||\u2800",
+          "|#2f3239|*88| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#71c586|||\udbfb\udeee\u0305\u0305\udbfb\udeee\u0305\u030d",
+          "#41454e|#2f3239|*150|\u16d7",
+          "#71c587|||\udbfb\udeee\u0305\u0305\udbfb\udeee\u0305\u030d",
+          "|||\u2800",
+          "||not-compared*5|"
+        ]
+      ]
+    },
+    {
+      "site": "statusline",
+      "y": 41,
+      "rows": [
+        [
+          "||not-compared*2|",
+          "#7b414c|||\ue0b6",
+          "#7b7378|#7b414c|| \udbd0\ude56 proj ",
+          "#7b414c|||\ue0b4",
+          "|||  ",
+          "#7b414c|||\ue0b6",
+          "#7b7378|#7b414c|| \udbf9\udf25 proj ",
+          "#7b414c|||\ue0d6\ue0d7",
+          "#7b7378|#7b414c|| feat/statusline-focus ",
+          "#7b414c|||\ue0b4",
+          "|||  ",
+          "#ff6b80|||\ue0b6",
+          "#ffe8ee|#ff6b80|| \udbd5\ude7a Opus 5.5 ",
+          "#ff6b80|||\ue0d6\ue0d7",
+          "#ffe8ee|#ff6b80|| medium ",
+          "#ff6b80|||\ue0b4",
+          "||*55| ",
+          "#7b414c|||\ue0b6",
+          "#7b7378|#7b414c||  ",
+          "#633740|#7b414c||\u16c0",
+          "#7b7378|#7b414c||ctx ",
+          "#633740|#7b414c||\u16d8\u16da\u16d8\u16da\u16d8",
+          "#633740|#7b414c|*4|\u16d9",
+          "#633740|#7b414c||\u16da",
+          "#7b7378|#7b414c||   0k/1M ",
+          "#7b414c|||\ue0b4",
+          "||not-compared*2|"
+        ],
+        ["||not-compared*2|", "|||\u2800", "||*155| ", "||not-compared*2|"]
+      ]
+    }
+  ]
+}

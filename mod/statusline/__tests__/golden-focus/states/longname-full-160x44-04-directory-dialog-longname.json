@@ -1,0 +1,168 @@
+{
+  "id": "longname-full-160x44-04-directory-dialog-longname",
+  "state": "directory-dialog-longname",
+  "what": "Enter: the Directory dialog with the long name",
+  "run": "longname",
+  "renderer": "full",
+  "screen": {
+    "columns": 160,
+    "rows": 44
+  },
+  "model": "opus",
+  "fastRow": true,
+  "directory": "a-directory-with-a-long-name",
+  "keys": ["hello", "ctrl+x", "s", "t", "enter"],
+  "prompt": "\u276f\u00a0hello",
+  "pictureCommands": [
+    "a=T,U=1,q=2,f=32,s=38,v=40,i=11926191,c=2,r=1,m=1",
+    "a=T,U=1,q=2,f=32,s=38,v=40,i=11926192,c=2,r=1,m=1",
+    "a=T,U=1,q=2,f=32,s=38,v=40,i=11926193,c=2,r=1,m=1",
+    "a=T,U=1,q=2,f=32,s=38,v=40,i=11926194,c=2,r=1,m=1"
+  ],
+  "pictures": [
+    {
+      "id": 11926191,
+      "picture": "top-left"
+    },
+    {
+      "id": 11926192,
+      "picture": "top-right"
+    },
+    {
+      "id": 11926193,
+      "picture": "bottom-left"
+    },
+    {
+      "id": 11926194,
+      "picture": "bottom-right"
+    }
+  ],
+  "blocks": [
+    {
+      "site": "band",
+      "y": 29,
+      "rows": [
+        [
+          "#b5faaf|||\udbfb\udeee\u0305\u0305\udbfb\udeee\u0305\u030d",
+          "#41454e|#2f3239|*150|\u16d6",
+          "#b5fab0|||\udbfb\udeee\u0305\u0305\udbfb\udeee\u0305\u030d",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#e6e6e6|#2f3239|bold|Directory",
+          "|#2f3239|*141| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#abb2bf|#2f3239||The directory a-directory-with-a-long-name of this session: open it or copy its path.",
+          "|#2f3239|*65| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#ffffff|#2f3239|bold|  ",
+          "#ff6b80|#2f3239||\ue0d7",
+          "#ffffff|#ff6b80|bold| Open in Finder",
+          "#ffe8ee|#ff6b80|| \u00b7 Shows the directory in a new Finder window. ",
+          "|#ff6b80|*82| ",
+          "#ff6b80|#2f3239||\ue0d6",
+          "|#2f3239||  ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#ffffff|#2f3239|bold|  ",
+          "#393d46|#2f3239||\ue0d7",
+          "#ffffff|#393d46|bold| Open in Cursor",
+          "#abb2bf|#393d46|| \u00b7 Opens the directory as a project in Cursor. ",
+          "|#393d46|*82| ",
+          "#393d46|#2f3239||\ue0d6",
+          "|#2f3239||  ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#ffffff|#2f3239|bold|  ",
+          "#393d46|#2f3239||\ue0d7",
+          "#ffffff|#393d46|bold| Copy path",
+          "#abb2bf|#393d46|| \u00b7 Puts the full path of the directory on the clipboard. ",
+          "|#393d46|*77| ",
+          "#393d46|#2f3239||\ue0d6",
+          "|#2f3239||  ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#41454e|#2f3239||\u16dc",
+          "|#2f3239||  ",
+          "#7f848e|#2f3239||\u16d4\u2c83\u2c0f\u2c85\u16d5\u2800\udbc4\ude6d\udbc4\ude6f\udbc4\ude76\udbc4\ude65\u2800\u2800\udbc4\udeb7\u2800\u2800\u16d4\u2c45\u2c4e\u2c54\u2c45\u2c52\u16d5\u2800\udbc4\ude61\udbc4\ude70\udbc4\ude70\udbc4\ude6c\udbc4\ude79\u2800\u2800\udbc4\udeb7\u2800\u2800\u16d4\u2c45\u2c53\u2c43\u16d5\u2800\udbc4\ude63\udbc4\ude6c\udbc4\ude6f\udbc4\ude73\udbc4\ude65",
+          "|#2f3239||\u2800",
+          "|#2f3239|*105| ",
+          "#41454e|#2f3239||\u16dd",
+          "|||\u2800",
+          "||not-compared*5|"
+        ],
+        [
+          "#b5fab1|||\udbfb\udeee\u0305\u0305\udbfb\udeee\u0305\u030d",
+          "#41454e|#2f3239|*150|\u16d7",
+          "#b5fab2|||\udbfb\udeee\u0305\u0305\udbfb\udeee\u0305\u030d",
+          "|||\u2800",
+          "||not-compared*5|"
+        ]
+      ]
+    },
+    {
+      "site": "statusline",
+      "y": 41,
+      "rows": [
+        [
+          "||not-compared*2|",
+          "#ff6b80|||\ue0b6",
+          "#ffe8ee|#ff6b80|| \udbd0\ude56 a-directory-with-a-long-name ",
+          "#ff6b80|||\ue0b4",
+          "|||  ",
+          "#7b414c|||\ue0b6",
+          "#7b7378|#7b414c|| \udbf9\udf02 a-directory-with-a-long-name ",
+          "#7b414c|||\ue0d6\ue0d7",
+          "#7b7378|#7b414c|| main ",
+          "#7b414c|||\ue0b4",
+          "|||  ",
+          "#7b414c|||\ue0b6",
+          "#7b7378|#7b414c|| \udbd5\ude7a Opus 5.5 ",
+          "#7b414c|||\ue0d6\ue0d7",
+          "#7b7378|#7b414c|| medium ",
+          "#7b414c|||\ue0b4",
+          "||*24| ",
+          "#7b414c|||\ue0b6",
+          "#7b7378|#7b414c||  ",
+          "#633740|#7b414c||\u16c0",
+          "#7b7378|#7b414c||ctx ",
+          "#633740|#7b414c||\u16d8\u16da\u16d8\u16da\u16d8",
+          "#633740|#7b414c|*4|\u16d9",
+          "#633740|#7b414c||\u16da",
+          "#7b7378|#7b414c||   0k/1M ",
+          "#7b414c|||\ue0b4",
+          "||not-compared*2|"
+        ],
+        ["||not-compared*2|", "|||\u2800", "||*155| ", "||not-compared*2|"]
+      ]
+    }
+  ]
+}
