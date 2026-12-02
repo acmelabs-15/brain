@@ -135,14 +135,16 @@ const SCREENS: Readonly<
 };
 
 /**
- * A step at the prompt: the command of the focus, or a key as `ui.key` names it. Three steps
- * are for Claude Code, and the mod gets no key for them: `band-toggle` is Ctrl+X Ctrl+A, which
- * collapses or expands the band, `survey` is a survey of Claude Code that takes the band, and
- * `pane-close` is a click on the ✕ mark of the pane.
+ * A step at the prompt: the command of the focus, or a key as `ui.key` names it. Four steps are
+ * for Claude Code, and the mod gets no key for them: `band-toggle` is Ctrl+X Ctrl+A as it acted
+ * in the runs of the reference, `band-expand` is a band that the person expands again, `survey`
+ * is a survey of Claude Code that takes the band, and `pane-close` is a click on the ✕ mark of
+ * the pane.
  */
 type Step =
   | "statusline-focus"
   | "band-toggle"
+  | "band-expand"
   | "survey"
   | "pane-close"
   | "return"
@@ -252,12 +254,15 @@ async function take(
       // Claude Code closes the pane and raises `ui.close` with the origin `person`.
       notePaneClosed(state.focus);
     } else if (step === "band-toggle") {
-      // Ctrl+X Ctrl+A acts only while a mod draws a tree in the band (RES-303, the toggle of
-      // Claude Code 2.1.334). So the key collapses a band with a dialog, and it does not expand
-      // a band whose dialog closed: in the reference the band stays collapsed from state 33 on.
+      // In the runs of the reference the key collapsed the band with the dialog (state 33), and
+      // the same key did not expand the band, which then had no tree of the mod (state 36): the
+      // mod got no `isCollapsed: false`, and the dialog of state 37 is in the pane. The step
+      // does the same. `band-expand` is the case where the band expands.
       if (dialogTree(state.focus, band.site, uiElements) !== undefined) {
         band.isCollapsed = !band.isCollapsed;
       }
+    } else if (step === "band-expand") {
+      band.isCollapsed = false;
     } else if (step === "survey") {
       band.hasSurvey = true;
     } else {
@@ -606,6 +611,24 @@ describe("the collapse of the band and the pane in the focus reference (R15.5, R
     expect({ calls: last.calls, taken: last.lastKeyTaken }).toEqual({
       calls: [...before, openPane, closePane, openPane, closePane],
       taken: false,
+    });
+  });
+
+  test("when the person expands the band again, Enter opens the dialog in the band again", async () => {
+    // No state of the reference has this case: its band stays collapsed. Run h82 of RES-303
+    // (version 4.18) has it.
+    const { band, pane, calls } = await drawnAfter("full-210x60", [
+      ...OPEN_MODEL,
+      "band-toggle",
+      "band-expand",
+      "return",
+    ]);
+
+    // The Model dialog as it opens in the band, and no call for a pane.
+    expect({ band, pane, calls }).toEqual({
+      band: reference("main-full-210x60-06-model-dialog").band,
+      pane: undefined,
+      calls: [],
     });
   });
 
