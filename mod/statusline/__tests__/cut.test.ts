@@ -46,10 +46,24 @@ describe("the cells of a text (R4.1)", () => {
       "cafe\u{301}-projekt",
       "한국어".normalize("NFD"),
       "〈name〉",
+      "sun-\u{2600}\u{FE0F}",
     ];
     for (const name of sample) {
       expect({ name, cells: cellsOf(name) }).toEqual({ name, cells: Bun.stringWidth(name) });
     }
+  });
+
+  test("are two cells for a sign that the emoji selector U+FE0F makes a picture", () => {
+    // The sun U+2600 takes one cell as a text sign, and two cells as a picture.
+    expect(cellsOf("\u{2600}")).toBe(1);
+    expect(cellsOf("\u{2600}\u{FE0F}")).toBe(2);
+  });
+
+  test("are never fewer than the terminal takes for an emoji with the selector", () => {
+    // The watch U+231A is a picture with no selector. The selector adds one cell that the
+    // terminal does not take: the measure is then on the safe side.
+    expect(cellsOf("\u{231A}\u{FE0F}")).toBe(3);
+    expect(Bun.stringWidth("\u{231A}\u{FE0F}")).toBe(2);
   });
 });
 

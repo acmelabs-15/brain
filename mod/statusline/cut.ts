@@ -79,6 +79,12 @@ const PICTURE_EMOJI = /\p{Emoji_Presentation}/u;
 // A regional indicator takes one cell, so that the two of a flag take two.
 const REGIONAL_INDICATORS: CodeRange = [0x1_f1_e6, 0x1_f1_ff];
 
+// The emoji selector U+FE0F makes a text sign before it a picture of two cells. The measure reads
+// one character at a time, so the selector takes the second cell. After a character that is a
+// picture with no selector, the measure is then one cell more than the terminal takes: a row can
+// be one cell shorter, and never wider than the terminal.
+const EMOJI_SELECTOR = 0xfe_0f;
+
 // The printable characters of ASCII, from the space to `~`: each takes one cell.
 const ASCII: CodeRange = [0x20, 0x7e];
 
@@ -103,7 +109,7 @@ function isInOneOf(code: number, ranges: readonly CodeRange[]): boolean {
 function cellsOfCharacter(character: string): number {
   // Most characters of a row are ASCII: the layout measures each cell of each row at each draw.
   const code = character.codePointAt(0) ?? 0;
-  if (isIn(code, ASCII)) {
+  if (isIn(code, ASCII) || code === EMOJI_SELECTOR) {
     return 1;
   }
   if (NO_CELL_CLASS.test(character) || isInOneOf(code, NO_CELL_RANGES)) {
