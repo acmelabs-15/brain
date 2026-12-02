@@ -11,7 +11,11 @@
  *
  * A plan:
  *   { cols, rows, renderers: ["fullscreen", "classic"], mods: ["site-mod"], site?: {...},
- *     settings?: {...}, env?: {...}, steps: [...], cases?: [{ name, settings?, env?, steps? }] }
+ *     focusKey?: true, settings?: {...}, env?: {...}, steps: [...],
+ *     cases?: [{ name, settings?, env?, steps? }] }
+ *
+ * `focusKey` binds the focus key of the statusline, Ctrl+X S, in the throwaway config folder of
+ * each session, with the write of the statusline setup (`setup/keybinding.ts`).
  *
  * `settings` go over the settings of the session: `pluginConfigs["brain@inline"].options` holds
  * the options of the Brain plugin, which `--plugin-dir` loads as `brain@inline`. A plan with
@@ -22,10 +26,13 @@
  *   {wait: ms}                     wait
  *   {keys: "text"}                 type into the session
  *   {snap: "name", checkSite?: true, pills?: {texts: [...]} | false, holds?: [...],
+ *    lacks?: [...], prompt?: "text",
  *    countRows?: {text, expect}}   save the screen and check the site mod or the pills of the Brain
- *                                  mod (or that no glyph of the statusline shows), texts, and the
- *                                  count of the rows of a menu that hold `text`, such as the rows
- *                                  of the Brain plugin in `/config` (`countRows` in lib.ts)
+ *                                  mod (or that no glyph of the statusline shows), texts that a
+ *                                  row holds and texts that no row holds (a glyph as `{U+16D4}`),
+ *                                  the text of the prompt, and the count of the rows of a menu
+ *                                  that hold `text`, such as the rows of the Brain plugin in
+ *                                  `/config` (`countRows` in lib.ts)
  *   {watch: ms, sees?: [...]}      read the screen each 40 ms: each frame must hold a pill row,
  *                                  each text must show in a frame, and 1 s must follow the last
  *   {settings: {...}}              write over the user settings file, as a hand edit does
@@ -33,7 +40,7 @@
  *
  * `site` is needed only by a snap with `checkSite`.
  *
- * It fails when a check fails, when a count of rows differs, when the pill cells differ between
+ * It fails when a check fails, when a count of rows or the text of the prompt differs, when the pill cells differ between
  * the renderers, when the Brain mod did not load, or when a request went to the model API.
  */
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
@@ -49,11 +56,13 @@ import {
   compareCells,
   copyMod,
   countRows,
+  decodeGlyphs,
   isBlank,
   makeWork,
   modelRequests,
   planCases,
   printable,
+  promptText,
   startSession,
   startStandIn,
   statuslineGlyph,
@@ -104,6 +113,36 @@ async function save(out: string, name: string, screen: Screen): Promise<void> {
 }
 
 /**
+ * The text checks of one snap: each text that a row must hold, each text that no row may hold,
+ * and the text of the prompt. A plan names a glyph of a text by its code point, as `{U+16D4}`.
+ */
+function checkTexts(label: string, step: Extract<Step, { snap: string }>, screen: Screen): void {
+  for (const text of step.holds ?? []) {
+    if (screen.lines.some((line) => line.includes(decodeGlyphs(text)))) {
+      pass(`${label}: a row holds "${text}"`);
+    } else {
+      fail(`${label}: no row holds "${text}"`);
+    }
+  }
+  for (const text of step.lacks ?? []) {
+    const row = screen.lines.findIndex((line) => line.includes(decodeGlyphs(text)));
+    if (row === -1) {
+      pass(`${label}: no row holds "${text}"`);
+    } else {
+      fail(`${label}: row ${row} holds "${text}"`);
+    }
+  }
+  if (step.prompt !== undefined) {
+    const text = promptText(screen.lines);
+    if (text === step.prompt) {
+      pass(`${label}: the prompt holds "${text}"`);
+    } else {
+      fail(`${label}: the prompt holds ${JSON.stringify(text)}, not "${step.prompt}"`);
+    }
+  }
+}
+
+/**
  * The checks of one snap. Returns the checked pill cells, or undefined when none were checked. A
  * snap checks the pill of the site mod or the pills of the Brain mod, not both.
  */
@@ -145,13 +184,7 @@ function checkSnap(
       }
     }
   }
-  for (const text of step.holds ?? []) {
-    if (screen.lines.some((line) => line.includes(text))) {
-      pass(`${label}: a row holds "${text}"`);
-    } else {
-      fail(`${label}: no row holds "${text}"`);
-    }
-  }
+  checkTexts(label, step, screen);
   if (step.countRows !== undefined) {
     const { text, expect } = step.countRows;
     const count = countRows(screen.lines, text);
@@ -188,6 +221,7 @@ async function runSession(
     baseUrl: standIn.url,
     settings: testCase.settings,
     env: testCase.env,
+    focusKey: testCase.focusKey,
   });
   try {
     for (const step of testCase.steps) {

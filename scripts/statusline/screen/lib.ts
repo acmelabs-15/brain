@@ -17,6 +17,7 @@ import type { IBufferCell } from "@xterm/headless";
 import { Terminal } from "@xterm/headless";
 
 import { sessionConfig, sessionEnv, stop as stopSession } from "../../mod/api-types";
+import { bindFocusKey, keybindingsFile } from "../setup/keybinding";
 
 /** One cell of the screen. `fg` and `bg` are `#rrggbb`, `default` or `palN`. */
 export type Cell = { x: number; text: string; fg: string; bg: string; dim: boolean; width: number };
@@ -52,6 +53,8 @@ export type Step =
       checkSite?: boolean;
       pills?: PillExpectation;
       holds?: string[];
+      lacks?: string[];
+      prompt?: string;
       countRows?: { text: string; expect: number };
     }
   | { watch: number; sees?: string[] }
@@ -65,6 +68,8 @@ export type Case = {
   settings: Settings;
   env: Record<string, string>;
   steps: Step[];
+  /** The focus key of the statusline is bound in the config folder of each session. */
+  focusKey: boolean;
 };
 
 export type Plan = {
@@ -74,6 +79,11 @@ export type Plan = {
   renderers: Renderer[];
   mods: string[];
   site?: SiteExpectation;
+  /**
+   * True binds the focus key of the statusline, Ctrl+X S, in the throwaway config folder of each
+   * session, with the write of the statusline setup (SPEC-010 R11.8).
+   */
+  focusKey?: boolean;
   settings?: Settings;
   env?: Record<string, string>;
   steps?: Step[];
@@ -305,6 +315,19 @@ export function countRows(lines: string[], text: string): number {
   return count;
 }
 
+/** The prompt character of Claude Code: the first cell of the row of the prompt. */
+const promptCharacter = "\u{276F}";
+
+/**
+ * The text of the prompt on a screen: the text after the prompt character in the last row that
+ * starts with it, with no blank at each end. A no-break space follows the prompt character.
+ * Undefined when no row starts with the prompt character.
+ */
+export function promptText(lines: string[]): string | undefined {
+  const row = lines.findLast((line) => line.startsWith(promptCharacter));
+  return row?.slice(promptCharacter.length).replaceAll("\u{A0}", " ").trim();
+}
+
 /** The requests that went to the model API. A screen test sends none. */
 export function modelRequests(requests: Request[]): Request[] {
   return requests.filter((r) => r.path.startsWith("/v1/messages"));
@@ -358,6 +381,8 @@ export type SessionOptions = {
   settings?: Settings;
   /** Variables over `screenEnv`, such as `CLAUDE_AX_SCREEN_READER`. */
   env?: Record<string, string>;
+  /** True binds the focus key of the statusline in the config folder of the session. */
+  focusKey?: boolean;
 };
 
 /** The settings of a test session. The renderer comes from `tui` and its variable (RES-289). */
@@ -439,6 +464,7 @@ export function planCases(name: string, plan: Plan): Case[] {
     settings: plan.settings ?? {},
     env: plan.env ?? {},
     steps: plan.steps ?? [],
+    focusKey: plan.focusKey ?? false,
   };
   if (plan.cases?.length === 0) {
     throw new Error(`${name}: no case in the list of cases`);
@@ -449,6 +475,7 @@ export function planCases(name: string, plan: Plan): Case[] {
     settings: mergeSettings(base.settings, c.settings ?? {}),
     env: { ...base.env, ...c.env },
     steps: c.steps ?? base.steps,
+    focusKey: base.focusKey,
   })) ?? [base];
   for (const testCase of cases) {
     const errors = isolationErrors(testCase);
@@ -464,11 +491,16 @@ export function settingsFile(work: string): string {
   return path.join(work, "config", "settings.json");
 }
 
-/** Makes the throwaway home, config folder and project of a session. Returns the project. */
+/**
+ * Makes the throwaway home, config folder and project of a session. Returns the project. With
+ * `focusKey` it binds the focus key of the statusline in that config folder, as the statusline
+ * setup does for a person (SPEC-010 R11.8).
+ */
 export async function prepareWork(
   work: string,
   renderer: Renderer,
   settings: Settings = {},
+  focusKey = false,
 ): Promise<string> {
   const project = path.join(work, "project");
   const config = path.join(work, "config");
@@ -484,6 +516,9 @@ export async function prepareWork(
   // config marks it as seen.
   const globalConfig = { ...JSON.parse(sessionConfig(real)), hasSeenAutoDefaultNudge: true };
   await writeFile(path.join(config, ".claude.json"), JSON.stringify(globalConfig));
+  if (focusKey) {
+    await bindFocusKey(keybindingsFile({ CLAUDE_CONFIG_DIR: config }));
+  }
   return real;
 }
 
@@ -500,7 +535,12 @@ export async function makeWork(): Promise<string> {
 
 /** Starts a Claude Code session in a pseudo-terminal and gives the ways to read its screen. */
 export async function startSession(options: SessionOptions) {
-  const project = await prepareWork(options.work, options.renderer, options.settings);
+  const project = await prepareWork(
+    options.work,
+    options.renderer,
+    options.settings,
+    options.focusKey,
+  );
   const env = { ...screenEnv(options.work, options.renderer, options.baseUrl), ...options.env };
   const term = new Terminal({
     cols: options.cols,
