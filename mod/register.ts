@@ -54,10 +54,12 @@ export function register(on: On, options: PluginOptions): void {
       $.ui.log(`statusline turn step: ${String(error)}`, { to: "debug" });
     }
     // Step 0 has the figures of the turn before, which `session.measure` checked already; after
-    // `/clear` they can be old. The step of a sub-agent does not change the main context.
+    // `/clear` they can be old. The step of a sub-agent does not change the main context. The
+    // request does not wait for the check, which never rejects: the note goes with a later
+    // request in each case (RES-283).
     if (e.agentId === undefined && e.index > 0) {
       try {
-        await checkStatuslineSessionEnd($, options);
+        void checkStatuslineSessionEnd($, options);
       } catch (error) {
         $.ui.log(`statusline session-end message: ${String(error)}`, { to: "debug" });
       }

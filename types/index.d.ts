@@ -4,7 +4,7 @@ declare module "claude-code" {
   interface PluginState {
     brain: {
       /** The flag of the session-end message, kept with `lasts: "transcript"` (SPEC-010 R8.4). */
-      statuslineSessionEnd: "open" | "sent" | "compacted";
+      statuslineSessionEnd: "open" | "sent" | { compactedAtTokens: number };
     };
   }
 }

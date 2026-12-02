@@ -23,6 +23,10 @@ type Api = SessionEndCalls & {
   flag: FlagRead;
   claudeCode: string | undefined;
   failAppend: boolean;
+  /** A flag value whose write fails. */
+  refusedWrite: SessionEndFlag | undefined;
+  /** Writes that another check makes just before each of the next writes of this one. */
+  otherWrites: SessionEndFlag[];
 };
 
 function standInApi(claudeCode = "2.1.334"): Api {
@@ -33,6 +37,8 @@ function standInApi(claudeCode = "2.1.334"): Api {
     flag: { version: 0 },
     claudeCode,
     failAppend: false,
+    refusedWrite: undefined,
+    otherWrites: [],
     version: () => {
       api.calls.push("version");
       return Promise.resolve(api.claudeCode);
@@ -42,7 +48,14 @@ function standInApi(claudeCode = "2.1.334"): Api {
       return Promise.resolve(api.flag);
     },
     writeFlag: (value: SessionEndFlag, ifVersion: number) => {
-      api.calls.push(`writeFlag ${value}`);
+      api.calls.push(`writeFlag ${JSON.stringify(value)}`);
+      if (value === api.refusedWrite) {
+        return Promise.reject(new Error("write refused"));
+      }
+      const other = api.otherWrites.shift();
+      if (other !== undefined) {
+        api.flag = { value: other, version: api.flag.version + 1 };
+      }
       if (ifVersion !== api.flag.version) {
         return Promise.resolve({ isSet: false, version: api.flag.version });
       }
@@ -112,7 +125,7 @@ describe("the switches (R8.1, DEC-145)", () => {
       { statuslineSessionEndMessage: "on" },
       { tokens: 900_000, window: LARGE },
     );
-    await noteCompaction(api, { statuslineSessionEndMessage: "on" });
+    await noteCompaction(api, { statuslineSessionEndMessage: "on" }, 900_000);
     expect(api.notes).toEqual([]);
     expect(api.calls).toEqual([]);
   });
@@ -121,7 +134,7 @@ describe("the switches (R8.1, DEC-145)", () => {
     const api = standInApi();
     const options = { ...ON, statuslineSessionEndMessage: "off" };
     await checkSessionEnd(api, options, { tokens: 900_000, window: LARGE });
-    await noteCompaction(api, options);
+    await noteCompaction(api, options, 900_000);
     expect(api.notes).toEqual([]);
     expect(api.calls).toEqual([]);
   });
@@ -159,7 +172,7 @@ describe("the check (R8.2)", () => {
     const api = standInApi();
     await checkSessionEnd(api, ON, { tokens: 400_000, window: LARGE });
     expect(api.notes).toHaveLength(1);
-    expect(api.calls).toEqual(["readFlag", "version", "writeFlag sent", "append"]);
+    expect(api.calls).toEqual(["readFlag", "version", 'writeFlag "sent"', "append"]);
   });
 
   test("before the first answer, with no tokens, makes no call", async () => {
@@ -168,10 +181,10 @@ describe("the check (R8.2)", () => {
     expect(api.calls).toEqual([]);
   });
 
-  test("below critical, reads the flag and writes nothing", async () => {
+  test("below critical makes no call", async () => {
     const api = standInApi();
     await checkSessionEnd(api, ON, { tokens: 10, window: LARGE });
-    expect(api.calls).toEqual(["readFlag"]);
+    expect(api.calls).toEqual([]);
   });
 
   test("two checks at one time send one note: the flag is written with ifVersion", async () => {
@@ -194,13 +207,24 @@ describe("the check (R8.2)", () => {
     await checkSessionEnd(api, ON, { tokens: 410_000, window: LARGE });
     expect(api.notes).toEqual([sessionEndText(410_000, LARGE)]);
   });
+
+  test("a failed append and a failed write back both go to the debug log", async () => {
+    const api = standInApi();
+    api.failAppend = true;
+    api.refusedWrite = "open";
+    await checkSessionEnd(api, ON, { tokens: 400_000, window: LARGE });
+    expect(api.logs).toEqual([
+      "statusline session-end message: Error: refused",
+      "statusline session-end message: Error: write refused",
+    ]);
+  });
 });
 
 describe("the version gate (R1.2, agent's choice 23)", () => {
   test("below 2.1.334 no note goes and no flag is written", async () => {
     const api = standInApi("2.1.333");
     await checkSessionEnd(api, ON, { tokens: 900_000, window: LARGE });
-    await noteCompaction(api, ON);
+    await noteCompaction(api, ON, 900_000);
     expect(api.notes).toEqual([]);
     expect(api.calls.filter((call) => call.startsWith("writeFlag"))).toEqual([]);
   });
@@ -217,10 +241,9 @@ describe("a compaction (R8.4, DEC-144)", () => {
   test("the note goes again when critical comes again after a compaction", async () => {
     const api = standInApi();
     await checkSessionEnd(api, ON, { tokens: 400_000, window: LARGE });
-    await noteCompaction(api, ON);
-    expect(api.flag.value).toBe("compacted");
+    await noteCompaction(api, ON, 400_000);
+    expect(api.flag.value).toEqual({ compactedAtTokens: 400_000 });
     await checkSessionEnd(api, ON, { tokens: 30_000, window: LARGE });
-    expect(api.flag.value).toBe("open");
     await checkSessionEnd(api, ON, { tokens: 430_000, window: LARGE });
     expect(api.notes).toEqual([sessionEndText(400_000, LARGE), sessionEndText(430_000, LARGE)]);
   });
@@ -228,27 +251,38 @@ describe("a compaction (R8.4, DEC-144)", () => {
   test("the figures of before the compaction send no note", async () => {
     const api = standInApi();
     await checkSessionEnd(api, ON, { tokens: 400_000, window: LARGE });
-    await noteCompaction(api, ON);
+    await noteCompaction(api, ON, 400_000);
     await checkSessionEnd(api, ON, { tokens: 400_000, window: LARGE });
     expect(api.notes).toHaveLength(1);
-    expect(api.flag.value).toBe("compacted");
   });
 
-  test("a compaction before the first note also waits for figures below critical", async () => {
+  test("a compaction that leaves the context critical sends the note with the next figures", async () => {
     const api = standInApi();
-    await noteCompaction(api, ON);
-    await checkSessionEnd(api, ON, { tokens: 950_000, window: LARGE });
-    expect(api.notes).toEqual([]);
-    await checkSessionEnd(api, ON, { tokens: 1200, window: LARGE });
+    await checkSessionEnd(api, ON, { tokens: 190_000, window: 200_000 });
+    await noteCompaction(api, ON, 190_000);
+    await checkSessionEnd(api, ON, { tokens: 165_000, window: 200_000 });
+    expect(api.notes).toEqual([sessionEndText(190_000, 200_000), sessionEndText(165_000, 200_000)]);
+  });
+
+  test("a compaction with no figures makes the message ready at once", async () => {
+    const api = standInApi();
     await checkSessionEnd(api, ON, { tokens: 400_000, window: LARGE });
-    expect(api.notes).toEqual([sessionEndText(400_000, LARGE)]);
+    await noteCompaction(api, ON);
+    expect(api.flag.value).toBe("open");
   });
 
-  test("a second compaction writes nothing more", async () => {
+  test("a write of another check during the compaction does not keep the flag sent", async () => {
     const api = standInApi();
-    await noteCompaction(api, ON);
-    api.calls.length = 0;
-    await noteCompaction(api, ON);
-    expect(api.calls).toEqual(["readFlag"]);
+    api.otherWrites = ["sent"];
+    await noteCompaction(api, ON, 400_000);
+    expect(api.flag.value).toEqual({ compactedAtTokens: 400_000 });
+  });
+
+  test("a compaction whose write misses each time goes to the debug log", async () => {
+    const api = standInApi();
+    api.otherWrites = ["sent", "sent", "sent"];
+    await noteCompaction(api, ON, 400_000);
+    expect(api.flag.value).toBe("sent");
+    expect(api.logs).toEqual(["statusline compaction: the flag changed during each of 3 writes"]);
   });
 });

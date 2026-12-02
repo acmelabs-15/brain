@@ -306,11 +306,22 @@ export async function checkStatuslineSessionEnd(
   }
 }
 
+/** The token count of the context, or `undefined` when it cannot be read. */
+async function contextTokens($: EngineInterface): Promise<number | undefined> {
+  try {
+    const usage = await $.session.usage();
+    return usage.context.tokens;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The answer to `session.compact` (R8.4): what `next(e)` gives, unchanged. After a compaction of
  * the main conversation the session-end message is ready again when critical comes again.
- * `precompute` installs nothing, and a skip leaves the conversation as it is. An error of the
- * flag goes to the debug log.
+ * `precompute` installs nothing, and a skip leaves the conversation as it is. The token count is
+ * read before the compaction: until the next answer the figures can stay those. An error of the
+ * flag goes to the debug log. With a switch off it calls no API.
  */
 export async function noteStatuslineCompaction(
   $: EngineInterface,
@@ -318,12 +329,16 @@ export async function noteStatuslineCompaction(
   pass: () => Promise<SessionCompactResult>,
   options: OptionValues,
 ): Promise<SessionCompactResult> {
+  if (!isSessionEndMessageOn(options) || e.agentId !== undefined || e.trigger === "precompute") {
+    return pass();
+  }
+  const tokens = await contextTokens($);
   const result = await pass();
-  if (e.agentId !== undefined || e.trigger === "precompute" || result.skip !== undefined) {
+  if (result.skip !== undefined) {
     return result;
   }
   try {
-    await noteCompaction(sessionEndCalls($), options);
+    await noteCompaction(sessionEndCalls($), options, tokens);
   } catch (error) {
     $.ui.log(`statusline compaction: ${String(error)}`, { to: "debug" });
   }

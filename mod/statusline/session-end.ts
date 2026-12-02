@@ -12,10 +12,11 @@ import { meetsVersionGate } from "./version-gate";
  * value never written reads as `open`, so `/clear` makes the message ready again by itself.
  * - `open`: the mod sends the message when the context gets to critical.
  * - `sent`: the message went in this conversation.
- * - `compacted`: a compaction came. The figures can be those of before the compaction, so the
- *   message is ready again from the first figures below critical (agent's choice).
+ * - `compactedAtTokens`: a compaction came at this token count. Until the next answer the figures
+ *   can stay those of before the compaction, so the message is ready again from the first token
+ *   count that differs (agent's choice).
  */
-export type SessionEndFlag = "open" | "sent" | "compacted";
+export type SessionEndFlag = "open" | "sent" | { readonly compactedAtTokens: number };
 
 /** The flag and its version, as `$.state.get` gives them. */
 export type FlagRead = { readonly value?: SessionEndFlag; readonly version: number };
@@ -66,12 +67,20 @@ export function isSessionEndMessageOn(options: OptionValues): boolean {
   return isStatuslineOn(options) && pickValue(options, "statuslineSessionEndMessage") === "on";
 }
 
+/** The message can go for these figures: the flag is `open`, or a compaction came at other figures. */
+function isReady(flag: SessionEndFlag | undefined, tokens: number): boolean {
+  if (flag === undefined || flag === "open") {
+    return true;
+  }
+  return flag !== "sent" && flag.compactedAtTokens !== tokens;
+}
+
 /**
  * The check of R8.2, after a response of a turn and after each turn. At the level critical of
- * R3.2 with the flag `open`, it writes `sent` and then sends the message. The write takes
- * `ifVersion`, so two checks at one time send one message. Below critical, a flag `compacted`
- * goes back to `open`. Screen reader mode is no gate (DEC-161). Below 2.1.334 nothing goes
- * (agent's choice 23). A failed append goes to the debug log and puts the flag back to `open`.
+ * R3.2 with the message ready, it writes `sent` and then sends the message. The write takes
+ * `ifVersion`, so two checks at one time send one message. Below critical it makes no call.
+ * Screen reader mode is no gate (DEC-161). Below 2.1.334 nothing goes (agent's choice 23). A
+ * failed append goes to the debug log and puts the flag back to `open`.
  */
 export async function checkSessionEnd(
   calls: SessionEndCalls,
@@ -79,21 +88,15 @@ export async function checkSessionEnd(
   context: ContextReading,
 ): Promise<void> {
   const { tokens, window } = context;
-  if (!isSessionEndMessageOn(options) || tokens === undefined) {
+  if (
+    !isSessionEndMessageOn(options) ||
+    tokens === undefined ||
+    contextLevel(tokens, window, contextLimits(options)) !== "critical"
+  ) {
     return;
   }
-  const isCritical = contextLevel(tokens, window, contextLimits(options)) === "critical";
   const flag = await calls.readFlag();
-  if (!isCritical) {
-    if (flag.value === "compacted") {
-      await calls.writeFlag("open", flag.version);
-    }
-    return;
-  }
-  if (flag.value === "sent" || flag.value === "compacted") {
-    return;
-  }
-  if (!meetsVersionGate(await calls.version())) {
+  if (!isReady(flag.value, tokens) || !meetsVersionGate(await calls.version())) {
     return;
   }
   const written = await calls.writeFlag("sent", flag.version);
@@ -104,22 +107,39 @@ export async function checkSessionEnd(
     await calls.append(sessionEndText(tokens, window));
   } catch (error) {
     calls.log(`statusline session-end message: ${String(error)}`);
-    await calls.writeFlag("open", written.version);
+    // A miss here means that another check wrote the flag after this one; its value is newer.
+    try {
+      await calls.writeFlag("open", written.version);
+    } catch (writeError) {
+      calls.log(`statusline session-end message: ${String(writeError)}`);
+    }
   }
 }
 
+// A check that writes during a compaction makes the write of the compaction miss; it tries again.
+const COMPACTION_WRITES = 3;
+
 /**
  * A compaction of the main conversation (`session.compact`, R8.4): the message is ready again when
- * critical comes again. The flag becomes `compacted`, not `open`, because the figures can stay
- * those of before the compaction until the next answer.
+ * critical comes again. `tokens` is the token count from before the compaction. The flag keeps
+ * it, not `open`, because the figures can stay those of before the compaction until the next
+ * answer. With no token count the flag becomes `open`.
  */
-export async function noteCompaction(calls: SessionEndCalls, options: OptionValues): Promise<void> {
-  if (!isSessionEndMessageOn(options)) {
+export async function noteCompaction(
+  calls: SessionEndCalls,
+  options: OptionValues,
+  tokens?: number,
+): Promise<void> {
+  if (!isSessionEndMessageOn(options) || !meetsVersionGate(await calls.version())) {
     return;
   }
-  const flag = await calls.readFlag();
-  if (flag.value === "compacted" || !meetsVersionGate(await calls.version())) {
-    return;
+  const value: SessionEndFlag = tokens === undefined ? "open" : { compactedAtTokens: tokens };
+  for (let write = 0; write < COMPACTION_WRITES; write += 1) {
+    const flag = await calls.readFlag();
+    const written = await calls.writeFlag(value, flag.version);
+    if (written.isSet) {
+      return;
+    }
   }
-  await calls.writeFlag("compacted", flag.version);
+  calls.log(`statusline compaction: the flag changed during each of ${COMPACTION_WRITES} writes`);
 }
