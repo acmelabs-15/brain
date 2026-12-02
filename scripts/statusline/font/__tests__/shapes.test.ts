@@ -67,6 +67,23 @@ describe("the shapes of the statusline font", () => {
     }
   });
 
+  test("a divider with a reach goes that far past its outer cell edge, and keeps its other points", async () => {
+    const expected = await expectedShapes();
+    const [close, open] = dividerGlyphs(CELL, 72);
+    // U+E0D6 closes the segment on its left: its fill starts at x -72, not at x 0.
+    expect(close && boxOf(close.contours)).toEqual({
+      xMin: -72,
+      yMin: -572,
+      xMax: 1200,
+      yMax: 1932,
+    });
+    // U+E0D7 opens the segment on its right: its fill ends at x 1272, as U+E0B6 does (RES-296).
+    expect(open && boxOf(open.contours)).toEqual({ xMin: 0, yMin: -572, xMax: 1272, yMax: 1932 });
+    const today = expected.get("U+E0D6") as Shape;
+    const points = today.points.map(([x = 0, y = 0, on = 0]) => [x === 0 ? -72 : x, y, on]);
+    expect(close && shapeOf(close).points).toEqual(points);
+  });
+
   test("the progress icon steps equal build-font.py point for point", async () => {
     const expected = await expectedShapes();
     const glyphs = progressIconGlyphs(CELL);

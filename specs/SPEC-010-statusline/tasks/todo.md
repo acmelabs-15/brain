@@ -237,12 +237,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Notes from tasks 11 and 12:** a branch name, a directory name, an effort text or a label can hold terminal control characters; the layout removes them before it draws. The weekly figure of the model pill comes in unclamped; the layout clamps it. The pull request number draws where the script draws it, after the left group (R13).
 
 **Acceptance criteria:**
-- [ ] With the typical content of RES-279, one row holds from a width of 211 after step 1, 204 after step 2 and 160 after step 3.
-- [ ] Each entry of each hide order applies in its order; a name of 11 characters or fewer is not cut.
-- [ ] `maxRows` of 5, 3, 1 and 0 give the rows of the table of DEC-140.
+- [x] With the typical content of RES-279, one row holds from a width of 214 after step 1 (211 with the label `auto`; the label `reloads` of DEC-141 reading 4 adds 3 cells, so DEC-133's 211 is the figure of before that reading), 204 after step 2 and 160 after step 3.
+- [x] Each entry of each hide order applies in its order; a name of 11 characters or fewer is not cut.
+- [x] `maxRows` of 5, 3, 1 and 0 give the rows of the table of DEC-140.
 
 **Verification:**
-- [ ] `bun test mod/statusline`.
+- [x] `bun test mod/statusline`.
 
 **Files likely touched:**
 - `mod/statusline/layout.ts`
@@ -275,6 +275,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Task 15: The mod draws at the `StatusLine` site
 
 **Description:** Write `mod/statusline/api.ts`, the only file that calls the mods API: the inputs of R2 (the directory each tick, the git reads of R2.1, the model, the effort sources, fast mode, the context, `rateLimits`), the 1-second timer, the gates of R1.2, and `tree.ts`, which turns the rows into `Box` and `Text`. Wire the hooks in `register.ts`.
+
+**Note from task 22:** task 22 started the account data from the `session.start` hook with its own 1-minute timer in `api.ts`. R9.6 says that the start function starts one timer: run the account round from the one 1-second repaint timer, and remove the second timer.
 
 **Acceptance criteria:**
 - [ ] With a stand-in API, the hook returns the tree of the layout when the gates hold, and `next(e)` when one fails.
@@ -395,11 +397,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Note from task 21:** the account file keeps any `figures` object today. Make the figures a concrete type and check it on read, so that the file can hold no token, handle or id (R6.5). The file interface for this task is in `mod/statusline/account-file.ts` and `api.ts`.
 
 **Acceptance criteria:**
-- [ ] The model match finds `Fable` for `claude-fable-5-2`, prefers a text `scope.model.id`, and falls back to the limit for all models.
-- [ ] No request goes out when a gate fails; no request sends the client name of Claude Code.
+- [x] The model match finds `Fable` for `claude-fable-5-2`, prefers a text `scope.model.id`, and falls back to the limit for all models.
+- [x] No request goes out when a gate fails; no request sends the client name of Claude Code.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate` lists `$.session.authorize` and `$.http.fetch`.
+- [x] `bun test mod/statusline`; `bun run validate` lists `$.session.authorize` and `$.http.fetch`.
 
 **Files likely touched:**
 - `mod/statusline/account.ts`
@@ -552,11 +554,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Note from task 31 (RES-296):** profile D passes: the full font with line spacing 0.8333 at size 16. Profile B (line spacing 1) fails: the fill stands 4 pixels above the round ends. In D a faint line of 1 pixel stays on the right side of each divider, because Apple Terminal draws a cell 10 pixels wide and the divider glyph is 9.6 pixels wide; let the divider glyphs U+E0D6 and U+E0D7 reach a little past the cell edge, as U+E0B6 does, and check it in a new screenshot run as in task 31.
 
 **Acceptance criteria:**
-- [ ] The build makes `Brain Mono`, and Core Text loads it.
-- [ ] Each code of `Brain` is in `Brain Mono` with the same outline.
+- [x] The build makes `Brain Mono`, and Core Text loads it.
+- [x] Each code of `Brain` is in `Brain Mono` with the same outline.
 
 **Verification:**
-- [ ] `bun test scripts/statusline/font`.
+- [x] `bun test scripts/statusline/font`.
 
 **Files likely touched:**
 - `scripts/statusline/font/full-font.ts`
