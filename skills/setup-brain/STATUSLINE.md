@@ -1,10 +1,10 @@
 # Statusline setup
 
-Read this branch in full for a statusline request on Claude Code. The repo steps of the main skill do not run for it. The statusline is the row of pills that the Brain mod draws under the prompt box of Claude Code. It needs the statusline font `Brain`, which this setup builds on the person's machine, and a terminal that maps the codes of the statusline to that font.
+The statusline is the row of pills that the Brain mod draws under the prompt box of Claude Code. It needs the statusline font `Brain`, which this setup builds on the person's machine. It also needs a terminal that maps the codes of the statusline to that font.
 
 Keep ask-user-question loaded. Read its [Claude Code reference](../ask-user-question/references/claude-code.md) before the first question, and its [selection procedure](../ask-user-question/references/selection.md) before the terminal question. Each write outside the repo waits for a yes to one question that names the file and the change. A yes covers only the writes that its question names. A read-only command and a `--dry-run` need no question.
 
-Each script prints one JSON answer. Read its `result` and its `message` before the next step. Claude Code puts the plugin folder in place of `${CLAUDE_PLUGIN_ROOT}` and the plugin data folder in place of `${CLAUDE_PLUGIN_DATA}`.
+Each script prints one JSON answer. Read its `result` and its `message` before the next step. In each command, put the plugin folder in place of `${CLAUDE_PLUGIN_ROOT}` and the plugin data folder in place of `${CLAUDE_PLUGIN_DATA}`. The main skill gives both paths; the shell does not have them. Write each path outside the repo with `$HOME`, not `~`: the shell does not expand `~` inside quotes.
 
 ## Branches
 
@@ -15,6 +15,8 @@ Each script prints one JSON answer. Read its `result` and its `message` before t
 | Turn the statusline off | 1, then "Turn off" |
 | Put the old statusline back | 1, then "Put back" |
 | A question about one option | "Options" only |
+
+A branch is complete when the person has its last message, or a stop with its reason and the list of the files that changed up to the stop.
 
 ## 1. Checks
 
@@ -32,10 +34,14 @@ bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/settings.ts" read
 
 `entries` lists each `statusLine` entry with its scope, the highest scope first. `previous` is the entry that an earlier switch kept, or null.
 
+Use the first case that applies:
+
 - **Scope `managed`:** an administrator set the command. Tell the person that the setup cannot move it, and stop.
-- **Scope `user`:** tell the person that they have a statusline and that Brain gives one. Ask if they want the Brain statusline in its place. Say that their statusline is kept in `brain-statusline-previous.json` in the config folder of Claude Code, and that "put the old statusline back" turns it on again. On a no, stop. On a yes, step 6 moves the entry.
 - **Scope `user` and a `previous` entry:** the move would overwrite a kept statusline, so the script refuses it. Tell the person, and stop.
-- **Scope `project` or `local`:** the entry is in the settings of this repo, which other people can share. It stays. Name its file, and say that the mod draws nothing in this repo while that entry is set.
+- **Scope `user`:** tell the person that they have a statusline and that Brain gives one. Ask if they want the Brain statusline in its place. Say that the setup keeps their statusline in `brain-statusline-previous.json` in the config folder of Claude Code. Say that "put the old statusline back" turns it on again. On a no, stop. On a yes, step 6 moves the entry.
+- **No entry:** go to step 3.
+
+An entry of scope `project` or `local` is in the settings of this repo, which other people can share. It stays. Name its file, and say that the mod draws nothing in this repo while that entry is set.
 
 ## 3. Terminals
 
@@ -57,8 +63,8 @@ The config file of each terminal:
 
 | Terminal | Config file |
 |---|---|
-| Ghostty | The first file that exists: `${XDG_CONFIG_HOME:-~/.config}/ghostty/config.ghostty`, then `.../ghostty/config`; on macOS then `~/Library/Application Support/com.mitchellh.ghostty/config.ghostty`, then `.../config`. With none, `${XDG_CONFIG_HOME:-~/.config}/ghostty/config`. |
-| kitty | `${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-~/.config}/kitty}/kitty.conf` |
+| Ghostty | The first file that exists: `${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config.ghostty`, then `.../ghostty/config`; on macOS then `$HOME/Library/Application Support/com.mitchellh.ghostty/config.ghostty`, then `.../config`. With none, `${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config`. |
+| kitty | `${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}/kitty.conf` |
 | iTerm2 | No file to pick. The script writes a new profile that takes each setting from the person's profile. |
 
 ## 4. The Nerd Font
@@ -89,12 +95,12 @@ bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/iterm2.ts" write --profile "
 
 For iTerm2, use the profile with `isDefault`, unless the person names another. An iTerm2 that never ran has no settings file; tell the person to open iTerm2 once.
 
-Look in the font folder for `Brain.ttf` and for old `StatuslineBar*` files: `~/Library/Fonts` on macOS, `${XDG_DATA_HOME:-~/.local/share}/fonts` on Linux. When `Brain.ttf` is there before the install, this build is a later build.
+Look in the font folder for `Brain.ttf` and for old `StatuslineBar*` files: `$HOME/Library/Fonts` on macOS, `${XDG_DATA_HOME:-$HOME/.local/share}/fonts` on Linux. When `Brain.ttf` is there before the install, this build is a later build.
 
 Then ask one question that lists each write in order:
 
 1. The download into the plugin data folder, when step 4 found no Nerd Font.
-2. The font file `Brain.ttf` in the font folder, and `statusline-font.json` in the plugin data folder.
+2. The font file `Brain.ttf` in the font folder, and `statusline-font.json` in the plugin data folder. The install also removes each other font file of the family `Brain` in that folder: name each file of the dry run's `removed`, or say so when the dry run waits for the download.
 3. For each picked terminal, the config file or profile file, the lines it adds and removes, and the copy of the old file that the script keeps.
 4. The move of the person's `statusLine` entry, when step 2 got a yes.
 5. In the user settings of Claude Code, only `pluginConfigs["brain@acmelabs"].options.statusline` set to `on`.
@@ -105,7 +111,7 @@ When old `StatuslineBar*` files exist, give two options for a yes: apply the pla
 
 Run the writes in this order, each without `--dry-run`. Stop at the first answer with `error` or `timeout`, and report what changed up to there.
 
-1. The download, when it is in the plan.
+1. The download, when it is in the plan. The install then takes the `terminal` and `icons` files of the chosen style from the `styles` of the download answer.
 2. The font install. It waits until the font system finds `Brain`: Core Text on macOS, `fc-match` on Linux. On `timeout`, stop before any terminal config: a Ghostty window that looks for the font too early keeps "not found" for its lifetime.
 3. The removal of the old `StatuslineBar*` files, when the person picked it.
 4. The terminal configs and the iTerm2 profile.
@@ -127,8 +133,6 @@ Tell the person each file that changed and each copy of an old file. Then:
 - iTerm2: pick the profile "<name> (Brain statusline)", or make it the default profile.
 - When the options dialog of Claude Code opens, press `Esc`. `Esc` keeps each default live; `Save` stores each default, and a later Brain release then cannot change it.
 
-A branch is complete when the person has its last message, or a stop with its reason and the list of the files that changed up to the stop.
-
 ## Build again
 
 Use steps 1 and 4 to 7 with these changes. Run the dry run of each terminal config that exists: an answer `unchanged` needs no write, so the plan lists only the configs with missing lines. The plan has no settings write; the switch stays as it is. When `Brain.ttf` was there before the install, step 7 gives the restart message.
@@ -149,7 +153,7 @@ Run `settings.ts read` of step 2.
 
 - With no `previous` entry, tell the person that the setup kept no statusline, and stop.
 - With a `statusLine` entry in the user settings, the script refuses the move back so that no command is lost. Tell the person, and stop.
-- Else ask if the setup may put the kept entry back into the user settings and set `statusline` to `off`. On a yes:
+- Else ask if the setup may put the kept entry back into the user settings and set `statusline` to `off`. On a yes, run `move-back`. Run `disable` only after `move-back` answers `moved`:
 
 ```
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/settings.ts" move-back

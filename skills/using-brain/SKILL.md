@@ -28,7 +28,7 @@ An explicit skill request uses that skill within its supported scope. Otherwise 
 Current request
     ├── A fact answered by reading? → Read the owning source and answer directly
     ├── Missing or older workspace? → setup-brain
-    ├── The statusline on Claude Code? → setup-brain (its STATUSLINE.md)
+    ├── The statusline on Claude Code? → setup-brain
     ├── Resume an idea? → interview-me (Resume before choosing a row)
     ├── Resume an approved spec task? → incremental-implementation
     ├── A behavior is broken? → debugging-and-error-recovery
