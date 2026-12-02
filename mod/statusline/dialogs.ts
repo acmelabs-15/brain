@@ -1,18 +1,20 @@
 // The dialogs of the statusline (SPEC-010 R15.5 to R15.8; DEC-183, DEC-186, DEC-187): the dialog
 // that is open with the pill that owns it, its keys, its actions as plain data, and its props for
 // `Dialog` of `mod/ui`. The frozen prototype is the reference for each rule here (DEC-185;
-// RES-303, "Dialog", "Select" and "Keys, actions and hint words").
+// RES-303, "Dialog", "SegmentControl", "Select" and "Keys, actions and hint words").
 //
 // One dialog is open at most. `focus.ts` keeps it in the focus state, opens it with a key on a
 // focused pill, and gives it each key while it is open. `api.ts` draws its tree at the
 // `AbovePrompt` site and runs its actions.
 //
-// A dialog is one member of `DialogState`. Three functions read its kind: `changedDialog` (the
-// keys that change it), `appliedActions` (the calls of Enter) and `dialogProps` (what it draws).
+// A dialog is one member of `DialogState`. Four functions read its kind: `dialogOf` (the dialog as
+// it opens), `changedDialog` (the keys that change it), `appliedActions` (the calls of Enter) and
+// `dialogContent` (what it draws).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import type { Elements } from "../ui/cells";
 import { Dialog } from "../ui/dialog";
-import type { DialogProps } from "../ui/dialog";
+import type { DialogProps, DialogSegmentControl } from "../ui/dialog";
+import { valueAfter } from "../ui/segment-control";
 import { itemAfter, toggled } from "../ui/select";
 import type { SelectItem } from "../ui/select";
 import type { Action } from "./actions";
@@ -20,9 +22,12 @@ import { limitNoCellRuns, printable } from "./cut";
 import type { FocusFacts, FocusStop } from "./focus";
 import { lastName } from "./pills-left";
 
+/** The controls of the Model dialog, top to bottom: MODEL, EFFORT and FAST MODE (R15.7). */
+export type ModelControl = "model" | "effort" | "fastMode";
+
 /**
  * The dialog that is open, with the pill that owns it: Esc closes the dialog, and that pill has
- * the focus again (R15.5). The Model dialog of R15.7 is one more member of this type.
+ * the focus again (R15.5).
  */
 export type DialogState =
   /** The Directory dialog (R15.6): one single select with three items. */
@@ -43,20 +48,116 @@ export type DialogState =
       readonly chosen: readonly number[];
       /** The index of the item at the cursor. */
       readonly cursor: number;
+    }
+  /** The Model dialog (R15.7): three segment controls, FAST MODE only with the `fast` row. */
+  | {
+      readonly kind: "model";
+      readonly pill: "model";
+      /** The control that has the focus of the dialog: Left and Right change its value. */
+      readonly focused: ModelControl;
+      /**
+       * The index of the chosen value of each control, in `MODELS`, `EFFORT_LEVELS` and
+       * `FAST_MODE_VALUES`. `fastMode` has a value also while FAST MODE does not show.
+       */
+      readonly chosen: Readonly<Record<ModelControl, number>>;
     };
+
+/** The Model dialog, as a member of `DialogState`. */
+type ModelDialog = Extract<DialogState, { kind: "model" }>;
+
+/**
+ * The values of the MODEL control, each with the alias that the `model` row of `/config` takes
+ * (RES-302 point 2; RES-303, "SegmentControl").
+ */
+const MODELS = [
+  { name: "Haiku 5.5", alias: "haiku" },
+  { name: "Sonnet 5.5", alias: "sonnet" },
+  { name: "Opus 5.5", alias: "opus" },
+  { name: "Fable 5.2", alias: "fable" },
+] as const;
+/** The values of the EFFORT control: the levels that `/effort` takes (RES-302 point 3). */
+const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"];
+/** The values of the FAST MODE control, in the words of `/fast on` of Claude Code. */
+const FAST_MODE_VALUES = ["on", "off"];
+
+/** Haiku 5.5 in `MODELS`: fast mode does not run on it (R15.7). */
+const HAIKU = 0;
+/** Opus 5.5 in `MODELS`: the chosen value for a session model that is none of the four. */
+const OPUS = 2;
+/** `medium` in `EFFORT_LEVELS`: the chosen value for a session with no level of the five. */
+const MEDIUM = 1;
+const FAST_MODE_ON = 0;
+const FAST_MODE_OFF = 1;
+
+/**
+ * The values of the session in the three controls (R15.7): the dialog opens with them chosen, and
+ * Enter makes a call only for a value that differs from them (DEC-189).
+ * - The model: the first alias that the id of the session model holds, as the prototype reads
+ *   it. A session model that is none of the four counts as Opus 5.5 (`proto.tsx` lines 1770 to
+ *   1772).
+ * - The effort level: the level of the model pill (R2.3). With no level, such as on a model with
+ *   no effort level, and with a level that is none of the five, it counts as `medium`.
+ * - Fast mode: the value of the `fast` row; `off` with no row.
+ */
+function sessionValues(facts: FocusFacts): Record<ModelControl, number> {
+  const modelId = facts.modelId?.toLowerCase() ?? "";
+  const model = MODELS.findIndex(({ alias }) => modelId.includes(alias));
+  const effort = facts.effort === undefined ? -1 : EFFORT_LEVELS.indexOf(facts.effort);
+  return {
+    model: model === -1 ? OPUS : model,
+    effort: effort === -1 ? MEDIUM : effort,
+    fastMode: facts.fastRow === true ? FAST_MODE_ON : FAST_MODE_OFF,
+  };
+}
+
+/** One control of the Model dialog as it is now. */
+type ModelControlNow = {
+  readonly id: ModelControl;
+  /** The name of the control; `SegmentControl` draws it in capitals. */
+  readonly label: string;
+  readonly values: readonly string[];
+  /** The control cannot change now: Up and Down skip it, and it makes no call. */
+  readonly disabled: boolean;
+};
+
+/**
+ * The controls that the Model dialog shows now, top to bottom (R15.7).
+ * - FAST MODE shows only while `$.config.list()` has the `fast` row.
+ * - FAST MODE is disabled while Haiku 5.5 is chosen in the dialog, and while the account cannot
+ *   run fast mode (DEC-190, `accountCanRunFastMode`).
+ */
+function modelControls(dialog: ModelDialog, facts: FocusFacts): ModelControlNow[] {
+  const controls: ModelControlNow[] = [
+    { id: "model", label: "Model", values: MODELS.map(({ name }) => name), disabled: false },
+    { id: "effort", label: "Effort", values: EFFORT_LEVELS, disabled: false },
+  ];
+  if (facts.fastRow !== undefined) {
+    controls.push({
+      id: "fastMode",
+      label: "Fast mode",
+      values: FAST_MODE_VALUES,
+      disabled: dialog.chosen.model === HAIKU || !facts.accountCanRunFastMode,
+    });
+  }
+  return controls;
+}
 
 /**
  * The dialog that a key opens on a focused pill, as it opens, or `undefined` for a key that opens
  * none there.
  * - Enter on the directory pill opens the Directory dialog, with its first item chosen (R15.5).
+ * - Enter on the model pill opens the Model dialog, with the focus on MODEL and with the model,
+ *   the effort level and fast mode of the session chosen (R15.7).
  * - `g` on the directory pill opens the test dialog of the multi select, only in a session with
  *   `BRAIN_STATUSLINE_TEST_DIALOG=1` (agent's choice 44). It opens as the multi select of
  *   prototype version 4.21 did: a chosen item with the cursor, an item that is not chosen, and a
  *   chosen item.
  */
 export function dialogOf(pill: FocusStop, key: string, facts: FocusFacts): DialogState | undefined {
-  if (pill !== "directory") {
-    return undefined;
+  if (pill === "model") {
+    return key === "return"
+      ? { kind: "model", pill, focused: "model", chosen: sessionValues(facts) }
+      : undefined;
   }
   if (key === "return") {
     return { kind: "directory", pill, chosen: 0 };
@@ -127,37 +228,110 @@ export type DialogKeyResult =
   | { readonly closed: "applied"; readonly actions: readonly Action[] };
 
 /**
- * The actions of an applied dialog, in the order of their calls (R15.6; RES-303, "The calls each
- * action makes"). The Directory dialog gives the one action of its chosen item. The test dialog
- * gives none (agent's choice 44).
+ * The actions of an applied Model dialog (R15.7, DEC-189; RES-303, "The calls each action
+ * makes"): one call for each value that differs from the value of the session, the model first,
+ * then the effort level, then fast mode. A value that the person did not change makes no call, so
+ * Enter saves no default again and adds no line to the transcript.
+ * - The model: `$.config.set` of the `model` row with the alias. `/model` opens a question.
+ * - The effort level: the command `/effort <level>`.
+ * - Fast mode: `$.config.set` of the `fast` row, the call of the key `f` of the model pill. No
+ *   call goes while FAST MODE is disabled or does not show: with Haiku 5.5 chosen, while the
+ *   account cannot run fast mode (DEC-190), and with no `fast` row.
+ */
+function modelActions(dialog: ModelDialog, facts: FocusFacts): Action[] {
+  const { chosen } = dialog;
+  const session = sessionValues(facts);
+  const actions: Action[] = [];
+  const model = MODELS[chosen.model];
+  if (model !== undefined && chosen.model !== session.model) {
+    actions.push({ call: "config.set", key: "model", value: model.alias });
+  }
+  const effort = EFFORT_LEVELS[chosen.effort];
+  if (effort !== undefined && chosen.effort !== session.effort) {
+    actions.push({ call: "command.run", command: "effort", args: effort });
+  }
+  const fastMode = modelControls(dialog, facts).find(({ id }) => id === "fastMode");
+  if (fastMode?.disabled === false && chosen.fastMode !== session.fastMode) {
+    actions.push({ call: "config.set", key: "fast", value: chosen.fastMode === FAST_MODE_ON });
+  }
+  return actions;
+}
+
+/**
+ * The actions of an applied dialog, in the order of their calls (R15.6, R15.7; RES-303, "The
+ * calls each action makes"). The Directory dialog gives the one action of its chosen item. The
+ * Model dialog gives one for each changed value. The test dialog gives none (agent's choice 44).
  */
 function appliedActions(dialog: DialogState, facts: FocusFacts): Action[] {
-  if (dialog.kind !== "directory") {
-    return [];
+  switch (dialog.kind) {
+    case "directory": {
+      const item = directoryItems(facts)[dialog.chosen];
+      return item === undefined ? [] : [item.action];
+    }
+    case "model": {
+      return modelActions(dialog, facts);
+    }
+    default: {
+      return [];
+    }
   }
-  const item = directoryItems(facts)[dialog.chosen];
-  return item === undefined ? [] : [item.action];
+}
+
+/**
+ * The Model dialog after a key (R15.7; RES-303, "Keys, actions and hint words"): the same object
+ * when the key changed nothing.
+ * - Up and Down move the focus to the control before or after. They skip a disabled control and
+ *   stop at the ends.
+ * - Left and Right choose the value before or after in the control with the focus, and go round.
+ *   A control that is disabled or does not show keeps its value.
+ */
+function changedModelDialog(dialog: ModelDialog, key: string, facts: FocusFacts): ModelDialog {
+  const controls = modelControls(dialog, facts);
+  const at = controls.findIndex(({ id }) => id === dialog.focused);
+  if (key === "up" || key === "down") {
+    const step = key === "down" ? 1 : -1;
+    let next = at + step;
+    while (controls[next]?.disabled === true) {
+      next += step;
+    }
+    const control = controls[next];
+    return control === undefined ? dialog : { ...dialog, focused: control.id };
+  }
+  const control = controls[at];
+  if ((key !== "left" && key !== "right") || control === undefined || control.disabled) {
+    return dialog;
+  }
+  const value = valueAfter(dialog.chosen[control.id], control.values.length, key);
+  return { ...dialog, chosen: { ...dialog.chosen, [control.id]: value } };
 }
 
 /**
  * The dialog after a key that is not Enter and not Esc: the same object when the key changed
  * nothing.
  * - The Directory dialog: Up and Down move the chosen item and stop at the ends (R15.6).
+ * - The Model dialog: `changedModelDialog`.
  * - The test dialog: Up and Down move the cursor and stop at the ends (agent's choice 59), and
  *   Space turns the choice of the item at the cursor on or off (R15.8).
  */
 function changedDialog(dialog: DialogState, key: string, facts: FocusFacts): DialogState {
   const move = key === "up" || key === "down" ? key : undefined;
   const count = directoryItems(facts).length;
-  if (dialog.kind === "directory") {
-    const chosen = move === undefined ? dialog.chosen : itemAfter(dialog.chosen, count, move);
-    return chosen === dialog.chosen ? dialog : { ...dialog, chosen };
+  switch (dialog.kind) {
+    case "directory": {
+      const chosen = move === undefined ? dialog.chosen : itemAfter(dialog.chosen, count, move);
+      return chosen === dialog.chosen ? dialog : { ...dialog, chosen };
+    }
+    case "model": {
+      return changedModelDialog(dialog, key, facts);
+    }
+    default: {
+      if (key === "space") {
+        return { ...dialog, chosen: toggled(dialog.chosen, dialog.cursor) };
+      }
+      const cursor = move === undefined ? dialog.cursor : itemAfter(dialog.cursor, count, move);
+      return cursor === dialog.cursor ? dialog : { ...dialog, cursor };
+    }
   }
-  if (key === "space") {
-    return { ...dialog, chosen: toggled(dialog.chosen, dialog.cursor) };
-  }
-  const cursor = move === undefined ? dialog.cursor : itemAfter(dialog.cursor, count, move);
-  return cursor === dialog.cursor ? dialog : { ...dialog, cursor };
 }
 
 /**
@@ -183,28 +357,78 @@ export type DialogSite = { readonly columns: number; readonly maxRows: number };
 type DialogContent = Omit<DialogProps, "columns" | "maxRows">;
 
 /**
- * What a dialog draws (R15.6, R15.8; RES-303, "Description" and "Select"). The name of the
- * directory in the description has no character that acts on the terminal.
+ * What the Model dialog draws (R15.7; RES-303, "Description" and "SegmentControl"): MODEL, then
+ * EFFORT and FAST MODE, which `Dialog` sets side by side in a form that says so. With no `fast`
+ * row the dialog has no FAST MODE control, and its description does not name fast mode.
+ */
+function modelDialogContent(dialog: ModelDialog, facts: FocusFacts): DialogContent {
+  const [model, effort, fastMode] = modelControls(dialog, facts).map(
+    ({ id, label, values, disabled }): DialogSegmentControl => ({
+      type: "segmentControl",
+      label,
+      values,
+      chosen: dialog.chosen[id],
+      focused: dialog.focused === id,
+      disabled,
+    }),
+  );
+  const pair =
+    effort === undefined || fastMode === undefined
+      ? undefined
+      : ({ type: "sideBySide", children: [effort, fastMode] } as const);
+  return {
+    title: "Model",
+    description:
+      pair === undefined
+        ? "The model and its effort, from the next turn on."
+        : "The model, its effort and fast mode, from the next turn on.",
+    hints: ["move", "change", "apply", "close"],
+    children: [model, pair ?? effort].filter((child) => child !== undefined),
+  };
+}
+
+/**
+ * What a dialog draws (R15.6 to R15.8; RES-303, "Description", "SegmentControl" and "Select").
+ * The name of the directory in the description has no character that acts on the terminal.
  */
 function dialogContent(dialog: DialogState, facts: FocusFacts): DialogContent {
-  const items = directoryItemTexts(facts);
-  if (dialog.kind === "directory") {
-    const name = printable(limitNoCellRuns(lastName(facts.directory)));
-    return {
-      title: "Directory",
-      description: `The directory ${name} of this session: open it or copy its path.`,
-      hints: ["move", "apply", "close"],
-      children: [{ type: "select", form: "single", chosen: dialog.chosen, items }],
-    };
+  switch (dialog.kind) {
+    case "directory": {
+      const name = printable(limitNoCellRuns(lastName(facts.directory)));
+      return {
+        title: "Directory",
+        description: `The directory ${name} of this session: open it or copy its path.`,
+        hints: ["move", "apply", "close"],
+        children: [
+          {
+            type: "select",
+            form: "single",
+            chosen: dialog.chosen,
+            items: directoryItemTexts(facts),
+          },
+        ],
+      };
+    }
+    case "model": {
+      return modelDialogContent(dialog, facts);
+    }
+    default: {
+      return {
+        title: "Test: multi select",
+        description: "A test of the multi select: Enter runs no action.",
+        hints: ["move", "select", "apply", "close"],
+        children: [
+          {
+            type: "select",
+            form: "multi",
+            chosen: dialog.chosen,
+            cursor: dialog.cursor,
+            items: directoryItemTexts(facts),
+          },
+        ],
+      };
+    }
   }
-  return {
-    title: "Test: multi select",
-    description: "A test of the multi select: Enter runs no action.",
-    hints: ["move", "select", "apply", "close"],
-    children: [
-      { type: "select", form: "multi", chosen: dialog.chosen, cursor: dialog.cursor, items },
-    ],
-  };
 }
 
 /** The props of a dialog for `Dialog` of `mod/ui` at a site (R15.5). */

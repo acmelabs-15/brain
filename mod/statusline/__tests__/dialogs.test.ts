@@ -11,21 +11,23 @@ import {
   elements as uiElements,
 } from "../../ui/__tests__/stand-in";
 import type { PictureCell } from "../../ui/__tests__/stand-in";
-import type { DialogProps } from "../../ui/dialog";
+import type { DialogProps, DialogSegmentControl } from "../../ui/dialog";
 import { runAction } from "../actions";
-import { dialogProps, dialogTree } from "../dialogs";
+import type { ActionCalls } from "../actions";
+import { dialogKey, dialogProps, dialogTree } from "../dialogs";
 import type { DialogSite } from "../dialogs";
-import { newDrawState } from "../draw";
-import type { DrawCalls, SiteProps } from "../draw";
-import { focusKey, toggleFocus } from "../focus";
-import { draw, standIn, working } from "./draw-stand-in";
+import { newDrawState, noteTurnStep } from "../draw";
+import type { DrawCalls, DrawState, SiteProps } from "../draw";
+import { focusKey, noteActionDone, toggleFocus } from "../focus";
+import { NOW, draw, standIn, working } from "./draw-stand-in";
 import type { Node } from "./draw-stand-in";
 
-// SPEC-010 R15.5 and R15.6: the Directory dialog in the band above the prompt, its keys and its
-// actions. The rows are the rows that the mod returns with the stand-in for the mods API (Testing
-// Strategy, seam 2): the tree of the dialog at the `AbovePrompt` site, and the rows of the
-// `StatusLine` site under it. An action is plain data; the stand-in of the focus reference
-// records its call, and no test opens Finder or Cursor or writes the clipboard (R15.11).
+// SPEC-010 R15.5 to R15.7: the Directory dialog and the Model dialog in the band above the
+// prompt, their keys and their actions. The rows are the rows that the mod returns with the
+// stand-in for the mods API (Testing Strategy, seam 2): the tree of the dialog at the
+// `AbovePrompt` site, and the rows of the `StatusLine` site under it. An action is plain data; the
+// stand-in of the focus reference records its call. No test opens Finder or Cursor, writes the
+// clipboard, or changes the model, the effort level or fast mode of a session (R15.11).
 
 /** The folder that holds the directory of a session: a state of the reference has the name only. */
 const ROOT = "/work";
@@ -49,11 +51,36 @@ function session(directory: string, branch: string, change: Partial<DrawCalls> =
   });
 }
 
-/** The session of each run of the reference that has the Directory dialog. */
+/** The session of a run of the reference: its directory, and the calls that differ from `main`. */
+type RunSession = {
+  readonly directory: string;
+  readonly branch: string;
+  readonly calls?: Partial<DrawCalls>;
+};
+
+/** A session whose `$.config.list()` has no `fast` row: the answer has no value. */
+const NO_FAST_ROW: { readonly value?: boolean } = {};
+
+/** The session of each run of the reference. */
 const RUNS = {
   main: { directory: "proj", branch: "feat/statusline-focus" },
   longname: { directory: "a-directory-with-a-long-name", branch: "main" },
-} as const;
+  // `$.config.list()` has no `fast` row.
+  nofast: {
+    directory: "proj",
+    branch: "feat/statusline-focus",
+    calls: { fastMode: () => Promise.resolve(NO_FAST_ROW.value) },
+  },
+  // The session model is Haiku 5.5.
+  haiku: {
+    directory: "proj",
+    branch: "feat/statusline-focus",
+    calls: {
+      model: () => Promise.resolve("claude-haiku-5-5"),
+      modelLabel: () => Promise.resolve("Haiku 5.5"),
+    },
+  },
+} as const satisfies Record<string, RunSession>;
 
 type Run = keyof typeof RUNS;
 
@@ -94,7 +121,41 @@ const SCREENS: Readonly<Record<string, { statusline: SiteProps; band: DialogSite
 };
 
 /** A step of a person at the prompt: the command of the focus, or a key as `ui.key` names it. */
-type Step = "statusline-focus" | "return" | "escape" | "up" | "down" | "space" | "g";
+type Step =
+  | "statusline-focus"
+  | "return"
+  | "escape"
+  | "up"
+  | "down"
+  | "left"
+  | "right"
+  | "space"
+  | "c"
+  | "f"
+  | "g"
+  | "Y";
+
+/** The keys of the reference that `ui.key` names in another way. */
+const KEY_NAMES: Readonly<Record<string, Step>> = { enter: "return", esc: "escape" };
+
+/**
+ * The steps of a state of the reference: each key from the start of its run. The first key is
+ * the text `hello` in the prompt, before the focus. Ctrl+X S is the command of the focus (R15.1).
+ */
+function stepsOf(id: string): Step[] {
+  const keys = loadFocusState(id).keys.slice(1);
+  const steps: Step[] = [];
+  for (let at = 0; at < keys.length; at += 1) {
+    const key = keys[at] ?? "";
+    if (key === "ctrl+x") {
+      steps.push("statusline-focus");
+      at += 1;
+    } else {
+      steps.push(KEY_NAMES[key] ?? (key as Step));
+    }
+  }
+  return steps;
+}
 
 /** What the mod draws at the two sites, and each call that its actions made. */
 type Drawn = {
@@ -128,20 +189,15 @@ function statuslineRowsOf(tree: Node, columns: number): FocusCell[][] {
 }
 
 /**
- * What the mod draws at a screen after the steps, from the first draw of a session. Each action
- * of a key runs with the stand-in of the focus reference, which records its call.
+ * The steps of a person on a session that drew. Each action of a key runs as `api.ts` runs it:
+ * with the calls of `recorder`, and the focus hears each action whose call worked. It gives
+ * whether the mod took the last key, so that it did not go on to the prompt.
  */
-async function drawnAfter(screen: string, steps: readonly Step[], change: Session = {}) {
-  const { statusline, band } = SCREENS[screen] as (typeof SCREENS)[string];
-  const { directory, branch } = RUNS[change.run ?? "main"];
-  const calls = session(directory, branch, change.calls);
-  const recorder = focusStandIn({
-    model: "opus",
-    fastRow: true,
-    directory: `${ROOT}/${directory}`,
-  });
-  const state = newDrawState();
-  await draw(calls, REFERENCE_OPTIONS, statusline, state);
+async function take(
+  state: DrawState,
+  steps: readonly Step[],
+  recorder: ActionCalls,
+): Promise<boolean | undefined> {
   let lastKeyTaken: boolean | undefined;
   for (const step of steps) {
     if (step === "statusline-focus") {
@@ -150,10 +206,32 @@ async function drawnAfter(screen: string, steps: readonly Step[], change: Sessio
       const { taken, actions = [] } = focusKey(state.focus, step);
       lastKeyTaken = taken;
       for (const action of actions) {
-        await runAction(recorder, action);
+        if (await runAction(recorder, action)) {
+          noteActionDone(state.focus, action);
+        }
       }
     }
   }
+  return lastKeyTaken;
+}
+
+/**
+ * What the mod draws at a screen after the steps, from the first draw of a session. Each action
+ * of a key runs with the stand-in of the focus reference, which records its call.
+ */
+async function drawnAfter(screen: string, steps: readonly Step[], change: Session = {}) {
+  const { statusline, band } = SCREENS[screen] as (typeof SCREENS)[string];
+  const run: RunSession = RUNS[change.run ?? "main"];
+  const { directory, branch } = run;
+  const calls = session(directory, branch, { ...run.calls, ...change.calls });
+  const recorder = focusStandIn({
+    model: "opus",
+    fastRow: true,
+    directory: `${ROOT}/${directory}`,
+  });
+  const state = newDrawState();
+  await draw(calls, REFERENCE_OPTIONS, statusline, state);
+  const lastKeyTaken = await take(state, steps, recorder);
   const tree = dialogTree(state.focus, band, uiElements);
   const { dialog, facts } = state.focus;
   const drawn: Drawn = {
@@ -263,6 +341,315 @@ describe("the Directory dialog in the focus reference (R15.5, R15.6, R15.11, DEC
       expect(closed.calls).toEqual(again.calls);
     });
   }
+});
+
+/** The states of the Model dialog in the reference: the run, the state, and what it shows. */
+const MODEL_STATES: readonly (readonly [run: Run, state: string, shows: string])[] = [
+  [
+    "main",
+    "06-model-dialog",
+    "Enter on the model pill opens the dialog with the focus on MODEL, and with Opus 5.5, medium and off chosen",
+  ],
+  ["main", "07-model-right-fable", "Right chooses the next model, Fable 5.2"],
+  ["main", "08-model-right-wrap-haiku", "Right on the last model goes round to Haiku 5.5"],
+  ["main", "09-model-down-effort", "Down moves the focus to EFFORT"],
+  ["main", "10-effort-right-high", "Right chooses the next effort level, high"],
+  ["main", "11-effort-right-max", "two more Rights choose max"],
+  ["main", "12-effort-right-wrap-low", "Right on the last effort level goes round to low"],
+  ["main", "13-effort-left-wrap-max", "Left on the first effort level goes round to max"],
+  [
+    "main",
+    "14-down-skips-disabled-fast",
+    "with Haiku 5.5 chosen FAST MODE is disabled, and Down stays on EFFORT",
+  ],
+  ["main", "15-up-model", "Up moves the focus to MODEL"],
+  ["main", "16-model-left-wrap-fable", "Left on the first model goes round to Fable 5.2"],
+  ["main", "17-model-left-opus", "Left chooses Opus 5.5, and FAST MODE is not disabled"],
+  ["main", "18-down-down-fast", "two Downs move the focus to FAST MODE"],
+  ["main", "19-fast-right-wrap-on", "Right on off goes round to on"],
+  ["main", "20-fast-right-off", "Right chooses off"],
+  ["nofast", "04-model-dialog", "with no fast row the dialog has no FAST MODE control"],
+  ["nofast", "05-model-down", "Down moves the focus to EFFORT"],
+  ["nofast", "06-model-down-2", "Down on the last control, EFFORT, stays there"],
+  ["nofast", "07-close-all", "Esc closes the dialog, and a second Esc ends the focus"],
+  [
+    "haiku",
+    "04-model-dialog",
+    "with Haiku 5.5 as the session model, Haiku 5.5 is chosen and FAST MODE is disabled",
+  ],
+  ["haiku", "05-model-down", "Down moves the focus to EFFORT"],
+  ["haiku", "06-model-down-2", "Down skips the disabled FAST MODE and stays on EFFORT"],
+  ["haiku", "07-close-all", "Esc closes the dialog, and a second Esc ends the focus"],
+];
+
+describe("the Model dialog in the focus reference (R15.5, R15.7, R15.11, DEC-185)", () => {
+  for (const screen of Object.keys(SCREENS)) {
+    for (const [run, state, shows] of MODEL_STATES) {
+      test(`at ${screen}, ${run} ${state}: ${shows}`, async () => {
+        const id = `${run}-${screen}-${state}`;
+        const { band, statusline } = await drawnAfter(screen, stepsOf(id), { run });
+
+        expect({ band, statusline }).toEqual(reference(id));
+      });
+    }
+
+    test(`at ${screen}, main 21-model-enter-applied and 22-prompt-takes-key: Enter applies the dialog with no confirmation, closes it and ends the focus, and the next key goes on to the prompt`, async () => {
+      const applied = await drawnAfter(screen, stepsOf(`main-${screen}-21-model-enter-applied`));
+      const next = await drawnAfter(screen, stepsOf(`main-${screen}-22-prompt-takes-key`));
+
+      expect({ band: applied.band, statusline: applied.statusline }).toEqual(
+        reference(`main-${screen}-21-model-enter-applied`),
+      );
+      // Before the dialog, the run has `c` on the directory pill and `f` on the model pill. In
+      // the dialog only the effort level differs from the level of the session: medium to max.
+      expect(applied.calls).toEqual([
+        { call: "ui.copy", args: [{ text: "/work/proj" }] },
+        { call: "config.set", args: [{ key: "fast", value: true }] },
+        { call: "command.run", args: [{ command: "effort", args: "max" }] },
+      ]);
+      expect({
+        band: next.band,
+        statusline: next.statusline,
+        taken: next.lastKeyTaken,
+        calls: next.calls,
+      }).toEqual({
+        ...reference(`main-${screen}-22-prompt-takes-key`),
+        taken: false,
+        calls: applied.calls,
+      });
+    });
+
+    test(`at ${screen}, main 32-model-dialog-for-collapse: the dialog opens again with max chosen, the effort level that it set, while the model pill shows the level of its own sources`, async () => {
+      const id = `main-${screen}-32-model-dialog-for-collapse`;
+      const { band, statusline, calls } = await drawnAfter(screen, stepsOf(id));
+
+      expect({ band, statusline }).toEqual(reference(id));
+      // The calls of the run up to this state. The open dialog made no call.
+      expect(calls).toEqual([
+        { call: "ui.copy", args: [{ text: "/work/proj" }] },
+        { call: "config.set", args: [{ key: "fast", value: true }] },
+        { call: "command.run", args: [{ command: "effort", args: "max" }] },
+        { call: "process.run", args: [["/usr/bin/open", "-a", "Cursor", "/work/proj"]] },
+      ]);
+    });
+  }
+});
+
+/** The steps that open the Model dialog: Right moves the focus to the model pill. */
+const OPEN_MODEL: readonly Step[] = ["statusline-focus", "right", "return"];
+
+/** The segment controls of a dialog, top to bottom, as `SegmentControl` of `mod/ui` gets them. */
+function segmentControls(dialog: DialogProps | undefined): DialogSegmentControl[] {
+  return (dialog?.children ?? [])
+    .flatMap((child) => (child.type === "sideBySide" ? child.children : [child]))
+    .filter((child) => child.type === "segmentControl");
+}
+
+/** The chosen value of each segment control of a dialog, by the name of the control. */
+function chosenValues(dialog: DialogProps | undefined): Record<string, string | undefined> {
+  return Object.fromEntries(
+    segmentControls(dialog).map((control) => [control.label, control.values[control.chosen]]),
+  );
+}
+
+describe("the values that the Model dialog opens with (R15.7)", () => {
+  test("the model, the effort level and fast mode of the session are chosen", async () => {
+    const { dialog } = await drawnAfter("full-210x60", OPEN_MODEL, {
+      calls: {
+        model: () => Promise.resolve("claude-sonnet-5-5"),
+        // The saved effort level of the model: the source of the model pill before a turn (R2.3).
+        savedSettings: () => Promise.resolve({ "claude-sonnet-5-5": { effortLevel: "xhigh" } }),
+        fastMode: () => Promise.resolve(true),
+      },
+    });
+
+    expect(chosenValues(dialog)).toEqual({
+      Model: "Sonnet 5.5",
+      Effort: "xhigh",
+      "Fast mode": "on",
+    });
+  });
+
+  test("a session model that is none of the four opens with Opus 5.5 chosen", async () => {
+    const { dialog } = await drawnAfter("full-210x60", OPEN_MODEL, {
+      calls: { model: () => Promise.resolve("claude-3-instant") },
+    });
+
+    expect(chosenValues(dialog)).toMatchObject({ Model: "Opus 5.5" });
+  });
+});
+
+describe('the calls of the Model dialog (R15.7, DEC-189; RES-303, "The calls each action makes")', () => {
+  /** The calls that Enter records after the keys in the Model dialog of the run `main`. */
+  async function callsAfter(keys: readonly Step[], change: Session = {}) {
+    const { calls } = await drawnAfter("full-210x60", [...OPEN_MODEL, ...keys, "return"], change);
+    return calls;
+  }
+
+  const MODEL_FABLE: RecordedCall = {
+    call: "config.set",
+    args: [{ key: "model", value: "fable" }],
+  };
+  const EFFORT_HIGH: RecordedCall = {
+    call: "command.run",
+    args: [{ command: "effort", args: "high" }],
+  };
+  const FAST_ON: RecordedCall = { call: "config.set", args: [{ key: "fast", value: true }] };
+
+  test("Enter records the calls in the order model, effort level, fast mode", async () => {
+    // Fast mode off to on, then medium to high, then Opus 5.5 to Fable 5.2.
+    const keys: Step[] = ["down", "down", "right", "up", "right", "up", "right"];
+
+    expect(await callsAfter(keys)).toEqual([MODEL_FABLE, EFFORT_HIGH, FAST_ON]);
+  });
+
+  test("Enter records a call only for a value that differs from the value of the session", async () => {
+    expect(await callsAfter([])).toEqual([]);
+    // A value that goes away and comes back is the value of the session again.
+    expect(await callsAfter(["right", "left", "down", "right", "left"])).toEqual([]);
+    expect(await callsAfter(["right"])).toEqual([MODEL_FABLE]);
+    expect(await callsAfter(["down", "right"])).toEqual([EFFORT_HIGH]);
+    expect(await callsAfter(["down", "down", "right"])).toEqual([FAST_ON]);
+    // In a session with fast mode on, the value off is the changed one.
+    const fastOn: Session = { calls: { fastMode: () => Promise.resolve(true) } };
+    expect(await callsAfter(["down", "down", "left"], fastOn)).toEqual([
+      { call: "config.set", args: [{ key: "fast", value: false }] },
+    ]);
+  });
+
+  test("no fast mode call goes while Haiku 5.5 is chosen", async () => {
+    // Fast mode off to on, then Opus 5.5 to Haiku 5.5: Right goes round past Fable 5.2.
+    const keys: Step[] = ["down", "down", "right", "up", "up", "right", "right"];
+
+    expect(await callsAfter(keys)).toEqual([
+      { call: "config.set", args: [{ key: "model", value: "haiku" }] },
+    ]);
+  });
+});
+
+describe("the effort level that the Model dialog set (R15.7, R2.3)", () => {
+  // The model pill learns a new effort level only at the next `turn.step`. Until then the dialog
+  // opens with the level that its own effort call set: with the old level chosen, Enter makes no
+  // call for it, and the person cannot set the old level again.
+  const { statusline, band } = SCREENS["full-210x60"] as (typeof SCREENS)[string];
+  // In the Model dialog: EFFORT from medium to max, then Enter.
+  const SET_MAX: readonly Step[] = [...OPEN_MODEL, "down", "right", "right", "right", "return"];
+
+  /** A session after its first draw, and the recorder of its action calls. */
+  async function firstDraw() {
+    const calls = session(RUNS.main.directory, RUNS.main.branch);
+    const state = newDrawState();
+    await draw(calls, REFERENCE_OPTIONS, statusline, state);
+    return { calls, state };
+  }
+
+  /** The value of EFFORT that the Model dialog opens with now. */
+  async function effortAtOpen(state: DrawState, recorder: ActionCalls) {
+    await take(state, OPEN_MODEL, recorder);
+    const { dialog, facts } = state.focus;
+    const props =
+      dialog === undefined || facts === undefined ? undefined : dialogProps(dialog, facts, band);
+    await take(state, ["escape", "escape"], recorder);
+    return chosenValues(props).Effort;
+  }
+
+  test("the dialog opens with that level until the next turn.step, which gives the level of the session", async () => {
+    const { calls, state } = await firstDraw();
+    const recorder = focusStandIn({ model: "opus", fastRow: true, directory: "/work/proj" });
+
+    await take(state, SET_MAX, recorder);
+    const afterTheCall = await effortAtOpen(state, recorder);
+    // A draw between two keys keeps the level.
+    await draw(calls, REFERENCE_OPTIONS, statusline, state);
+    const afterADraw = await effortAtOpen(state, recorder);
+    // The person typed `/effort low`, and the next turn started.
+    noteTurnStep(state, { effort: "low" });
+    await draw(calls, REFERENCE_OPTIONS, statusline, state);
+    const afterTheStep = await effortAtOpen(state, recorder);
+
+    expect({ afterTheCall, afterADraw, afterTheStep }).toEqual({
+      afterTheCall: "max",
+      afterADraw: "max",
+      afterTheStep: "low",
+    });
+  });
+
+  test("an effort call that failed sets no level: the dialog opens with the level of the session", async () => {
+    const { state } = await firstDraw();
+    const recorder: ActionCalls = {
+      ...focusStandIn({ model: "opus", fastRow: true, directory: "/work/proj" }),
+      runEffortCommand: () => Promise.reject(new Error("no command effort")),
+    };
+
+    await take(state, SET_MAX, recorder);
+
+    expect(await effortAtOpen(state, recorder)).toBe("medium");
+  });
+});
+
+describe("the Model dialog while the account cannot run fast mode (R15.7, DEC-190)", () => {
+  // An account with a login whose usage credits are all used.
+  const NO_CREDITS_LEFT: Session = {
+    calls: {
+      hasLogin: () => Promise.resolve(true),
+      accountData: () =>
+        Promise.resolve({ usage: {}, credits: { answeredAt: NOW, figures: { leftUsd: 0 } } }),
+    },
+  };
+
+  test("FAST MODE is disabled, and Down from EFFORT stays on EFFORT", async () => {
+    const usable = await drawnAfter("full-210x60", [...OPEN_MODEL, "down", "down"]);
+    const notUsable = await drawnAfter(
+      "full-210x60",
+      [...OPEN_MODEL, "down", "down"],
+      NO_CREDITS_LEFT,
+    );
+    const focusOf = (drawn: Drawn) =>
+      segmentControls(drawn.dialog).map(({ label, focused, disabled }) => ({
+        label,
+        focused,
+        disabled,
+      }));
+
+    expect(focusOf(usable)).toEqual([
+      { label: "Model", focused: false, disabled: false },
+      { label: "Effort", focused: false, disabled: false },
+      { label: "Fast mode", focused: true, disabled: false },
+    ]);
+    expect(focusOf(notUsable)).toEqual([
+      { label: "Model", focused: false, disabled: false },
+      { label: "Effort", focused: true, disabled: false },
+      { label: "Fast mode", focused: false, disabled: true },
+    ]);
+  });
+
+  test("no fast mode call goes, also for a value that differs from the value of the session", () => {
+    // The account data can change while the dialog is open with the value on chosen.
+    const dialog = {
+      kind: "model",
+      pill: "model",
+      focused: "fastMode",
+      chosen: { model: 2, effort: 1, fastMode: 0 },
+    } as const;
+    const facts = {
+      directory: "/work/proj",
+      directoryNameIsLong: false,
+      directoryCutOn: false,
+      fastRow: false,
+      modelId: "claude-opus-5-5",
+      effort: "medium",
+      testDialog: false,
+    };
+
+    expect(dialogKey(dialog, "return", { ...facts, accountCanRunFastMode: true })).toEqual({
+      closed: "applied",
+      actions: [{ call: "config.set", key: "fast", value: true }],
+    });
+    expect(dialogKey(dialog, "return", { ...facts, accountCanRunFastMode: false })).toEqual({
+      closed: "applied",
+      actions: [],
+    });
+  });
 });
 
 describe("an open dialog when the focus ends in another way (R15.1, R15.5)", () => {

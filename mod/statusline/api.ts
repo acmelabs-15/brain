@@ -28,7 +28,7 @@ import {
   noteWelcome,
 } from "./draw";
 import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
-import { focusKey, toggleFocus } from "./focus";
+import { focusKey, noteActionDone, toggleFocus } from "./focus";
 import type { focusCommand } from "./focus";
 import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
@@ -412,6 +412,8 @@ function actionCalls($: EngineInterface): ActionCalls {
     setConfig: (change) => $.config.set(change),
     // No shell and no terminal: the program gets its arguments as they are (R15.6).
     run: (argv) => $.process.run([...argv]),
+    // The command name is a literal: the mod runs `/effort <level>` and no other command (R15.7).
+    runEffortCommand: (level) => $.command.run({ command: "effort", args: level }),
     log: (text) => {
       $.ui.log(text, { to: "debug" });
     },
@@ -422,13 +424,15 @@ function actionCalls($: EngineInterface): ActionCalls {
  * Runs the actions of a key or of a dialog in their order (R15.6, R15.7): each call ends before
  * the next one starts (DEC-189). Then it draws the site again, so that a new value shows at
  * once. A failed action draws nothing and writes one line to the debug log (agent's choice 33),
- * and the next action runs. It never rejects.
+ * and the next action runs. The focus hears each action whose call worked. It never rejects.
  */
 async function runStatuslineActions($: EngineInterface, actions: readonly Action[]): Promise<void> {
   try {
     const calls = actionCalls($);
     for (const action of actions) {
-      await runAction(calls, action);
+      if (await runAction(calls, action)) {
+        noteActionDone(drawState.focus, action);
+      }
     }
   } catch (error) {
     $.ui.log(`statusline action: ${String(error)}`, { to: "debug" });

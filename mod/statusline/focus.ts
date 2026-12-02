@@ -52,6 +52,12 @@ export type FocusFacts = {
   readonly fastRow?: boolean;
   /** `$.session.model()`. */
   readonly modelId?: string;
+  /**
+   * The effort level of the session, which the Model dialog opens with (R15.7): the level that
+   * the dialog set last (`FocusState.effortSet`), else the level of the model pill (R2.3). Absent
+   * for a model with no effort level.
+   */
+  readonly effort?: string;
   /** The account can run fast mode, by the account data (R15.7, `accountCanRunFastMode`). */
   readonly accountCanRunFastMode: boolean;
   /**
@@ -76,10 +82,31 @@ export type FocusState = {
    * While it is open, the focus stop is its pill, and the dialog gets each key.
    */
   dialog?: DialogState;
+  /**
+   * The effort level that the last effort call of the Model dialog set (R15.7). The model pill
+   * learns a new level only at the next `turn.step` (R2.3). Until then this level is the level
+   * of the session for the dialog, as in the prototype, which keeps the values that its dialog
+   * applied. Absent before the first effort call, and from the next `turn.step` on.
+   */
+  effortSet?: string;
 };
 
 export function newFocusState(): FocusState {
   return { draws: false, shown: [] };
+}
+
+/**
+ * An action of a key or of a dialog whose mods API call worked (`runAction`). The focus keeps the
+ * level of an effort call: the Model dialog then opens with it chosen, also before the next draw.
+ */
+export function noteActionDone(state: FocusState, action: Action): void {
+  if (action.call !== "command.run") {
+    return;
+  }
+  state.effortSet = action.args;
+  if (state.facts !== undefined) {
+    state.facts = { ...state.facts, effort: action.args };
+  }
 }
 
 /**

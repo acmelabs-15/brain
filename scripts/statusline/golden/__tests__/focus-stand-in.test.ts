@@ -13,10 +13,10 @@ describe("focusStandIn", () => {
   test("records each call of an action with its arguments, in the order of the calls", async () => {
     const standIn = focusStandIn(SESSION);
 
-    await standIn.setConfig({ key: "model", value: "haiku" });
-    await standIn.command.run({ command: "effort", args: "max" });
-    await standIn.setConfig({ key: "fast", value: true });
     // An action of the mod, run as `api.ts` runs it: the stand-in is the `ActionCalls` of the mod.
+    await runAction(standIn, { call: "config.set", key: "model", value: "haiku" });
+    await runAction(standIn, { call: "command.run", command: "effort", args: "max" });
+    await runAction(standIn, { call: "config.set", key: "fast", value: true });
     await runAction(standIn, { call: "process.run", argv: ["/usr/bin/open", "/work/proj"] });
     await runAction(standIn, {
       call: "process.run",
@@ -49,7 +49,7 @@ describe("focusStandIn", () => {
 
     await standIn.setConfig({ key: "fast", value: true });
     await standIn.setConfig({ key: "model", value: "haiku" });
-    await standIn.command.run({ command: "effort", args: "low" });
+    await standIn.runEffortCommand("low");
 
     expect(before).toEqual([{ key: "fast", value: false }]);
     expect(await standIn.config.list()).toEqual(before);

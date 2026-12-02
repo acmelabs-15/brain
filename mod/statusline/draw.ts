@@ -7,6 +7,8 @@ import { accountFacts, markStale, newAccountFactsState } from "./account-facts";
 import type { AccountFactCalls, AccountFactsState } from "./account-facts";
 import { accountPillInputs } from "./account-pills";
 import type { CutSwitch } from "./actions";
+import { effortLevel } from "./effort";
+import type { EffortSources } from "./effort";
 import { accountCanRunFastMode } from "./fast-mode";
 import { focusRows, newFocusState, noteDraw, noteNoDraw } from "./focus";
 import type { FocusFacts, FocusState } from "./focus";
@@ -143,12 +145,16 @@ export function newDrawState(): DrawState {
   return { focus: newFocusState() };
 }
 
-/** A `turn.step` of the main conversation: its typed effort wins from now on (R2.3). */
+/**
+ * A `turn.step` of the main conversation: its typed effort wins from now on (R2.3), also over
+ * the level that the Model dialog set before it (R15.7).
+ */
 export function noteTurnStep(state: DrawState, step: TurnStep): void {
   if (step.agentId !== undefined) {
     return;
   }
   state.turnStep = typeof step.effort === "string" ? { effort: step.effort } : {};
+  state.focus.effortSet = undefined;
 }
 
 /** The text of a live `Welcome` site: the first source of the effort chain (R2.3). */
@@ -251,6 +257,15 @@ async function icons(state: DrawState, calls: DrawCalls): Promise<Icons> {
 
 const NO_USAGE: UsageReading = { context: { window: 0 }, rateLimits: [] };
 
+/** The sources of the effort chain at a draw (R2.3): what the hooks noted, and the saved setting. */
+function effortSourcesOf(state: DrawState, savedSettings: unknown): EffortSources {
+  return {
+    ...(state.turnStep === undefined ? {} : { turnStep: state.turnStep }),
+    ...(state.welcomeText === undefined ? {} : { welcomeText: state.welcomeText }),
+    savedSettings,
+  };
+}
+
 /**
  * The git facts with the pull request number of the branch, when a read gave one (R7). The call
  * comes after the gates of R1.2, so a draw that gives `next(e)` starts no read.
@@ -318,17 +333,17 @@ async function drawRows(
     now,
   });
   const repo = withPullRequest(state, calls, { repo: slow.repo, options, now });
+  const effortSources = effortSourcesOf(state, slow.savedSettings);
+  // The level of the session for the Model dialog (R15.7): the level that the dialog set, else
+  // the level that the model pill shows.
+  const effort = state.focus.effortSet ?? effortLevel(effortSources, modelId);
   const left = leftPills({
     directory,
     ...(repo === undefined ? {} : { repo }),
     model: {
       ...(modelId === undefined ? {} : { id: modelId }),
       ...(slow.modelLabel === undefined ? {} : { name: slow.modelLabel }),
-      effort: {
-        ...(state.turnStep === undefined ? {} : { turnStep: state.turnStep }),
-        ...(state.welcomeText === undefined ? {} : { welcomeText: state.welcomeText }),
-        savedSettings: slow.savedSettings,
-      },
+      effort: effortSources,
       fast: fastRow === true,
       ...(weeklyPercent === undefined ? {} : { weeklyPercent }),
     },
@@ -356,6 +371,7 @@ async function drawRows(
       ...(slow.platform === undefined ? {} : { platform: slow.platform }),
       ...(fastRow === undefined ? {} : { fastRow }),
       ...(modelId === undefined ? {} : { modelId }),
+      ...(effort === undefined ? {} : { effort }),
       accountCanRunFastMode: accountCanRunFastMode({ facts, options, now }),
       testDialog: slow.testDialog,
     },
