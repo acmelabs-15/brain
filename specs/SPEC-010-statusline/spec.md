@@ -1,6 +1,6 @@
 ---
 spec: SPEC-010
-sources: [IDEA-022, DEC-122, DEC-123, DEC-124, DEC-125, DEC-126, DEC-127, DEC-128, DEC-129, DEC-130, DEC-131, DEC-132, DEC-133, DEC-134, DEC-135, DEC-136, DEC-137, DEC-138, DEC-139, DEC-140, DEC-141, DEC-142, DEC-143, DEC-144, DEC-145, DEC-146, DEC-147, DEC-148, DEC-149, DEC-150, DEC-151, DEC-152, DEC-153, DEC-154, DEC-155, DEC-156, DEC-157, DEC-158, DEC-159, DEC-160, DEC-161, DEC-162, DEC-163, DEC-164, DEC-165, DEC-166, DEC-167, DEC-168, DEC-169, DEC-170, DEC-171, DEC-172, DEC-173, DEC-177, DEC-178, DEC-179, DEC-180, DEC-181, DEC-182, DEC-183, DEC-184, DEC-185, DEC-186, DEC-187, DEC-188, RES-267, RES-268, RES-269, RES-270, RES-271, RES-272, RES-273, RES-274, RES-275, RES-276, RES-278, RES-279, RES-280, RES-281, RES-282, RES-283, RES-284, RES-285, RES-286, RES-287, RES-288, RES-289, RES-290, RES-291, RES-292, RES-293, RES-294, RES-299, RES-300, RES-301, RES-302, RES-303] # the IDEA, DEC and RES files this spec comes from
+sources: [IDEA-022, DEC-122, DEC-123, DEC-124, DEC-125, DEC-126, DEC-127, DEC-128, DEC-129, DEC-130, DEC-131, DEC-132, DEC-133, DEC-134, DEC-135, DEC-136, DEC-137, DEC-138, DEC-139, DEC-140, DEC-141, DEC-142, DEC-143, DEC-144, DEC-145, DEC-146, DEC-147, DEC-148, DEC-149, DEC-150, DEC-151, DEC-152, DEC-153, DEC-154, DEC-155, DEC-156, DEC-157, DEC-158, DEC-159, DEC-160, DEC-161, DEC-162, DEC-163, DEC-164, DEC-165, DEC-166, DEC-167, DEC-168, DEC-169, DEC-170, DEC-171, DEC-172, DEC-173, DEC-177, DEC-178, DEC-179, DEC-180, DEC-181, DEC-182, DEC-183, DEC-184, DEC-185, DEC-186, DEC-187, DEC-188, DEC-189, RES-267, RES-268, RES-269, RES-270, RES-271, RES-272, RES-273, RES-274, RES-275, RES-276, RES-278, RES-279, RES-280, RES-281, RES-282, RES-283, RES-284, RES-285, RES-286, RES-287, RES-288, RES-289, RES-290, RES-291, RES-292, RES-293, RES-294, RES-299, RES-300, RES-301, RES-302, RES-303] # the IDEA, DEC and RES files this spec comes from
 ---
 # SPEC-010: The statusline feature of the Brain mod
 
@@ -331,7 +331,7 @@ The final focus prototype, version 5.0, is the exact reference (DEC-185). It is 
    - FAST MODE shows only while `$.config.list()` has the `fast` row. It is disabled while Haiku 5.5 is chosen. Up and Down skip a disabled control. Left and Right go round.
    - The dialog opens with the model, the effort level and fast mode of the session chosen. A session model that is none of the four opens with Opus 5.5 chosen (`proto.tsx` lines 1770 to 1772).
    - The calls are the table "The calls each action makes" of RES-303. A model change is also the default for new sessions (DEC-187). The effort call waits until the session is idle, adds one line to the transcript, and is saved as the default of the model, except `max` (RES-302 point 3). `/model` and a bare `/fast` are not used, because each opens a question.
-   - The mod makes a call only for a value that differs from the session's value: the model first, then the effort level, then fast mode **(agent's choice 34)**. No fast mode call goes while Haiku 5.5 is chosen.
+   - The mod makes a call only for a value that differs from the session's value: the model first, then the effort level, then fast mode (DEC-189, which confirms the agent's choice 34). No fast mode call goes while Haiku 5.5 is chosen.
    - The key `f` on the model pill turns fast mode on or off with `$.config.set({ key: "fast", value })`.
 8. **The shared components** (DEC-184), in `mod/ui/`. Each component is a plain function that takes props and returns a tree of `Box`, `Text` and, for the panel corners only, `Image`. It calls no other part of the mods API, so it is tested at seam 2.
    - `Dialog`: `title`, `description`, `hints` and its children as content. It owns the panel, the corner pictures, the 1.5x title, the 69 px spaces, the forms that fit the band, and the hint row.
@@ -668,7 +668,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 31 | The hint `t` shows while the directory name is longer than its fixed cut length, not "longer than 11 characters" as the prototype has it | R15.4 |
 | 32 | On Linux the first item of the Directory dialog says "Open in file manager" and runs `xdg-open`; Open in Cursor runs `cursor` | R15.6 |
 | 33 | A failed action draws nothing and writes one line to the debug log | R15.6 |
-| 34 | The Model dialog makes a call only for a changed value: model, then effort, then fast mode | R15.7 |
+| 34 | Confirmed by Peter on 2026-12-02 (DEC-189): the Model dialog makes a call only for a changed value: model, then effort, then fast mode | R15.7 |
 | 35 | The form of the golden data in the repo, the removed log text, the cells of Claude Code that are not compared, and the cut switches `off` in the replay | R15.11 |
 | 36 | The font golden is one SHA-256 for each code, not the outline points | R15.11 |
 | 37 | The build adds only the 656 glyphs that version 5.0 draws | R15.9 |
