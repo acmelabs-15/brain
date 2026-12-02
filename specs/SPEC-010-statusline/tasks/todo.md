@@ -795,11 +795,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write `Dialog` of R15.8: the panel with its outline and fill, the four corner pictures, the 1.5x title, the description, the 69 px spaces, the hint row, and the forms that fit the band, roomiest first (RES-303, "Dialog"). It takes `title`, `description`, `hints` and its children.
 
 **Acceptance criteria:**
-- [ ] The two dialogs, built from the components with the inputs of the golden states, draw the same cells and pictures at 210 by 60 and 160 by 44, in fullscreen rendering and in the classic renderer.
-- [ ] The four corner pictures equal the pictures of task 42 byte for byte, and a tree never holds more than 2,097,152 bytes of `Image` source.
+- [x] The two dialogs, built from the components with the inputs of the golden states, draw the same cells and pictures at 210 by 60 and 160 by 44, in fullscreen rendering and in the classic renderer.
+- [x] The four corner pictures equal the pictures of task 42 byte for byte, and a tree never holds more than 2,097,152 bytes of `Image` source.
 
 **Verification:**
-- [ ] `bun test mod/ui`.
+- [x] `bun test mod/ui`.
 
 **Files likely touched:**
 - `mod/ui/dialog.ts`
@@ -894,6 +894,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Task 50: The Directory dialog and its actions
+
+**Notes from task 45:** `T45-result.md` in the build results folder has the part "The interface, for tasks 50, 51 and 52": the props of `Dialog`, `dialogLayout` with its form and `fits`, the children as data (`DialogSelect`, `DialogSegmentControl`, `DialogSideBySide`), the table of the forms for each `maxRows`, and the test helpers `dialogCellsOf` and `goldenDialogCells`. `dialog.test.ts` builds the two dialogs of the golden states (`directoryDialog`, `modelDialog`).
 
 **Description:** Write R15.5 and R15.6: Enter on the directory pill opens the dialog in the band with an `AbovePrompt` hook; Up and Down move the chosen item; Enter applies with no confirmation and gives the keys back to the prompt; Esc goes back to the pill. The actions are plain data for macOS and Linux (agent's choice 32), and a failed action writes one debug line (agent's choice 33).
 

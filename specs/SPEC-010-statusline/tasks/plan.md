@@ -125,7 +125,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 42 | The focus reference in the repo: the import and the golden data | task | resolved | 14, 20, 23, 25 | 8e2019f1 (merge of 7ef65da2); 174 states, 656 glyph hashes and 4 pictures, 1.10 MB; the frozen folder is equal before and after; `bun test scripts/statusline/golden`: 68 pass; `bun run check` on 8e2019f1: 2184 tests pass, 0 fail; the five-axis review found no defect |
 | 43 | `mod/ui`: the glyph codes, the labels and `Hints` | task | resolved | 20, 23, 25, 42 | 4c289999 (merge of 8e03f7db); the four hint rows and the three labels draw the cells of the golden states; `bun test mod/ui`: 9 pass; `bun run check` on 4c289999: 2200 tests pass, 0 fail; the wave review has not run (Open questions) |
 | 44 | `mod/ui`: `SegmentControl` and `Select` | task | resolved | 20, 23, 25, 43 | 6b47f38e (merge of 90e025d0); the controls of the Model dialog and the single select of the Directory dialog draw the cells of the golden states; the multi form meets the measures of R15.8, and its four pictures equal the pictures of run h93 by SHA-256; `bun test mod/ui`: 37 pass; `bun run check` on 6b47f38e: 2259 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; the wave review has not run (Open questions) |
-| 45 | `mod/ui`: `Dialog` and the corner pictures | task | open | 20, 23, 25, 43, 44 | — |
+| 45 | `mod/ui`: `Dialog` and the corner pictures | task | resolved | 20, 23, 25, 43, 44 | bfaa7aa3 (merge of 3bc4f7f7); the Directory dialog and the Model dialog draw the cells and the pictures of 7 golden states, at 210 by 60 and 160 by 44 and in both renderers; the four corner pictures have the pixel hashes of task 42, and a tree holds at most 1,520,000 bytes of `Image` source; `bun test mod/ui`: 55 pass; `bun run check` on bfaa7aa3: 2280 tests pass, 0 fail; one question for Peter (Open questions) |
 | 46 | The font build: the shape sets of the reference | task | resolved | 08, 09, 20, 23, 25, 42, 43 | e9ae50fb (merge of 3cda11b3); the 56 codes of the 9 shape sets have the hash of the frozen font in `Brain` and in `Brain Mono`; both fonts build in 0.49 s; `bun test scripts/statusline/font`: 103 pass; `bun run check` on e9ae50fb: 2231 tests pass, 0 fail; the wave review has not run (Open questions) |
 | 47 | The font build: the letter sets of the reference | task | resolved | 09, 20, 23, 25, 46 | 807ebc3c (merge of 32e259cc); the 600 codes of the 10 letter sets have the hash of the frozen font, and `Brain` and `Brain Mono` hold the 656 codes; `check-font.ts` counts 167 differences, none of them one of the 656 codes; both fonts build in 0.49 s; `bun test scripts/statusline/font`: 106 pass; `bun run check` on 807ebc3c: 2262 tests pass, 0 fail; the agent's choice 58 now names each character that the glyph sets read |
 | 48 | The focus: the command, the focus stops, the keys and the dim pills | task | resolved | 15, 20, 23, 25, 42 | 217c0691 (merge of 3dfe642f); the pill rows of `focus-directory`, `focus-model` and `focus-esc-idle` equal the golden states at the three screens; `bun run check` on 217c0691: 2225 tests pass, 0 fail; `bun run validate`: accepted with one approved warning, the `ui.key` hook adds notes only; `bun run statusline:screen`: 68 checks pass; the wave review has not run (Open questions) |
@@ -141,7 +141,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 45, 49 |
+| 1 | 49 |
 | 2 | 50 |
 | 3 | 51 |
 | 4 | 52 |
@@ -153,7 +153,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 10 | 37 |
 | 11 | 38 (checkpoint) |
 
-Critical path, 11 rows: 45, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
+Critical path, 11 rows: 49, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
@@ -180,4 +180,5 @@ Phases that share a wave: none.
 - None for rows 01 to 38. Peter approved the spec and this plan on 2026-12-01: the task size ("Size is correct"), the blocking edges ("Edges are correct") and the task boundaries ("Keep the boundaries"). The build starts when Peter asks.
 - Rows 39 to 56 (row 87 of IDEA-022): Peter chose their place on 2026-12-02, option B: rows 39 to 41 before checkpoint 25, rows 42 to 56 after checkpoint 25 and before checkpoint 30. He also reversed choice 43: `Select` gets its multi form now (task 44). On 2026-12-02 Peter approved the blocking edges of rows 39 to 56, in the chat: "consider all of the later edges approved". He has not reviewed the size and the boundaries of those rows.
 - The review of tasks 43, 44, 46, 48 and 55: by Peter's rule of 2026-12-02 the main session runs one review for a wave on the merged change, and a task agent runs none. That review has not run for these five tasks. The next session runs it one time on the merged change of all five (fixed point `9b7fca13`), fixes only a required finding or a defect, and puts each suggestion into the notes of task 37. One defect is already known for that fix: the note of task 55 in the block of task 37.
+- For Peter at checkpoint 56, from task 45: in a dialog form with blank rows, the description above an item box is drawn with raised glyphs, and the font has them for the characters "!" to "~" only. So a directory name with another character, such as "café", shows a blank cell for it in the description of the Directory dialog, as the prototype does (`proto.tsx` lines 1554 to 1559). The build follows the prototype (DEC-185). The agent's recommendation: draw such a line as plain text, 60 px above the first item, not 69 px; the cost is about 3 lines and one test. It is a difference from the reference, so Peter decides. `T45-result.md`, part "Question".
 - Row 36 is closed with both cases marked as not tested (R14): Peter's kick-off prompt of 2026-12-02 gave no seat and no key. When a person with a Team or Enterprise seat or a Console API key is available, the tests of RES-284 can still run, with Peter's approval.
