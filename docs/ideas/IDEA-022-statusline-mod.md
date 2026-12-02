@@ -68,6 +68,7 @@ Work happens in the worktree `~/Dev/ACMElabs/brain-statusline-mod` on branch `fe
 
 ### Row 85 — input
 - Peter, 2026-12-02 (chat): "if double click doesn't work i'd also be okay with/maybe even prefer a right click/control btn held w/ click that displays an overlay asking where to open the directory - file explorer, cursor ide". Then, the same day: the menu has a third choice, "copy directory path to clipboard". The row 83 research also checks a right click, a click with a modifier key, a menu in a mod, how to open a folder in Cursor, and how to copy a text to the clipboard.
+- Peter, 2026-12-02 (chat), for rows 84 and 85: "would be nice if those click behaviors could happen without interrupting anything that might be running on teh main agent". The row 83 research also checks this.
 
 ## Map
 <!-- Write one row per question right under the table's header, numbered from 01: | 01 | <question> | <interview, prototype, ideate, research or task> | open | — | — | -->
