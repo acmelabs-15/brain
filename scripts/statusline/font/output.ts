@@ -48,12 +48,15 @@ async function replaceFile(file: string, content: Uint8Array | string): Promise<
   }
 }
 
+/** The name records of a font file, by name ID; null for an absent record. */
+export type NameRecords = (id: number) => string | null;
+
 /**
- * The family name of a TrueType font file: the typographic family (name ID 16), else the family
- * (name ID 1). Null for a file that is not a TrueType font or has no such name. It reads only the
- * table directory and the name table, not the outlines of a large font.
+ * The name records of a TrueType font file, or null for a file that is not a TrueType font. It
+ * reads only the table directory and the name table, not the outlines of a large font. A record
+ * that cannot be read gives null.
  */
-export async function familyOf(file: string): Promise<string | null> {
+export async function nameRecordsOf(file: string): Promise<NameRecords | null> {
   try {
     const blob = Bun.file(file);
     const top = new DataView(await blob.slice(0, 12).arrayBuffer());
@@ -78,14 +81,29 @@ export async function familyOf(file: string): Promise<string | null> {
           offset,
         );
         const font = readSourceFont(partial, file);
-        return font.nameRecord(TYPOGRAPHIC_FAMILY_ID) ?? font.nameRecord(FAMILY_ID);
+        return (id) => {
+          try {
+            return font.nameRecord(id);
+          } catch {
+            return null;
+          }
+        };
       }
     }
     return null;
   } catch {
-    // A file that cannot be read as a font is not a font of the family.
+    // A file that cannot be read as a font has no name records.
     return null;
   }
+}
+
+/**
+ * The family name of a TrueType font file: the typographic family (name ID 16), else the family
+ * (name ID 1). Null for a file that is not a TrueType font or has no such name.
+ */
+export async function familyOf(file: string): Promise<string | null> {
+  const names = await nameRecordsOf(file);
+  return names ? (names(TYPOGRAPHIC_FAMILY_ID) ?? names(FAMILY_ID)) : null;
 }
 
 /** True when the two paths name one file, also on a disk that ignores letter case. */
