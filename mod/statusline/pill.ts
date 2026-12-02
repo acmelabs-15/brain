@@ -97,13 +97,14 @@ export type LabelPart = {
 };
 
 /**
- * The name of a text that the width cut of the layout can cut to 8 cells and `…` (R4.4, DEC-150,
- * DEC-178). The repo name is not one: only its fixed cut cuts it (DEC-179).
+ * The name of a text that the width cut of the layout can cut to the cut length 9: 8 cells and
+ * `…`, or one cell less before a character of two cells (R4.4, DEC-150, DEC-178). The repo name
+ * is not one: only its fixed cut cuts it (DEC-179).
  */
 export type CutName = "branch" | "directory";
 
 /**
- * A text of the data of a pill: a directory name, a project name, a branch name, a model name,
+ * A text of the data of a pill: a directory name, a repo name, a branch name, a model name,
  * an effort level, a reset time or an amount.
  */
 export type TextPart = {

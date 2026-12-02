@@ -1,8 +1,10 @@
 // The cut of a name of the statusline (SPEC-010 R4.1, R4.4): the cells that a text takes in the
 // terminal, a name cut to a number of cells with the mark `…`, and the fixed cut of the directory
 // name, the repo name and the branch name (DEC-178, DEC-179, DEC-180). `pills-left.ts` applies the
-// fixed cut before the layout measures; the width cut of `layout.ts` cuts a name further in a row
-// that is too wide. `fixedCutOf` in `values.ts` reads the switch and the length from the options.
+// limit of `limitNoCellRuns` and then the fixed cut, before the layout measures; the width cut of
+// `layout.ts` cuts a name further in a row that is too wide. `fixedCutOf` in `values.ts` reads the
+// switch and the length from the options. `printable` is here too: the measure and it take one
+// list of the characters that a text loses.
 // Mod code: no `node:`, no `Bun`, no mods API, no import (RES-288).
 
 /** The mark at the end of a cut name: U+2026, which takes one cell (DEC-178). */
@@ -11,10 +13,26 @@ export const CUT_MARK = "…";
 /** The first and the last code of a run of characters. */
 type CodeRange = readonly [first: number, last: number];
 
-// The characters that take no cell, by their Unicode class: the ones that the layout removes
-// (control and format characters, the line and paragraph separators) and each combining mark,
-// except the two marks that draw with cells (`EMOJI_SELECTOR` and `KEYCAP_MARK` below).
-const NO_CELL_CLASS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Mn}\p{Me}]/u;
+// The Unicode classes of the characters that a text loses: control characters (C0, DEL, C1),
+// format characters (bidi overrides, zero-width characters, the byte order mark, tag characters)
+// and the line and paragraph separators. The two patterns below take this one list, so the
+// measure gives no cell to each character that `printable` removes.
+const NOT_PRINTABLE_CLASSES = String.raw`\p{Cc}\p{Cf}\p{Zl}\p{Zp}`;
+
+const NOT_PRINTABLE = new RegExp(`[${NOT_PRINTABLE_CLASSES}]`, "gu");
+
+// The characters that take no cell, by their Unicode class: the ones that a text loses and each
+// combining mark, except the two marks that draw with cells (`EMOJI_SELECTOR` and `KEYCAP_MARK`
+// below).
+const NO_CELL_CLASS = new RegExp(String.raw`[${NOT_PRINTABLE_CLASSES}\p{Mn}\p{Me}]`, "u");
+
+/**
+ * A text with no character that acts on the terminal or hides from the reader: a branch name, a
+ * directory name, an effort level or a label can hold one. The layout draws printable texts only.
+ */
+export function printable(text: string): string {
+  return text.replaceAll(NOT_PRINTABLE, "");
+}
 
 // The middle and the end parts of a Hangul syllable take no cell either: they join the first
 // part. macOS writes a syllable of a file name in its parts.
@@ -137,20 +155,44 @@ export function cellsOf(text: string): number {
   return cells;
 }
 
+// The most characters in a row that take no cell and that a name keeps: the limit of the
+// Stream-Safe Text Format of Unicode (UAX #15).
+const NO_CELL_RUN_LIMIT = 30;
+
 /**
- * A name that takes `cells` cells at most. A name that takes more shows its first cells and the
- * mark. The cut does not split a character that takes two cells: that character goes too, and the
- * name and the mark then take one cell less (the agent's choices 26 and 45). The work depends on
- * the length of the name only, so a very large `cells` costs nothing. The fixed cut gives 9 cells
- * or more (`leastCutLength`); the width cut can give 8, the cells of a cut before a character of
- * two cells. Below 1 cell the result is the mark alone, which takes 1 cell.
+ * A name with at most 30 characters in a row that take no cell: the characters after the 30th of
+ * such a run go (R4.1, the agent's choice 48). A real name has no such run, so it stays as it is.
+ * The cells of the result then bound its characters: at most 31 for each cell, and 30 at the
+ * start. So a cut to a number of cells bounds the characters that a row gets, and the hide order
+ * can hide a name that is too wide. Without the limit, a name of one letter and 100 000 combining
+ * marks takes one cell, passes each cut, and gives each mark to the terminal at each draw.
  */
-export function cutToCells(name: string, cells: number): string {
-  // Written as "not more", so that a `cells` that is not a number cuts nothing.
-  if (!(cellsOf(name) > cells)) {
+export function limitNoCellRuns(name: string): string {
+  let kept = "";
+  let run = 0;
+  for (const character of name) {
+    run = cellsOfCharacter(character) === 0 ? run + 1 : 0;
+    if (run <= NO_CELL_RUN_LIMIT) {
+      kept += character;
+    }
+  }
+  return kept;
+}
+
+/**
+ * A name that takes `cutLength` cells at most. A name that takes more shows its first cells and
+ * the mark. The cut does not split a character that takes two cells: that character goes too, and
+ * the name and the mark then take one cell less (the agent's choices 26 and 45). The work depends
+ * on the length of the name only, so a very large `cutLength` costs nothing. The fixed cut gives
+ * 9 cells or more (`leastCutLength`); the width cut can give 8, the cells of a cut before a
+ * character of two cells. Below 1 cell the result is the mark alone, which takes 1 cell.
+ */
+export function cutToCells(name: string, cutLength: number): string {
+  // Written as "not more", so that a `cutLength` that is not a number cuts nothing.
+  if (!(cellsOf(name) > cutLength)) {
     return name;
   }
-  const room = cells - cellsOf(CUT_MARK);
+  const room = cutLength - cellsOf(CUT_MARK);
   let kept = "";
   let taken = 0;
   for (const character of name) {

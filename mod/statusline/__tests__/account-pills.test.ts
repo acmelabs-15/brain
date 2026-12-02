@@ -1,27 +1,38 @@
 import { describe, expect, test } from "bun:test";
-import path from "node:path";
 
+import type { AccountFacts } from "../account-facts";
 import type { AccountFileData, UsageFigures } from "../account-file";
 import { accountPillInputs } from "../account-pills";
-import { drawAtSite, newDrawState, noteAccountRound } from "../draw";
+import { newDrawState, noteAccountRound } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
-import { parseNameList } from "../icons";
 import { statuslineRows } from "../layout";
 import { leftPills } from "../pills-left";
 import { rightPills } from "../pills-right";
 import type { AccountFigures, RateLimit } from "../pills-right";
 import { statuslineTree } from "../tree";
-import type { TreeElements } from "../tree";
+import {
+  ACCOUNT_CALLS,
+  CONTEXT,
+  ENGINE,
+  NOW,
+  ON,
+  PROPS,
+  RESET_5H,
+  RESET_7D,
+  draw as drawAt,
+  elements,
+  names,
+  standIn as sharedStandIn,
+  textOf,
+} from "./draw-stand-in";
+import type { Node, SessionFacts, StandIn } from "./draw-stand-in";
 
 // SPEC-010 R6.4, R6.6 and R6.7 (DEC-157): what the pills get from the account data. The figures
 // are made up. The first part tests the plain functions (Testing Strategy, seam 1); the second
 // part tests the rows that the draw returns with a stand-in for the mods API (seam 2).
 
-const NOW = Date.UTC(2026, 11, 1, 12, 0, 0);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const RESET_5H = new Date(NOW + 150 * MINUTE).toISOString();
-const RESET_7D = new Date(NOW + 3 * 24 * HOUR).toISOString();
 
 /** The `rateLimits` of a session that is not in fast mode. */
 const rateLimits = [
@@ -50,16 +61,24 @@ function fileData(usageAge = 2 * MINUTE, creditsAge = 2 * MINUTE): AccountFileDa
 /** The credits amounts that the made-up file gives: $30 used of $200, a limit and a reload. */
 const credits = { usedUsd: 30, totalUsd: 200, monthlyLimitUsd: 100, autoReloadUsd: 50 };
 
-const fable = { options: {}, hasLogin: true, rateLimits, modelId: "claude-fable-5-2", now: NOW };
+/**
+ * The account facts of a person with a login and no token variable, with the data of the shared
+ * file when given.
+ */
+function login(data?: AccountFileData): AccountFacts {
+  return { hasLogin: true, tokenVariableSet: false, ...(data === undefined ? {} : { data }) };
+}
+
+const fable = { facts: login(), options: {}, rateLimits, modelId: "claude-fable-5-2", now: NOW };
 const haiku = { ...fable, modelId: "claude-haiku-5-5" };
 
 describe("the pill inputs with no account data (R6.7, DEC-157)", () => {
-  test("the progress icon of the model pill gets the seven_day limit of rateLimits", () => {
+  test("the progress icon of the model pill gets the 7-day limit that Claude Code gives", () => {
     expect(accountPillInputs(fable)).toEqual({ weeklyPercent: 12 });
   });
 
   test("with no limit at all there is no percent: the robot icon shows", () => {
-    expect(accountPillInputs({ options: {}, hasLogin: true, rateLimits: [], now: NOW })).toEqual(
+    expect(accountPillInputs({ facts: login(), options: {}, rateLimits: [], now: NOW })).toEqual(
       {},
     );
   });
@@ -67,7 +86,7 @@ describe("the pill inputs with no account data (R6.7, DEC-157)", () => {
 
 describe("the pill inputs from new account data (R6.4)", () => {
   test("the usage figures, the credits amounts and the weekly limit of the model", () => {
-    expect(accountPillInputs({ ...fable, data: fileData() })).toEqual({
+    expect(accountPillInputs({ ...fable, facts: login(fileData()) })).toEqual({
       account: {
         fiveHour: { percentUsed: 31, resetsAt: RESET_5H },
         sevenDay: { percentUsed: 55, resetsAt: RESET_7D },
@@ -78,26 +97,28 @@ describe("the pill inputs from new account data (R6.4)", () => {
   });
 
   test("in fast mode rateLimits is empty, and the weekly limit of the model still shows", () => {
-    expect(accountPillInputs({ ...fable, rateLimits: [], data: fileData() }).weeklyPercent).toBe(
-      63,
-    );
+    expect(
+      accountPillInputs({ ...fable, rateLimits: [], facts: login(fileData()) }).weeklyPercent,
+    ).toBe(63);
   });
 
-  test("a model with no entry gets the seven_day limit of rateLimits, as in the script", () => {
-    expect(accountPillInputs({ ...haiku, data: fileData() }).weeklyPercent).toBe(12);
+  test("a model with no entry gets the 7-day limit that Claude Code gives, as in the script", () => {
+    expect(accountPillInputs({ ...haiku, facts: login(fileData()) }).weeklyPercent).toBe(12);
   });
 
   test("a model with no entry in fast mode gets the weekly limit for all models", () => {
-    expect(accountPillInputs({ ...haiku, rateLimits: [], data: fileData() }).weeklyPercent).toBe(
-      54,
-    );
+    expect(
+      accountPillInputs({ ...haiku, rateLimits: [], facts: login(fileData()) }).weeklyPercent,
+    ).toBe(54);
   });
 
   test("with no entry for all models, that model gets the 7-day limit of the account data", () => {
     const data = fileData();
     const { allModels: _, ...noAll } = usage;
     const part: AccountFileData = { ...data, usage: { ...data.usage, figures: noAll } };
-    expect(accountPillInputs({ ...haiku, rateLimits: [], data: part }).weeklyPercent).toBe(55);
+    expect(accountPillInputs({ ...haiku, rateLimits: [], facts: login(part) }).weeklyPercent).toBe(
+      55,
+    );
   });
 
   test("with usage credits off in the usage answer there are no credits amounts", () => {
@@ -109,7 +130,7 @@ describe("the pill inputs from new account data (R6.4)", () => {
         figures: { ...usage, extraUsage: { enabled: false, usedUsd: 0 } },
       },
     };
-    expect(accountPillInputs({ ...fable, data: off }).account).toEqual({
+    expect(accountPillInputs({ ...fable, facts: login(off) }).account).toEqual({
       fiveHour: { percentUsed: 31, resetsAt: RESET_5H },
       sevenDay: { percentUsed: 55, resetsAt: RESET_7D },
     });
@@ -118,12 +139,12 @@ describe("the pill inputs from new account data (R6.4)", () => {
 
 describe("old account data (R6.6, DEC-157)", () => {
   test("credits amounts show for 2 hours", () => {
-    const shown = accountPillInputs({ ...fable, data: fileData(2 * MINUTE, 2 * HOUR - 1) });
+    const shown = accountPillInputs({ ...fable, facts: login(fileData(2 * MINUTE, 2 * HOUR - 1)) });
     expect(shown.account?.credits).toEqual(credits);
   });
 
   test("after 2 hours the credits amounts go, and the usage figures stay", () => {
-    expect(accountPillInputs({ ...fable, data: fileData(2 * HOUR, 2 * HOUR) })).toEqual({
+    expect(accountPillInputs({ ...fable, facts: login(fileData(2 * HOUR, 2 * HOUR)) })).toEqual({
       account: {
         fiveHour: { percentUsed: 31, resetsAt: RESET_5H },
         sevenDay: { percentUsed: 55, resetsAt: RESET_7D },
@@ -133,17 +154,20 @@ describe("old account data (R6.6, DEC-157)", () => {
   });
 
   test("usage figures show for 9 hours", () => {
-    const shown = accountPillInputs({ ...fable, data: fileData(9 * HOUR - 1, 9 * HOUR - 1) });
+    const shown = accountPillInputs({
+      ...fable,
+      facts: login(fileData(9 * HOUR - 1, 9 * HOUR - 1)),
+    });
     expect(shown.weeklyPercent).toBe(63);
     expect(shown.account?.sevenDay).toEqual({ percentUsed: 55, resetsAt: RESET_7D });
   });
 
   test("after 9 hours the pills act as with no account data", () => {
-    expect(accountPillInputs({ ...fable, data: fileData(9 * HOUR, 9 * HOUR) })).toEqual({
+    expect(accountPillInputs({ ...fable, facts: login(fileData(9 * HOUR, 9 * HOUR)) })).toEqual({
       weeklyPercent: 12,
     });
     expect(
-      accountPillInputs({ ...fable, rateLimits: [], data: fileData(9 * HOUR, 9 * HOUR) }),
+      accountPillInputs({ ...fable, rateLimits: [], facts: login(fileData(9 * HOUR, 9 * HOUR)) }),
     ).toEqual({});
   });
 });
@@ -151,115 +175,71 @@ describe("old account data (R6.6, DEC-157)", () => {
 describe("saved account data that the session does not show (DEC-157)", () => {
   test("with the option statuslineAccountData off the pills act as with no account data", () => {
     const options = { statuslineAccountData: "off" };
-    expect(accountPillInputs({ ...fable, options, data: fileData() })).toEqual({
+    expect(accountPillInputs({ ...fable, options, facts: login(fileData()) })).toEqual({
       weeklyPercent: 12,
     });
   });
 
   test("a person with no login gets no account data of another session", () => {
-    expect(accountPillInputs({ ...fable, hasLogin: false, data: fileData() })).toEqual({
-      weeklyPercent: 12,
-    });
+    const facts = { ...login(fileData()), hasLogin: false };
+    expect(accountPillInputs({ ...fable, facts })).toEqual({ weeklyPercent: 12 });
+  });
+
+  test("a session with a token variable gets no account data of the stored login (DEC-188)", () => {
+    const facts = { ...login(fileData()), tokenVariableSet: true };
+    expect(accountPillInputs({ ...fable, facts })).toEqual({ weeklyPercent: 12 });
+    expect(accountPillInputs({ ...fable, rateLimits: [], facts })).toEqual({});
   });
 });
 
 // ---------------------------------------------------------------------------------------------
-// Seam 2: the draw at the `StatusLine` site, with a stand-in for the mods API. Each case of the
-// table of DEC-157 gives its look: the tree of the pills for the literal inputs of the case.
+// Seam 2: the draw at the `StatusLine` site, with the stand-in of `draw-stand-in.ts` for the mods
+// API. Each case of the table of DEC-157 gives its look: the tree of the pills for the literal
+// inputs of the case.
 
-const namesText = await Bun.file(path.join(import.meta.dir, "../data/nerd-font-names.txt")).text();
-const names = parseNameList(namesText);
-
-type Node = { readonly type: string; readonly props: Record<string, unknown> };
-
-const elements: TreeElements<Node> = {
-  Box: (props) => ({ type: "Box", props }),
-  Text: (props) => ({ type: "Text", props }),
-};
-
-/** What `next(e)` gives: the engine's own draw of the site. */
-const ENGINE: Node = { type: "engine", props: {} };
-const ON = { statusline: "on" } as const;
-const PROPS: SiteProps = { text: null, isManaged: false, maxRows: 5, columns: 300 };
+/** A terminal that is wide enough for each pill in its full form. */
+const WIDE: SiteProps = { ...PROPS, columns: 300 };
 const DIRECTORY = "/work/sample-project";
-const CONTEXT = { tokens: 120_000, window: 1_000_000, percent: 12 };
 
-/** The facts of a session that the cases change. */
-type Session = {
-  /** `$.session.authorize()` gives a handle of the kind `bearer`. */
-  readonly hasLogin: boolean;
-  readonly fast: boolean;
-  readonly rateLimits: readonly RateLimit[];
-  /** The text of `.claude.json`. */
-  readonly config: string;
-  /** The shared account file; absent with no file. */
-  readonly data?: AccountFileData;
+/** A session with a login and no token variable, not in fast mode, with no account data. */
+const session: SessionFacts = {
+  hasLogin: true,
+  tokenVariableSet: false,
+  fast: false,
+  rateLimits,
+  config: "{}",
 };
-
-/** A session with a login, not in fast mode, with no account data. */
-const session: Session = { hasLogin: true, fast: false, rateLimits, config: "{}" };
 /** A session in fast mode: Claude Code gives no limits. */
-const fastSession: Session = { ...session, fast: true, rateLimits: [] };
+const fastSession: SessionFacts = { ...session, fast: true, rateLimits: [] };
 
-type StandIn = DrawCalls & { readonly asked: string[]; time: number; facts: Session };
-
-/** A stand-in for each mods API call of the draw, outside a git repo. */
-function standIn(facts: Session, change: Partial<DrawCalls> = {}): StandIn {
-  const asked: string[] = [];
-  const calls: StandIn = {
-    asked,
-    time: NOW,
+/**
+ * The stand-in of the draw for the facts of a session, outside a git repo and with no saved
+ * effort level: the tree of a case then has only the parts that the case names.
+ */
+function standIn(facts: SessionFacts, change: Partial<DrawCalls> = {}): StandIn {
+  return sharedStandIn(
+    {
+      cwd: () => Promise.resolve(DIRECTORY),
+      detect: () => Promise.resolve(null),
+      savedSettings: () => Promise.resolve({}),
+      ...change,
+    },
     facts,
-    statusLineSetting: () => Promise.resolve(null),
-    isScreenReader: () => Promise.resolve(false),
-    version: () => Promise.resolve("2.1.334"),
-    cwd: () => Promise.resolve(DIRECTORY),
-    model: () => Promise.resolve("claude-fable-5-2"),
-    usage: () => Promise.resolve({ context: CONTEXT, rateLimits: calls.facts.rateLimits }),
-    modelLabel: () => Promise.resolve("Fable 5.2"),
-    fastMode: () => Promise.resolve(calls.facts.fast),
-    savedSettings: () => Promise.resolve({}),
-    nameListText: () => Promise.resolve(namesText),
-    fontRecordText: () => Promise.reject(new Error("no font record")),
-    detect: () => Promise.resolve(null),
-    kind: (file) => Promise.reject(new Error(`no path ${file}`)),
-    exists: () => Promise.resolve(false),
-    read: (file) => Promise.reject(new Error(`no file ${file}`)),
-    run: () => Promise.reject(new Error("no git in the stand-in")),
-    now: () => Promise.resolve(calls.time),
-    log: (text) => {
-      asked.push(`log ${text}`);
-    },
-    hasLogin: () => {
-      asked.push("session.authorize");
-      return Promise.resolve(calls.facts.hasLogin);
-    },
-    configText: () => {
-      asked.push("fs.read .claude.json");
-      return Promise.resolve(calls.facts.config);
-    },
-    accountData: () => {
-      asked.push("account file");
-      return Promise.resolve(calls.facts.data);
-    },
-    ...change,
-  };
-  return calls;
+  );
 }
 
+/** One draw in the wide terminal. */
 function draw(
   calls: DrawCalls,
   options: Record<string, unknown> = ON,
   state: DrawState = newDrawState(),
 ): Promise<Node> {
-  return drawAtSite({
-    state,
-    calls,
-    options,
-    props: PROPS,
-    elements,
-    pass: () => Promise.resolve(ENGINE),
-  });
+  return drawAt(calls, options, WIDE, state);
+}
+
+/** The calls of the account facts that ran, in their order. */
+function accountCallsOf(calls: StandIn): string[] {
+  return calls.asked.filter((name) => ACCOUNT_CALLS.includes(name));
 }
 
 /** What the pills of a case get, as literals. */
@@ -301,17 +281,8 @@ function treeOf(look: Look): Node {
     options,
     names,
   });
-  const rows = statuslineRows({ left, right, columns: PROPS.columns, maxRows: PROPS.maxRows });
+  const rows = statuslineRows({ left, right, columns: WIDE.columns, maxRows: WIDE.maxRows });
   return statuslineTree(rows, elements);
-}
-
-/** The text of a tree: each `Text` in the order of the screen. */
-function textOf(node: Node): string {
-  const { children } = node.props;
-  if (typeof children === "string") {
-    return children;
-  }
-  return Array.isArray(children) ? children.map((child: Node) => textOf(child)).join("") : "";
 }
 
 /** The usage figures of the made-up shared file, as the usage pills get them. */
@@ -366,7 +337,7 @@ describe("no account data: each pill acts as the script (DEC-157, point 1)", () 
 
 describe("a person with no login (DEC-157, point 2)", () => {
   /** An API key: Claude Code gives no limits, and `authorize` gives no handle of the kind bearer. */
-  const apiKey: Session = { ...session, hasLogin: false, rateLimits: [] };
+  const apiKey: SessionFacts = { ...session, hasLogin: false, rateLimits: [] };
 
   test("gets no usage credits pill", async () => {
     const tree = await draw(standIn(apiKey));
@@ -377,6 +348,48 @@ describe("a person with no login (DEC-157, point 2)", () => {
   test("gets no account data that another session of the config folder saved", async () => {
     const calls = standIn({ ...apiKey, data: fileData() });
     expect(await draw(calls)).toEqual(treeOf({ hasLogin: false, rateLimits: [] }));
+  });
+});
+
+describe("a session with a token variable (R6.2, R6.7, DEC-188)", () => {
+  /** A token variable is set, and the shared file has new figures of the stored login. */
+  const withToken: SessionFacts = { ...session, tokenVariableSet: true, data: fileData() };
+
+  test("shows no account data, also while the shared file holds new figures", async () => {
+    expect(await draw(standIn(withToken))).toEqual(treeOf({ weeklyPercent: 12 }));
+  });
+
+  test("the usage credits pill shows its label with no amounts, as for a person with a login", async () => {
+    const text = textOf(await draw(standIn(withToken)));
+    expect(text).toContain("credits");
+    expect(text).not.toContain("$");
+  });
+
+  test("fast mode: no usage pill shows, and the robot icon shows", async () => {
+    const calls = standIn({ ...withToken, fast: true, rateLimits: [] });
+    const tree = await draw(calls);
+    expect(tree).toEqual(treeOf({ fast: true, rateLimits: [] }));
+    expect(textOf(tree)).not.toContain("5h");
+  });
+
+  test("reads no shared file", async () => {
+    const calls = standIn(withToken);
+    await draw(calls);
+    expect(accountCallsOf(calls)).toEqual([
+      "env.get token variables",
+      "session.authorize",
+      "fs.read .claude.json",
+    ]);
+  });
+
+  test("the draws of one minute read the variables one time", async () => {
+    const calls = standIn(withToken);
+    const state = newDrawState();
+    for (let second = 0; second < 60; second += 1) {
+      calls.time = NOW + second * 1000;
+      await draw(calls, ON, state);
+    }
+    expect(calls.asked.filter((name) => name === "env.get token variables")).toHaveLength(1);
   });
 });
 
@@ -461,7 +474,12 @@ describe("the read of the account facts at the site", () => {
     await draw(calls, ON, state);
     calls.time += 59_000;
     await draw(calls, ON, state);
-    expect(calls.asked).toEqual(["session.authorize", "fs.read .claude.json", "account file"]);
+    expect(accountCallsOf(calls)).toEqual([
+      "env.get token variables",
+      "session.authorize",
+      "fs.read .claude.json",
+      "account file",
+    ]);
   });
 
   test("after a round of the account data the next draw reads the shared file again", async () => {
@@ -487,7 +505,7 @@ describe("the read of the account facts at the site", () => {
   test("a gate of R1.2 that fails starts no read", async () => {
     const calls = standIn(session, { isScreenReader: () => Promise.resolve(true) });
     expect(await draw(calls)).toBe(ENGINE);
-    expect(calls.asked).toEqual([]);
+    expect(accountCallsOf(calls)).toEqual([]);
   });
 
   test("a failed authorize draws the pills of a person with no login", async () => {

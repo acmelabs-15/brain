@@ -11,7 +11,7 @@ import type {
   SessionCompactResult,
 } from "claude-code";
 
-import { askAccountData, configFilePath, isAccountDataOn, isVariableSet } from "./account";
+import { askAccountData, configFilePath, isAccountDataOn, isLogin, isVariableSet } from "./account";
 import type { AccountCalls, AccountEnvironment } from "./account";
 import type { AccountFile, AccountFileData } from "./account-file";
 import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
@@ -77,22 +77,44 @@ export async function openAccountFile($: EngineInterface): Promise<AccountFile |
 }
 
 /**
+ * Whether `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set: such a session takes no part
+ * in the account data (R6.2, DEC-188). A token variable is read only to know that it is set: its
+ * value goes into `isVariableSet` and nowhere else (R6, "Boundaries"). The round of the account
+ * data and the read of the account facts both ask here.
+ */
+async function isTokenVariableSet($: EngineInterface): Promise<boolean> {
+  return (
+    isVariableSet(await $.env.get("ANTHROPIC_AUTH_TOKEN")) ||
+    isVariableSet(await $.env.get("CLAUDE_CODE_OAUTH_TOKEN"))
+  );
+}
+
+/**
+ * The two variables that give the config folder of Claude Code: `CLAUDE_CONFIG_DIR`, else `HOME`
+ * (R6.2). `configFilePath` picks the folder. The round of the account data and the read of the
+ * config file both ask here.
+ */
+async function configFolders(
+  $: EngineInterface,
+): Promise<Pick<AccountEnvironment, "configDir" | "home">> {
+  return {
+    configDir: await $.env.get("CLAUDE_CONFIG_DIR"),
+    home: await $.env.get("HOME"),
+  };
+}
+
+/**
  * The facts of the environment for the gates of R6.1 and R6.2. `$.env.get` takes literal names,
- * so `claude plugin validate` lists them. A token variable is read only to know that it is set:
- * its value goes into `isVariableSet` and nowhere else (R6, "Boundaries").
+ * so `claude plugin validate` lists them.
  */
 async function accountEnvironment($: EngineInterface): Promise<AccountEnvironment> {
   const nonessentialTrafficOff = isVariableSet(
     await $.env.get("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"),
   );
-  const tokenVariableSet =
-    isVariableSet(await $.env.get("ANTHROPIC_AUTH_TOKEN")) ||
-    isVariableSet(await $.env.get("CLAUDE_CODE_OAUTH_TOKEN"));
   return {
     nonessentialTrafficOff,
-    tokenVariableSet,
-    configDir: await $.env.get("CLAUDE_CONFIG_DIR"),
-    home: await $.env.get("HOME"),
+    tokenVariableSet: await isTokenVariableSet($),
+    ...(await configFolders($)),
   };
 }
 
@@ -183,13 +205,11 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
 /**
  * The text of the config file of Claude Code, `.claude.json` in `CLAUDE_CONFIG_DIR`, else in
  * `HOME` (R6.2), for the key `cachedExtraUsageDisabledReason` (R2.6). It rejects with no config
- * folder, with no file and for a file above 4 MiB; the draw takes each as an absent key.
+ * folder, with no file and for a file above 4 MiB. The draw then keeps the key of the read
+ * before, and takes a first read that fails as an absent key (`readAccountFacts`).
  */
 async function configText($: EngineInterface): Promise<string> {
-  const path = configFilePath({
-    configDir: await $.env.get("CLAUDE_CONFIG_DIR"),
-    home: await $.env.get("HOME"),
-  });
+  const path = configFilePath(await configFolders($));
   if (path === undefined) {
     throw new Error("no config folder of Claude Code");
   }
@@ -255,11 +275,10 @@ function drawCalls($: EngineInterface): DrawCalls {
     read: (path) => $.fs.read(path, { length: 1024 }),
     // The pull request read of R7: `git rev-parse` and `git ls-remote`, no shell (DEC-127).
     run: (argv, init) => $.process.run(argv, init),
-    // A handle of the kind `bearer` is a login (DEC-157). The draw keeps the kind, not the handle.
-    hasLogin: async () => {
-      const authorization = await $.session.authorize();
-      return authorization?.kind === "bearer";
-    },
+    // The read of the account facts makes these calls, one time each minute at most.
+    tokenVariableSet: () => isTokenVariableSet($),
+    // The draw gets only the answer of the login rule (DEC-157): the handle is dropped here.
+    hasLogin: async () => isLogin(await $.session.authorize()),
     configText: () => configText($),
     accountData: () => sharedAccountData($),
     now: () => $.clock.now(),
