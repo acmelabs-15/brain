@@ -50,9 +50,9 @@ Root-instruction cleanup is a separate explicit request with exact change review
 | `.claude/commands/`, `commands/` | lifecycle commands and a thin `status` shortcut: ten for Claude Code, Gemini and Antigravity | brain; all but `status` seeded from agent-skills |
 | `output-styles/`, `GEMINI.md`, `rules/`, `plain-talk/`, `protocol/` | canonical plain talk and consumer protocol, rendered for host delivery; maintainer `AGENTS.md` shares plain talk only | brain |
 | `upstream.json`, `upstream.lock.json` | which commit of each upstream is vendored, and a hash per file | brain |
-| `licenses/` | the upstream licence texts | vendored |
+| `licenses/` | the upstream licence texts, and the Nerd Fonts licence of the name list | vendored |
 
-The upstream packs are MIT licensed; their texts are in `licenses/`. brain is MIT.
+The upstream packs are MIT licensed; their texts are in `licenses/`. The mod ships the name list of Nerd Fonts, which is MIT licensed; its notice is `licenses/nerd-fonts.LICENSE`. brain is MIT.
 
 ## Lifecycle
 
