@@ -13,11 +13,12 @@ import {
 import type { PictureCell } from "../../ui/__tests__/stand-in";
 import type { DialogProps, DialogSegmentControl } from "../../ui/dialog";
 import { runAction } from "../actions";
+import type { ActionCalls } from "../actions";
 import { dialogKey, dialogProps, dialogTree } from "../dialogs";
 import type { DialogSite } from "../dialogs";
-import { newDrawState } from "../draw";
-import type { DrawCalls, SiteProps } from "../draw";
-import { focusKey, toggleFocus } from "../focus";
+import { newDrawState, noteTurnStep } from "../draw";
+import type { DrawCalls, DrawState, SiteProps } from "../draw";
+import { focusKey, noteActionDone, toggleFocus } from "../focus";
 import { NOW, draw, standIn, working } from "./draw-stand-in";
 import type { Node } from "./draw-stand-in";
 
@@ -188,6 +189,33 @@ function statuslineRowsOf(tree: Node, columns: number): FocusCell[][] {
 }
 
 /**
+ * The steps of a person on a session that drew. Each action of a key runs as `api.ts` runs it:
+ * with the calls of `recorder`, and the focus hears each action whose call worked. It gives
+ * whether the mod took the last key, so that it did not go on to the prompt.
+ */
+async function take(
+  state: DrawState,
+  steps: readonly Step[],
+  recorder: ActionCalls,
+): Promise<boolean | undefined> {
+  let lastKeyTaken: boolean | undefined;
+  for (const step of steps) {
+    if (step === "statusline-focus") {
+      toggleFocus(state.focus);
+    } else {
+      const { taken, actions = [] } = focusKey(state.focus, step);
+      lastKeyTaken = taken;
+      for (const action of actions) {
+        if (await runAction(recorder, action)) {
+          noteActionDone(state.focus, action);
+        }
+      }
+    }
+  }
+  return lastKeyTaken;
+}
+
+/**
  * What the mod draws at a screen after the steps, from the first draw of a session. Each action
  * of a key runs with the stand-in of the focus reference, which records its call.
  */
@@ -203,18 +231,7 @@ async function drawnAfter(screen: string, steps: readonly Step[], change: Sessio
   });
   const state = newDrawState();
   await draw(calls, REFERENCE_OPTIONS, statusline, state);
-  let lastKeyTaken: boolean | undefined;
-  for (const step of steps) {
-    if (step === "statusline-focus") {
-      toggleFocus(state.focus);
-    } else {
-      const { taken, actions = [] } = focusKey(state.focus, step);
-      lastKeyTaken = taken;
-      for (const action of actions) {
-        await runAction(recorder, action);
-      }
-    }
-  }
+  const lastKeyTaken = await take(state, steps, recorder);
   const tree = dialogTree(state.focus, band, uiElements);
   const { dialog, facts } = state.focus;
   const drawn: Drawn = {
@@ -401,6 +418,20 @@ describe("the Model dialog in the focus reference (R15.5, R15.7, R15.11, DEC-185
         calls: applied.calls,
       });
     });
+
+    test(`at ${screen}, main 32-model-dialog-for-collapse: the dialog opens again with max chosen, the effort level that it set, while the model pill shows the level of its own sources`, async () => {
+      const id = `main-${screen}-32-model-dialog-for-collapse`;
+      const { band, statusline, calls } = await drawnAfter(screen, stepsOf(id));
+
+      expect({ band, statusline }).toEqual(reference(id));
+      // The calls of the run up to this state. The open dialog made no call.
+      expect(calls).toEqual([
+        { call: "ui.copy", args: [{ text: "/work/proj" }] },
+        { call: "config.set", args: [{ key: "fast", value: true }] },
+        { call: "command.run", args: [{ command: "effort", args: "max" }] },
+        { call: "process.run", args: [["/usr/bin/open", "-a", "Cursor", "/work/proj"]] },
+      ]);
+    });
   }
 });
 
@@ -493,6 +524,66 @@ describe('the calls of the Model dialog (R15.7, DEC-189; RES-303, "The calls eac
     expect(await callsAfter(keys)).toEqual([
       { call: "config.set", args: [{ key: "model", value: "haiku" }] },
     ]);
+  });
+});
+
+describe("the effort level that the Model dialog set (R15.7, R2.3)", () => {
+  // The model pill learns a new effort level only at the next `turn.step`. Until then the dialog
+  // opens with the level that its own effort call set: with the old level chosen, Enter makes no
+  // call for it, and the person cannot set the old level again.
+  const { statusline, band } = SCREENS["full-210x60"] as (typeof SCREENS)[string];
+  // In the Model dialog: EFFORT from medium to max, then Enter.
+  const SET_MAX: readonly Step[] = [...OPEN_MODEL, "down", "right", "right", "right", "return"];
+
+  /** A session after its first draw, and the recorder of its action calls. */
+  async function firstDraw() {
+    const calls = session(RUNS.main.directory, RUNS.main.branch);
+    const state = newDrawState();
+    await draw(calls, REFERENCE_OPTIONS, statusline, state);
+    return { calls, state };
+  }
+
+  /** The value of EFFORT that the Model dialog opens with now. */
+  async function effortAtOpen(state: DrawState, recorder: ActionCalls) {
+    await take(state, OPEN_MODEL, recorder);
+    const { dialog, facts } = state.focus;
+    const props =
+      dialog === undefined || facts === undefined ? undefined : dialogProps(dialog, facts, band);
+    await take(state, ["escape", "escape"], recorder);
+    return chosenValues(props).Effort;
+  }
+
+  test("the dialog opens with that level until the next turn.step, which gives the level of the session", async () => {
+    const { calls, state } = await firstDraw();
+    const recorder = focusStandIn({ model: "opus", fastRow: true, directory: "/work/proj" });
+
+    await take(state, SET_MAX, recorder);
+    const afterTheCall = await effortAtOpen(state, recorder);
+    // A draw between two keys keeps the level.
+    await draw(calls, REFERENCE_OPTIONS, statusline, state);
+    const afterADraw = await effortAtOpen(state, recorder);
+    // The person typed `/effort low`, and the next turn started.
+    noteTurnStep(state, { effort: "low" });
+    await draw(calls, REFERENCE_OPTIONS, statusline, state);
+    const afterTheStep = await effortAtOpen(state, recorder);
+
+    expect({ afterTheCall, afterADraw, afterTheStep }).toEqual({
+      afterTheCall: "max",
+      afterADraw: "max",
+      afterTheStep: "low",
+    });
+  });
+
+  test("an effort call that failed sets no level: the dialog opens with the level of the session", async () => {
+    const { state } = await firstDraw();
+    const recorder: ActionCalls = {
+      ...focusStandIn({ model: "opus", fastRow: true, directory: "/work/proj" }),
+      runEffortCommand: () => Promise.reject(new Error("no command effort")),
+    };
+
+    await take(state, SET_MAX, recorder);
+
+    expect(await effortAtOpen(state, recorder)).toBe("medium");
   });
 });
 

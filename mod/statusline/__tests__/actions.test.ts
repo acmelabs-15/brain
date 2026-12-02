@@ -43,7 +43,7 @@ describe("runAction", () => {
   test("makes the mods API call of each action, and writes no line when the call works", async () => {
     const calls = standIn();
 
-    await runAction(calls, { call: "ui.copy", text: "/work/proj" });
+    const worked = await runAction(calls, { call: "ui.copy", text: "/work/proj" });
     await runAction(calls, {
       call: "state.set",
       key: "statuslineSessionDirectoryCut",
@@ -62,6 +62,7 @@ describe("runAction", () => {
       ["config.set", { key: "model", value: "fable" }],
       ["command.run effort", "xhigh"],
     ]);
+    expect(worked).toBe(true);
   });
 
   test("a failed action writes one line to the debug log and does not reject (agent's choice 33)", async () => {
@@ -75,11 +76,14 @@ describe("runAction", () => {
       run: () => Promise.resolve({ exitCode: 1, stderr: "The file /work/proj does not exist.\n" }),
     });
 
-    await runAction(rejected, { call: "ui.copy", text: "/work/proj" });
-    await runAction(refused, { call: "ui.copy", text: "/work/proj" });
+    const worked = [
+      await runAction(rejected, { call: "ui.copy", text: "/work/proj" }),
+      await runAction(refused, { call: "ui.copy", text: "/work/proj" }),
+    ];
     await runAction(denied, { call: "config.set", key: "fast", value: true });
     await runAction(exited, { call: "process.run", argv: ["/usr/bin/open", "/work/proj"] });
 
+    expect(worked).toEqual([false, false]);
     expect(rejected.asked).toEqual([["ui.log", "statusline action ui.copy: Error: no surface"]]);
     expect(refused.asked).toEqual([["ui.log", "statusline action ui.copy: no-clipboard"]]);
     expect(denied.asked).toEqual([["ui.log", "statusline action config.set: a hook refused"]]);

@@ -110,11 +110,11 @@ async function failureOf(calls: ActionCalls, action: Action): Promise<string | u
 }
 
 /**
- * Runs an action: it makes the mods API call. A failed action draws nothing and writes one line
- * to the debug log (agent's choice 33): a call that rejects, and a call that answers that it did
- * nothing. It does not reject for a failed call.
+ * Runs an action: it makes the mods API call, and gives true when the call worked. A failed
+ * action draws nothing and writes one line to the debug log (agent's choice 33): a call that
+ * rejects, and a call that answers that it did nothing. It does not reject for a failed call.
  */
-export async function runAction(calls: ActionCalls, action: Action): Promise<void> {
+export async function runAction(calls: ActionCalls, action: Action): Promise<boolean> {
   let failure: string | undefined;
   try {
     failure = await failureOf(calls, action);
@@ -124,4 +124,5 @@ export async function runAction(calls: ActionCalls, action: Action): Promise<voi
   if (failure !== undefined) {
     calls.log(`statusline action ${action.call}: ${failure}`);
   }
+  return failure === undefined;
 }
