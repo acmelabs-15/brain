@@ -51,7 +51,7 @@ The pills, their parts and their segments are the ones of today's script (DEC-13
 3. **The effort level** (DEC-151, changed by DEC-187). From the first `turn.step` the typed value `e.effort` wins. Before it, the mod uses this chain:
    1. The text of the `Welcome` site, `props.model`, when it matches the strict pattern `^(.+) with (low|medium|high|xhigh|max) effort$` (RES-272; tested on 2.1.334).
    2. Else the saved setting: `$.settings.read({ key: "modelSettings" })[<model id>].effortLevel`.
-   3. Else `medium`, the default level of each model (DEC-187, RES-302).
+   3. Else `medium`, the default effort level of each model (DEC-187, RES-302).
 4. **The fast segment** shows only while fast mode is on, its switch is on, and it has an icon or a label (DEC-166).
 5. **A segment with data** (branch, effort, the three reset segments, total, reloads) shows while its switch is on and its data is there, with or without an icon and a label (DEC-166).
 6. **The usage credits pill.** It shows by the logic of today: not when `cachedExtraUsageDisabledReason` in the config file of Claude Code says that extra usage is off (DEC-157). When the key is absent, the pill shows by the account data **(agent's choice)**. A person with no login gets no usage credits pill (DEC-157). The total segment shows the credits left; the reloads segment shows one reload with the label `reloads` (DEC-133 rule 6, DEC-163 point 5; `~/.claude/statusline.ts:718-724`).
@@ -89,6 +89,7 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150, DEC-
    - Left row: the branch name is cut to at least 8 characters and `…`; the branch segment goes; the directory name is cut to at least 8 characters and `…`; the effort segment goes.
    - This width cut uses the mark `…` (U+2026, one cell), as the fixed cut does (DEC-178). It starts from the name as the fixed cut left it, and it cuts a name that already ends in `…` further, with one mark only.
    - A name of 9 cells or fewer is not cut by the width cut: 8 characters and `…` are not shorter (DEC-178, which changes the 11 characters of DEC-150).
+   - The width cut counts cells, as the fixed cut does: "8 characters" is 8 cells. It does not split a character that takes two cells; that character goes too, and the name and the mark can take 8 cells **(agent's choice 45)**.
    - The repo name has no width cut. Its fixed cut bounds it, and the hide order of the left row stays (DEC-179).
 5. A pill that still does not fit is hidden whole, from the right end of its row, in each row at each height (DEC-141 reading 2). When no pill fits, the row is empty **(agent's choice)**.
    - **The place of each group** (DEC-181): in one shared row, the left group starts at the left edge and the right group ends at the right edge, with at least 2 cells between the groups, the gap between two pills of one group (`mod/statusline/layout.ts`, `GAP`). When the right group moves to a second row, it starts at the left edge of that row, as the left group does.
@@ -255,7 +256,7 @@ With each option at its default, the mod draws the same pills as `~/.claude/stat
 | Usage figures stay up to 9 hours; the script drops all account data after 1 hour | DEC-157 |
 | The steps, the hide order and the width cut with `…` in a narrow row | DEC-133, DEC-140, DEC-141, DEC-150, DEC-167, DEC-178 |
 | The rows in a low terminal | DEC-140, DEC-161 |
-| The effort segment shows `medium` before the first turn when no other source gives a level | DEC-151, DEC-187 |
+| The effort segment shows `medium` before the first turn when no other source gives an effort level | DEC-151, DEC-187 |
 | The fixed cut: a directory name, a repo name or a branch name longer than 20 cells shows 19 cells and `…` | DEC-178, DEC-179, DEC-180 |
 | A pill at the level warning has the fill `#f58130`, the text and used progress `#fff1e6` and the free progress `#b85f22` | DEC-182 |
 
@@ -676,6 +677,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 42 | The session value of `t` is a `$.state` value | R15.6 |
 | 43 | Reversed by Peter on 2026-12-02 ("Build both now"): `Select` gets its single and its multi form now | R15.8 |
 | 44 | The test dialog of the multi select: with the variable `BRAIN_STATUSLINE_TEST_DIALOG` set to `1`, the key `g` on the focused directory pill opens "Test: multi select" with the three items of the Directory dialog; no action runs, and the hint `g` shows only with the variable | R15.8 |
+| 45 | The width cut counts cells, as the fixed cut does, and does not split a character that takes two cells (task 39 asked; DEC-178 writes "8 characters and `…`, 9 cells") | R4.4 |
 
 ## Open Questions
 
@@ -683,4 +685,4 @@ None that blocks the spec. Gaps for the domain-modeling skill, which the spec do
 
 Gaps of the amendment of 2026-12-02, with the words that R15 takes from DEC-183 to DEC-187 and RES-303: keyboard focus, focus stop, hint, hint row, key outline, dialog, band, pane, segment control, chosen value, select, item, fixed cut and width cut. Three words collide with glossary words: "label" is a part of a pill and also the text above a control; "option" is a setting of R9 and also, in RES-303 and DEC-184, an item of a select (R15 says "item"); "component" is a word to avoid for a part of a pill, and DEC-184 uses it for a function in `mod/ui/`.
 
-For Peter's review of the amendment: the agent's choices 25 to 42 and 44, and choice 34 in particular, because the prototype logged all three calls of the Model dialog on each Enter.
+For Peter's review of the amendment: the agent's choices 25 to 42, 44 and 45, and choice 34 in particular, because the prototype logged all three calls of the Model dialog on each Enter.
