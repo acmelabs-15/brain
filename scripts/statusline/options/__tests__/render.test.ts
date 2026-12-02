@@ -172,6 +172,27 @@ describe("the definition of each option (R12.2, R12.3)", () => {
     }
   });
 
+  test("pairs each warning limit with its critical limit, and names the pair in both definitions (R3.5)", () => {
+    const pairs = statuslineOptions.flatMap((each) =>
+      each.kind === "number" && each.criticalLimit !== undefined
+        ? [[each.key, each.criticalLimit]]
+        : [],
+    );
+    expect(pairs).toEqual([
+      ["statuslineContextLargeWindowWarningTokens", "statuslineContextLargeWindowCriticalTokens"],
+      ["statuslineContextSmallWindowWarningPercent", "statuslineContextSmallWindowCriticalPercent"],
+      ["statuslineUsageCreditsWarningPercent", "statuslineUsageCreditsCriticalPercent"],
+    ]);
+    for (const [warning = "", critical = ""] of pairs) {
+      const back = statuslineOptions.find((each) => each.key === critical);
+      expect(back?.kind === "number" ? back.warningLimit : undefined).toBe(warning);
+      expect(statuslineOptions.find((each) => each.key === warning)?.definition).toContain(
+        `When this limit is above \`${critical}\``,
+      );
+      expect(back?.definition).toContain(`When \`${warning}\` is above this limit`);
+    }
+  });
+
   test("says that the logic of the pill still decides, for each option that permits a part", () => {
     for (const each of statuslineOptions) {
       const permits = each.group !== "No pill" && each.kind !== "number";

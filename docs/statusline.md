@@ -29,13 +29,13 @@ Turns the statusline of Brain on or off. With `on`, the mod draws the statusline
 
 Title in `/config`: Statusline account data. Kind: pick. `/config` shows it also while `statuslineAllOptions` is `off`.
 
-Lets the mod get the account data: the usage and usage credits figures of your Anthropic account. With `on`, the mod asks Anthropic with the login of Claude Code: for the usage figures one time each 30 minutes, and for the usage credits one time each 5 minutes. With `off`, the mod sends no request. The usage credits pill then shows only its icon and its label. The progress icon of the model pill then shows the 7-day limit that Claude Code gives. In fast mode no usage pill then shows. This option works only while `statusline` is `on`. The default is `on`. When `settings.json` does not have this option, the mod uses the default. A value that is not in the list gives the default. The session then shows one line that names the option.
+Lets the mod get the account data: the usage and usage credits figures of your Anthropic account. With `on`, the mod asks Anthropic with the login of Claude Code: for the usage figures every 30 minutes, and for the usage credits every 5 minutes. With `off`, the mod sends no request. The usage credits pill then shows only its icon and its label. The progress icon of the model pill then shows the 7-day limit that Claude Code gives. In fast mode no usage pill then shows. This option works only while `statusline` is `on`. The default is `on`. When `settings.json` does not have this option, the mod uses the default. A value that is not in the list gives the default. The session then shows one line that names the option.
 
 #### `statuslinePullRequest`
 
 Title in `/config`: Statusline pull request. Kind: pick. `/config` shows it also while `statuslineAllOptions` is `off`.
 
-Lets the repo pill show the number of the open pull request of the branch. With `on`, the mod reads the pull requests of the project on GitHub with `git ls-remote`: at the session start, when the branch changes, and one time each 5 minutes. With `off`, the mod does not read them and shows no number. A project that is not on GitHub shows no number. The default is `on`. When `settings.json` does not have this option, the mod uses the default. A value that is not in the list gives the default. The session then shows one line that names the option.
+Lets the repo pill show the number of the open pull request of the branch. With `on`, the mod reads the pull requests of the project on GitHub with `git ls-remote`: at the session start, when the branch changes, and every 5 minutes. With `off`, the mod does not read them and shows no number. A project that is not on GitHub shows no number. The default is `on`. When `settings.json` does not have this option, the mod uses the default. A value that is not in the list gives the default. The session then shows one line that names the option.
 
 #### `statuslineSessionEndMessage`
 

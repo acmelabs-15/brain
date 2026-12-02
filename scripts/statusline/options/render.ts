@@ -17,8 +17,9 @@
  * `string`, and a number is a `number` with no `min` and no `max` (DEC-134).
  */
 import { mkdir } from "node:fs/promises";
+import path from "node:path";
 
-import { statuslineOptions } from "../../../mod/statusline/options";
+import { mainGroup, statuslineOptions } from "../../../mod/statusline/options";
 import type { StatuslineOption } from "../../../mod/statusline/options";
 import { readIfPresent } from "../../lib/files";
 import { markersFor, replaceBlock } from "../../plain-talk/block";
@@ -96,7 +97,7 @@ export function optionEntries(options: readonly StatuslineOption[], level: numbe
   for (const option of options) {
     if (option.group !== group) {
       ({ group } = option);
-      lines.push(`${"#".repeat(level)} ${group === "No pill" ? "Main options" : group}`, "");
+      lines.push(`${"#".repeat(level)} ${group === mainGroup ? "Main options" : group}`, "");
     }
     lines.push(
       `${"#".repeat(level + 1)} \`${option.key}\``,
@@ -173,7 +174,7 @@ export async function renderAll(root: string, check: boolean): Promise<string[]>
     }
     changed.push(place.path);
     if (!check) {
-      await mkdir(full.replace(/\/[^/]+$/u, ""), { recursive: true });
+      await mkdir(path.dirname(full), { recursive: true });
       await Bun.write(full, next);
     }
   }

@@ -56,9 +56,16 @@ export type NumberOption = Row & {
   readonly kind: "number";
   readonly unit: "tokens" | "percent";
   readonly default: number;
+  /** On a warning limit: the key of the critical limit of the same pill and unit (R3.5). */
+  readonly criticalLimit?: string;
+  /** On a critical limit: the key of the warning limit of the same pill and unit (R3.5). */
+  readonly warningLimit?: string;
 };
 
 type TableRow = PickOption | TextOption | NumberOption;
+
+/** The group of the 5 main options, which belong to no pill. */
+export const mainGroup = "No pill";
 
 export type StatuslineOption = TableRow & {
   /** The full definition of R12.2: what `/config`, `OPTIONS.md` and the user doc show. */
@@ -79,7 +86,7 @@ const handEdit =
   "Only a hand edit of `settings.json` can store such a value, because `/config` refuses it.";
 
 /** The sentences on a wrong value, for each kind (R3.5, R5.4, RES-278). */
-function wrongValue(row: TableRow, table: readonly TableRow[]): string[] {
+function wrongValue(row: TableRow): string[] {
   if (row.kind === "pick") {
     return [
       "A value that is not in the list gives the default.",
@@ -91,16 +98,14 @@ function wrongValue(row: TableRow, table: readonly TableRow[]): string[] {
     if (row.unit === "percent") {
       out.push("A number above 100 counts as 100.");
     }
-    const critical = row.key.replace("Warning", "Critical");
-    const warning = row.key.replace("Critical", "Warning");
-    if (critical !== row.key && table.some((each) => each.key === critical)) {
+    if (row.criticalLimit !== undefined) {
       out.push(
-        `When this limit is above \`${critical}\`, it takes the value of that limit, so the pill goes from good to critical.`,
+        `When this limit is above \`${row.criticalLimit}\`, it takes the value of that limit, so the pill goes from good to critical.`,
       );
     }
-    if (warning !== row.key && table.some((each) => each.key === warning)) {
+    if (row.warningLimit !== undefined) {
       out.push(
-        `When \`${warning}\` is above this limit, the warning limit takes the value of this limit.`,
+        `When \`${row.warningLimit}\` is above this limit, the warning limit takes the value of this limit.`,
       );
     }
     out.push("A text in the place of a number stops the full Brain mod at the next session start.");
@@ -126,7 +131,7 @@ function wrongValue(row: TableRow, table: readonly TableRow[]): string[] {
 }
 
 /** The definition of R12.2: the `about` text, then the sentences that each option of its kind shares. */
-function define(row: TableRow, table: readonly TableRow[]): string {
+function define(row: TableRow): string {
   const out = [row.about];
   if (row.kind === "text") {
     out.push(row.values.includes("name") ? iconForms : labelForms);
@@ -135,17 +140,17 @@ function define(row: TableRow, table: readonly TableRow[]): string {
     `The default is \`${row.default}\`.`,
     "When `settings.json` does not have this option, the mod uses the default.",
   );
-  if (row.group !== "No pill" && row.kind !== "number") {
+  if (row.group !== mainGroup && row.kind !== "number") {
     out.push(permits);
   }
-  return [...out, ...wrongValue(row, table)].join(" ");
+  return [...out, ...wrongValue(row)].join(" ");
 }
 
 const table: readonly TableRow[] = [
   {
     key: "statusline",
     title: "Statusline",
-    group: "No pill",
+    group: mainGroup,
     visible: true,
     kind: "pick",
     values: ["on", "off"],
@@ -156,29 +161,29 @@ const table: readonly TableRow[] = [
   {
     key: "statuslineAccountData",
     title: "Statusline account data",
-    group: "No pill",
+    group: mainGroup,
     visible: true,
     kind: "pick",
     values: ["on", "off"],
     default: "on",
     about:
-      "Lets the mod get the account data: the usage and usage credits figures of your Anthropic account. With `on`, the mod asks Anthropic with the login of Claude Code: for the usage figures one time each 30 minutes, and for the usage credits one time each 5 minutes. With `off`, the mod sends no request. The usage credits pill then shows only its icon and its label. The progress icon of the model pill then shows the 7-day limit that Claude Code gives. In fast mode no usage pill then shows. This option works only while `statusline` is `on`.",
+      "Lets the mod get the account data: the usage and usage credits figures of your Anthropic account. With `on`, the mod asks Anthropic with the login of Claude Code: for the usage figures every 30 minutes, and for the usage credits every 5 minutes. With `off`, the mod sends no request. The usage credits pill then shows only its icon and its label. The progress icon of the model pill then shows the 7-day limit that Claude Code gives. In fast mode no usage pill then shows. This option works only while `statusline` is `on`.",
   },
   {
     key: "statuslinePullRequest",
     title: "Statusline pull request",
-    group: "No pill",
+    group: mainGroup,
     visible: true,
     kind: "pick",
     values: ["on", "off"],
     default: "on",
     about:
-      "Lets the repo pill show the number of the open pull request of the branch. With `on`, the mod reads the pull requests of the project on GitHub with `git ls-remote`: at the session start, when the branch changes, and one time each 5 minutes. With `off`, the mod does not read them and shows no number. A project that is not on GitHub shows no number.",
+      "Lets the repo pill show the number of the open pull request of the branch. With `on`, the mod reads the pull requests of the project on GitHub with `git ls-remote`: at the session start, when the branch changes, and every 5 minutes. With `off`, the mod does not read them and shows no number. A project that is not on GitHub shows no number.",
   },
   {
     key: "statuslineSessionEndMessage",
     title: "Statusline session-end message",
-    group: "No pill",
+    group: mainGroup,
     visible: true,
     kind: "pick",
     values: ["on", "off"],
@@ -189,7 +194,7 @@ const table: readonly TableRow[] = [
   {
     key: "statuslineAllOptions",
     title: "Statusline all options",
-    group: "No pill",
+    group: mainGroup,
     visible: true,
     kind: "pick",
     values: ["on", "off"],
@@ -523,6 +528,7 @@ const table: readonly TableRow[] = [
     kind: "number",
     unit: "tokens",
     default: 200_000,
+    criticalLimit: "statuslineContextLargeWindowCriticalTokens",
     about:
       "The token limit from which the context pill gets the level warning. The unit is tokens in the context. This limit is for a large context window. For a small window, `statuslineContextSmallWindowWarningPercent` sets the limit as a percent of the window. For each level, the limit that the context gets to first decides. With the defaults, this limit decides for a window of 400K tokens or more, and the percent limit decides for a smaller window. For example, a window of 1M tokens gets the level warning at 200K tokens, and a window of 200K tokens gets it at 100K tokens.",
   },
@@ -534,6 +540,7 @@ const table: readonly TableRow[] = [
     kind: "number",
     unit: "tokens",
     default: 400_000,
+    warningLimit: "statuslineContextLargeWindowWarningTokens",
     about:
       "The token limit from which the context pill gets the level critical. The unit is tokens in the context. This limit is for a large context window. For a small window, `statuslineContextSmallWindowCriticalPercent` sets the limit as a percent of the window. For each level, the limit that the context gets to first decides. With the defaults, this limit decides for a window of 500K tokens or more, and the percent limit decides for a smaller window. For example, a window of 1M tokens gets the level critical at 400K tokens, and a window of 200K tokens gets it at 160K tokens. At the level critical the mod also sends the session-end message, while `statuslineSessionEndMessage` is `on`.",
   },
@@ -545,6 +552,7 @@ const table: readonly TableRow[] = [
     kind: "number",
     unit: "percent",
     default: 50,
+    criticalLimit: "statuslineContextSmallWindowCriticalPercent",
     about:
       "The percent limit from which the context pill gets the level warning. The unit is percent of the context window: a number from 0 to 100. This limit is for a small context window. For a large window, `statuslineContextLargeWindowWarningTokens` sets the limit as a token count. For each level, the limit that the context gets to first decides. With the defaults, this limit decides for a window smaller than 400K tokens, and the token limit decides for a larger window. For example, a window of 200K tokens gets the level warning at 100K tokens, which is 50% of the window.",
   },
@@ -556,6 +564,7 @@ const table: readonly TableRow[] = [
     kind: "number",
     unit: "percent",
     default: 80,
+    warningLimit: "statuslineContextSmallWindowWarningPercent",
     about:
       "The percent limit from which the context pill gets the level critical. The unit is percent of the context window: a number from 0 to 100. This limit is for a small context window. For a large window, `statuslineContextLargeWindowCriticalTokens` sets the limit as a token count. For each level, the limit that the context gets to first decides. With the defaults, this limit decides for a window smaller than 500K tokens, and the token limit decides for a larger window. For example, a window of 200K tokens gets the level critical at 160K tokens, which is 80% of the window. At the level critical the mod also sends the session-end message, while `statuslineSessionEndMessage` is `on`.",
   },
@@ -977,6 +986,7 @@ const table: readonly TableRow[] = [
     kind: "number",
     unit: "percent",
     default: 75,
+    criticalLimit: "statuslineUsageCreditsCriticalPercent",
     about:
       "The limit from which the usage credits pill gets the level warning. The unit is percent of the money that the account can spend this month: the monthly spend limit, or all the credits when they are less. It is a number from 0 to 100.",
   },
@@ -988,6 +998,7 @@ const table: readonly TableRow[] = [
     kind: "number",
     unit: "percent",
     default: 90,
+    warningLimit: "statuslineUsageCreditsWarningPercent",
     about:
       "The limit from which the usage credits pill gets the level critical. The unit is percent of the money that the account can spend this month: the monthly spend limit, or all the credits when they are less. It is a number from 0 to 100.",
   },
@@ -995,5 +1006,5 @@ const table: readonly TableRow[] = [
 
 export const statuslineOptions: readonly StatuslineOption[] = table.map((row) => ({
   ...row,
-  definition: define(row, table),
+  definition: define(row),
 }));
