@@ -4,7 +4,7 @@ import path from "node:path";
 import { parseNameList } from "../icons";
 import { statuslineRows } from "../layout";
 import type { Cell } from "../layout";
-import type { Pill } from "../pill";
+import type { Pill, PillId } from "../pill";
 import { leftPills } from "../pills-left";
 import type { LeftGroupInput } from "../pills-left";
 import { rightPills } from "../pills-right";
@@ -131,6 +131,11 @@ function typicalRows(columns: number, change: Partial<RightGroupInput> = {}): st
   );
 }
 
+/** Cells as the cells of a pill: each cell of a pill names its pill (SPEC-010 R15.2). */
+function ofPill(pill: PillId, cells: readonly Cell[]): Cell[] {
+  return cells.map((cell) => ({ ...cell, pill }));
+}
+
 describe("the cells of a pill", () => {
   test("draw the round ends in the fill color, and the inside on the fill", () => {
     const [row] = statuslineRows({
@@ -141,19 +146,21 @@ describe("the cells of a pill", () => {
     });
     const pink = "#ff6b80";
     const text = "#ffe8ee";
-    expect(row).toEqual([
-      { char: "\u{E0B6}", fg: pink },
-      { char: " ", fg: text, bg: pink },
-      { char: "\u{104256}", fg: text, bg: pink, icon: { source: 0xf_02_56, copy: 0x10_42_56 } },
-      { char: " ", fg: text, bg: pink },
-      { char: "b", fg: text, bg: pink },
-      { char: "r", fg: text, bg: pink },
-      { char: "a", fg: text, bg: pink },
-      { char: "i", fg: text, bg: pink },
-      { char: "n", fg: text, bg: pink },
-      { char: " ", fg: text, bg: pink },
-      { char: "\u{E0B4}", fg: pink },
-    ]);
+    expect(row).toEqual(
+      ofPill("directory", [
+        { char: "\u{E0B6}", fg: pink },
+        { char: " ", fg: text, bg: pink },
+        { char: "\u{104256}", fg: text, bg: pink, icon: { source: 0xf_02_56, copy: 0x10_42_56 } },
+        { char: " ", fg: text, bg: pink },
+        { char: "b", fg: text, bg: pink },
+        { char: "r", fg: text, bg: pink },
+        { char: "a", fg: text, bg: pink },
+        { char: "i", fg: text, bg: pink },
+        { char: "n", fg: text, bg: pink },
+        { char: " ", fg: text, bg: pink },
+        { char: "\u{E0B4}", fg: pink },
+      ]),
+    );
   });
 
   test("draw a divider as a space, the two divider glyphs off the fill, and a space", () => {
@@ -165,12 +172,14 @@ describe("the cells of a pill", () => {
     });
     const pink = "#ff6b80";
     const text = "#ffe8ee";
-    expect(row.slice(9, 13)).toEqual([
-      { char: " ", fg: text, bg: pink },
-      { char: "\u{E0D6}", fg: pink },
-      { char: "\u{E0D7}", fg: pink },
-      { char: " ", fg: text, bg: pink },
-    ]);
+    expect(row.slice(9, 13)).toEqual(
+      ofPill("repo", [
+        { char: " ", fg: text, bg: pink },
+        { char: "\u{E0D6}", fg: pink },
+        { char: "\u{E0D7}", fg: pink },
+        { char: " ", fg: text, bg: pink },
+      ]),
+    );
   });
 
   test("draw the progress icon and the progress bar in the progress colors of the level", () => {
@@ -186,10 +195,12 @@ describe("the cells of a pill", () => {
     const fill = "#f58130";
     const used = "#fff1e6";
     const free = "#b85f22";
-    expect(row.slice(2, 4)).toEqual([
-      { char: "\u{16A6}", fg: used, bg: fill },
-      { char: "\u{16C6}", fg: free, bg: fill },
-    ]);
+    expect(row.slice(2, 4)).toEqual(
+      ofPill("context", [
+        { char: "\u{16A6}", fg: used, bg: fill },
+        { char: "\u{16C6}", fg: free, bg: fill },
+      ]),
+    );
     const bar = row.slice(8, 18);
     expect(bar.map((cell) => cell.char).join("")).toBe(
       "\u{16D8}\u{16D9}\u{16DA}\u{16DB}\u{16D8}\u{16D9}\u{16D9}\u{16D9}\u{16D9}\u{16DA}",
@@ -278,11 +289,11 @@ describe("the move of the right group to a second row (R4.3)", () => {
   });
 });
 
-// The round ends of a pill, in the fill of the pill. In the typical content the directory pill
-// and the usage credits pill are at the level good (`#ff6b80`), and the context pill is at the
-// level warning (`#f58130`).
-const leftEnd = (fill: Cell["fg"]): Cell => ({ char: "\u{E0B6}", fg: fill });
-const rightEnd = (fill: Cell["fg"]): Cell => ({ char: "\u{E0B4}", fg: fill });
+// The round ends of a pill, in the fill of the pill. In the typical content the directory pill,
+// the model pill and the usage credits pill have the colors of the level good (`#ff6b80`), and
+// the context pill is at the level warning (`#f58130`).
+const leftEnd = (pill: PillId, fill: Cell["fg"]): Cell => ({ char: "\u{E0B6}", fg: fill, pill });
+const rightEnd = (pill: PillId, fill: Cell["fg"]): Cell => ({ char: "\u{E0B4}", fg: fill, pill });
 
 describe("the place of each group (R4.5, DEC-181)", () => {
   const rows = (columns: number): Cell[][] =>
@@ -295,8 +306,8 @@ describe("the place of each group (R4.5, DEC-181)", () => {
     for (const columns of [300, 235, 234, 210, 200, 156]) {
       const [row = [], empty] = rows(columns);
       expect({ columns, cells: row.length }).toEqual({ columns, cells: columns });
-      expect(row[0]).toEqual(leftEnd("#ff6b80"));
-      expect(row.at(-1)).toEqual(rightEnd("#ff6b80"));
+      expect(row[0]).toEqual(leftEnd("directory", "#ff6b80"));
+      expect(row.at(-1)).toEqual(rightEnd("usageCredits", "#ff6b80"));
       expect(view(row).startsWith(typicalLeftRow)).toBe(true);
       expect(view(empty ?? [])).toBe("~");
     }
@@ -307,14 +318,14 @@ describe("the place of each group (R4.5, DEC-181)", () => {
     // 235 cells are the 72 of the left group, the gap of 2 and the 161 of the right group.
     const [row = []] = rows(235);
     expect(row.slice(72, 74)).toEqual([{ char: " " }, { char: " " }]);
-    expect(row[71]).toEqual(rightEnd("#ff6b80"));
-    expect(row[74]).toEqual(leftEnd("#f58130"));
+    expect(row[71]).toEqual(rightEnd("model", "#ff6b80"));
+    expect(row[74]).toEqual(leftEnd("context", "#f58130"));
     // One cell more goes between the groups, not after the right group.
     expect(rows(236)[0]?.slice(72, 76)).toEqual([
       { char: " " },
       { char: " " },
       { char: " " },
-      leftEnd("#f58130"),
+      leftEnd("context", "#f58130"),
     ]);
   });
 
@@ -322,8 +333,8 @@ describe("the place of each group (R4.5, DEC-181)", () => {
     // Below 156 cells the right group moves to a second row, at each width down to its own steps.
     for (const columns of [155, 140, 126, 100]) {
       const [left = [], , right = []] = rows(columns);
-      expect(left[0]).toEqual(leftEnd("#ff6b80"));
-      expect(right[0]).toEqual(leftEnd("#f58130"));
+      expect(left[0]).toEqual(leftEnd("directory", "#ff6b80"));
+      expect(right[0]).toEqual(leftEnd("context", "#f58130"));
     }
     // The second row has no cell before and no cell after the right group: 136 cells at step 1.
     const right = rows(155)[2] ?? [];

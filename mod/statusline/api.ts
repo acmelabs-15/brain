@@ -9,6 +9,7 @@ import type {
   RenderInput,
   SessionCompactInput,
   SessionCompactResult,
+  UiKeyInput,
 } from "claude-code";
 
 import { askAccountData, configFilePath, isAccountDataOn, isLogin, isVariableSet } from "./account";
@@ -24,6 +25,8 @@ import {
   noteWelcome,
 } from "./draw";
 import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
+import { focusKey, toggleFocus } from "./focus";
+import type { focusCommand } from "./focus";
 import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
@@ -173,22 +176,54 @@ async function accountRound($: EngineInterface, options: OptionValues): Promise<
 const starter = statuslineStarter();
 
 /**
- * The start of the statusline feature, from the one `session.start` hook: one 1-second timer that
- * repaints the site and runs the account round each minute (R1.4, R6, R9.6). It never rejects: an
- * error goes to the debug log.
+ * The site draws again now: the timer, and a change of the keyboard focus, which then shows at
+ * once (RES-301 point 3). The timer runs outside each hook, and a key that the mod takes must
+ * stay taken, so an error here goes to the debug log (DEC-164).
+ */
+function repaint($: EngineInterface): void {
+  try {
+    $.ui.invalidate("ui.render");
+  } catch (error) {
+    $.ui.log(`statusline repaint: ${String(error)}`, { to: "debug" });
+  }
+}
+
+/**
+ * The command of the keyboard focus (R15.1): `immediate`, so it also runs while a turn runs
+ * (agent's choice 29). With the option `statusline` off the mod registers no command, as it calls
+ * no API then. A start that runs again registers the name again, which replaces it. It never
+ * rejects: an error goes to the debug log.
+ */
+async function registerFocusCommand($: EngineInterface, options: OptionValues): Promise<void> {
+  if (!isStatuslineOn(options)) {
+    return;
+  }
+  try {
+    await $.command.register({
+      // `claude plugin validate` reads the name only as a literal; `satisfies` holds it to `focus.ts`.
+      name: "statusline-focus" satisfies typeof focusCommand,
+      description: "Start or end the keyboard focus of the statusline",
+      immediate: true,
+    });
+  } catch (error) {
+    $.ui.log(`statusline focus command: ${String(error)}`, { to: "debug" });
+  }
+}
+
+/**
+ * The start of the statusline feature, from the one `session.start` hook: the command of the
+ * keyboard focus (R15.1), and one 1-second timer that repaints the site and runs the account round
+ * each minute (R1.4, R6, R9.6). It never rejects: an error goes to the debug log.
  */
 export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
+  // The register call never rejects, and the timer does not wait for it.
+  void registerFocusCommand($, options);
   try {
     await starter.start(
       {
         everySecond: (fn) => $.clock.every(1000, fn),
-        // The timer runs outside each hook, so it catches its own error (DEC-164).
         repaint: () => {
-          try {
-            $.ui.invalidate("ui.render");
-          } catch (error) {
-            $.ui.log(`statusline repaint: ${String(error)}`, { to: "debug" });
-          }
+          repaint($);
         },
         log: (text) => {
           $.ui.log(text, { to: "debug" });
@@ -310,6 +345,28 @@ export function drawStatusline(
   }
   // `drawAtSite` catches the errors of the draw itself and then gives `next(e)`.
   return drawAtSite({ state: drawState, calls, options, props: e.props, elements, pass: next });
+}
+
+/**
+ * A run of the command of the keyboard focus (R15.1): the focus starts on the directory pill, or
+ * ends. While the mod does not draw, nothing changes (agent's choice 41).
+ */
+export function toggleStatuslineFocus($: EngineInterface): void {
+  if (toggleFocus(drawState.focus)) {
+    repaint($);
+  }
+}
+
+/**
+ * A key at the prompt (`ui.key`, R15.3): true when the mod takes the key, so that it does not go
+ * on to the prompt. While the focus is off the mod takes no key.
+ */
+export function takeStatuslineKey($: EngineInterface, e: UiKeyInput): boolean {
+  const { taken, changed } = focusKey(drawState.focus, e.key);
+  if (changed) {
+    repaint($);
+  }
+  return taken;
 }
 
 /** A `turn.step` of the model: its effort is the first source of the effort level (R2.3). */
