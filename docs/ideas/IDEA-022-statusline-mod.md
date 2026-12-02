@@ -1,6 +1,6 @@
 ---
 id: IDEA-022
-status: define # define | specced | done | parked
+status: specced # define | specced | done | parked
 result: # with status: done, the DEC-NNN or the commit SHA this idea produced
 ---
 # IDEA-022: Statusline as a Brain mod
@@ -13,7 +13,9 @@ result: # with status: done, the DEC-NNN or the commit SHA this idea produced
 - Constraint: a plugin has one mod, with no Node and no Bun inside it (RES-072 in the worktree `brain-views-mod`). The mod has one entry file with each hook and no build step (DEC-164). A mod runs on Claude Code only. The mod gets the account data itself through `$.session.authorize()`, on for each person, with an option to turn it off; it reads no keychain and holds no token (DEC-125). It asks the usage address one time each 30 minutes and the credits address one time each 5 minutes (DEC-156). No request sends the client name of Claude Code.
 - Out of scope: a release without the account data (DEC-126). The vim mode text and the review state of a pull request (DEC-127). A pill for the permission mode (DEC-129). A look without the font, and a statusline on a host that is not Claude Code (DEC-131). Color options and a second layout of the context pill (DEC-137). A level rule that follows auto-compact (DEC-138). A statusline in screen reader mode (DEC-161). A rule for the cut by an open task list (DEC-162). An option that makes the mod draw over a person's own `statusLine` command (DEC-163).
 
-History: Peter confirmed the earlier version on 2026-12-01 (79 options, no keyboard focus). The version above waits for his confirmation.
+History: Peter confirmed the earlier version on 2026-12-01 (79 options, no keyboard focus).
+
+Confirmed by Peter on 2026-12-02.
 
 <!-- After the user's explicit yes to this intent, add the line: Confirmed by <name> on <YYYY-MM-DD>. -->
 
