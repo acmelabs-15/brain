@@ -28,7 +28,7 @@ Two additions of the same day check the claims of two texts from a web search, a
 
 A third addition gives facts on `$.state`, `$.store` and atoms, for Peter's third text. It is the part "State values, atoms and the store", after "Options", with 5 more dry sessions. It has no recommendation.
 
-A fourth addition gives facts on native events, for the direction that Peter decided: native events for each thing, and the classic file watch only for git. It is the part "Native events for git and the session", with 10 more dry sessions. It has no recommendation.
+A fourth addition gives facts on native events, for the direction that Peter decided: native events for each thing, and the classic file watch only for git. It is the part "Native events for git and the session", with 11 more dry sessions. It has no recommendation.
 
 The short answer:
 
@@ -310,6 +310,8 @@ The part on native events (NV = P/market/nv/hooks/mod.tsx, the fourth probe; TT 
 - Method of run f1: the harness `watch.ts` with the probe `fw`, one session in the throwaway repo, no prompt and no stand-in. The probe's `classic.SessionStart` hook returns `watchPaths` with `.git/HEAD` and sets a flag as a module variable and as a `$.state` value. The harness runs `git checkout -B <name>` in the repo from outside the session. Source: P/harness/watch.ts, P/market/fw/hooks/mod.tsx, checked 2026-12-02.
 - Run f1, before the reload: `classic.SessionStart` `{ source: "startup" }` at 9812 ms, with `$.state.set` answering `{ isSet: true, version: 1 }`; an outside checkout at 21664 ms; `classic.FileChanged` `{ event: "change" }` for `HEAD` at 22271 ms, with both flags `true`. Source: P/out/f1-timeline.txt, checked 2026-12-02.
 - Run f1, the reload: the option write at 24666 ms; `register` at 24725 ms and `session.start` at 24732 ms in the new copy, with the module flag `false` and the state flag `true` at version 1; no `classic.SessionStart`. Outside checkouts at 30194 and 33219 ms raised `classic.FileChanged` in the new copy at 30799 and 33827 ms. Source: P/out/f1-timeline.txt, checked 2026-12-02.
+- Run f2 (`bun watch.ts f2 once`): the probe gave `watchPaths` at the `classic.SessionStart` with `source: "startup"` only. After the reload, outside checkouts at 30197 and 33220 ms raised `classic.FileChanged` at 30801 and 33826 ms, each with `file_path` `<repo>/.git/HEAD` and `event: "change"`. At `/clear`, `session.load` came at 36861 ms and `classic.SessionStart` `{ source: "clear" }` at 36875 ms, with no `watchPaths` in the answer; the state flag was at version 0. An outside checkout at 42360 ms raised `classic.FileChanged` at 42967 ms. Source: P/out/f2-timeline.txt, P/market/fw/hooks/mod.tsx, checked 2026-12-02.
+- In runs v1 and v2 the probe `re` named the watch paths, and the star probe `rs`, another plugin, heard each `classic.FileChanged`: 7 events in v1 and 5 in v2. Source: P/out/v1-timeline.txt, P/out/v2-timeline.txt, checked 2026-12-02.
 - Run f1, `/clear`: `session.load` at 36885 ms with the state flag at version 0; `classic.SessionStart` `{ source: "clear" }` in the same millisecond, which set the flag again at version 2; an outside checkout at 42355 ms raised `classic.FileChanged` at 43010 ms. Source: P/out/f1-timeline.txt, checked 2026-12-02.
 - The docs name two ways to let the classic hooks of a mod run under the guard: "Run the mod as your organization's" and "Remove the guard". Both are changes of the managed settings. Source: https://code.claude.com/docs/en/plugins/mods/admin.md#know-which-hooks-of-a-users-mod-dont-run, checked 2026-12-02.
 - The mod hooks `classic.SessionStart` and `classic.FileChanged` for git, and no other classic event. The watch paths are `HEAD` and the marker files of the git folder. The 5-second read is `SLOW_READ_MS = 5000`. Source: R4/mod/register.ts:132-133, R4/mod/statusline/git.ts:136-146, R4/mod/statusline/draw.ts:142, R4/specs/SPEC-010-statusline/spec.md:49, checked 2026-12-02.
@@ -322,7 +324,7 @@ Side effects of the runs:
 - The addition read public data with Peter's `gh` login: two issues, a repo search and two repo lists. It cloned the two public repos into P/sources and ran no file of them. Source: P/sources/effort-cycle, P/sources/effortless, checked 2026-12-02.
 - The second addition made 2 more runs (v1, l1) with 5 more requests to the stand-in. A third run, v2, made 2 more requests. The made-up credentials file is in the throwaway home of the probe folder and holds no credentials. Run l1 opened the login dialog of a session with a throwaway config folder and closed it with Esc; it made no login. Source: P/home/.claude/.credentials.json, P/out/l1-timeline.txt, checked 2026-12-02.
 - The third addition made 2 more runs (s1 with four sessions, s2 with one) and 6 more requests to the stand-in, 100 in all. It wrote only in the probe folder. No run used the built mod. Source: P/log/stub-log.txt, P/out/s1-timeline.txt, checked 2026-12-02.
-- The fourth addition made 8 more runs (g1 to g5, h1, w3, f1) with 10 sessions and 47 more requests to the stand-in, 147 in all. Run f1 also ran `git checkout -B <name>` in the throwaway repo from the harness. The Bash tool of these sessions ran `git checkout -B <name>` and `git status` in the throwaway repo `gitproj` of the probe folder, and no other command. It used no `gh` call. Source: P/log/stub-log.txt, P/gitproj, checked 2026-12-02.
+- The fourth addition made 9 more runs (g1 to g5, h1, w3, f1, f2) with 11 sessions and 47 more requests to the stand-in, 147 in all. Runs f1 and f2 also ran `git checkout -B <name>` in the throwaway repo from the harness. The Bash tool of these sessions ran `git checkout -B <name>` and `git status` in the throwaway repo `gitproj` of the probe folder, and no other command. It used no `gh` call. Source: P/log/stub-log.txt, P/gitproj, checked 2026-12-02.
 
 ## The claims of two texts about other mods
 
@@ -557,7 +559,7 @@ The mod uses two `$.state` values, no `$.store` and no atom. Each other value is
 
 ## Native events for git and the session
 
-Peter decided that the statusline uses native mods events, and that each value gets a named list of the events that update it. One thing stays classic: the file watch for the git changes, with `classic.SessionStart` and `classic.FileChanged`. This part gives the facts for that: what the watch does after a reload, which native events tell a mod of a git change where the classic hooks do not reach it, and which native events tell of a change of the session. It does not design the mod. The evidence is the type file of Claude Code 2.1.334, the code of the mod at `a7b1b2fd`, and 10 more dry sessions with two more throwaway probe mods, `nv` and `fw`, in a throwaway git repo (runs g1 to g5, h1, w3 and f1). The probe `nv` hooks no `classic.*` event. The star probe beside it lists each event name, the classic ones too, for the compare.
+Peter decided that the statusline uses native mods events, and that each value gets a named list of the events that update it. One thing stays classic: the file watch for the git changes, with `classic.SessionStart` and `classic.FileChanged`. This part gives the facts for that: what the watch does after a reload, which native events tell a mod of a git change where the classic hooks do not reach it, and which native events tell of a change of the session. It does not design the mod. The evidence is the type file of Claude Code 2.1.334, the code of the mod at `a7b1b2fd`, and 11 more dry sessions with two more throwaway probe mods, `nv` and `fw`, in a throwaway git repo (runs g1 to g5, h1, w3, f1 and f2). The probe `nv` hooks no `classic.*` event. The star probe beside it lists each event name, the classic ones too, for the compare.
 
 ### Git: the classic watch, and `tool.call` where it does not reach the mod
 
@@ -574,11 +576,15 @@ Today the `classic.SessionStart` hook gives Claude Code the watch paths (`HEAD` 
 | `/clear` | `session.load`, then `classic.SessionStart` with `source: "clear"` |
 | One more `git checkout` from outside | `classic.FileChanged`, 0.65 s later |
 
-- **Claude Code keeps the watch list through a reload.** The events still reach the new copy of the mod, for the paths that the first copy named.
+- **Claude Code keeps the watch list through a reload.** The events still reach the new copy of the mod, for the paths that the first copy named. Each event had `event: "change"`, and its `file_path` was the full path that the first copy named: `<repo>/.git/HEAD`.
+- **It keeps the watch list through `/clear` too** (run f2). In that run the probe gave `watchPaths` only at the start of the process, and none at the `classic.SessionStart` of `/clear`. A `git checkout` from outside after `/clear` still raised `classic.FileChanged`, 0.6 s later. So nothing has to give the watch paths again, after a reload or after `/clear`.
 - **The flag of the mod does not stay.** The probe kept the flag two ways. The module variable, as the mod has it in `watchesGit`, was `false` in the new copy. The same flag as a `$.state` value with no `lasts` was still `true`, at the same version.
 - So after a reload today, each `classic.FileChanged` reaches the mod, and `noteStatuslineFileChanged` does nothing with it, because `watchesGit` is `false`.
-- **The least change that the probe showed:** the flag as a `$.state` value, which the `classic.SessionStart` hook sets. `$.state.set` worked inside that hook. `/clear` removes the state value, and `classic.SessionStart` runs again at `/clear` and sets it again.
-- Not tested: the mod with no flag at all, which then reads git again at a change of a file that another plugin watches.
+- **A change that the probe showed to work:** the flag as a `$.state` value, which the `classic.SessionStart` hook sets. `$.state.set` worked inside that hook. `/clear` removes the state value, and `classic.SessionStart` runs again at `/clear` and sets it again.
+- **Two ways to keep the watch in use after a reload, with what the probes say:**
+  - **(a) The hook acts with no flag, while the statusline is on.** The events come after a reload, so such a hook acts on each one. A mod also hears each `classic.FileChanged` for a path that another plugin named: the star probe heard each of the 12 events for the paths of the other probe (runs v1 and v2). So this way costs one git read at each change of a file that any plugin watches.
+  - **(b) The flag as a `$.state` value.** It stayed `true` through the reload (runs f1 and f2). `/clear` removes it: it was at version 0 after `/clear` in run f2, where the probe did not set it again. `classic.SessionStart` runs again at `/clear`, so a hook that sets the flag there has it again (run f1).
+- Not tested: either way in the built mod.
 
 **What a `tool.call` hook for the tool `Bash` gives** (runs g2, g4 and g5). It is the candidate for a session where the classic hooks do not reach the mod:
 
