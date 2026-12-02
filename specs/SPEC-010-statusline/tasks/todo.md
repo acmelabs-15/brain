@@ -902,12 +902,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R15.5 and R15.6: Enter on the directory pill opens the dialog in the band with an `AbovePrompt` hook; Up and Down move the chosen item; Enter applies with no confirmation and gives the keys back to the prompt; Esc goes back to the pill. The actions are plain data for macOS and Linux (agent's choice 32), and a failed action writes one debug line (agent's choice 33).
 
 **Acceptance criteria:**
-- [ ] The golden states of the Directory dialog draw the same cells and pictures, and Enter records the call of RES-303's table for each item.
-- [ ] On a stand-in Linux platform each item records the Linux call.
-- [ ] With `BRAIN_STATUSLINE_TEST_DIALOG=1`, `g` on the focused directory pill opens the test dialog of the multi select (agent's choice 44); no action runs. Without the variable there is no `g` key and no `g` hint.
+- [x] The golden states of the Directory dialog draw the same cells and pictures, and Enter records the call of RES-303's table for each item.
+- [x] On a stand-in Linux platform each item records the Linux call.
+- [x] With `BRAIN_STATUSLINE_TEST_DIALOG=1`, `g` on the focused directory pill opens the test dialog of the multi select (agent's choice 44); no action runs. Without the variable there is no `g` key and no `g` hint.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate`.
+- [x] `bun test mod/statusline`; `bun run validate`.
 
 **Files likely touched:**
 - `mod/statusline/dialogs.ts`
@@ -920,6 +920,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Task 51: The Model dialog and its actions
 
 **Note (DEC-190, 2026-12-02):** this task also builds the rule of SPEC-010 R15.7 "When the account cannot run fast mode": the FAST MODE control is disabled, and no fast mode call goes, while the account cannot run fast mode. The condition is one plain function on the account facts (the agent's choice 54), with one test for each of the three cases and one for no account data. Task 49 wrote that function and its four tests: `accountCanRunFastMode` and `isHaiku` in `mod/statusline/fast-mode.ts`. The draw keeps its answer in `drawState.focus.facts.accountCanRunFastMode`, with `fastRow` and `modelId`. This task uses the function and writes no second test of the rule.
+
+**Notes from task 50:** `T50-result.md` in the build results folder has the part "The interface, for tasks 51, 52 and 53", with the list "What task 51 adds for the Model dialog": a member `kind: "model"` of `DialogState`, a case in `dialogOf`, in `changedDialog`, in `appliedActions` and in `dialogContent` (write each as a `switch` now), the new facts in `FocusFacts`, the new actions (`command.run`, and `key: "model"` of `config.set`) in `Action`, `ActionCalls`, `failureOf`, `actionCalls` and both stand-ins, and the test helpers of `dialogs.test.ts` (`RUNS`, `Step`, `drawnAfter`, `reference`). `KeyResult.actions` is a list, and `api.ts` runs it in order.
 
 **Description:** Write R15.7: the three segment controls, FAST MODE only with the `fast` row and disabled while Haiku is chosen, the session values chosen at open, and the calls of RES-303's table only for a changed value (agent's choice 34). `f` on the model pill uses the same fast mode call.
 
@@ -939,6 +941,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 ## Task 52: The collapse of the band and the pane
 
+**Notes from task 50:** (1) `T50-result.md` has the part "The interface, for tasks 51, 52 and 53": `drawStatuslineBand` of `api.ts` is the `AbovePrompt` hook and reads no `isCollapsed` yet; `focusKey(state, "escape")` closes an open dialog as Esc does; `openDialog` in `focus.ts` is the one place where a dialog opens, so the pane needs a sign from there to `api.ts`, such as one more field of `KeyResult`; a pane draws with `dialogTree(drawState.focus, { columns: <bodyColumns>, maxRows: 40 }, elements)`. (2) This task also builds the agent's choice 62 of the spec: a survey that holds the band (`hasSurvey`) acts as a collapse. One condition beside `isCollapsed`, and one test.
+
 **Description:** Write the collapse rule of R15.5 (DEC-183): a collapse of the band closes the dialog as Esc does, and while the band stays collapsed, Enter opens the dialog in a pane with `$.ui.open` (`focus`, `closeOnEscape`, `holdToasts`, `rows: 24`).
 
 **Acceptance criteria:**
@@ -957,6 +961,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Task 53: The replay of the 174 golden states, and the focus plan of the screen test
 
 **Notes from task 42:** `T42-result.md` in the build results folder has the part "For the later tasks": the loader `loadFocusState`, `pictureOf`, the stand-in `focusStandIn`, and the table of the site props (`columns`, `maxRows`, `bodyColumns`) of the three screens, which the replay holds as constants (agent's choice 53). A picture id changes with each run, so the replay compares the corner and the pixel hash of a picture, not its id. The bytes of a glyph hash for task 46 are in the part "Which bytes go into a glyph hash".
+
+**Notes from tasks 49 and 50:** (1) The replay runs `for (const action of focusKey(state, key).actions ?? []) await runAction(standIn, action)`; `focusStandIn(...).run(argv)` records `{ call: "process.run", args: [argv] }`. (2) RES-303 has no call for `t` in its table: with the cut switches `off`, `t` gives the action `state.set` with the value `"on"`, and the replay takes it as the expected call of `longname-*-03-focus-directory-truncate`. (3) `focus.test.ts`, `focus-hints.test.ts` and `dialogs.test.ts` each have a copy of the reference session and the row helpers; the replay can share one.
 
 **Description:** Write the reference test of R15.11: one test that replays the key sequence of each of the 174 states and compares every cell, each picture and each recorded call. Add the focus plan of the screen test (agent's choice 40): Ctrl+X S bound in the throwaway config folder, the focus, a dialog, Enter and Esc in both renderers, and the prompt text kept. A difference that no decision names goes to Peter (DEC-185).
 

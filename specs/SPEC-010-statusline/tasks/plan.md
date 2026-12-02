@@ -130,7 +130,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 47 | The font build: the letter sets of the reference | task | resolved | 09, 20, 23, 25, 46 | 807ebc3c (merge of 32e259cc); the 600 codes of the 10 letter sets have the hash of the frozen font, and `Brain` and `Brain Mono` hold the 656 codes; `check-font.ts` counts 167 differences, none of them one of the 656 codes; both fonts build in 0.49 s; `bun test scripts/statusline/font`: 106 pass; `bun run check` on 807ebc3c: 2262 tests pass, 0 fail; the agent's choice 58 now names each character that the glyph sets read |
 | 48 | The focus: the command, the focus stops, the keys and the dim pills | task | resolved | 15, 20, 23, 25, 42 | 217c0691 (merge of 3dfe642f); the pill rows of `focus-directory`, `focus-model` and `focus-esc-idle` equal the golden states at the three screens; `bun run check` on 217c0691: 2225 tests pass, 0 fail; `bun run validate`: accepted with one approved warning, the `ui.key` hook adds notes only; `bun run statusline:screen`: 68 checks pass; the wave review has not run (Open questions) |
 | 49 | The pill hints and the keys `c`, `t` and `f` | task | resolved | 20, 25, 40, 41, 43, 48 | 9d30336e (merge of 3a699c8c); the hint rows of 5 golden states equal the reference at the three screens; `t`, `c`, `f` and the rule of DEC-190 have their tests; `bun test mod/statusline`: 775 pass; `bun run check` on 9d30336e: 2308 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; the agent's choices 60 and 61 answer its two questions |
-| 50 | The Directory dialog and its actions | task | open | 20, 25, 45, 49 | — |
+| 50 | The Directory dialog and its actions | task | resolved | 20, 25, 45, 49 | 16432b67 (merge of 05904158); 15 tests compare the band and the statusline rows with the golden states of the Directory dialog, 5 at each of the three screens, and no cell or picture differs; Enter records the call of each item, for macOS and for Linux; the test dialog opens with `g` only with the variable; `bun test mod/statusline`: 801 pass; `bun run check` on 05904158, the same tree as the merge: 2334 tests pass, 0 fail; `bun run validate`: accepted with one approved warning, the `AbovePrompt` hook adds notes only; the agent's choices 44 and 62 answer its two questions |
 | 51 | The Model dialog and its actions | task | open | 20, 25, 45, 49, 50 | — |
 | 52 | The collapse of the band and the pane | task | open | 20, 25, 51 | — |
 | 53 | The replay of the 174 golden states, and the focus plan of the screen test | task | open | 16, 20, 25, 52 | — |
@@ -141,18 +141,17 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 50 |
-| 2 | 51 |
-| 3 | 52 |
-| 4 | 53 |
-| 5 | 56 (checkpoint) |
-| 6 | 30 (checkpoint) |
-| 7 | 33, 35 |
-| 8 | 34 (checkpoint) |
-| 9 | 37 |
-| 10 | 38 (checkpoint) |
+| 1 | 51 |
+| 2 | 52 |
+| 3 | 53 |
+| 4 | 56 (checkpoint) |
+| 5 | 30 (checkpoint) |
+| 6 | 33, 35 |
+| 7 | 34 (checkpoint) |
+| 8 | 37 |
+| 9 | 38 (checkpoint) |
 
-Critical path, 10 rows: 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
+Critical path, 9 rows: 51, 52, 53, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
