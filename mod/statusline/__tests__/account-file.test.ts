@@ -18,6 +18,11 @@ import {
 // The rules come from SPEC-010 R6.3, R6.5 and R6.6, DEC-156 and DEC-157, not from the code.
 
 const empty = { usage: {}, credits: {} };
+
+// Made-up figures in the form of the file.
+const usageA = { sevenDay: { percentUsed: 12 }, models: [] };
+const usageB = { sevenDay: { percentUsed: 34 }, models: [] };
+const creditsA = { leftUsd: 7 };
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const T0 = Date.UTC(2026, 11, 1, 12);
@@ -51,7 +56,7 @@ describe("an absent, empty, part-written or unreadable file reads as empty (R6.5
 describe("the file form (R6.5)", () => {
   test("a written file reads back the same", () => {
     const data = {
-      usage: { askedAt: 10, waitUntil: 20, answeredAt: 11, figures: { fiveHour: 12 } },
+      usage: { askedAt: 10, waitUntil: 20, answeredAt: 11, figures: usageA },
       credits: { askedAt: 30 },
     };
     expect(parseAccountFile(serializeAccountFile(data))).toEqual(data);
@@ -66,6 +71,93 @@ describe("the file form (R6.5)", () => {
     });
     const written = serializeAccountFile(parseAccountFile(text));
     expect(JSON.parse(written)).toEqual({ usage: { askedAt: 10 }, credits: {} });
+  });
+});
+
+function readBack(text: object) {
+  return parseAccountFile(JSON.stringify(text));
+}
+
+describe("the figures form: the file keeps only the figures that the pills use (R6.5)", () => {
+  const usage = {
+    fiveHour: { percentUsed: 41.5, resetsAt: "2026-12-01T17:00:00.000Z" },
+    sevenDay: { percentUsed: 12 },
+    allModels: { percentUsed: 12, resetsAt: "2026-12-05T10:00:00.000Z" },
+    models: [{ modelName: "Fable", percentUsed: 30, resetsAt: "2026-12-05T10:00:00.000Z" }],
+    extraUsage: { enabled: true, usedUsd: 12.5, monthlyLimitUsd: 100 },
+    creditsLeftUsd: 40,
+  };
+  const credits = { leftUsd: 40, autoReloadUsd: 25 };
+
+  test("usage figures and credits figures read back the same", () => {
+    const data = readBack({
+      usage: { answeredAt: 1, figures: usage },
+      credits: { answeredAt: 2, figures: credits },
+    });
+    expect(data.usage.figures).toEqual(usage);
+    expect(data.credits.figures).toEqual(credits);
+  });
+
+  test("a key that is not a figure goes, so no token, handle or id stays", () => {
+    const data = readBack({
+      usage: {
+        answeredAt: 1,
+        figures: { ...usage, organizationUuid: "00000000-0000-4000-8000-000000000003" },
+      },
+      credits: { answeredAt: 2, figures: { ...credits, handle: "opaque", token: "secret" } },
+    });
+    expect(data.usage.figures).toEqual(usage);
+    expect(data.credits.figures).toEqual(credits);
+  });
+
+  test("a limit with no finite percent reads as absent", () => {
+    const data = readBack({
+      usage: {
+        answeredAt: 1,
+        figures: {
+          fiveHour: { percentUsed: "41" },
+          sevenDay: { percentUsed: null },
+          models: [{ modelName: "Fable", percentUsed: Number.NaN }],
+        },
+      },
+    });
+    expect(data.usage.figures).toEqual({ models: [] });
+  });
+
+  test("a reset time that is not a time reads as absent; the limit stays", () => {
+    const data = readBack({
+      usage: { answeredAt: 1, figures: { sevenDay: { percentUsed: 5, resetsAt: "soon" } } },
+    });
+    expect(data.usage.figures).toEqual({ sevenDay: { percentUsed: 5 }, models: [] });
+  });
+
+  test("a model limit with no model name and no model id reads as absent", () => {
+    const data = readBack({
+      usage: { answeredAt: 1, figures: { models: [{ percentUsed: 5 }, { modelId: 7 }] } },
+    });
+    expect(data.usage.figures).toEqual({ models: [] });
+  });
+
+  test("credits figures with no amount left read as absent, with their answer time", () => {
+    const data = readBack({ credits: { answeredAt: 2, figures: { autoReloadUsd: 25 } } });
+    expect(data.credits).toEqual({});
+  });
+
+  test("extra usage with no switch reads as absent", () => {
+    const data = readBack({
+      usage: { answeredAt: 1, figures: { models: [], extraUsage: { usedUsd: 3 } } },
+    });
+    expect(data.usage.figures).toEqual({ models: [] });
+  });
+
+  test("a long text in a model limit reads as absent", () => {
+    const data = readBack({
+      usage: {
+        answeredAt: 1,
+        figures: { models: [{ modelName: "x".repeat(500), percentUsed: 5 }] },
+      },
+    });
+    expect(data.usage.figures).toEqual({ models: [] });
   });
 });
 
@@ -122,8 +214,8 @@ describe("the rates (R6.3, DEC-156)", () => {
 
   test("an answer saves its time and figures beside the time of the ask", () => {
     const asked = withAsked(empty, "usage", T0);
-    const answered = withOutcome(asked, "usage", { kind: "answered", figures: { a: 1 } }, T0 + 1);
-    expect(answered.usage).toEqual({ askedAt: T0, answeredAt: T0 + 1, figures: { a: 1 } });
+    const answered = withOutcome(asked, "usage", { kind: "answered", figures: usageA }, T0 + 1);
+    expect(answered.usage).toEqual({ askedAt: T0, answeredAt: T0 + 1, figures: usageA });
   });
 
   test("a failed request changes nothing but the time of the ask", () => {
@@ -132,27 +224,27 @@ describe("the rates (R6.3, DEC-156)", () => {
   });
 
   test("an answer time ahead of the clock does not block a new answer", () => {
-    const ahead = { usage: { answeredAt: T0 + 1000 * HOUR, figures: { a: 2 } }, credits: {} };
-    const answered = withOutcome(ahead, "usage", { kind: "answered", figures: { a: 1 } }, T0);
-    expect(freshFigures(answered, "usage", T0)).toEqual({ a: 1 });
+    const ahead = { usage: { answeredAt: T0 + 1000 * HOUR, figures: usageB }, credits: {} };
+    const answered = withOutcome(ahead, "usage", { kind: "answered", figures: usageA }, T0);
+    expect(freshFigures(answered, "usage", T0)).toEqual(usageA);
   });
 });
 
 describe("the age limits (R6.6, DEC-157)", () => {
   const answered = withOutcome(
-    withOutcome(empty, "usage", { kind: "answered", figures: { u: 1 } }, T0),
+    withOutcome(empty, "usage", { kind: "answered", figures: usageA }, T0),
     "credits",
-    { kind: "answered", figures: { c: 1 } },
+    { kind: "answered", figures: creditsA },
     T0,
   );
 
   test("saved usage figures show for 9 hours", () => {
-    expect(freshFigures(answered, "usage", T0 + 9 * HOUR - 1)).toEqual({ u: 1 });
+    expect(freshFigures(answered, "usage", T0 + 9 * HOUR - 1)).toEqual(usageA);
     expect(freshFigures(answered, "usage", T0 + 9 * HOUR)).toBeUndefined();
   });
 
   test("saved credits amounts show for 2 hours", () => {
-    expect(freshFigures(answered, "credits", T0 + 2 * HOUR - 1)).toEqual({ c: 1 });
+    expect(freshFigures(answered, "credits", T0 + 2 * HOUR - 1)).toEqual(creditsA);
     expect(freshFigures(answered, "credits", T0 + 2 * HOUR)).toBeUndefined();
   });
 
@@ -161,7 +253,7 @@ describe("the age limits (R6.6, DEC-157)", () => {
   });
 
   test("an answer a little ahead of the clock is new: another session wrote it a moment later", () => {
-    expect(freshFigures(answered, "usage", T0 - 1)).toEqual({ u: 1 });
+    expect(freshFigures(answered, "usage", T0 - 1)).toEqual(usageA);
   });
 
   test("an answer more than one interval ahead of the clock gives no figures", () => {
@@ -171,7 +263,7 @@ describe("the age limits (R6.6, DEC-157)", () => {
 
   test("a refusal keeps the saved figures until their age limit", () => {
     const refused = withOutcome(answered, "credits", { kind: "refused" }, T0 + HOUR);
-    expect(freshFigures(refused, "credits", T0 + HOUR + 1)).toEqual({ c: 1 });
+    expect(freshFigures(refused, "credits", T0 + HOUR + 1)).toEqual(creditsA);
   });
 });
 
@@ -224,7 +316,10 @@ class StandInFile implements AccountFileCalls {
 
 type Server = (address: AccountAddress, now: number) => AskOutcome;
 
-const answers: Server = (address) => ({ kind: "answered", figures: { address } });
+const answers: Server = (address) =>
+  address === "usage"
+    ? { kind: "answered", figures: usageA }
+    : { kind: "answered", figures: creditsA };
 
 /**
  * Runs `sessions` sessions of one config folder for `minutes`, each trying each address once a
@@ -305,19 +400,19 @@ describe("4 sessions of one config folder share the rates (R6.3, R6.5)", () => {
     const second = accountFileAt(file, PATH);
     expect(await claimAsk(first, "usage", T0)).toBe(true);
     expect(await claimAsk(second, "credits", T0 + 1)).toBe(true);
-    await recordOutcome(first, "usage", { kind: "answered", figures: { u: 1 } }, T0 + 2);
+    await recordOutcome(first, "usage", { kind: "answered", figures: usageA }, T0 + 2);
     const data = parseAccountFile(file.text);
     expect(data.credits.askedAt).toBe(T0 + 1);
-    expect(data.usage).toEqual({ askedAt: T0, answeredAt: T0 + 2, figures: { u: 1 } });
+    expect(data.usage).toEqual({ askedAt: T0, answeredAt: T0 + 2, figures: usageA });
   });
 
   test("a new session reads the answer of another session, within the age limit", async () => {
     const file = new StandInFile();
     const first = accountFileAt(file, PATH);
     await claimAsk(first, "credits", T0);
-    await recordOutcome(first, "credits", { kind: "answered", figures: { c: 7 } }, T0);
+    await recordOutcome(first, "credits", { kind: "answered", figures: creditsA }, T0);
     const data = await readAccountData(accountFileAt(file, PATH));
-    expect(freshFigures(data, "credits", T0 + MINUTE)).toEqual({ c: 7 });
+    expect(freshFigures(data, "credits", T0 + MINUTE)).toEqual(creditsA);
   });
 });
 
