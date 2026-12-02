@@ -6,6 +6,17 @@
 /** The name of the shared file in the data folder of the plugin (agent's choice 10). */
 export const ACCOUNT_FILE_NAME = "statusline-account.json";
 
+/**
+ * The path of the shared file in the data folder (`CLAUDE_PLUGIN_DATA`, which Claude Code keeps
+ * per config folder and across updates). No data folder: no file, so no write and no ask.
+ */
+export function accountFilePath(dataFolder?: string): string | undefined {
+  if (dataFolder === undefined || dataFolder === "") {
+    return undefined;
+  }
+  return `${dataFolder.replace(/\/+$/u, "")}/${ACCOUNT_FILE_NAME}`;
+}
+
 /** One of the two addresses of the account data (R6.2). */
 export type AccountAddress = "usage" | "credits";
 

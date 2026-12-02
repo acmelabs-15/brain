@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { AccountAddress, AccountFileCalls, AskOutcome, FileStat } from "../account-file";
 import {
   accountFileAt,
+  accountFilePath,
   claimAsk,
   freshFigures,
   isAskDue,
@@ -278,6 +279,22 @@ describe("4 sessions of one config folder share the rates (R6.3, R6.5)", () => {
     await recordOutcome(first, "credits", { kind: "answered", figures: { c: 7 } }, T0);
     const data = await readAccountData(accountFileAt(file, PATH));
     expect(freshFigures(data, "credits", T0 + MINUTE)).toEqual({ c: 7 });
+  });
+});
+
+describe("the place of the file (R6.5)", () => {
+  test("the file is statusline-account.json in the data folder of the plugin", () => {
+    expect(accountFilePath("/c/plugins/data/brain-acmelabs")).toBe(
+      "/c/plugins/data/brain-acmelabs/statusline-account.json",
+    );
+    expect(accountFilePath("/c/plugins/data/brain-acmelabs/")).toBe(
+      "/c/plugins/data/brain-acmelabs/statusline-account.json",
+    );
+  });
+
+  test("with no data folder there is no file", () => {
+    expect(accountFilePath()).toBeUndefined();
+    expect(accountFilePath("")).toBeUndefined();
   });
 });
 
