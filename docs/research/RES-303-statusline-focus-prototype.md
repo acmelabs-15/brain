@@ -335,6 +335,32 @@ Version 4.5 compromises:
 3. The chip's pink is 0.31 px lower at the top and 0.45 px shorter at the bottom than in 4.4, to put its edges on whole pixels.
 4. UNVERIFIED: the plane-16 rule comes from two measures in one screenshot (the chip's corners 1.13 px higher, the outline's side 1.1 px lower). It fits both, and the outline's straight lines that stay inside the range sit exactly where designed.
 
+### Version 5.0: the final prototype (before Peter's last look)
+
+Peter on 4.21 had three points:
+
+1. Only one dialog for each pill. The Directory dialog opens with Enter, and so does the Model dialog.
+2. Only the default look of each part, with no `v` key and no look hint.
+3. "Directory", not "Folder".
+
+What version 5.0 changes:
+
+- **Removed:** the "Directory pill" (show) dialog and its key `s`, and the test dialog and its keys `g`, `n` and `p`, with their hints. Also removed: every look but the default one, the `v` key and its hint, and the floating site and the list probe (no hooks on `BesidePrompt` or `AbovePromptList`).
+- **Kept:** the pane, for a collapsed band only (DEC-183).
+- **Directory pill:** Enter opens the Directory dialog, and the hints are `open`, `copy`, `truncate` (only for a cut name), `close` and `toggle`.
+- **Model pill:** Enter opens the Model dialog, and the hints are `open`, `fast mode` (only where it can act), `close` and `toggle`.
+- **The Directory dialog:** title "Directory", description "The directory `<name>` of this session: open it or copy its path.", and the options say "directory" in place of "folder".
+- **The font:** it now holds the 1.5x titles "Model" and "Directory" only (44 glyphs, U+1400 to U+142B; 11486 glyphs in all). The test config did not change.
+
+Check run (`GOLDEN_DIR=row89/out/check50 bun golden.ts main full 210 60`): 39 states from idle through both dialogs, the wrap-around, Haiku and the disabled fast mode, Enter applied, Esc, the collapse, the pane fallback and the expand. No tree was refused, and the prompt took `Y` and `X`. The rows read:
+
+- Directory pill hints: `[enter] open · [c] copy · [esc] close · [ctrl]+[x] [s] toggle`
+- Model pill hints: `[enter] open · [f] fast mode · [esc] close · [ctrl]+[x] [s] toggle`
+- Model dialog hints: `[↑/↓] move · [←/→] change · [enter] apply · [esc] close`
+- Directory dialog hints: `[↑/↓] move · [enter] apply · [esc] close`
+
+A golden run had started and was stopped at Peter's request. Its 26 files were moved to the scratchpad (golden-partial). No `final/` folder exists yet.
+
 ### Version 4.21: previous and next, and the folder dialog's words
 
 Peter on 4.20: "everything looks perfect". He made two small changes.
