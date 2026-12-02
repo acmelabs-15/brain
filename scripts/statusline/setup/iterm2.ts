@@ -43,8 +43,9 @@
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { FAMILY } from "../font/build";
-import { writeWithBackup } from "./terminals";
+import { readIfPresent } from "../../lib/files";
+import { FAMILY, OLD_FONT, STATUSLINE_RANGES } from "./font-map";
+import { stamp, writeWithBackup } from "./write";
 
 export type ItermPaths = {
   /** The iTerm2 settings: ~/Library/Preferences/com.googlecode.iterm2.plist. */
@@ -92,21 +93,17 @@ export const PROFILE_FILE = "brain-statusline.json";
 const FONT_CONFIG_VERSION = 2;
 
 /** The code ranges of the statusline font (R11.7, DEC-159): first code and count. */
-const BRAIN_RANGES: [number, number][] = [
-  [0x16_a0, 0x40],
-  [0xe0_d6, 2],
-  [0x10_00_00, 0x1_00_00],
-];
+const BRAIN_RANGES = STATUSLINE_RANGES.map(([first, last]): [number, number] => [
+  first,
+  last - first + 1,
+]);
 
-/** A Special Exception of an old statusline font, "Statusline Bar 4" to "Statusline Bar 18" (DEC-158). */
-const OLD_FONT = /^Statusline ?Bar ?\d+/u;
+/** The font name of a Special Exception of an old statusline font (DEC-158). */
+const OLD_FONT_NAME = new RegExp(`^${OLD_FONT}`, "u");
 
-/** A file that cannot be read or written, or a profile that does not exist. Nothing is written. */
+/** A file that the script does not read or change, or a profile that does not exist. */
 export class ItermConfigError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ItermConfigError";
-  }
+  override name = "ItermConfigError";
 }
 
 /** The default places on macOS. */
@@ -159,7 +156,7 @@ function codesOf(entry: FontTableEntry): [number, number] {
 }
 
 /** The entry for the codes first..<end of `entry`, with the font codes that go with them. */
-function part(entry: FontTableEntry, first: number, end: number): FontTableEntry {
+function entryForCodes(entry: FontTableEntry, first: number, end: number): FontTableEntry {
   const shift = first - codesOf(entry)[0];
   return {
     start: entry.start + shift,
@@ -170,13 +167,13 @@ function part(entry: FontTableEntry, first: number, end: number): FontTableEntry
   };
 }
 
-/** The parts of `entry` outside the codes of Brain. */
+/** The entries for the codes of `entry` outside the codes of Brain: none, one or two for each range. */
 function outsideBrain(entry: FontTableEntry): FontTableEntry[] {
-  let parts: [number, number][] = [codesOf(entry)];
+  let ranges: [number, number][] = [codesOf(entry)];
   for (const [brainFirst, brainCount] of BRAIN_RANGES) {
     const brainEnd = brainFirst + brainCount;
     const next: [number, number][] = [];
-    for (const [first, end] of parts) {
+    for (const [first, end] of ranges) {
       if (first < Math.min(end, brainFirst)) {
         next.push([first, Math.min(end, brainFirst)]);
       }
@@ -184,16 +181,37 @@ function outsideBrain(entry: FontTableEntry): FontTableEntry[] {
         next.push([Math.max(first, brainEnd), end]);
       }
     }
-    parts = next;
+    ranges = next;
   }
-  return parts.map(([first, end]) => part(entry, first, end));
+  return ranges.map(([first, end]) => entryForCodes(entry, first, end));
 }
 
-/** The entries of a Special Exceptions JSON, or none when iTerm2 would not read it either. */
+function isCount(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 0;
+}
+
+/** An entry with the fields and types of FontTable.Entry. */
+function isFontTableEntry(value: unknown): value is FontTableEntry {
+  const entry = value as Partial<FontTableEntry> | null;
+  return (
+    typeof entry === "object" &&
+    entry !== null &&
+    isCount(entry.start) &&
+    isCount(entry.count) &&
+    (entry.destination === undefined || isCount(entry.destination)) &&
+    typeof entry.fontName === "string" &&
+    (entry.pointSize === undefined || typeof entry.pointSize === "number")
+  );
+}
+
+/**
+ * The entries of a Special Exceptions JSON, or none when iTerm2 would not read it either. An entry
+ * that iTerm2 cannot decode is left out.
+ */
 function parentEntries(config: string | null): FontTableEntry[] {
   try {
-    const parsed = JSON.parse(config ?? "") as { entries?: unknown };
-    return Array.isArray(parsed.entries) ? (parsed.entries as FontTableEntry[]) : [];
+    const parsed = JSON.parse(config ?? "") as { entries?: unknown } | null;
+    return Array.isArray(parsed?.entries) ? parsed.entries.filter(isFontTableEntry) : [];
   } catch {
     return [];
   }
@@ -207,7 +225,7 @@ function parentEntries(config: string | null): FontTableEntry[] {
 export function specialFontConfig(parent: ParentProfile): string {
   const kept = parent.useNonAsciiFont
     ? parentEntries(parent.specialFontConfig)
-        .filter((entry) => !OLD_FONT.test(entry.fontName))
+        .filter((entry) => !OLD_FONT_NAME.test(entry.fontName))
         .flatMap(outsideBrain)
     : [];
   const brain = BRAIN_RANGES.map(([start, count]) => ({ start, count, fontName: FAMILY }));
@@ -236,11 +254,10 @@ export function statuslineProfile(parent: ParentProfile): Record<string, unknown
 async function readProfileFile(
   file: string,
 ): Promise<{ text: string | null; profiles: Record<string, unknown>[] }> {
-  const handle = Bun.file(file);
-  if (!(await handle.exists())) {
+  const text = await readIfPresent(file);
+  if (text === null) {
     return { text: null, profiles: [] };
   }
-  const text = await handle.text();
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -252,11 +269,6 @@ async function readProfileFile(
     throw new ItermConfigError(`${file}: has no Profiles list`);
   }
   return { text, profiles: profiles as Record<string, unknown>[] };
-}
-
-/** A time as a part of a file name: 2026-12-01T10-00-00-000Z. */
-function stamp(now: Date): string {
-  return now.toISOString().replaceAll(/[:.]/gu, "-");
 }
 
 /**
@@ -287,9 +299,12 @@ export async function writeStatuslineProfile(
     return { ...answer, result: "would-write" };
   }
   const time = stamp(options.now ?? new Date());
-  const backup = await writeWithBackup(file, nextText, () =>
-    path.join(paths.backupDir, `${PROFILE_FILE}.before-brain-${time}`),
-  );
+  // The copy and the temporary file stay out of the Dynamic Profiles folder: iTerm2 loads each
+  // file there, and a malformed or second file stops the load of the folder.
+  const backup = await writeWithBackup(file, nextText, {
+    backupOf: () => path.join(paths.backupDir, `${PROFILE_FILE}.before-brain-${time}`),
+    temporaryDir: paths.backupDir,
+  });
   return { ...answer, result: "written", backup };
 }
 
@@ -326,8 +341,10 @@ function parseFlags(args: string[], defaults: ItermPaths): Flags | string {
   return flags;
 }
 
+type ProfileList = { profiles: { guid: string; name: string; isDefault: boolean }[] };
+
 /** The answer of one command; a write answers through a promise. */
-function run(command: string, flags: Flags): unknown {
+function run(command: string, flags: Flags): ProfileList | Promise<ProfileResult> {
   const profiles = readProfiles(flags.paths.prefs);
   if (command === "profiles") {
     return { profiles: profiles.map(({ guid, name, isDefault }) => ({ guid, name, isDefault })) };

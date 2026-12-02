@@ -26,20 +26,11 @@
  * these three; exit 1 with result "error" when the file cannot be read or written; exit 2 for a usage
  * error.
  */
-import {
-  chmod,
-  copyFile,
-  constants,
-  mkdir,
-  realpath,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import path from "node:path";
 
-import { FAMILY } from "../font/build";
+import { FAMILY, OLD_FONT, STATUSLINE_RANGES, rangeText } from "./font-map";
+import { stamp, writeWithBackup } from "./write";
 
 export type Terminal = "ghostty" | "kitty";
 export type ConfigResult = {
@@ -54,37 +45,27 @@ export type ConfigResult = {
 };
 export type WriteOptions = { dryRun?: boolean; now?: Date };
 
-/** The code ranges of the statusline font (R11.7, DEC-159), in the notation of both terminals. */
-export const STATUSLINE_RANGES = ["U+16A0-U+16DF", "U+E0D6-U+E0D7", "U+100000-U+10FFFF"];
-
 export const BLOCK_START =
   "# brain statusline: start. The statusline setup of the brain plugin writes these lines.";
 export const BLOCK_END = "# brain statusline: end";
 
+const RANGES = STATUSLINE_RANGES.map(rangeText);
+
 /** The map lines of each terminal. */
 const MAP_LINES: Record<Terminal, string[]> = {
-  ghostty: STATUSLINE_RANGES.map((range) => `font-codepoint-map = ${range}=${FAMILY}`),
-  kitty: [`symbol_map ${STATUSLINE_RANGES.join(",")} ${FAMILY}`],
+  ghostty: RANGES.map((range) => `font-codepoint-map = ${range}=${FAMILY}`),
+  kitty: [`symbol_map ${RANGES.join(",")} ${FAMILY}`],
 };
 
-/**
- * A map line to an old statusline font, "Statusline Bar 4" to "Statusline Bar 18" (DEC-158). A
- * Ghostty value can be quoted.
- */
+/** A map line to an old statusline font (DEC-158). A Ghostty value can be quoted. */
 const OLD_LINE: Record<Terminal, RegExp> = {
-  ghostty: /^\s*font-codepoint-map\s*=.*=\s*Statusline Bar \d+\s*"?\s*$/u,
-  kitty: /^\s*symbol_map\s+\S+\s+Statusline Bar \d+\s*$/u,
+  ghostty: new RegExp(String.raw`^\s*font-codepoint-map\s*=.*=\s*${OLD_FONT}\s*"?\s*$`, "u"),
+  kitty: new RegExp(String.raw`^\s*symbol_map\s+\S+\s+${OLD_FONT}\s*$`, "u"),
 };
 
-/** A config file that cannot be read or written. The script writes nothing. */
+/** A config file that the script does not change. It writes nothing. */
 export class TerminalConfigError extends Error {
-  readonly file: string;
-
-  constructor(file: string, message: string) {
-    super(`${file}: ${message}`);
-    this.name = "TerminalConfigError";
-    this.file = file;
-  }
+  override name = "TerminalConfigError";
 }
 
 /**
@@ -111,7 +92,7 @@ function withoutStatuslineLines(
     }
   }
   if (inBlock) {
-    throw new TerminalConfigError(file, `has the line "${BLOCK_START}" but no end line`);
+    throw new TerminalConfigError(`${file}: has the line "${BLOCK_START}" but no end line`);
   }
   return { kept, removed };
 }
@@ -128,60 +109,21 @@ export function configText(
   return { text: `${body === "" ? "" : `${body}\n\n`}${block}\n`, removed };
 }
 
-/** The permission bits of a mode: the low 12 bits, as a remainder of 2^12. */
-const PERMISSION_BITS = 4096;
-
 /** The text of a file, or null when it is absent. */
 async function readText(file: string): Promise<string | null> {
-  try {
-    const found = await stat(file);
-    if (!found.isFile()) {
-      throw new TerminalConfigError(file, "is not a file");
-    }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+  const found = await stat(file).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") {
       return null;
     }
     throw error;
+  });
+  if (found === null) {
+    return null;
+  }
+  if (!found.isFile()) {
+    throw new TerminalConfigError(`${file}: is not a file`);
   }
   return Bun.file(file).text();
-}
-
-/** A time as a part of a file name: 2026-12-01T10-00-00-000Z. */
-function stamp(now: Date): string {
-  return now.toISOString().replaceAll(/[:.]/gu, "-");
-}
-
-/**
- * Copies the old file to `backup`, then writes `text` through a temporary file and a rename, into
- * the target of a symlink. The new file keeps the mode of the old one; a new file gets 0644, the
- * mode of a config file that the person makes. Returns the copy, or null when there was no old file.
- */
-export async function writeWithBackup(
-  file: string,
-  text: string,
-  backupOf: (target: string) => string,
-): Promise<string | null> {
-  const target = await realpath(file).catch(() => file);
-  const old = await stat(target).catch(() => null);
-  const mode = old ? old.mode % PERMISSION_BITS : 0o644;
-  let backup: string | null = null;
-  if (old) {
-    backup = backupOf(target);
-    await mkdir(path.dirname(backup), { recursive: true });
-    await copyFile(target, backup, constants.COPYFILE_EXCL);
-  }
-  await mkdir(path.dirname(target), { recursive: true });
-  const temporary = `${target}.brain-${process.pid}.tmp`;
-  try {
-    await writeFile(temporary, text, { mode, flag: "wx" });
-    await chmod(temporary, mode);
-    await rename(temporary, target);
-  } catch (error) {
-    await rm(temporary, { force: true });
-    throw error;
-  }
-  return backup;
 }
 
 /** Writes the map lines of `terminal` into `file`, or with dryRun only answers what it would do. */
@@ -200,11 +142,9 @@ export async function writeTerminalConfig(
     return { ...answer, result: "would-write" };
   }
   const time = stamp(options.now ?? new Date());
-  const backup = await writeWithBackup(
-    file,
-    next.text,
-    (target) => `${target}.before-brain-${time}`,
-  );
+  const backup = await writeWithBackup(file, next.text, {
+    backupOf: (target) => `${target}.before-brain-${time}`,
+  });
   return { ...answer, result: "written", backup };
 }
 
