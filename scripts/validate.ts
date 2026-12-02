@@ -46,6 +46,23 @@ function isResult(value: unknown): value is RecordValue & { warnings: unknown[] 
   );
 }
 
+// The directory checks apply no rule to a hooks module, so the Brain mod makes them incomplete
+// (DEC-164). That one cause is accepted; a note this list lacks can be a new cause, so it fails.
+const marketplaceNote =
+  "This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.";
+const modNote =
+  "scripts/hooks/claude-code.json names a hooks module (a code file listed under `modules`). The plugin directory has rules of its own for such code, and these checks apply none of them, so passing here does not mean the directory accepts the plugin. The developer portal's own validation applies those rules.";
+
+function onlyModIncomplete(directory: RecordValue): boolean {
+  const { notes } = directory;
+  return (
+    directory.incomplete === true &&
+    Array.isArray(notes) &&
+    notes.includes(modNote) &&
+    notes.every((note) => note === modNote || note === marketplaceNote)
+  );
+}
+
 /** Directory-catalog advice is outside --strict; a failed or partial check is not. */
 function completeReport(report: RecordValue, root: string): boolean {
   const targets = ["plugin.json", "marketplace.json"].map((name) =>
@@ -60,7 +77,7 @@ function completeReport(report: RecordValue, root: string): boolean {
     isRecord(directory) &&
     directory.profile === null &&
     directory.failure === null &&
-    directory.incomplete === false &&
+    (directory.incomplete === false || onlyModIncomplete(directory)) &&
     Array.isArray(directory.findings) &&
     directory.findings.every(
       (finding) => isRecord(finding) && finding.blocking === false && finding.hold === false,
