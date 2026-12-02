@@ -932,6 +932,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 ## Task 53: The replay of the 174 golden states, and the focus plan of the screen test
 
+**Notes from task 42:** `T42-result.md` in the build results folder has the part "For the later tasks": the loader `loadFocusState`, `pictureOf`, the stand-in `focusStandIn`, and the table of the site props (`columns`, `maxRows`, `bodyColumns`) of the three screens, which the replay holds as constants (agent's choice 53). A picture id changes with each run, so the replay compares the corner and the pixel hash of a picture, not its id. The bytes of a glyph hash for task 46 are in the part "Which bytes go into a glyph hash".
+
 **Description:** Write the reference test of R15.11: one test that replays the key sequence of each of the 174 states and compares every cell, each picture and each recorded call. Add the focus plan of the screen test (agent's choice 40): Ctrl+X S bound in the throwaway config folder, the focus, a dialog, Enter and Esc in both renderers, and the prompt text kept. A difference that no decision names goes to Peter (DEC-185).
 
 **Acceptance criteria:**

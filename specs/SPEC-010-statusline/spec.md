@@ -689,6 +689,8 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 49 | "Turn it off" also removes the empty `Chat` block and the empty file that the setup made (task 54 asked) | R11.8 |
 | 50 | A `keybindings.json` that the setup cannot read stops the setup, and the file stays | R11.8 |
 | 51 | A binding of `ctrl+x` alone, or of the keys in another context, is named in the plan step and does not stop the write | R11.8 |
+| 52 | A golden state keeps the text of the prompt row as one short text, not as cells: it is the only record of the keys that went on to the prompt (task 42 asked) | R15.11 |
+| 53 | The replay holds the site props of the three screens as constants, from the run logs of the prototype, because the golden folder does not have them (task 42) | R15.11 |
 
 ## Open Questions
 
