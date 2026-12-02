@@ -18,21 +18,23 @@ export type EffortSources = {
 };
 
 // The text of the `Welcome` site, tested on Claude Code 2.1.334 (RES-272, DEC-151).
-const WELCOME_EFFORT = /^(?:.+) with (?<level>low|medium|high|xhigh|max) effort$/u;
+const WELCOME_EFFORT = /^.+ with (?<level>low|medium|high|xhigh|max) effort$/u;
 
 function nonEmptyText(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined;
 }
 
+function asRecord(value: unknown): Readonly<Record<string, unknown>> | undefined {
+  return typeof value === "object" && value !== null
+    ? (value as Readonly<Record<string, unknown>>)
+    : undefined;
+}
+
 function savedEffort(savedSettings: unknown, modelId: string | undefined): string | undefined {
-  if (modelId === undefined || typeof savedSettings !== "object" || savedSettings === null) {
+  if (modelId === undefined) {
     return undefined;
   }
-  const model: unknown = (savedSettings as Readonly<Record<string, unknown>>)[modelId];
-  if (typeof model !== "object" || model === null) {
-    return undefined;
-  }
-  return nonEmptyText((model as Readonly<Record<string, unknown>>).effortLevel);
+  return nonEmptyText(asRecord(asRecord(savedSettings)?.[modelId])?.effortLevel);
 }
 
 /**

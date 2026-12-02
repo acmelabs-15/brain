@@ -261,6 +261,19 @@ describe("the repo pill", () => {
     expect(pill?.segments).toEqual([branchSegment("0123456")]);
   });
 
+  test("a slash at the end of a path does not make a linked worktree", () => {
+    for (const paths of [
+      { root: "/Users/peter/Dev/brain/", mainRoot: "/Users/peter/Dev/brain" },
+      { root: "/Users/peter/Dev/brain", mainRoot: "/Users/peter/Dev/brain/" },
+      { root: "/Users/peter/Dev/brain", mainRoot: null },
+    ]) {
+      expect(repoPill(input({ repo: repo({ ...paths, remote: null }) }))?.parts).toEqual([
+        repoIcons.git,
+        nameText("brain"),
+      ]);
+    }
+  });
+
   test("with no name for the branch there is no branch segment", () => {
     const pill = repoPill(input({ repo: repo({ branch: null, revision: null }) }));
     expect(pill?.segments).toEqual([]);

@@ -103,6 +103,7 @@ const isOn = (options: OptionValues, key: string): boolean => pickValue(options,
  */
 function labelPart(options: OptionValues, key: string): LabelPart | undefined {
   const option = statuslineOptions.find((row) => row.key === key);
+  // A free-text option that takes a Nerd Font name is an icon option, not a label option.
   if (option?.kind !== "text" || option.values.includes("name")) {
     throw new Error(`${key} is not a label option of the statusline`);
   }
@@ -184,6 +185,7 @@ const operations: readonly (readonly [GitMarker, RepoState])[] = [
 ];
 
 // The logo of the host for the value `host` (DEC-165 point 3): nf-cod-github and nf-dev-git.
+// The font build copies each icon of the Nerd Font (DEC-159), so these need no font record check.
 const GITHUB_LOGO = 0xea_84;
 const GIT_LOGO = 0xe7_02;
 
@@ -199,6 +201,17 @@ function textOf(value: string | null | undefined): string {
   return value ?? "";
 }
 
+/** A folder path with no `/` at its end, so that two forms of one folder compare equal. */
+function folder(path: string): string {
+  return path.length > 1 ? path.replace(/\/+$/u, "") : path;
+}
+
+/** The main working tree: `mainRoot`, or the working tree itself when git gives none. */
+function mainRootOf(repo: RepoInput): string {
+  const mainRoot = textOf(repo.mainRoot);
+  return folder(mainRoot === "" ? repo.root : mainRoot);
+}
+
 function repoState(repo: RepoInput): RepoState {
   const operation = operations.find(([marker]) => repo.markers.includes(marker))?.[1];
   if (operation !== undefined) {
@@ -208,12 +221,29 @@ function repoState(repo: RepoInput): RepoState {
   if (branch === "") {
     return "detached";
   }
-  const mainRoot = textOf(repo.mainRoot);
-  if (mainRoot !== "" && mainRoot !== repo.root) {
+  if (mainRootOf(repo) !== folder(repo.root)) {
     return "worktree";
   }
   const onMain = branch === repo.defaultBranch || branch === "main" || branch === "master";
   return onMain ? "main" : "branch";
+}
+
+/**
+ * The branch that git saved for a detached HEAD: a rebase saves `refs/heads/<branch>`; a bisect
+ * saves the branch, or a full commit id. Each other state gives an empty text.
+ */
+function savedBranch(repo: RepoInput, state: RepoState): string {
+  if (state !== "rebase" && state !== "bisect") {
+    return "";
+  }
+  const saved = textOf(repo.savedHead).trim();
+  if (saved.startsWith("refs/heads/")) {
+    return saved.slice("refs/heads/".length);
+  }
+  if (state === "rebase") {
+    return "";
+  }
+  return /^[0-9a-f]{40}$/u.test(saved) ? saved.slice(0, SHORT_ID) : saved;
 }
 
 /**
@@ -225,15 +255,8 @@ function branchName(repo: RepoInput, state: RepoState): string {
   if (branch !== "") {
     return branch;
   }
-  const saved = state === "rebase" || state === "bisect" ? textOf(repo.savedHead).trim() : "";
-  // A rebase saves `refs/heads/<branch>`; a bisect saves the branch, or a full commit id.
-  let name = "";
-  if (saved.startsWith("refs/heads/")) {
-    name = saved.slice("refs/heads/".length);
-  } else if (state === "bisect") {
-    name = /^[0-9a-f]{40}$/u.test(saved) ? saved.slice(0, SHORT_ID) : saved;
-  }
-  return name === "" ? textOf(repo.revision).slice(0, SHORT_ID) : name;
+  const saved = savedBranch(repo, state);
+  return saved === "" ? textOf(repo.revision).slice(0, SHORT_ID) : saved;
 }
 
 /** The project name and whether its host is GitHub. With no URL: the main working tree's folder. */
@@ -242,8 +265,7 @@ function project(repo: RepoInput): { readonly name: string; readonly onGitHub: b
   if (groups?.host !== undefined && groups.name !== undefined) {
     return { name: groups.name, onGitHub: groups.host.toLowerCase().includes("github") };
   }
-  const main = textOf(repo.mainRoot) === "" ? repo.root : textOf(repo.mainRoot);
-  return { name: lastName(main).replace(/\.git$/u, ""), onGitHub: false };
+  return { name: lastName(mainRootOf(repo)).replace(/\.git$/u, ""), onGitHub: false };
 }
 
 function logo(source: number): IconPart {
@@ -295,6 +317,9 @@ export function repoPill(input: LeftGroupInput): PillOf<"repo"> | undefined {
 // The icon of the model pill with no limit data: nf-md-robot_outline (DEC-157, DEC-141 reading 8).
 const ROBOT = 0xf_16_7a;
 
+// The name of a model with no name, as the script's `model` gives it.
+const DEFAULT_MODEL_NAME = "Claude";
+
 /** The icon of the model pill: `progress` is the progress icon of the weekly limit, else the robot. */
 function modelIcon(input: LeftGroupInput): Part | undefined {
   const value = icon(input, "statuslineModelIcon");
@@ -345,7 +370,7 @@ export function modelPill(input: LeftGroupInput): PillOf<"model"> | undefined {
     colors: pillColors.good,
     parts: parts(modelIcon(input), labelPart(options, "statuslineModelLabel"), {
       kind: "text",
-      text: name === "" ? "Claude" : name,
+      text: name === "" ? DEFAULT_MODEL_NAME : name,
     }),
     segments,
   };
