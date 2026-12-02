@@ -223,7 +223,7 @@ export type DialogKeyResult =
   | { readonly closed: "back-to-pill" }
   /**
    * Enter applied the dialog and closed it: the focus ends, and the prompt has the keys again.
-   * `actions` are the calls of the dialog in their order, which `api.ts` runs.
+   * `actions` are the calls of the dialog in their order, which `runActions` runs.
    */
   | { readonly closed: "applied"; readonly actions: readonly Action[] };
 

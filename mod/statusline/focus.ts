@@ -176,8 +176,8 @@ export function notePaneClosed(state: FocusState): boolean {
 /**
  * The pane call that the focus state needs now (R15.5), or `undefined` while the pane is as the
  * state needs it. The pane is open while a dialog is open in the pane, and for no longer. A key
- * gives this call with its actions (`focusKey`). `api.ts` asks here where a dialog can close
- * with no key: after the command of the focus, and at a draw of the pane with no dialog.
+ * gives this call with its actions (`focusKey`). `focus-hooks.ts` asks here where a dialog can
+ * close with no key: after the command of the focus, and at a draw of the pane with no dialog.
  */
 export function paneAction(state: FocusState): Action | undefined {
   const { dialog, facts } = state;
@@ -218,7 +218,7 @@ export type KeyResult = {
   /** The focus changed, so the site draws again. */
   readonly changed: boolean;
   /**
-   * The actions of a hint key or of an applied dialog (R15.6, R15.7), which `api.ts` runs in
+   * The actions of a hint key or of an applied dialog (R15.6, R15.7), which `runActions` runs in
    * this order, each one after the one before ended. A key that opens a dialog in the pane, or
    * closes a dialog there, has the call of the pane as its first action (R15.5). Absent for each
    * other key.
