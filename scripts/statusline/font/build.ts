@@ -2,11 +2,16 @@
 // library. The metrics come from the Mono file of the person's terminal style, the icons from the
 // normal file of Google Sans Code Nerd Font (R10.2).
 //
-// usage: bun scripts/statusline/font/build.ts TERMINAL.ttf ICONS.ttf OUT.ttf
+// usage: bun run statusline:font -- TERMINAL.ttf ICONS.ttf FONT_FOLDER [DATA_FOLDER]
 //
-// This build holds the shapes of R10.3. The icon copies (task 08) come in through `copies`; the
-// write to a temporary name and the rename (R10.6) are task 08 too.
+// The font holds the shapes of R10.3 and a copy of each icon of the name list of Nerd Fonts
+// (R5.3). It goes to FONT_FOLDER/Brain.ttf; statusline-font.json goes to DATA_FOLDER, by default
+// the data folder of the plugin, CLAUDE_PLUGIN_DATA (R10.6).
 
+import { iconCopies, nameListCodes, nerdFontsRelease } from "./icons";
+import type { SkippedIcon } from "./icons";
+import { NAME_LIST } from "./names";
+import { saveStatuslineFont } from "./output";
 import { statuslineShapes } from "./shapes";
 import type { Cell } from "./shapes";
 import { codeText, FontBuildError, readSourceFont, writeFont } from "./tables";
@@ -43,6 +48,17 @@ export type BuildSources = {
   copies: Glyph[];
 };
 
+/** The cell of the terminal style: the advance of the capital F, the line and the cap height. */
+function cellOf(terminal: SourceFont): Cell {
+  const metrics = terminal.metrics();
+  return {
+    width: terminal.advanceOf(CAPITAL_F),
+    top: metrics.ascent,
+    bottom: metrics.descent,
+    capHeight: metrics.capHeight,
+  };
+}
+
 /** The bytes of the statusline font `Brain`: the shapes of R10.3 and the given copies. */
 export function buildStatuslineFont({ terminal, icons, copies }: BuildSources): Uint8Array {
   checkIconSource(icons);
@@ -52,12 +68,7 @@ export function buildStatuslineFont({ terminal, icons, copies }: BuildSources): 
       `${terminal.label} and ${icons.label} have different units per em: they are not one font family`,
     );
   }
-  const cell: Cell = {
-    width: terminal.advanceOf(CAPITAL_F),
-    top: metrics.ascent,
-    bottom: metrics.descent,
-    capHeight: metrics.capHeight,
-  };
+  const cell = cellOf(terminal);
   const glyphs: Glyph[] = [
     { cp: null, contours: [], advance: cell.width },
     ...statuslineShapes(cell),
@@ -82,6 +93,35 @@ export function buildStatuslineFont({ terminal, icons, copies }: BuildSources): 
   return writeFont(glyphs, metrics, names);
 }
 
+export type BuiltFont = {
+  bytes: Uint8Array;
+  /** The Nerd Fonts release of the icon source. */
+  nerdFonts: string;
+  /** The source codes that got a copy, in order. */
+  sourceCodes: number[];
+  skipped: SkippedIcon[];
+};
+
+/**
+ * The statusline font with a copy of each icon of `icons` at the codes `sources`, such as the
+ * codes of the name list of Nerd Fonts (R10.3, R5.3).
+ */
+export function buildStatuslineFontWithIcons({
+  terminal,
+  icons,
+  sources,
+}: Omit<BuildSources, "copies"> & { sources: Iterable<number> }): BuiltFont {
+  checkIconSource(icons);
+  const nerdFonts = nerdFontsRelease(icons);
+  const { copies, sourceCodes, skipped } = iconCopies(icons, sources, cellOf(terminal));
+  return {
+    bytes: buildStatuslineFont({ terminal, icons, copies }),
+    nerdFonts,
+    sourceCodes,
+    skipped,
+  };
+}
+
 async function readFont(file: string): Promise<SourceFont> {
   const source = Bun.file(file);
   if (!(await source.exists())) {
@@ -90,20 +130,51 @@ async function readFont(file: string): Promise<SourceFont> {
   return readSourceFont(new Uint8Array(await source.arrayBuffer()), file);
 }
 
+const USAGE =
+  "usage: bun run statusline:font -- TERMINAL.ttf ICONS.ttf FONT_FOLDER [DATA_FOLDER]\n" +
+  "DATA_FOLDER is CLAUDE_PLUGIN_DATA when it is not given.";
+
+/** One line for each reason that a code of the name list gets no copy, with the first codes. */
+function skippedLines(skipped: SkippedIcon[]): string[] {
+  return [...Map.groupBy(skipped, (icon) => icon.reason)].map(([reason, icons]) => {
+    const codes = icons.slice(0, 5).map((icon) => codeText(icon.code));
+    const more = icons.length > 5 ? ", ..." : "";
+    const count = icons.length === 1 ? "1 code" : `${icons.length} codes`;
+    return `no copy for ${count} of the name list (${reason}): ${codes.join(", ")}${more}`;
+  });
+}
+
 async function main(args: string[]): Promise<number> {
-  const [terminalFile, iconsFile, outFile] = args;
-  if (!(terminalFile && iconsFile && outFile)) {
-    console.error("usage: bun scripts/statusline/font/build.ts TERMINAL.ttf ICONS.ttf OUT.ttf");
+  const [terminalFile, iconsFile, fontFolder, dataArg] = args;
+  const dataFolder = dataArg ?? process.env.CLAUDE_PLUGIN_DATA;
+  if (!(terminalFile && iconsFile && fontFolder && dataFolder)) {
+    console.error(USAGE);
     return 2;
   }
   try {
-    const bytes = buildStatuslineFont({
+    const built = buildStatuslineFontWithIcons({
       terminal: await readFont(terminalFile),
       icons: await readFont(iconsFile),
-      copies: [],
+      sources: nameListCodes(await Bun.file(NAME_LIST).text()),
     });
-    await Bun.write(outFile, bytes);
-    console.log(`saved ${outFile}: the font ${FAMILY}, ${bytes.length} bytes`);
+    const { file, info, removed } = await saveStatuslineFont({
+      bytes: built.bytes,
+      fontFolder,
+      dataFolder,
+      family: FAMILY,
+      nerdFonts: built.nerdFonts,
+      sourceCodes: built.sourceCodes,
+    });
+    console.log(
+      `saved ${file}: the font ${FAMILY}, ${built.bytes.length} bytes, ${built.sourceCodes.length} icon copies of Nerd Fonts ${built.nerdFonts}`,
+    );
+    for (const line of skippedLines(built.skipped)) {
+      console.log(line);
+    }
+    console.log(`wrote ${info}`);
+    for (const old of removed) {
+      console.log(`removed ${old}: an older file of the font ${FAMILY}`);
+    }
     return 0;
   } catch (error) {
     if (error instanceof FontBuildError) {

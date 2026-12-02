@@ -107,11 +107,12 @@ export async function saveStatuslineFont({
   family,
   nerdFonts,
   sourceCodes,
-}: FontOutput): Promise<{ file: string; removed: string[] }> {
+}: FontOutput): Promise<{ file: string; info: string; removed: string[] }> {
   const file = path.join(fontFolder, `${family}.ttf`);
   await replaceFile(file, bytes);
   const removed = await removeOlderFonts(fontFolder, family, file);
-  const info: FontInfo = { family, nerdFonts, sourceCodes };
-  await replaceFile(path.join(dataFolder, FONT_INFO), `${JSON.stringify(info)}\n`);
-  return { file, removed };
+  const info = path.join(dataFolder, FONT_INFO);
+  const content: FontInfo = { family, nerdFonts, sourceCodes };
+  await replaceFile(info, `${JSON.stringify(content)}\n`);
+  return { file, info, removed };
 }
