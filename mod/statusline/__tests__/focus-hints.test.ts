@@ -1,0 +1,217 @@
+import { describe, expect, test } from "bun:test";
+
+import { focusStateIds, loadFocusState } from "../../../scripts/statusline/golden/focus-file";
+import type {
+  FocusCell,
+  FocusState as ReferenceState,
+} from "../../../scripts/statusline/golden/focus-file";
+import { newDrawState } from "../draw";
+import type { DrawCalls, DrawState, SiteProps } from "../draw";
+import { focusKey, toggleFocus } from "../focus";
+import { draw, standIn, working } from "./draw-stand-in";
+import type { Node, StandIn } from "./draw-stand-in";
+
+// SPEC-010 R15.4, R15.6 and R15.7: the hint row of the focused pill, and the keys `c`, `t` and
+// `f`. The rows are the rows that the mod returns with the stand-in for the mods API (Testing
+// Strategy, seam 2). An action of a key is plain data (seam 1).
+
+/** The folder that holds the directory of a session: a state of the reference has the name only. */
+const ROOT = "/work";
+
+/** What a test changes in the session of the run `main` of the focus reference. */
+type Session = {
+  /** The name of the directory of the session. */
+  readonly directory?: string;
+  readonly branch?: string;
+  /** `$.session.model()` and its label. */
+  readonly model?: readonly [id: string, label: string];
+  /** The value of the `fast` row of `$.config.list()`; `null` with no row. */
+  readonly fastRow?: boolean | null;
+};
+
+/**
+ * A session as the runs of the focus reference have it: a git repo with no remote, a model with
+ * no effort level from a source, an empty context of 1M tokens, no usage limit and no login.
+ */
+function session(change: Session = {}, calls: Partial<DrawCalls> = {}): StandIn {
+  const project = `${ROOT}/${change.directory ?? "proj"}`;
+  const [modelId, modelLabel] = change.model ?? ["claude-opus-5-5", "Opus 5.5"];
+  const { fastRow = false } = change;
+  return standIn({
+    cwd: () => Promise.resolve(project),
+    model: () => Promise.resolve(modelId),
+    modelLabel: () => Promise.resolve(modelLabel),
+    savedSettings: () => Promise.resolve({}),
+    usage: () => Promise.resolve({ context: { tokens: 0, window: 1_000_000 }, rateLimits: [] }),
+    fastMode: () => Promise.resolve(fastRow ?? undefined),
+    detect: () =>
+      Promise.resolve({
+        ...working,
+        root: project,
+        mainRoot: project,
+        branch: change.branch ?? "feat/statusline-focus",
+        remote: null,
+      }),
+    kind: (file) => Promise.resolve(file === `${project}/.git` ? "dir" : undefined),
+    ...calls,
+  });
+}
+
+/** The option `statusline` alone: each other option has its default, so the fixed cuts are on. */
+const ON = { statusline: "on" };
+
+// The pill rows of the reference have no fixed cut, so the three cut switches are `off`
+// (R15.11, agent's choice 35).
+const REFERENCE_OPTIONS = {
+  ...ON,
+  statuslineDirectoryCut: "off",
+  statuslineRepoCut: "off",
+  statuslineRepoBranchCut: "off",
+};
+
+/**
+ * The props of the `StatusLine` site at each screen of the reference. A state does not hold them:
+ * they are from the run logs of the prototype (agent's choice 53).
+ */
+const SITE_PROPS: Readonly<Record<string, SiteProps>> = {
+  "full-210x60": { text: null, isManaged: false, columns: 206, maxRows: 5 },
+  "full-160x44": { text: null, isManaged: false, columns: 156, maxRows: 5 },
+  "classic-210x60": { text: null, isManaged: false, columns: 206, maxRows: 5 },
+};
+
+const WIDE = SITE_PROPS["full-210x60"] as SiteProps;
+
+/** The cells of each row of a tree of the mod, as the reference holds a cell. */
+function rowsOf(tree: Node): FocusCell[][] {
+  return (tree.props.children as Node[]).map((row) =>
+    (row.props.children as Node[]).flatMap((text) => {
+      const { color, backgroundColor, dimColor, children } = text.props;
+      return [...(children as string)].map((char): FocusCell => ({
+        char,
+        ...(typeof color === "string" ? { fg: color } : {}),
+        ...(typeof backgroundColor === "string" ? { bg: backgroundColor } : {}),
+        ...(dimColor === true ? { dim: true } : {}),
+      }));
+    }),
+  );
+}
+
+/** A step of a person at the prompt: the command of the focus, or a key as `ui.key` names it. */
+type Step = "statusline-focus" | "right";
+
+/** The tree that the mod draws after the steps, from the first draw of a session. */
+async function drawAfter(
+  calls: DrawCalls,
+  steps: readonly Step[],
+  draws: { readonly options?: Record<string, unknown>; readonly props?: SiteProps } = {},
+  state: DrawState = newDrawState(),
+): Promise<Node> {
+  const { options = ON, props = WIDE } = draws;
+  await draw(calls, options, props, state);
+  for (const step of steps) {
+    if (step === "statusline-focus") {
+      toggleFocus(state.focus);
+    } else {
+      focusKey(state.focus, step);
+    }
+  }
+  return draw(calls, options, props, state);
+}
+
+/** The rows of the statusline block of a state, without the cells of Claude Code at each side. */
+function referenceRows(state: ReferenceState): FocusCell[][] {
+  const block = state.blocks.find((entry) => entry.site === "statusline");
+  return (block?.rows ?? []).map((row) => row.filter((cell) => cell !== null));
+}
+
+/** What each row of a tree is: a pill row, an empty row or the hint row. */
+function kindsOf(tree: Node): string[] {
+  return rowsOf(tree).map((cells) => {
+    if (cells.some((cell) => cell.bg !== undefined)) {
+      return "pills";
+    }
+    return cells.length === 1 && cells[0]?.char === "\u{2800}" ? "empty" : "hints";
+  });
+}
+
+describe("the rows of the pill hints in the focus reference (R15.4, R15.11, DEC-185)", () => {
+  /** The session of each run of the reference. */
+  const runs: Readonly<Record<string, Session>> = {
+    main: {},
+    nofast: { fastRow: null },
+    longname: { directory: "a-directory-with-a-long-name", branch: "main" },
+    haiku: { model: ["claude-haiku-5-5", "Haiku 5.5"] },
+  };
+  /** The states with the hint row of a pill, each with the steps that give it. */
+  const states: readonly (readonly [run: string, state: string, steps: readonly Step[]])[] = [
+    ["main", "focus-directory", ["statusline-focus"]],
+    ["main", "focus-model", ["statusline-focus", "right"]],
+    ["nofast", "focus-model", ["statusline-focus", "right"]],
+    ["longname", "focus-directory", ["statusline-focus"]],
+    ["haiku", "focus-model", ["statusline-focus", "right"]],
+  ];
+  const references = focusStateIds().map((id) => loadFocusState(id));
+  /** The one state of a run with a name at a screen. */
+  function reference(run: string, name: string, screen: string): ReferenceState {
+    const found = references.filter(
+      (state) =>
+        state.run === run &&
+        state.state === name &&
+        `${state.renderer}-${state.screen.columns}x${state.screen.rows}` === screen,
+    );
+    expect({ run, name, screen, states: found.length }).toEqual({ run, name, screen, states: 1 });
+    return found[0] as ReferenceState;
+  }
+
+  for (const [screen, props] of Object.entries(SITE_PROPS)) {
+    for (const [run, name, steps] of states) {
+      test(`${run}, ${name} at ${screen}: the pill row, an empty row, the hint row and an empty row`, async () => {
+        const tree = await drawAfter(session(runs[run]), steps, {
+          options: REFERENCE_OPTIONS,
+          props,
+        });
+        // The screen has a blank cell where a row of the mod ends before the width of the site.
+        const rows = rowsOf(tree).map((cells) => [
+          ...cells,
+          ...Array.from({ length: props.columns - cells.length }, () => ({ char: " " })),
+        ]);
+
+        expect(rows).toEqual(referenceRows(reference(run, name, screen)));
+      });
+    }
+  }
+});
+
+describe("the rows with the focus for each maxRows (R15.4)", () => {
+  test("with one pill row: 4 rows, then the last empty row goes, then the hint row takes the place of the empty row, then only the pill row shows", async () => {
+    const kinds: Record<number, string[]> = {};
+    for (const maxRows of [5, 4, 3, 2, 1, 0]) {
+      const tree = await drawAfter(session(), ["statusline-focus"], {
+        props: { ...WIDE, maxRows },
+      });
+      kinds[maxRows] = kindsOf(tree);
+    }
+
+    expect(kinds).toEqual({
+      5: ["pills", "empty", "hints", "empty"],
+      4: ["pills", "empty", "hints", "empty"],
+      3: ["pills", "empty", "hints"],
+      2: ["pills", "hints"],
+      1: ["pills"],
+      0: [],
+    });
+  });
+
+  test("with two pill rows: the hint row comes after the first pill row and its empty row", async () => {
+    // At 80 columns the right group has a row of its own (R4.3).
+    const narrow = { ...WIDE, columns: 80 };
+    const five = await drawAfter(session(), ["statusline-focus"], { props: narrow });
+    const four = await drawAfter(session(), ["statusline-focus"], {
+      props: { ...narrow, maxRows: 4 },
+    });
+
+    expect(kindsOf(five)).toEqual(["pills", "empty", "hints", "empty", "pills"]);
+    // With 4 rows the hint row takes the place of the empty row, as the prototype's `focusRows` has it.
+    expect(kindsOf(four)).toEqual(["pills", "hints", "empty", "pills"]);
+  });
+});

@@ -5,7 +5,7 @@
 // turns the pills into cells.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { copyCode } from "./copy-code";
-import { fixedCut, limitNoCellRuns } from "./cut";
+import { cellsOf, fixedCut, limitNoCellRuns } from "./cut";
 import { effortLevel } from "./effort";
 import type { EffortSources } from "./effort";
 import type { NameList } from "./icons";
@@ -139,6 +139,16 @@ function lastName(path: string): string {
  */
 function shownName(name: string, options: OptionValues, cutSwitch: CutSwitchKey): string {
   return fixedCut(limitNoCellRuns(name), fixedCutOf(options, cutSwitch));
+}
+
+/**
+ * Whether the name of the directory takes more cells than the length of its fixed cut (R4.1),
+ * with the cut switch on or off. The key `t` of the directory pill can then cut the name or show
+ * it in full, so its hint shows (R15.4, agent's choice 31).
+ */
+export function isDirectoryNameLong(directory: string, options: OptionValues): boolean {
+  const name = limitNoCellRuns(lastName(directory));
+  return cellsOf(name) > fixedCutOf(options, "statuslineDirectoryCut").length;
 }
 
 /**

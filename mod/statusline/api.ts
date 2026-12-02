@@ -294,7 +294,8 @@ function drawCalls($: EngineInterface): DrawCalls {
     },
     fastMode: async () => {
       const rows = await $.config.list();
-      return rows.some((row) => row.key === "fast" && row.value === true);
+      const row = rows.find((entry) => entry.key === "fast");
+      return row === undefined ? undefined : row.value === true;
     },
     savedSettings: () => $.settings.read({ key: "modelSettings" }),
     nameListText: () => $.fs.read(`${$.plugin.root}/mod/statusline/data/nerd-font-names.txt`),

@@ -7,7 +7,7 @@ import { accountFacts, markStale, newAccountFactsState } from "./account-facts";
 import type { AccountFactCalls, AccountFactsState } from "./account-facts";
 import { accountPillInputs } from "./account-pills";
 import { focusRows, newFocusState, noteDraw, noteNoDraw } from "./focus";
-import type { FocusState } from "./focus";
+import type { FocusFacts, FocusState } from "./focus";
 import { readRepo } from "./git";
 import type { GitCalls } from "./git";
 import { parseFontRecord, parseNameList } from "./icons";
@@ -16,7 +16,7 @@ import { keptRead, newKeptRead } from "./kept-read";
 import type { KeptRead } from "./kept-read";
 import { statuslineRows } from "./layout";
 import type { Cell } from "./layout";
-import { leftPills } from "./pills-left";
+import { isDirectoryNameLong, leftPills } from "./pills-left";
 import type { RepoInput } from "./pills-left";
 import { rightPills } from "./pills-right";
 import type { RateLimit } from "./pills-right";
@@ -68,8 +68,8 @@ export type DrawCalls = ReadCalls & {
   readonly usage: () => Promise<UsageReading>;
   /** `modelLabel` of `$.session.usage({ breakdown: "summary" })`. */
   readonly modelLabel: () => Promise<string | undefined>;
-  /** The `fast` row of `$.config.list()` is on. */
-  readonly fastMode: () => Promise<boolean>;
+  /** The value of the `fast` row of `$.config.list()`: fast mode is on. `undefined` with no row. */
+  readonly fastMode: () => Promise<boolean | undefined>;
   /** `$.settings.read({ key: "modelSettings" })`. */
   readonly savedSettings: () => Promise<unknown>;
   /** The text of the name list of the plugin (R5.5). */
@@ -248,13 +248,16 @@ function withPullRequest(
   return pullRequest === undefined ? repo : { ...repo, pullRequest };
 }
 
-/** The rows of the statusline, or `undefined` when a gate of R1.2 fails after the props. */
+/** The rows of a draw, and the facts of the draw for the keyboard focus (R15.4). */
+type Drawn = { readonly rows: Cell[][]; readonly focusFacts: FocusFacts };
+
+/** What the statusline draws, or `undefined` when a gate of R1.2 fails after the props. */
 async function drawRows(
   state: DrawState,
   calls: DrawCalls,
   options: OptionValues,
   props: SiteProps,
-): Promise<Cell[][] | undefined> {
+): Promise<Drawn | undefined> {
   const [directory, modelId, now] = await Promise.all([
     calls.cwd(),
     settled(calls.model, undefined),
@@ -270,9 +273,9 @@ async function drawRows(
   }
   // The account facts come after the gates, so a draw that gives `next(e)` starts no read of them.
   state.account ??= newAccountFactsState();
-  const [usage, fast, icon, facts] = await Promise.all([
+  const [usage, fastRow, icon, facts] = await Promise.all([
     settled(calls.usage, NO_USAGE),
-    settled(calls.fastMode, false),
+    settled(calls.fastMode, undefined),
     icons(state, calls),
     accountFacts(state.account, calls, options, now),
   ]);
@@ -301,7 +304,7 @@ async function drawRows(
         ...(state.welcomeText === undefined ? {} : { welcomeText: state.welcomeText }),
         savedSettings: slow.savedSettings,
       },
-      fast,
+      fast: fastRow === true,
       ...(weeklyPercent === undefined ? {} : { weeklyPercent }),
     },
     options,
@@ -319,14 +322,21 @@ async function drawRows(
     options,
     ...icon,
   });
-  return statuslineRows({ left, right, columns: props.columns, maxRows: props.maxRows });
+  return {
+    rows: statuslineRows({ left, right, columns: props.columns, maxRows: props.maxRows }),
+    focusFacts: {
+      directoryNameIsLong: isDirectoryNameLong(directory, options),
+      ...(fastRow === undefined ? {} : { fastRow }),
+      ...(modelId === undefined ? {} : { modelId }),
+    },
+  };
 }
 
 /**
  * The answer of the `StatusLine` hook (R1): the tree of the layout while each gate of R1.2 holds,
  * else what `pass` (`next(e)`) gives. With the option off it calls no API. An error goes to the
  * debug log, and the hook then gives `next(e)`. While the keyboard focus is on, each pill without
- * the focus is dim (R15.2).
+ * the focus is dim (R15.2), and the hint row of the focused pill shows (R15.4).
  */
 export async function drawAtSite<Tree>(input: {
   readonly state: DrawState;
@@ -337,19 +347,19 @@ export async function drawAtSite<Tree>(input: {
   readonly pass: () => Promise<Tree>;
 }): Promise<Tree> {
   const { state, calls, options, props, elements, pass } = input;
-  let rows: Cell[][] | undefined;
+  let drawn: Drawn | undefined;
   if (isStatuslineOn(options) && props.text === null && !props.isManaged) {
     try {
-      rows = await drawRows(state, calls, options, props);
+      drawn = await drawRows(state, calls, options, props);
     } catch (error) {
       calls.log(`statusline draw: ${String(error)}`);
     }
   }
-  if (rows === undefined) {
+  if (drawn === undefined) {
     // No pill shows the focus now, so the focus ends and the command does nothing (R15.1).
     noteNoDraw(state.focus);
     return pass();
   }
-  noteDraw(state.focus, rows);
-  return statuslineTree(focusRows(state.focus, rows), elements);
+  noteDraw(state.focus, drawn.rows, drawn.focusFacts);
+  return statuslineTree(focusRows(state.focus, drawn.rows, props), elements);
 }
