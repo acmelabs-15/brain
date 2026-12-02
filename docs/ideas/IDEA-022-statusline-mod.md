@@ -70,7 +70,9 @@ Work happens in the worktree `~/Dev/ACMElabs/brain-statusline-mod` on branch `fe
 ### Row 84 — partial
 - Settled: RES-299 shows that the mod gets no click at the `StatusLine` site.
 - Source: Peter's answer in the question dialog on 2026-12-02, in place of a choice: "what about key command (key combination) for focusing the statusline and being able to use the left and right arrows to move the focus from one pill or pill segment to another and then pressing enter to select it?"
-- Open: whether a mod can do this; row 88 researches it (a brain:researcher agent started on 2026-12-02; its record is the RES with `from: IDEA-022#88`). Rows 84 and 85 then ask what Enter does on each pill.
+- Settled by RES-301: a mod can take a keyboard focus through `ui.key`, with limits.
+- Open: the key, how the focus ends, and what Enter does on each pill.
+- Pending question: the key that focuses the statusline. Rows 84 and 85 then ask what Enter does on each pill.
 
 ## Map
 <!-- Write one row per question right under the table's header, numbered from 01: | 01 | <question> | <interview, prototype, ideate, research or task> | open | — | — | -->
@@ -163,7 +165,7 @@ Work happens in the worktree `~/Dev/ACMElabs/brain-statusline-mod` on branch `fe
 | 85 | Peter's item 5: a double click on the directory name opens the folder in Finder, and it does not change the cut. | interview | open | 83, 88 | — |
 | 86 | Peter's item 8: the left group sits at the left edge and the right group at the right edge; in a narrow terminal with one row, the least gap between the two groups is the gap between two pills of one group, so that the two groups look like one row. How does this change DEC-133 and DEC-141? | interview | resolved | — | DEC-181 |
 | 87 | Do: add the answers of rows 80 to 86 to SPEC-010 (requirements, choices, success criteria) and to its plan as new tasks, so that the build of SPEC-010 builds them. | task | open | 80, 81, 82, 83, 84, 85, 86, 88 | — |
-| 88 | Can a mod give the statusline a keyboard focus: a key combination that focuses the statusline row, the left and right arrows that move the focus from one pill or segment to the next, a visible focus mark in the `StatusLine` tree, Enter that runs an action (show a full name for some seconds, open the menu of RES-299), and Esc that leaves; in both renderers, in the supported terminals, with no interrupt of a running turn and no keys lost to the prompt? | research | in-progress | — | — |
+| 88 | Can a mod give the statusline a keyboard focus: a key combination that focuses the statusline row, the left and right arrows that move the focus from one pill or segment to the next, a visible focus mark in the `StatusLine` tree, Enter that runs an action (show a full name for some seconds, open the menu of RES-299), and Esc that leaves; in both renderers, in the supported terminals, with no interrupt of a running turn and no keys lost to the prompt? | research | resolved | — | RES-301 |
 
 ## Not yet specified
 None.
