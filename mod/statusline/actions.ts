@@ -20,8 +20,21 @@ export type Action =
       readonly key: "statuslineSessionDirectoryCut";
       readonly value: CutSwitch;
     }
-  /** Changes a row of `/config`: the key `f` of the model pill turns fast mode on or off. */
+  /**
+   * Changes a row of `/config`: the key `f` of the model pill and the FAST MODE control of the
+   * Model dialog turn fast mode on or off (R15.7).
+   */
   | { readonly call: "config.set"; readonly key: "fast"; readonly value: boolean }
+  /**
+   * Changes the `model` row of `/config` to a model alias: the MODEL control of the Model dialog.
+   * The model is then also the default for new sessions (DEC-187).
+   */
+  | { readonly call: "config.set"; readonly key: "model"; readonly value: string }
+  /**
+   * Runs the command `/effort <level>`: the EFFORT control of the Model dialog. `/config` has no
+   * row for the effort level (RES-302 point 3).
+   */
+  | { readonly call: "command.run"; readonly command: "effort"; readonly args: string }
   /**
    * Starts a program with its arguments and no shell: an item of the Directory dialog opens the
    * directory in the file manager or in Cursor (R15.6, agent's choice 32).
@@ -54,6 +67,12 @@ export type ActionCalls = {
   readonly run: (
     argv: readonly string[],
   ) => Promise<{ readonly exitCode: number; readonly stderr: string }>;
+  /**
+   * `$.command.run({ command: "effort", args: level })`: the command runs as if the person typed
+   * `/effort <level>`. It waits until the session is idle, adds one line to the transcript, and
+   * saves the level as the default of the model, except `max` (RES-302 point 3).
+   */
+  readonly runEffortCommand: (level: string) => Promise<unknown>;
   /** `$.ui.log(text, { to: "debug" })`. */
   readonly log: (text: string) => void;
 };
@@ -78,6 +97,10 @@ async function failureOf(calls: ActionCalls, action: Action): Promise<string | u
     case "config.set": {
       const answer = await calls.setConfig({ key: action.key, value: action.value });
       return answer.deny;
+    }
+    case "command.run": {
+      await calls.runEffortCommand(action.args);
+      return undefined;
     }
     default: {
       const answer = await calls.run(action.argv);

@@ -412,6 +412,8 @@ function actionCalls($: EngineInterface): ActionCalls {
     setConfig: (change) => $.config.set(change),
     // No shell and no terminal: the program gets its arguments as they are (R15.6).
     run: (argv) => $.process.run([...argv]),
+    // The command name is a literal: the mod runs `/effort <level>` and no other command (R15.7).
+    runEffortCommand: (level) => $.command.run({ command: "effort", args: level }),
     log: (text) => {
       $.ui.log(text, { to: "debug" });
     },

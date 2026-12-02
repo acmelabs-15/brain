@@ -28,6 +28,10 @@ function standIn(change: Partial<ActionCalls> = {}): ActionCalls & { readonly as
       asked.push(["process.run", argv]);
       return Promise.resolve({ exitCode: 0, stderr: "" });
     },
+    runEffortCommand: (level) => {
+      asked.push(["command.run effort", level]);
+      return Promise.resolve({ text: "" });
+    },
     log: (text) => {
       asked.push(["ui.log", text]);
     },
@@ -47,12 +51,16 @@ describe("runAction", () => {
     });
     await runAction(calls, { call: "config.set", key: "fast", value: true });
     await runAction(calls, { call: "process.run", argv: ["/usr/bin/open", "/work/proj"] });
+    await runAction(calls, { call: "config.set", key: "model", value: "fable" });
+    await runAction(calls, { call: "command.run", command: "effort", args: "xhigh" });
 
     expect(calls.asked).toEqual([
       ["ui.copy", { text: "/work/proj" }],
       ["state.set statuslineSessionDirectoryCut", "off"],
       ["config.set", { key: "fast", value: true }],
       ["process.run", ["/usr/bin/open", "/work/proj"]],
+      ["config.set", { key: "model", value: "fable" }],
+      ["command.run effort", "xhigh"],
     ]);
   });
 
