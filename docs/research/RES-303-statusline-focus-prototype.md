@@ -335,6 +335,44 @@ Version 4.5 compromises:
 3. The chip's pink is 0.31 px lower at the top and 0.45 px shorter at the bottom than in 4.4, to put its edges on whole pixels.
 4. UNVERIFIED: the plane-16 rule comes from two measures in one screenshot (the chip's corners 1.13 px higher, the outline's side 1.1 px lower). It fits both, and the outline's straight lines that stay inside the range sit exactly where designed.
 
+### Version 4.19: Peter's spacing rule in every dialog
+
+Peter's rule for all dialogs:
+
+- 69 px from the title group to the first item, and from the last item to the key hints.
+- 40 px between two options.
+- 58 px between control groups and segment controls.
+
+The dialog place is settled: the band with its `[-]` (DEC-183). The pane is used only while the band is collapsed. Look 1 is now "in the band (DEC-183), labels above in small capitals".
+
+**Why the rule needed more than whole rows.** An option box sits 20 px into its top and bottom rows, so its padding inside is even and two boxes are 40 px apart. A row is 40 px. So a dialog that starts or ends with an option box had 40 + 20 = 60 px there (4.17).
+
+**What version 4.19 changes.** Three new sets of glyphs move text 9 px inside its row, at codes Ghostty draws with no constraint (Canadian Syllabics):
+
+1. **The description, 9 px higher.** It applies where the first item is an option box (Open the folder, Directory pill, the second test page). Glyphs U+1500 + (code − 0x21), the text font at its normal size.
+2. **The dialog's hint row, 9 px lower.** It applies where the last item is an option box. Glyphs: key ends U+1560 and U+1561, key letters from U+1562, arrow keys U+15C0 and U+15C1, small text from U+15C2, mid dot U+1620.
+3. **A label 9 px lower** (capitals 38 px below the row top), for a label under an option box. Glyphs from U+1621.
+
+In addition, the segment control's bottom line moved 1 px up. The free part under it is now 29 px, as over its top line, so 29 + 40 = 69 px to the hints. The space inside the control under the chip is 1 px smaller.
+
+**The spaces now (at 2x, from the glyph geometry):**
+
+| Dialog | Top | Between items | Bottom |
+|---|---|---|---|
+| Model | 69 px (blank row, label at 29 px) | 58 px from the model control to the effort and fast mode labels (29 + 29); 57 px between effort and fast mode side by side | 69 px (29 + 40) |
+| Open the folder, Directory pill, Test page 2 | 69 px (9 + 40 + 20) | 40 px between options (20 + 20) | 69 px (20 + 40 + 9) |
+| Test page 1 (labeled groups) | 69 px (blank row, label at 29 px) | 40 px between options; 58 px from the option group to the PATH label (20 + 38) | 69 px (29 + 40) |
+
+The label to its own item is 23 px to a segment control's line and 14 px to an option box. The low label is 14 px to the line under it.
+
+Version 4.19 compromises:
+
+1. **Effort and fast mode side by side are 3 cells apart: 57 px, not 58 px.** A cell is 19 px wide. 58 px would need a segment glyph whose side line sits 1 px into its cell.
+2. **The moved glyphs reach into the row above or below.** The raised description reaches into the title row by up to 9 px, and the lowered hints reach into the panel's bottom border row. Ghostty draws all cell backgrounds before the glyphs, so that should show. UNVERIFIED in Ghostty.
+3. **Two option groups one after the other are not handled.** No dialog has them. With a low label, the next box's top edge would come within about 5 px of the label.
+4. **The one-row form and the forms without blank rows use the plain glyphs.** They have no 69 px spaces.
+5. **The font and the config changed.** The font has 11652 glyphs. The test window's config now maps U+1400-U+167F (4.18: U+157F) to "Brain R89". The main session must install the font, and Peter must open the window again.
+
 ### Version 4.18: the title fixed and smaller, and the band's `[-]` mark
 
 Peter on 4.17 (screenshots of 06:35:46 and 06:36:25) made two points. The large title looked odd and was too big. The `[-]` mark is still drawn to the right of the dialog, and a click on it hides the dialog.
@@ -948,6 +986,11 @@ The version 4.18 sources and checks:
 - `prependPlugins` and `appendPlugins` have the scope "User or managed": "Claude Code reads the key from managed settings. It reads the key from user settings only on a machine with no managed settings or `managed-mcp.json` file, in a session whose credential isn't a Team or Enterprise `/login`. It ignores the key in project and local settings and in a `--settings` file". Source: https://code.claude.com/docs/en/settings-reference.md#prependplugins (saved as row90/docs/settings-reference.md lines 4410-4436), checked 2026-12-02.
 - The chain order: "1. The built-in guard … mods your organization lists in `prependPlugins` … 2. Mods you install 3. Mods your organization lists in `appendPlugins` 4. Other mods built into Claude Code". Source: https://code.claude.com/docs/en/plugins/mods/events.md (saved as row90/docs/plugins_mods_events.md lines 440-446), checked 2026-12-02.
 - Runs h84l1 (full 210 by 60), h84l2 (classic 210 by 60) and h84l3 (full 210 by 60, `prependPlugins: ["brain@inline"]` in user settings; debug log: "prependPlugins from user settings: brain@inline" and "hooks module brain@inline loaded (worker, environment 1, tier prepend)"). In each the `AbovePromptList` hook drew the dialog (`list {"rows":0,"bodyColumns":205,…}`), and no tree was refused. The first row of the band still ends with `[-]`. Source: row89/log/h84l1 to h84l3/r89-events.log and debug.log, row89/out/h84l1-02-210x60-pane-model.txt row 33, h84l2-02-210x60-pane-model.txt row 9 and h84l3-02-210x60-pane-model.txt row 33, made with row89/harness/looks-pane.ts, checked 2026-12-02.
+
+The version 4.19 build and checks:
+
+- `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 11652 glyphs, 989 new; a read back found every code. The low key end U+1560 spans y −998 to 1502, and the usual one U+16D4 spans −436 to 2064 (9 px, 562 units). The low small "e" U+1606 spans −157 to 662 (usual: 405 to 1224). The low label "E" U+1625 spans −1361 to −311 (usual: −798 to 252). The raised description "e" U+1544 spans 530 to 1647. The segment's bottom line U+101095 now spans y 1377 to 1564. Source: row89/font/build-r89.ts, verify-r89.ts and check419.ts output, checked 2026-12-02.
+- Runs h85 (full 210 by 60), h86 (full 160 by 44), h87 (classic 210 by 60) and h88 (classic 160 by 44): no tree was refused, and the prompt took `Y` and `X`. At 210 by 60 the forms were "cells, blank rows, title at 1.5 times the size" with 20 of 23 rows for the model (effort and fast mode side by side), the Directory pill and test page 1 dialogs, and 18 rows for test page 2. In the Directory pill dialog the description row holds U+1536 U+1547 U+1540 U+1553 ("What"), and the hint row starts with U+1560 U+15C0 U+1561. At 160 by 44 the full layout took the one-row form (7 or 8 of 15 rows). Source: row89/log/h85 to h88/r89-events.log and debug.log, row89/out/h85-15-210x60-show-look1.cells.json rows 36 and 51, made with row89/harness/run414.zsh, checked 2026-12-02.
 
 ## Follow-ups
 - After Peter's look: do the version 4 shapes meet without a seam or a step in Ghostty, and do the three fit numbers (110, 70, 62 units) need a change? This also decides whether the product's font build takes these shapes.
