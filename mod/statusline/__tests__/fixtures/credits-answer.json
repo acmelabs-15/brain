@@ -1,0 +1,26 @@
+{
+  "amount": 4000,
+  "currency": "USD",
+  "balance": { "credits": 4000, "currency": "USD" },
+  "balance_credits": 4000,
+  "auto_reload_settings": {
+    "enabled": true,
+    "threshold_in_minor_units": 500,
+    "reload_to_in_minor_units": 3000
+  },
+  "credit_expiry_policy": null,
+  "tranches": [
+    { "amount": 2000, "expires_at": null },
+    { "amount": 1500, "expires_at": null },
+    { "amount": 500, "expires_at": null }
+  ],
+  "promo_tranches": [],
+  "pending_amount": null,
+  "last_reload_at": null,
+  "next_expiry_at": null,
+  "grant_source": null,
+  "purchase_limit": null,
+  "minimum_purchase": null,
+  "maximum_purchase": null,
+  "notice": null
+}
