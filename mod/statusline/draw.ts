@@ -6,6 +6,7 @@
 import { accountFacts, markStale, newAccountFactsState } from "./account-facts";
 import type { AccountFactCalls, AccountFactsState } from "./account-facts";
 import { accountPillInputs } from "./account-pills";
+import type { CutSwitch } from "./actions";
 import { focusRows, newFocusState, noteDraw, noteNoDraw } from "./focus";
 import type { FocusFacts, FocusState } from "./focus";
 import { readRepo } from "./git";
@@ -25,7 +26,7 @@ import type { PullRequestCalls, PullRequestState } from "./pull-request";
 import { settled } from "./settled";
 import { statuslineTree } from "./tree";
 import type { TreeElements } from "./tree";
-import { isStatuslineOn } from "./values";
+import { fixedCutOf, isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
 import { meetsVersionGate } from "./version-gate";
 
@@ -70,6 +71,11 @@ export type DrawCalls = ReadCalls & {
   readonly modelLabel: () => Promise<string | undefined>;
   /** The value of the `fast` row of `$.config.list()`: fast mode is on. `undefined` with no row. */
   readonly fastMode: () => Promise<boolean | undefined>;
+  /**
+   * `$.state.get` of the value `statuslineSessionDirectoryCut`: the fixed cut of the directory
+   * name for this session, which the key `t` sets (R15.6). `undefined` before the first `t`.
+   */
+  readonly sessionDirectoryCut: () => Promise<CutSwitch | undefined>;
   /** `$.settings.read({ key: "modelSettings" })`. */
   readonly savedSettings: () => Promise<unknown>;
   /** The text of the name list of the plugin (R5.5). */
@@ -273,12 +279,16 @@ async function drawRows(
   }
   // The account facts come after the gates, so a draw that gives `next(e)` starts no read of them.
   state.account ??= newAccountFactsState();
-  const [usage, fastRow, icon, facts] = await Promise.all([
+  const [usage, fastRow, icon, facts, sessionCut] = await Promise.all([
     settled(calls.usage, NO_USAGE),
     settled(calls.fastMode, undefined),
     icons(state, calls),
     accountFacts(state.account, calls, options, now),
+    settled(calls.sessionDirectoryCut, undefined),
   ]);
+  // The value of the session for the fixed cut of the directory name wins over its option (R15.6).
+  const leftOptions: OptionValues =
+    sessionCut === undefined ? options : { ...options, statuslineDirectoryCut: sessionCut };
   const rateLimits = usage.rateLimits.map(({ kind, percentUsed, resetsAt }) => ({
     kind,
     percentUsed,
@@ -307,7 +317,7 @@ async function drawRows(
       fast: fastRow === true,
       ...(weeklyPercent === undefined ? {} : { weeklyPercent }),
     },
-    options,
+    options: leftOptions,
     ...icon,
   });
   const right = rightPills({
@@ -327,6 +337,7 @@ async function drawRows(
     focusFacts: {
       directory,
       directoryNameIsLong: isDirectoryNameLong(directory, options),
+      directoryCutOn: fixedCutOf(leftOptions, "statuslineDirectoryCut").on,
       ...(fastRow === undefined ? {} : { fastRow }),
       ...(modelId === undefined ? {} : { modelId }),
     },

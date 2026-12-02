@@ -16,6 +16,10 @@ function standIn(change: Partial<ActionCalls> = {}): ActionCalls & { readonly as
       asked.push(["ui.copy", args]);
       return Promise.resolve({ isCopied: true });
     },
+    setSessionDirectoryCut: (value) => {
+      asked.push(["state.set statuslineSessionDirectoryCut", value]);
+      return Promise.resolve({ isSet: true, version: 1 });
+    },
     log: (text) => {
       asked.push(["ui.log", text]);
     },
@@ -24,12 +28,20 @@ function standIn(change: Partial<ActionCalls> = {}): ActionCalls & { readonly as
 }
 
 describe("runAction", () => {
-  test("makes the mods API call of the action, and writes no line when the call works", async () => {
+  test("makes the mods API call of each action, and writes no line when the call works", async () => {
     const calls = standIn();
 
     await runAction(calls, { call: "ui.copy", text: "/work/proj" });
+    await runAction(calls, {
+      call: "state.set",
+      key: "statuslineSessionDirectoryCut",
+      value: "off",
+    });
 
-    expect(calls.asked).toEqual([["ui.copy", { text: "/work/proj" }]]);
+    expect(calls.asked).toEqual([
+      ["ui.copy", { text: "/work/proj" }],
+      ["state.set statuslineSessionDirectoryCut", "off"],
+    ]);
   });
 
   test("a failed action writes one line to the debug log and does not reject (agent's choice 33)", async () => {

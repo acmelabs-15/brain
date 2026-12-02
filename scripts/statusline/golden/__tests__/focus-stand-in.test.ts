@@ -20,6 +20,11 @@ describe("focusStandIn", () => {
     await standIn.process.run(["/usr/bin/open", "-a", "Cursor", "/work/proj"]);
     // An action of the mod, run as `api.ts` runs it: the stand-in is the `ActionCalls` of the mod.
     await runAction(standIn, { call: "ui.copy", text: "/work/proj" });
+    await runAction(standIn, {
+      call: "state.set",
+      key: "statuslineSessionDirectoryCut",
+      value: "off",
+    });
 
     expect(standIn.calls).toEqual([
       { call: "config.set", args: [{ key: "model", value: "haiku" }] },
@@ -28,6 +33,10 @@ describe("focusStandIn", () => {
       { call: "process.run", args: [["/usr/bin/open", "/work/proj"]] },
       { call: "process.run", args: [["/usr/bin/open", "-a", "Cursor", "/work/proj"]] },
       { call: "ui.copy", args: [{ text: "/work/proj" }] },
+      {
+        call: "state.set",
+        args: [{ plugin: "brain", key: "statuslineSessionDirectoryCut" }, "off"],
+      },
     ]);
   });
 

@@ -278,6 +278,12 @@ async function fontRecordText($: EngineInterface): Promise<string | undefined> {
     : readIfThere($, `${folder}/statusline-font.json`);
 }
 
+/**
+ * The value of the session that the key `t` of the directory pill sets (R15.6, agent's choice
+ * 42). The draw reads it, so a write draws the site again. `claude plugin validate` lists it.
+ */
+const SESSION_DIRECTORY_CUT = { plugin: "brain", key: "statuslineSessionDirectoryCut" } as const;
+
 /** The mods API calls of a draw (R1.2, R2, R2.1, R5.5). Each call is spelled at its call site. */
 function drawCalls($: EngineInterface): DrawCalls {
   return {
@@ -298,6 +304,10 @@ function drawCalls($: EngineInterface): DrawCalls {
       const rows = await $.config.list();
       const row = rows.find((entry) => entry.key === "fast");
       return row === undefined ? undefined : row.value === true;
+    },
+    sessionDirectoryCut: async () => {
+      const { value } = await $.state.get(SESSION_DIRECTORY_CUT);
+      return value;
     },
     savedSettings: () => $.settings.read({ key: "modelSettings" }),
     nameListText: () => $.fs.read(`${$.plugin.root}/mod/statusline/data/nerd-font-names.txt`),
@@ -364,6 +374,8 @@ export function toggleStatuslineFocus($: EngineInterface): void {
 function actionCalls($: EngineInterface): ActionCalls {
   return {
     copy: (args) => $.ui.copy(args),
+    // No `lasts`: the value is for this session only, and it stays through a reload of the mod.
+    setSessionDirectoryCut: (value) => $.state.set(SESSION_DIRECTORY_CUT, value),
     log: (text) => {
       $.ui.log(text, { to: "debug" });
     },

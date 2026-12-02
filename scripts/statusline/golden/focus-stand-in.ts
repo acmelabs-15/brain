@@ -20,7 +20,7 @@ export type FocusSession = {
 };
 
 /** The calls of the mods API that an action makes. */
-export type ActionCall = "config.set" | "command.run" | "process.run" | "ui.copy";
+export type ActionCall = "config.set" | "command.run" | "process.run" | "state.set" | "ui.copy";
 
 /** One call of an action: the name of the call after `$.`, and its arguments. */
 export type RecordedCall = { readonly call: ActionCall; readonly args: readonly unknown[] };
@@ -65,6 +65,12 @@ export function focusStandIn(session: FocusSession): FocusStandIn {
     calls,
     logged,
     copy: (args) => record("ui.copy", [args], { isCopied: true }),
+    // The value of the session does not change: a draw after the key `t` shows the name as before.
+    setSessionDirectoryCut: (value) =>
+      record("state.set", [{ plugin: "brain", key: "statuslineSessionDirectoryCut" }, value], {
+        isSet: true,
+        version: 1,
+      }),
     log: (text) => {
       logged.push(text);
     },

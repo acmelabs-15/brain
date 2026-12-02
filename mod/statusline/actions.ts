@@ -4,12 +4,22 @@
 // an action with no mods API, and a stand-in can record each call (R15.11).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 
+/** The value of a cut switch: the fixed cut of a name is on or off (R4.1). */
+export type CutSwitch = "on" | "off";
+
 /** One action: the name of its mods API call after `$.`, and what the call gets. */
-export type Action = {
+export type Action =
   /** Puts a text on the clipboard: the key `c` of the directory pill, and "Copy path". */
-  readonly call: "ui.copy";
-  readonly text: string;
-};
+  | { readonly call: "ui.copy"; readonly text: string }
+  /**
+   * Sets a value of the session: the key `t` of the directory pill turns the fixed cut of the
+   * directory name on or off for this session only (agent's choice 42).
+   */
+  | {
+      readonly call: "state.set";
+      readonly key: "statuslineSessionDirectoryCut";
+      readonly value: CutSwitch;
+    };
 
 /** The mods API calls of the actions, each as `api.ts` spells it. */
 export type ActionCalls = {
@@ -17,14 +27,27 @@ export type ActionCalls = {
   readonly copy: (args: {
     readonly text: string;
   }) => Promise<{ readonly isCopied: boolean; readonly reason?: string }>;
+  /**
+   * `$.state.set` of the value `statuslineSessionDirectoryCut` of the plugin, with no `lasts`:
+   * the value stays through a reload of the mod, and `settings.json` does not change (R15.6).
+   */
+  readonly setSessionDirectoryCut: (value: CutSwitch) => Promise<unknown>;
   /** `$.ui.log(text, { to: "debug" })`. */
   readonly log: (text: string) => void;
 };
 
 /** Makes the call of an action. It gives the reason when the call answers that it did nothing. */
 async function failureOf(calls: ActionCalls, action: Action): Promise<string | undefined> {
-  const answer = await calls.copy({ text: action.text });
-  return answer.isCopied ? undefined : (answer.reason ?? "not copied");
+  switch (action.call) {
+    case "ui.copy": {
+      const answer = await calls.copy({ text: action.text });
+      return answer.isCopied ? undefined : (answer.reason ?? "not copied");
+    }
+    default: {
+      await calls.setSessionDirectoryCut(action.value);
+      return undefined;
+    }
+  }
 }
 
 /**

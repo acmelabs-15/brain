@@ -5,6 +5,8 @@ import type {
   FocusCell,
   FocusState as ReferenceState,
 } from "../../../scripts/statusline/golden/focus-file";
+import { hintCells } from "../../ui/hints";
+import type { HintName } from "../../ui/hints";
 import { newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
 import { focusKey, toggleFocus } from "../focus";
@@ -134,6 +136,24 @@ function kindsOf(tree: Node): string[] {
   });
 }
 
+/** The text of the first row of a tree: the pill row. */
+function pillRowText(tree: Node): string {
+  return (rowsOf(tree)[0] ?? []).map((cell) => cell.char).join("");
+}
+
+/** The text of the hint row of a tree: the one row in the color of the hints, or no text. */
+function hintRowText(tree: Node): string {
+  const row = rowsOf(tree).find((cells) => cells[0]?.fg === "#7f848e") ?? [];
+  return row.map((cell) => cell.char).join("");
+}
+
+/** The text of a hint row with the listed hints, as `Hints` of `mod/ui` draws it. */
+function hintText(hints: readonly HintName[]): string {
+  return hintCells({ hints })
+    .map((cell) => cell.char)
+    .join("");
+}
+
 describe("the rows of the pill hints in the focus reference (R15.4, R15.11, DEC-185)", () => {
   /** The session of each run of the reference. */
   const runs: Readonly<Record<string, Session>> = {
@@ -192,6 +212,56 @@ describe("the key c on the directory pill (R15.6)", () => {
       changed: false,
       action: { call: "ui.copy", text: "/work/proj" },
     });
+  });
+});
+
+describe("the key t on the directory pill (R15.6, agent's choices 31 and 42)", () => {
+  // The name takes 28 cells, and the default length of the fixed cut is 20 cells.
+  const LONG_NAME = "a-directory-with-a-long-name";
+  // With no repo pill, the row shows the name of the directory one time.
+  const NO_REPO = { ...ON, statuslineRepo: "off" };
+
+  test("cuts a long name and shows it in full again, with a value of the session", async () => {
+    const calls = session({ directory: LONG_NAME });
+    const state = newDrawState();
+    const actions: unknown[] = [];
+
+    const tree = await drawAfter(calls, ["statusline-focus"], { options: NO_REPO }, state);
+    const texts = [pillRowText(tree)];
+    for (const value of ["off", "on"] as const) {
+      actions.push(focusKey(state.focus, "t"));
+      // The value of the session, as `$.state` holds it after the action of the key.
+      calls.facts = { ...calls.facts, sessionDirectoryCut: value };
+      texts.push(pillRowText(await draw(calls, NO_REPO, WIDE, state)));
+    }
+
+    const t = { call: "state.set", key: "statuslineSessionDirectoryCut" };
+    expect(actions).toEqual([
+      { taken: true, changed: false, action: { ...t, value: "off" } },
+      { taken: true, changed: false, action: { ...t, value: "on" } },
+    ]);
+    expect(texts[0]).toContain(" a-directory-with-a-… ");
+    expect(texts[1]).toContain(` ${LONG_NAME} `);
+    expect(texts[2]).toContain(" a-directory-with-a-… ");
+  });
+
+  test("its hint shows only while the name is longer than its cut length, with the cut on or off", async () => {
+    const withT = hintText(["open", "copy", "truncate", "close", "toggle"]);
+    const withoutT = hintText(["open", "copy", "close", "toggle"]);
+    const hintRowFor = async (directory: string, sessionCut?: "off"): Promise<string> => {
+      const calls = session({ directory });
+      if (sessionCut !== undefined) {
+        calls.facts = { ...calls.facts, sessionDirectoryCut: sessionCut };
+      }
+      return hintRowText(await drawAfter(calls, ["statusline-focus"]));
+    };
+
+    expect(await hintRowFor(LONG_NAME)).toBe(withT);
+    // `t` showed the name in full: its hint stays, so that `t` can cut the name again.
+    expect(await hintRowFor(LONG_NAME, "off")).toBe(withT);
+    // 21 cells are more than the cut length, and 20 cells are not.
+    expect(await hintRowFor("a-directory-21-cells-")).toBe(withT);
+    expect(await hintRowFor("a-directory-20-cells")).toBe(withoutT);
   });
 });
 

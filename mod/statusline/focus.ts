@@ -36,6 +36,11 @@ export type FocusFacts = {
    * cut on or off: `t` can cut the name or show it in full (agent's choice 31).
    */
   readonly directoryNameIsLong: boolean;
+  /**
+   * The fixed cut of the directory name is on at this draw: the value of the session that `t`
+   * sets, else the option `statuslineDirectoryCut` (R15.6).
+   */
+  readonly directoryCutOn: boolean;
   /** The value of the `fast` row of `$.config.list()`: fast mode is on. Absent with no row. */
   readonly fastRow?: boolean;
   /** `$.session.model()`. */
@@ -107,12 +112,21 @@ const keptKeys: Readonly<Record<FocusStop, readonly string[]>> = {
 
 /**
  * The action of a hint key of the focused pill (RES-303, "Keys, actions and hint words"), or
- * `undefined` for a key that does nothing now. `c` on the directory pill copies the path of the
- * directory (R15.6).
+ * `undefined` for a key that does nothing now.
+ * - `c` on the directory pill copies the path of the directory (R15.6).
+ * - `t` on the directory pill turns the fixed cut of the directory name on or off for this
+ *   session only (R15.6). As in the prototype, it acts also while its hint does not show.
  */
 function hintKeyAction(stop: FocusStop, key: string, facts: FocusFacts): Action | undefined {
   if (stop === "directory" && key === "c") {
     return { call: "ui.copy", text: facts.directory };
+  }
+  if (stop === "directory" && key === "t") {
+    return {
+      call: "state.set",
+      key: "statuslineSessionDirectoryCut",
+      value: facts.directoryCutOn ? "off" : "on",
+    };
   }
   return undefined;
 }
