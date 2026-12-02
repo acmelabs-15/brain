@@ -294,17 +294,37 @@ function readNameRecord(r: Reader, id: number): string | null {
   return null;
 }
 
+/**
+ * Runs a read of a font file. A read past the end of the file (a damaged or cut-short file)
+ * stops the build with a message, not with the RangeError of the DataView.
+ */
+function guarded<T>(label: string, read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    if (error instanceof RangeError) {
+      throw new FontBuildError(`${label} is damaged or cut short`);
+    }
+    throw error;
+  }
+}
+
+function readTableDirectory(bytes: Uint8Array, view: DataView): Map<string, number> {
+  const tables = new Map<string, number>();
+  for (let i = 0; i < view.getUint16(4); i += 1) {
+    const at = 12 + i * 16;
+    tables.set(new TextDecoder().decode(bytes.subarray(at, at + 4)), view.getUint32(at + 8));
+  }
+  return tables;
+}
+
 /** Reads a TrueType font file. `label` names the file in each message, such as its file name. */
 export function readSourceFont(bytes: Uint8Array, label: string): SourceFont {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.length < 12 || view.getUint32(0) !== TRUETYPE) {
     throw new FontBuildError(`${label} is not a TrueType font file`);
   }
-  const tables = new Map<string, number>();
-  for (let i = 0; i < view.getUint16(4); i += 1) {
-    const at = 12 + i * 16;
-    tables.set(new TextDecoder().decode(bytes.subarray(at, at + 4)), view.getUint32(at + 8));
-  }
+  const tables = guarded(label, () => readTableDirectory(bytes, view));
   const reader: Reader = {
     view,
     label,
@@ -318,15 +338,16 @@ export function readSourceFont(bytes: Uint8Array, label: string): SourceFont {
   };
   return {
     label,
-    metrics: () => readMetrics(reader),
-    has: (cp) => glyphIndex(reader, cp) !== 0,
-    advanceOf(cp) {
-      const gid = requireGlyph(reader, cp);
-      const metricsCount = view.getUint16(reader.table("hhea") + 34);
-      return view.getUint16(reader.table("hmtx") + Math.min(gid, metricsCount - 1) * 4);
-    },
-    outline: (cp) => readOutline(reader, cp),
-    nameRecord: (id) => readNameRecord(reader, id),
+    metrics: () => guarded(label, () => readMetrics(reader)),
+    has: (cp) => guarded(label, () => glyphIndex(reader, cp) !== 0),
+    advanceOf: (cp) =>
+      guarded(label, () => {
+        const gid = requireGlyph(reader, cp);
+        const metricsCount = view.getUint16(reader.table("hhea") + 34);
+        return view.getUint16(reader.table("hmtx") + Math.min(gid, metricsCount - 1) * 4);
+      }),
+    outline: (cp) => guarded(label, () => readOutline(reader, cp)),
+    nameRecord: (id) => guarded(label, () => readNameRecord(reader, id)),
   };
 }
 

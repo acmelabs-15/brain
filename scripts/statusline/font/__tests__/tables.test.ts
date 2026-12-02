@@ -199,4 +199,16 @@ describe("readSourceFont", () => {
       "other.otf is not a TrueType font file",
     );
   });
+
+  test("stops with a message for a font file that is cut short", () => {
+    const bytes = smallFont().slice(0, 300);
+    const font = readSourceFont(bytes, "short.ttf");
+    expect(() => font.outline(0xec_7d)).toThrow("short.ttf is damaged or cut short");
+    expect(() => font.outline(0xec_7d)).toThrow(FontBuildError);
+  });
+
+  test("stops with a message for a table directory that is cut short", () => {
+    const bytes = smallFont().slice(0, 40);
+    expect(() => readSourceFont(bytes, "short.ttf")).toThrow("short.ttf is damaged or cut short");
+  });
 });
