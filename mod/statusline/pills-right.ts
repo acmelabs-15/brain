@@ -1,0 +1,191 @@
+// The pills of the right group (SPEC-010 R2, R2.5, R2.6, R3): the context pill, the usage pills
+// `5h`, `7d` and `spend` with their reset segments, and the usage credits pill with the total
+// segment and the reloads segment. Each function takes plain values and returns a pill in the
+// shared form of `pill.ts`, or `undefined` when the pill does not show. The looks are the ones of
+// `~/.claude/statusline.ts`; an option only permits a part (DEC-135, DEC-165, DEC-166).
+// Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import type { NameList } from "./icons";
+import { contextLevel } from "./levels";
+import { statuslineOptions } from "./options";
+import { pillColors } from "./pill";
+import type { Part, PillOf } from "./pill";
+import { contextLimits, iconValue } from "./values";
+import type { OptionValues } from "./values";
+
+/** A usage limit as `$.session.usage().rateLimits` gives it (RES-272, RES-271). */
+export type RateLimit = {
+  /** `five_hour`, `seven_day` or `spend_limit`. Another kind is ignored. */
+  readonly kind: string;
+  /** The share used, 0 to 100, and past 100 on an exceeded spend limit. */
+  readonly percentUsed: number;
+  /** When the limit resets, as an ISO 8601 text. */
+  readonly resetsAt?: string;
+};
+
+/** A usage figure of the account data: the same form as a rate limit, with no kind. */
+export type AccountUsage = Omit<RateLimit, "kind">;
+
+/** The credits amounts of the account data, in US dollars. */
+export type AccountCredits = {
+  /** The credits used this month. */
+  readonly usedUsd: number;
+  /** All the credits of the account, used and left. */
+  readonly totalUsd: number;
+  /** The monthly spend limit, when the account has one. */
+  readonly monthlyLimitUsd?: number;
+  /** The amount of one auto reload, when auto reload is on. */
+  readonly autoReloadUsd?: number;
+};
+
+/**
+ * The account data that the pills may show (R6). Task 23 fills it; the age limits of R6.6 apply
+ * before: a figure that is too old is absent here.
+ */
+export type AccountFigures = {
+  readonly fiveHour?: AccountUsage;
+  readonly sevenDay?: AccountUsage;
+  readonly credits?: AccountCredits;
+};
+
+/** The plain inputs of the right group. Task 15 and task 23 fill them. */
+export type RightGroupInput = {
+  /** `$.session.usage().context`: `tokens` and `percent` are absent before the first answer. */
+  readonly context: {
+    readonly tokens?: number;
+    readonly window: number;
+    readonly percent?: number;
+  };
+  /** `$.session.usage().rateLimits`; empty in fast mode and before the first answer. */
+  readonly rateLimits: readonly RateLimit[];
+  /** The account data, or `undefined` with none (DEC-157). */
+  readonly account?: AccountFigures;
+  /**
+   * `cachedExtraUsageDisabledReason` of the config file of Claude Code: `undefined` when the key
+   * is absent. A text that is not empty says that extra usage is off (DEC-157, R2.6).
+   */
+  readonly extraUsageDisabledReason?: string | null;
+  /** Whether the person has a login: a handle of the kind `bearer` (DEC-157). */
+  readonly hasLogin: boolean;
+  /** The clock time, in milliseconds since 1970, for the reset times. */
+  readonly now: number;
+  /** The option values of `register(on, options)`. */
+  readonly options: OptionValues;
+  /** The name list of Nerd Fonts (R5.2). */
+  readonly names: NameList;
+  /** The codes of the font build (R10.6); with none each code counts as present. */
+  readonly fontCodes?: ReadonlySet<number>;
+};
+
+/**
+ * The value of a pick option: a value that is not in its list gives the default (DEC-134).
+ * Proposal: this belongs in `values.ts` beside `numberValue`.
+ */
+function pickValue(options: OptionValues, key: string): string {
+  const option = statuslineOptions.find((row) => row.key === key);
+  if (option?.kind !== "pick") {
+    throw new Error(`${key} is not a pick option of the statusline`);
+  }
+  const value = options[key];
+  return typeof value === "string" && option.values.includes(value) ? value : option.default;
+}
+
+/**
+ * The label of a label option, or `undefined` for `none`. A value that is not a text, or an empty
+ * text, gives the default (as R5.4 for an icon). The text loses its spaces at the start and end.
+ * Proposal: this belongs in `values.ts` beside `iconValue`.
+ */
+function labelValue(options: OptionValues, key: string): string | undefined {
+  const option = statuslineOptions.find((row) => row.key === key);
+  if (option?.kind !== "text" || !option.values.includes("text")) {
+    throw new Error(`${key} is not a label option of the statusline`);
+  }
+  const value = options[key];
+  const text = typeof value === "string" && value.trim() !== "" ? value.trim() : option.default;
+  return text === "none" ? undefined : text;
+}
+
+/** The icon place of a pill: the progress icon for `progress`, a copy for an icon, or nothing. */
+function iconParts(input: RightGroupInput, key: string, fraction: number): Part[] {
+  const icon = iconValue(input.options, key, input.names, input.fontCodes);
+  if (icon.kind === "progress") {
+    return [{ kind: "progressIcon", fraction }];
+  }
+  return icon.kind === "icon" ? [icon] : [];
+}
+
+function labelParts(input: RightGroupInput, key: string): Part[] {
+  const text = labelValue(input.options, key);
+  return text === undefined ? [] : [{ kind: "label", text }];
+}
+
+/** The limits on a progress bar: only a limit inside the bar is a break (the script's `barOf`). */
+function barBreaks(limits: readonly number[]): number[] {
+  return limits.filter((limit) => limit > 0 && limit < 1);
+}
+
+/** Tokens as the script writes them: `460k`, `1M`, `1.3M`. */
+function tokenText(tokens: number): string {
+  return tokens >= 1_000_000
+    ? `${Number((tokens / 1_000_000).toFixed(1))}M`
+    : `${Math.round(tokens / 1000)}k`;
+}
+
+/** A whole percent, padded to three characters (` 5%`), so that a pill keeps its width. */
+function percentText(percent: number): string {
+  return `${Math.round(percent)}%`.padStart(3);
+}
+
+/**
+ * The context pill (R2, R3.2): the tokens of the context against the window, in the form `zones`
+ * of the script. With a window that is not a positive number it measures against the critical
+ * tokens, as the script measures against 400K.
+ */
+export function contextPill(input: RightGroupInput): PillOf<"context"> | undefined {
+  const { options } = input;
+  if (pickValue(options, "statuslineContext") === "off") {
+    return undefined;
+  }
+  const { tokens: given, window, percent } = input.context;
+  const hasWindow = Number.isFinite(window) && window > 0;
+  const tokens = given ?? (hasWindow && percent !== undefined ? (percent / 100) * window : 0);
+  const limits = contextLimits(options);
+  const level = contextLevel(tokens, window, limits);
+
+  // The full measure, and the two limits on it. With a window the limits are the ones of the
+  // level rule (DEC-138); with none, the critical tokens are the full bar.
+  const full = hasWindow ? window : limits.largeWindowCriticalTokens;
+  const critical = hasWindow
+    ? Math.min(limits.largeWindowCriticalTokens, (window * limits.smallWindowCriticalPercent) / 100)
+    : full;
+  const warning = hasWindow
+    ? Math.min(
+        limits.largeWindowWarningTokens,
+        (window * limits.smallWindowWarningPercent) / 100,
+        critical,
+      )
+    : limits.largeWindowWarningTokens;
+  const fraction = tokens / full;
+
+  const parts: Part[] = [
+    ...iconParts(input, "statuslineContextIcon", fraction),
+    ...labelParts(input, "statuslineContextLabel"),
+  ];
+  if (pickValue(options, "statuslineContextProgressBar") === "on") {
+    parts.push({
+      kind: "progressBar",
+      fraction,
+      breaks: barBreaks([warning / full, critical / full]),
+    });
+  }
+  const shown = pickValue(options, "statuslineContextProgressValue");
+  if (shown === "units") {
+    const used = hasWindow ? tokenText(tokens).padStart(4) : tokenText(tokens);
+    parts.push({ kind: "progressValue", text: `${used}/${tokenText(full)}` });
+  } else if (shown === "percentage") {
+    parts.push({ kind: "progressValue", text: percentText(fraction * 100) });
+  }
+  if (parts.length === 0) {
+    return undefined;
+  }
+  return { id: "context", level, colors: pillColors[level], parts, segments: [] };
+}
