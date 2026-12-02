@@ -10,6 +10,8 @@ import { readRepo } from "./git";
 import type { GitCalls } from "./git";
 import { parseFontRecord, parseNameList } from "./icons";
 import type { NameList } from "./icons";
+import { keptRead, newKeptRead } from "./kept-read";
+import type { KeptRead } from "./kept-read";
 import { statuslineRows } from "./layout";
 import type { Cell } from "./layout";
 import { leftPills } from "./pills-left";
@@ -106,12 +108,7 @@ export type DrawState = {
 };
 
 /** The slow facts of one directory and one model: the last answer and a read that runs. */
-type SlowRead = {
-  readonly key: string;
-  readAt: number;
-  latest?: SlowFacts;
-  reading?: Promise<SlowFacts>;
-};
+type SlowRead = KeptRead<SlowFacts> & { readonly key: string };
 
 /** The fields of a `turn.step` event that the effort chain reads. */
 export type TurnStep = { readonly effort?: unknown; readonly agentId?: string };
@@ -180,49 +177,22 @@ async function readSlowFacts(calls: DrawCalls, directory: string): Promise<SlowF
   };
 }
 
-/** A new read of the slow facts beside the draws. It never rejects: each read has its fallback. */
-async function refreshSlowFacts(
-  slow: SlowRead,
-  calls: DrawCalls,
-  directory: string,
-): Promise<SlowFacts> {
-  const facts = await readSlowFacts(calls, directory);
-  slow.latest = facts;
-  slow.reading = undefined;
-  return facts;
-}
-
 /**
- * The slow facts of a directory and a model. The first draw and a change of either one wait for a
- * new read: the git state and the model name belong to them. After that, a read each 5 s runs
- * beside the draws, and each draw takes the last answer, so no draw waits for git.
+ * The slow facts of a directory and a model (`keptRead`). The first draw and a change of either
+ * one wait for a new read: the git state and the model name belong to them. After that, a read
+ * each 5 s runs beside the draws, and each draw takes the last answer, so no draw waits for git.
  */
-async function slowFacts(
+function slowFacts(
   state: DrawState,
   calls: DrawCalls,
   read: { readonly directory: string; readonly modelId?: string; readonly now: number },
 ): Promise<SlowFacts> {
   const { directory, now } = read;
   const key = `${directory}\n${read.modelId ?? ""}`;
-  const slow = state.slow?.key === key ? state.slow : undefined;
-  if (slow?.latest === undefined) {
-    if (slow?.reading !== undefined) {
-      return await slow.reading;
-    }
-    const reading = readSlowFacts(calls, directory);
-    const entry: SlowRead = { key, readAt: now, reading };
-    state.slow = entry;
-    const facts = await reading;
-    entry.latest = facts;
-    entry.reading = undefined;
-    return facts;
-  }
-  const age = now - slow.readAt;
-  if ((age >= SLOW_READ_MS || age < 0) && slow.reading === undefined) {
-    slow.readAt = now;
-    slow.reading = refreshSlowFacts(slow, calls, directory);
-  }
-  return slow.latest;
+  // A change of the directory or the model drops the last answer: the draw waits for a new read.
+  const slow = state.slow?.key === key ? state.slow : { ...newKeptRead<SlowFacts>(), key };
+  state.slow = slow;
+  return keptRead(slow, () => readSlowFacts(calls, directory), { now, everyMs: SLOW_READ_MS });
 }
 
 const NO_ICONS: Icons = { names: parseNameList("") };

@@ -9,6 +9,8 @@ import { takesPartInAccountData } from "./account";
 import type { AccountSession } from "./account";
 import type { AccountFileData } from "./account-file";
 import { isPlainObject } from "./account-file";
+import { keptRead, newKeptRead } from "./kept-read";
+import type { KeptRead } from "./kept-read";
 import { settled } from "./settled";
 import { pickValue } from "./values";
 import type { OptionValues } from "./values";
@@ -53,24 +55,18 @@ export type AccountFacts = AccountSession & {
   readonly data?: AccountFileData;
 };
 
-/** What the draw keeps between two draws: the last answer and a read that runs. */
-export type AccountFactsState = {
-  /** The time the last read started. */
-  readAt: number;
-  /** A round of the account data ended after the last read started: the file can be newer. */
-  stale: boolean;
-  /** The answer of the last read that ended; absent before the first one ends. */
-  latest?: AccountFacts;
-  /** The read that runs. One read at a time. */
-  reading?: Promise<AccountFacts>;
-};
+/**
+ * What the draw keeps between two draws: the last answer and a read that runs. `stale` says that
+ * a round of the account data ended after the last read started: the file can be newer.
+ */
+export type AccountFactsState = KeptRead<AccountFacts>;
 
 // A round of the account data runs each minute, and an address answers at most each 5 minutes
 // (R6.3). The config file can be near 1 MB, so the mod does not read it more often.
 export const ACCOUNT_READ_MS = 60_000;
 
 export function newAccountFactsState(): AccountFactsState {
-  return { readAt: 0, stale: false };
+  return newKeptRead();
 }
 
 /**
@@ -136,55 +132,19 @@ async function readAccountFacts(
   };
 }
 
-/** One read; its answer is the last answer from then on. */
-async function readInto(
-  state: AccountFactsState,
-  calls: AccountFactCalls,
-  options: OptionValues,
-): Promise<AccountFacts> {
-  const facts = await readAccountFacts(calls, options, state.latest);
-  state.latest = facts;
-  state.reading = undefined;
-  return facts;
-}
-
 /**
- * Starts a read. It clears `stale` first: a round that ends while the read runs sets it again, so
- * the draw after the read starts one more. `readInto` waits at least one time before it ends, so
- * `reading` is set here before `readInto` clears it.
+ * The account facts for a draw (`keptRead`). The first draw waits for the first read. After that,
+ * a read each minute and after each round of the account data runs beside the draws, and each
+ * draw takes the last answer, so no draw waits for a file.
  */
-function startRead(
+export function accountFacts(
   state: AccountFactsState,
   calls: AccountFactCalls,
   options: OptionValues,
   now: number,
 ): Promise<AccountFacts> {
-  state.readAt = now;
-  state.stale = false;
-  const reading = readInto(state, calls, options);
-  state.reading = reading;
-  return reading;
-}
-
-/**
- * The account facts for a draw. The first draw waits for the first read. After that, a read each
- * minute and after each round of the account data runs beside the draws, and each draw takes the
- * last answer, so no draw waits for a file.
- */
-export async function accountFacts(
-  state: AccountFactsState,
-  calls: AccountFactCalls,
-  options: OptionValues,
-  now: number,
-): Promise<AccountFacts> {
-  if (state.latest === undefined) {
-    return await (state.reading ?? startRead(state, calls, options, now));
-  }
-  const age = now - state.readAt;
-  // An age below 0 is a clock that was set back: the mod reads again.
-  const due = state.stale || age >= ACCOUNT_READ_MS || age < 0;
-  if (due && state.reading === undefined) {
-    void startRead(state, calls, options, now);
-  }
-  return state.latest;
+  return keptRead(state, (previous) => readAccountFacts(calls, options, previous), {
+    now,
+    everyMs: ACCOUNT_READ_MS,
+  });
 }
