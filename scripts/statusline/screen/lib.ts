@@ -37,6 +37,145 @@ export type Renderer = "fullscreen" | "classic";
 
 export type Request = { method: string; path: string };
 
+/** The settings of a session, as `settings.json` holds them. */
+export type Settings = Record<string, unknown>;
+
+/** What a snap expects of the statusline of the Brain mod: pill rows with these texts, or none. */
+export type PillExpectation = { texts: string[] } | false;
+
+export type Step =
+  | { waitFor: string; timeoutMs?: number }
+  | { wait: number }
+  | { keys: string }
+  | { snap: string; checkSite?: boolean; pills?: PillExpectation; holds?: string[] }
+  | { watch: number; sees?: string[] }
+  | { settings: Settings }
+  | { run: string[] };
+
+/** One set of sessions of a plan: one session for each renderer. */
+export type Case = {
+  name: string;
+  renderers: Renderer[];
+  settings: Settings;
+  env: Record<string, string>;
+  steps: Step[];
+};
+
+export type Plan = {
+  description: string;
+  cols: number;
+  rows: number;
+  renderers: Renderer[];
+  mods: string[];
+  site?: SiteExpectation;
+  settings?: Settings;
+  env?: Record<string, string>;
+  steps?: Step[];
+  cases?: (Partial<Case> & { name: string })[];
+};
+
+/**
+ * A glyph of the statusline: the pill caps U+E0B4 and U+E0B6, the dividers U+E0D6 and U+E0D7, the
+ * ring and bar glyphs U+16A0 to U+16DF and the icons U+100000 to U+10001F of the statusline font.
+ */
+export const statuslineGlyph =
+  /[\u{E0B4}\u{E0B6}\u{E0D6}\u{E0D7}\u{16A0}-\u{16DF}\u{100000}-\u{10001F}]/u;
+
+const leftCap = "\u{E0B6}";
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** `patch` over `base`: objects merge key by key, each other value replaces. `base` stays. */
+export function mergeSettings(base: Settings, patch: Settings): Settings {
+  const merged: Settings = { ...base };
+  for (const [key, value] of Object.entries(patch)) {
+    const old = merged[key];
+    merged[key] = isPlainObject(old) && isPlainObject(value) ? mergeSettings(old, value) : value;
+  }
+  return merged;
+}
+
+/**
+ * The cases of a plan. A plan with no `cases` is one case. A case merges its settings and its
+ * variables over the plan's, and its renderers and steps replace the plan's.
+ */
+export function planCases(name: string, plan: Plan): Case[] {
+  const base: Case = {
+    name,
+    renderers: plan.renderers,
+    settings: plan.settings ?? {},
+    env: plan.env ?? {},
+    steps: plan.steps ?? [],
+  };
+  if (plan.cases === undefined) {
+    return [base];
+  }
+  return plan.cases.map((c) => ({
+    name: `${name}-${c.name}`,
+    renderers: c.renderers ?? base.renderers,
+    settings: mergeSettings(base.settings, c.settings ?? {}),
+    env: { ...base.env, ...c.env },
+    steps: c.steps ?? base.steps,
+  }));
+}
+
+/**
+ * Checks the statusline of the Brain mod on a screen. With texts: some rows hold a pill, a left cap
+ * in a 24-bit color, and these pill rows hold each text. With `false`: no row holds a glyph of the
+ * statusline, in a color or not, so a flat text of the pills fails too.
+ */
+export function checkPills(
+  screen: Screen,
+  expected: PillExpectation,
+): { pillRows: number[]; failures: string[] } {
+  if (expected === false) {
+    const failures = screen.lines.flatMap((line, y) =>
+      statuslineGlyph.test(line)
+        ? [`the statusline shows: row ${y} holds a glyph of the statusline`]
+        : [],
+    );
+    return { pillRows: [], failures };
+  }
+  const pillRows = screen.cells.flatMap((row, y) =>
+    row.some((c) => c.text === leftCap && c.fg.startsWith("#")) ? [y] : [],
+  );
+  if (pillRows.length === 0) {
+    return { pillRows, failures: ["no row holds a pill of the statusline"] };
+  }
+  const text = pillRows.map((y) => screen.lines[y] ?? "").join("\n");
+  const failures = expected.texts.flatMap((t) =>
+    text.includes(t) ? [] : [`the pill rows do not hold "${t}"`],
+  );
+  return { pillRows, failures };
+}
+
+/**
+ * Checks the frames of a watch: each frame holds a pill row (a row with a left cap), and each text
+ * of `sees` shows in at least one frame. A frame is the text of each row.
+ */
+export function checkFrames(frames: string[][], sees: string[]): string[] {
+  if (frames.length === 0) {
+    return ["the watch read no frame"];
+  }
+  const failures: string[] = [];
+  const without = frames.flatMap((rows, i) =>
+    rows.some((line) => line.includes(leftCap)) ? [] : [i + 1],
+  );
+  if (without.length > 0) {
+    failures.push(
+      `${without.length} of ${frames.length} frames held no pill row, the first is frame ${without[0]}`,
+    );
+  }
+  for (const text of sees) {
+    if (!frames.some((rows) => rows.some((line) => line.includes(text)))) {
+      failures.push(`no frame held "${text}"`);
+    }
+  }
+  return failures;
+}
+
 /** A blank cell on the default background: a space and no write look the same there. */
 export function isBlank(cell: Cell): boolean {
   return (cell.text === "" || cell.text === " ") && cell.bg === "default";
@@ -203,6 +342,10 @@ export type SessionOptions = {
   /** Plugin folders for `--plugin-dir`, in order. */
   plugins: string[];
   baseUrl: string;
+  /** Settings over `sessionSettings`, such as the options of the Brain plugin. */
+  settings?: Settings;
+  /** Variables over `screenEnv`, such as `CLAUDE_AX_SCREEN_READER`. */
+  env?: Record<string, string>;
 };
 
 /** The settings of a test session. The renderer comes from `tui` and its variable (RES-289). */
@@ -230,16 +373,25 @@ export function screenEnv(
   };
 }
 
+/** The user settings file of a session, in its throwaway config folder. */
+export function settingsFile(work: string): string {
+  return path.join(work, "config", "settings.json");
+}
+
 /** Makes the throwaway home, config folder and project of a session. Returns the project. */
-export async function prepareWork(work: string, renderer: Renderer): Promise<string> {
+export async function prepareWork(
+  work: string,
+  renderer: Renderer,
+  settings: Settings = {},
+): Promise<string> {
   const project = path.join(work, "project");
   const config = path.join(work, "config");
   await mkdir(project, { recursive: true });
   await mkdir(config, { recursive: true });
   const real = await realpath(project);
   await writeFile(
-    path.join(config, "settings.json"),
-    `${JSON.stringify(sessionSettings(renderer))}\n`,
+    settingsFile(work),
+    `${JSON.stringify(mergeSettings(sessionSettings(renderer), settings))}\n`,
   );
   await writeFile(path.join(config, ".claude.json"), sessionConfig(real));
   return real;
@@ -258,7 +410,8 @@ export async function makeWork(): Promise<string> {
 
 /** Starts a Claude Code session in a pseudo-terminal and gives the ways to read its screen. */
 export async function startSession(options: SessionOptions) {
-  const project = await prepareWork(options.work, options.renderer);
+  const project = await prepareWork(options.work, options.renderer, options.settings);
+  const env = { ...screenEnv(options.work, options.renderer, options.baseUrl), ...options.env };
   const term = new Terminal({
     cols: options.cols,
     rows: options.rows,
@@ -269,7 +422,7 @@ export async function startSession(options: SessionOptions) {
   const argv = ["claude", ...options.plugins.flatMap((p) => ["--plugin-dir", p])];
   const proc = Bun.spawn(argv, {
     cwd: project,
-    env: screenEnv(options.work, options.renderer, options.baseUrl),
+    env,
     terminal: {
       cols: options.cols,
       rows: options.rows,
@@ -339,12 +492,43 @@ export async function startSession(options: SessionOptions) {
     proc.terminal?.write(text);
   }
 
+  /**
+   * Reads the text of the screen each `everyMs` for `ms`, so a check sees each state between two
+   * snaps, such as the reload of the mod after a change of an option.
+   */
+  async function watch(ms: number, everyMs = 40): Promise<string[][]> {
+    const frames: string[][] = [];
+    const end = Date.now() + ms;
+    while (Date.now() < end && proc.exitCode === null && proc.signalCode === null) {
+      frames.push(await rowText());
+      await Bun.sleep(everyMs);
+    }
+    return frames;
+  }
+
+  /** Writes `patch` over the user settings file while the session runs, as a hand edit does. */
+  async function changeSettings(patch: Settings): Promise<void> {
+    const file = settingsFile(options.work);
+    const old = (await Bun.file(file).json()) as Settings;
+    await writeFile(file, `${JSON.stringify(mergeSettings(old, patch))}\n`);
+  }
+
+  /** Runs a command in the project, with the variables of the session. Fails when it fails. */
+  function run(command: string[]): void {
+    const done = Bun.spawnSync(command, { cwd: project, env, stdout: "pipe", stderr: "pipe" });
+    if (done.exitCode !== 0) {
+      throw new Error(
+        `${command.join(" ")} ended with ${done.exitCode}: ${done.stderr.toString()}`,
+      );
+    }
+  }
+
   async function stop(): Promise<void> {
     await stopSession(proc);
     proc.terminal?.close();
   }
 
-  return { screen, waitFor, keys, stop };
+  return { screen, waitFor, keys, watch, changeSettings, run, stop };
 }
 
 /** The text of a screen with row numbers, the blank rows left out. */

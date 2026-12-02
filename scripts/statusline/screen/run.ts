@@ -10,53 +10,51 @@
  * `--out`, or to a new temporary folder. `--keep` keeps the work folder of each session.
  *
  * A plan:
- *   { cols, rows, renderers: ["fullscreen", "classic"], mods: ["site-mod"], site: {...},
- *     steps: [ {waitFor: "text", timeoutMs} | {wait: ms} | {keys: "text"} | {snap: "name", checkSite?: true} ] }
+ *   { cols, rows, renderers: ["fullscreen", "classic"], mods: ["site-mod"], site?: {...},
+ *     settings?: {...}, env?: {...}, steps: [...], cases?: [{ name, settings?, env?, renderers?, steps? }] }
  *
- * It fails when a check of the site fails, when the pill cells differ between the renderers, when
- * the Brain mod did not load, or when a request went to the model API.
+ * `settings` go over the settings of the session: `pluginConfigs["brain@inline"].options` holds
+ * the options of the Brain plugin, which `--plugin-dir` loads as `brain@inline`. A plan with
+ * `cases` runs each case as its own sessions; a case merges its settings and variables over the
+ * plan's. The steps:
+ *   {waitFor: "text", timeoutMs?}  wait until a row holds the text
+ *   {wait: ms}                     wait
+ *   {keys: "text"}                 type into the session
+ *   {snap: "name", checkSite?: true, pills?: {texts: [...]} | false, holds?: [...]}
+ *                                  save the screen and check the site mod, the pills of the Brain
+ *                                  mod (or that no glyph of the statusline shows) and texts
+ *   {watch: ms, sees?: [...]}      read the screen each 40 ms: each frame must hold a pill row, and
+ *                                  each text must show in a frame
+ *   {settings: {...}}              write over the user settings file, as a hand edit does
+ *   {run: ["git", ...]}            run a command in the project
+ *
+ * It fails when a check fails, when the pill cells differ between the renderers, when the Brain
+ * mod did not load, or when a request went to the model API.
  */
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { installedVersion, typeFile } from "../../mod/api-types";
-import type { Cell, Renderer, Screen, SiteExpectation } from "./lib";
+import type { Case, Cell, Plan, Renderer, Screen } from "./lib";
 import {
+  checkFrames,
+  checkPills,
   checkSite,
   compareCells,
   copyMod,
   isBlank,
   makeWork,
   modelRequests,
+  planCases,
   printable,
   startSession,
   startStandIn,
+  statuslineGlyph,
 } from "./lib";
-
-type Step =
-  | { waitFor: string; timeoutMs?: number }
-  | { wait: number }
-  | { keys: string }
-  | { snap: string; checkSite?: boolean };
-
-type Plan = {
-  description: string;
-  cols: number;
-  rows: number;
-  renderers: Renderer[];
-  mods: string[];
-  site: SiteExpectation;
-  steps: Step[];
-};
 
 const here = import.meta.dir;
 const root = path.resolve(here, "../../..");
-/**
- * A glyph of the statusline: the pill caps U+E0B4 and U+E0B6, the dividers U+E0D6 and U+E0D7, the
- * ring and bar glyphs U+16A0 to U+16DF and the icons U+100000 to U+10001F of the statusline font.
- */
-const statuslineGlyph = /[\u{E0B4}\u{E0B6}\u{E0D6}\u{E0D7}\u{16A0}-\u{16DF}\u{100000}-\u{10001F}]/u;
 const defaultTimeoutMs = 30_000;
 
 /** The failures of the whole run. */
@@ -97,15 +95,59 @@ async function save(out: string, name: string, screen: Screen): Promise<void> {
   await writeFile(path.join(out, `${name}.cells.json`), `${JSON.stringify(cells, null, 1)}\n`);
 }
 
-/** Runs one plan in one renderer. Returns the pill cells of each checked snap, by snap name. */
-async function runSession(
-  name: string,
+/** The checks of one snap. Returns the checked pill cells, or undefined when none were checked. */
+function checkSnap(
+  label: string,
+  step: Extract<Case["steps"][number], { snap: string }>,
   plan: Plan,
+  renderer: Renderer,
+  screen: Screen,
+): Cell[] | undefined {
+  let cells: Cell[] | undefined;
+  if (step.checkSite === true) {
+    if (plan.site === undefined) {
+      throw new Error(`${label}: checkSite needs the site of the plan`);
+    }
+    const result = checkSite(screen, plan.site, renderer === "fullscreen");
+    for (const failure of result.failures) {
+      fail(`${label}: ${failure}`);
+    }
+    if (result.failures.length === 0) {
+      pass(`${label}: the site mod drew at the StatusLine site, row ${result.pillRow}`);
+      cells = screen.cells[result.pillRow] ?? [];
+    }
+  }
+  if (step.pills !== undefined) {
+    const result = checkPills(screen, step.pills);
+    for (const failure of result.failures) {
+      fail(`${label}: ${failure}`);
+    }
+    if (result.failures.length === 0 && step.pills === false) {
+      pass(`${label}: no glyph of the statusline shows`);
+    } else if (result.failures.length === 0) {
+      pass(`${label}: the Brain mod drew the pills, rows ${result.pillRows.join(", ")}`);
+      cells = result.pillRows.flatMap((y) => screen.cells[y] ?? []);
+    }
+  }
+  for (const text of step.holds ?? []) {
+    if (screen.lines.some((line) => line.includes(text))) {
+      pass(`${label}: a row holds "${text}"`);
+    } else {
+      fail(`${label}: no row holds "${text}"`);
+    }
+  }
+  return cells;
+}
+
+/** Runs one case in one renderer. Returns the pill cells of each checked snap, by snap name. */
+async function runSession(
+  plan: Plan,
+  testCase: Case,
   renderer: Renderer,
   out: string,
   keep: boolean,
 ): Promise<Map<string, Cell[]>> {
-  const label = `${name}-${renderer}`;
+  const label = `${testCase.name}-${renderer}`;
   console.log(`\n=== ${label}`);
   const pills = new Map<string, Cell[]>();
   const work = await makeWork();
@@ -119,9 +161,11 @@ async function runSession(
     rows: plan.rows,
     plugins: [root, ...mods],
     baseUrl: standIn.url,
+    settings: testCase.settings,
+    env: testCase.env,
   });
   try {
-    for (const step of plan.steps) {
+    for (const step of testCase.steps) {
       if ("waitFor" in step) {
         if (!(await session.waitFor(step.waitFor, step.timeoutMs ?? defaultTimeoutMs))) {
           const screen = await session.screen();
@@ -140,20 +184,25 @@ async function runSession(
         const screen = await session.screen();
         await save(out, `${label}-${step.snap}`, screen);
         console.log(`--- ${label}-${step.snap}\n${printable(screen)}`);
-        if (step.checkSite === true) {
-          const result = checkSite(screen, plan.site, renderer === "fullscreen");
-          for (const failure of result.failures) {
-            fail(`${label}-${step.snap}: ${failure}`);
-          }
-          if (result.failures.length === 0) {
-            pass(
-              `${label}-${step.snap}: the site mod drew at the StatusLine site, row ${result.pillRow}`,
-            );
-            pills.set(step.snap, screen.cells[result.pillRow] ?? []);
-          }
+        const cells = checkSnap(`${label}-${step.snap}`, step, plan, renderer, screen);
+        if (cells !== undefined) {
+          pills.set(step.snap, cells);
         }
+      } else if ("watch" in step) {
+        const frames = await session.watch(step.watch);
+        const found = checkFrames(frames, step.sees ?? []);
+        for (const failure of found) {
+          fail(`${label}-watch: ${failure}`);
+        }
+        if (found.length === 0) {
+          pass(`${label}-watch: each of ${frames.length} frames held a pill row`);
+        }
+      } else if ("settings" in step) {
+        await session.changeSettings(step.settings);
+      } else if ("run" in step) {
+        session.run(step.run);
       } else {
-        throw new Error(`${name}: unknown step ${JSON.stringify(step)}`);
+        throw new Error(`${label}: unknown step ${JSON.stringify(step)}`);
       }
     }
   } finally {
@@ -183,15 +232,13 @@ async function runSession(
   return pills;
 }
 
-async function runPlan(file: string, out: string, keep: boolean): Promise<void> {
-  const plan = (await Bun.file(file).json()) as Plan;
-  const name = path.basename(file, ".json");
-  console.log(`\n### ${name}: ${plan.description}`);
+/** Runs one case in each renderer, and compares the pill cells of each snap between them. */
+async function runCase(plan: Plan, testCase: Case, out: string, keep: boolean): Promise<void> {
   const byRenderer = new Map<Renderer, Map<string, Cell[]>>();
-  for (const renderer of plan.renderers) {
-    byRenderer.set(renderer, await runSession(name, plan, renderer, out, keep));
+  for (const renderer of testCase.renderers) {
+    byRenderer.set(renderer, await runSession(plan, testCase, renderer, out, keep));
   }
-  const [first, ...others] = plan.renderers;
+  const [first, ...others] = testCase.renderers;
   const base = first === undefined ? undefined : byRenderer.get(first);
   for (const other of others) {
     for (const [snap, cells] of base ?? []) {
@@ -202,14 +249,23 @@ async function runPlan(file: string, out: string, keep: boolean): Promise<void> 
       const differences = compareCells(cells, theirs);
       if (differences.length === 0) {
         pass(
-          `${name}-${snap}: the pill cells are the same in ${first} and ${other} (${cells.filter((c) => !isBlank(c)).length} cells)`,
+          `${testCase.name}-${snap}: the pill cells are the same in ${first} and ${other} (${cells.filter((c) => !isBlank(c)).length} cells)`,
         );
       } else {
         fail(
-          `${name}-${snap}: the pill cells differ in ${first} and ${other}: ${differences.slice(0, 4).join(" | ")}`,
+          `${testCase.name}-${snap}: the pill cells differ in ${first} and ${other}: ${differences.slice(0, 4).join(" | ")}`,
         );
       }
     }
+  }
+}
+
+async function runPlan(file: string, out: string, keep: boolean): Promise<void> {
+  const plan = (await Bun.file(file).json()) as Plan;
+  const name = path.basename(file, ".json");
+  console.log(`\n### ${name}: ${plan.description}`);
+  for (const testCase of planCases(name, plan)) {
+    await runCase(plan, testCase, out, keep);
   }
 }
 

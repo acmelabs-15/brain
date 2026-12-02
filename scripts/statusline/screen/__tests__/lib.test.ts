@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Cell } from "../lib";
-import { checkSite, compareCells, modelRequests, runsOf } from "../lib";
+import type { Cell, Renderer } from "../lib";
+import {
+  checkFrames,
+  checkPills,
+  checkSite,
+  compareCells,
+  mergeSettings,
+  modelRequests,
+  planCases,
+  runsOf,
+} from "../lib";
 
 const pink = "#ff6b80";
 const light = "#ffe8ee";
@@ -139,5 +148,155 @@ describe("the pill of a plan", () => {
       ],
     };
     expect(checkSite(shot, written, true).failures).toEqual([]);
+  });
+});
+
+/** A pill row of the Brain mod: a cap in a 24-bit color, a fill and the other cap. */
+function brainPillCells(): Cell[] {
+  return [
+    cell(2, leftCap, pink, "default"),
+    cell(3, "p", light, pink),
+    cell(4, rightCap, pink, "default"),
+  ];
+}
+
+describe("the check of the statusline of the Brain mod", () => {
+  test("passes when a pill row holds each expected text", () => {
+    const shot = screen(["> ", `  ${leftCap}project ctx${rightCap}`, "  ? for shortcuts"], {
+      1: brainPillCells(),
+    });
+    expect(checkPills(shot, { texts: ["project", "ctx"] })).toEqual({
+      pillRows: [1],
+      failures: [],
+    });
+  });
+
+  test("reads the texts across the pill rows of a layout with two rows", () => {
+    const shot = screen([`  ${leftCap}project${rightCap}`, `  ${leftCap}ctx${rightCap}`], {
+      0: brainPillCells(),
+      1: brainPillCells(),
+    });
+    expect(checkPills(shot, { texts: ["project", "ctx"] }).failures).toEqual([]);
+  });
+
+  test("fails when no row holds a pill in a 24-bit color", () => {
+    const shot = screen([`  ${leftCap}project${rightCap}`], {
+      0: [cell(2, leftCap, "pal1", "default")],
+    });
+    expect(checkPills(shot, { texts: [] })).toEqual({
+      pillRows: [],
+      failures: ["no row holds a pill of the statusline"],
+    });
+  });
+
+  test("fails with the missing text", () => {
+    const shot = screen([`  ${leftCap}project${rightCap}`], { 0: brainPillCells() });
+    expect(checkPills(shot, { texts: ["ctx"] }).failures).toEqual([
+      'the pill rows do not hold "ctx"',
+    ]);
+  });
+
+  test("with false, passes when no row holds a glyph of the statusline", () => {
+    const shot = screen(["> ", "  brain-screen-command", "  ? for shortcuts"], {});
+    expect(checkPills(shot, false)).toEqual({ pillRows: [], failures: [] });
+  });
+
+  test("with false, fails at each row that holds a glyph of the statusline, colored or not", () => {
+    const shot = screen(["> ", `  ${leftCap} project ${rightCap}`, "  \u{16D8}\u{16DA}"], {});
+    expect(checkPills(shot, false).failures).toEqual([
+      "the statusline shows: row 1 holds a glyph of the statusline",
+      "the statusline shows: row 2 holds a glyph of the statusline",
+    ]);
+  });
+});
+
+describe("the frames of a watch", () => {
+  const pillLine = `  ${leftCap}project${rightCap}`;
+
+  test("passes when each frame holds a pill row and each text shows in a frame", () => {
+    const frames = [
+      ["> ", pillLine],
+      ["brain: options changed — reloaded", pillLine],
+      ["> ", pillLine.replace("project", "rld")],
+    ];
+    expect(checkFrames(frames, ["options changed", "rld"])).toEqual([]);
+  });
+
+  test("names the frames with no pill row", () => {
+    const frames = [["> ", pillLine], ["> "], ["> "], ["> ", pillLine]];
+    expect(checkFrames(frames, [])).toEqual([
+      "2 of 4 frames held no pill row, the first is frame 2",
+    ]);
+  });
+
+  test("names a text that no frame held", () => {
+    expect(checkFrames([["> ", pillLine]], ["rld"])).toEqual(['no frame held "rld"']);
+  });
+
+  test("fails when the watch read no frame", () => {
+    expect(checkFrames([], [])).toEqual(["the watch read no frame"]);
+  });
+});
+
+describe("the settings of a session", () => {
+  test("merge objects key by key and replace each other value", () => {
+    const base = {
+      tui: "default",
+      pluginConfigs: { "brain@inline": { options: { statusline: "on", a: "x" } } },
+      list: [1, 2],
+    };
+    const patch = {
+      pluginConfigs: { "brain@inline": { options: { a: "y" } } },
+      list: [3],
+      statusLine: { type: "command", command: "echo hi" },
+    };
+    expect(mergeSettings(base, patch)).toEqual({
+      tui: "default",
+      pluginConfigs: { "brain@inline": { options: { statusline: "on", a: "y" } } },
+      list: [3],
+      statusLine: { type: "command", command: "echo hi" },
+    });
+    expect(base.pluginConfigs["brain@inline"].options.a).toBe("x");
+  });
+});
+
+describe("the cases of a plan", () => {
+  const renderers: Renderer[] = ["fullscreen", "classic"];
+  const plan = {
+    description: "d",
+    cols: 120,
+    rows: 30,
+    renderers,
+    mods: [],
+    settings: { pluginConfigs: { "brain@inline": { options: { statusline: "on" } } } },
+    env: { A: "1" },
+    steps: [{ wait: 1 }],
+  };
+
+  test("a plan with no cases is one case with the name of the plan", () => {
+    expect(planCases("draw", plan)).toEqual([
+      { name: "draw", renderers, settings: plan.settings, env: { A: "1" }, steps: [{ wait: 1 }] },
+    ]);
+  });
+
+  test("a case merges its settings and its variables over the plan's, and can replace the rest", () => {
+    const off = { pluginConfigs: { "brain@inline": { options: { statusline: "off" } } } };
+    const cases = planCases("gates", {
+      ...plan,
+      cases: [
+        { name: "off", settings: off },
+        { name: "reader", env: { B: "2" }, renderers: ["classic"], steps: [{ wait: 2 }] },
+      ],
+    });
+    expect(cases).toEqual([
+      { name: "gates-off", renderers, settings: off, env: { A: "1" }, steps: [{ wait: 1 }] },
+      {
+        name: "gates-reader",
+        renderers: ["classic"],
+        settings: plan.settings,
+        env: { A: "1", B: "2" },
+        steps: [{ wait: 2 }],
+      },
+    ]);
   });
 });
