@@ -15,6 +15,7 @@ import {
   isVariableSet,
   modelLimitOf,
   organizationIdOf,
+  takesPartInAccountData,
   usageAnswerFigures,
 } from "../account";
 import type { AccountFileCalls, UsageFigures } from "../account-file";
@@ -251,17 +252,27 @@ const MINUTE = 60_000;
 const FILE_PATH = "/data/statusline-account.json";
 const ON = { statusline: "on", statuslineAccountData: "on" };
 
-/** A stand-in for `$.fs` with the `ifVersion` rule of 2.1.334, for one shared file. */
-function standInFile() {
+/**
+ * A stand-in for `$.fs` with the `ifVersion` rule of 2.1.334, for one shared file. `log` gets the
+ * name of each file call.
+ */
+function standInFile(log: string[] = []) {
   const state: { text?: string; version: number } = { version: 0 };
   const calls: AccountFileCalls = {
-    stat: () =>
-      state.text === undefined
+    stat: () => {
+      log.push("stat");
+      return state.text === undefined
         ? Promise.reject(new Error("ENOENT"))
-        : Promise.resolve({ kind: "file", version: state.version }),
-    read: () =>
-      state.text === undefined ? Promise.reject(new Error("ENOENT")) : Promise.resolve(state.text),
+        : Promise.resolve({ kind: "file", version: state.version });
+    },
+    read: () => {
+      log.push("read");
+      return state.text === undefined
+        ? Promise.reject(new Error("ENOENT"))
+        : Promise.resolve(state.text);
+    },
     write: (_path, data, { ifVersion }) => {
+      log.push("write");
       if (ifVersion !== state.version) {
         return Promise.resolve({ isSet: false });
       }
@@ -382,6 +393,57 @@ describe("the gates (R6.1): no request goes out when a gate fails", () => {
   });
 });
 
+describe("a session with a token variable (R6.2, DEC-188)", () => {
+  const withToken: Partial<AccountCalls> = {
+    environment: () =>
+      Promise.resolve({ nonessentialTrafficOff: false, tokenVariableSet: true, home: "/h" }),
+  };
+
+  test("asks neither address and asks for no handle", async () => {
+    const { file } = standInFile();
+    const session = standInSession(withToken);
+    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
+    expect(session.requests).toEqual([]);
+    expect(session.log).toEqual([]);
+  });
+
+  test("reads and writes no shared file, not the claim either", async () => {
+    const fileLog: string[] = [];
+    const { file, state } = standInFile(fileLog);
+    const session = standInSession(withToken);
+    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
+    expect(fileLog).toEqual([]);
+    expect(state.text).toBeUndefined();
+  });
+
+  test("leaves the figures that another session saved as they are", async () => {
+    const { file, state } = standInFile();
+    const other = standInSession();
+    await askAccountData({ calls: other.calls, file, options: ON, version: "0.13.0", now: T0 });
+    const saved = state.text;
+    const session = standInSession(withToken);
+    // 31 minutes later each address is due again.
+    const later = T0 + 31 * MINUTE;
+    await askAccountData({
+      calls: session.calls,
+      file,
+      options: ON,
+      version: "0.13.0",
+      now: later,
+    });
+    expect(session.requests).toEqual([]);
+    expect(state.text).toBe(saved);
+  });
+
+  test("takes no part in the account data, as a session with no login or with the option off", () => {
+    const login = { hasLogin: true, tokenVariableSet: false };
+    expect(takesPartInAccountData({}, login)).toBe(true);
+    expect(takesPartInAccountData({}, { ...login, tokenVariableSet: true })).toBe(false);
+    expect(takesPartInAccountData({}, { ...login, hasLogin: false })).toBe(false);
+    expect(takesPartInAccountData({ statuslineAccountData: "off" }, login)).toBe(false);
+  });
+});
+
 describe("the two requests (R6.2)", () => {
   test("each address gets one request with the handle and no client name of Claude Code", async () => {
     const { file } = standInFile();
@@ -444,17 +506,6 @@ describe("the two requests (R6.2)", () => {
     expect(session.requests).toHaveLength(2);
   });
 
-  test("with a token variable set, only the usage address gets a request (agent's choice 8)", async () => {
-    const { file } = standInFile();
-    const session = standInSession({
-      environment: () =>
-        Promise.resolve({ nonessentialTrafficOff: false, tokenVariableSet: true, home: "/h" }),
-    });
-    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
-    expect(session.requests.map(({ url }) => url)).toEqual([USAGE_URL]);
-    expect(session.log.some((line) => line.startsWith("read "))).toBe(false);
-  });
-
   test("with no organization id, only the usage address gets a request", async () => {
     const { file } = standInFile();
     const session = standInSession({ readText: () => Promise.resolve('{"oauthAccount":{}}') });
@@ -480,7 +531,7 @@ describe("the two requests (R6.2)", () => {
     expect(reads).toBe(2);
   });
 
-  test("a minute with no address due asks for no handle and reads no variable", async () => {
+  test("a minute with no address due reads the variables and asks for no handle", async () => {
     const { file } = standInFile();
     const session = standInSession();
     await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
@@ -493,7 +544,8 @@ describe("the two requests (R6.2)", () => {
       version: "0.13.0",
       now: later,
     });
-    expect(session.log).toEqual([]);
+    // The variables come before the shared file: a session with a token variable reads no file.
+    expect(session.log).toEqual(["environment"]);
   });
 
   test("with no config file, only the usage address gets a request", async () => {

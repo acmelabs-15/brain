@@ -270,6 +270,30 @@ export function isAccountDataOn(options: OptionValues): boolean {
   );
 }
 
+/** The facts of a session that decide if it takes part in the account data. */
+export type AccountSession = {
+  /** The person has a login (DEC-157, `isLogin`). */
+  readonly hasLogin: boolean;
+  /** `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set (DEC-188). */
+  readonly tokenVariableSet: boolean;
+};
+
+/**
+ * Whether a session takes part in the account data (R6.1, R6.2, R6.7). It does while the option
+ * `statuslineAccountData` is `on`, the person has a login (DEC-157) and no token variable is set
+ * (DEC-188). All sessions of a config folder share one account file, and a token of a variable can
+ * belong to another account than the stored login; the mod never sees a token, so it cannot tell
+ * two accounts apart. A session that takes no part asks no address, reads and writes no shared
+ * file, and its pills act as with no account data, also while the file holds new figures.
+ */
+export function takesPartInAccountData(options: OptionValues, session: AccountSession): boolean {
+  return (
+    pickValue(options, "statuslineAccountData") === "on" &&
+    session.hasLogin &&
+    !session.tokenVariableSet
+  );
+}
+
 /**
  * Whether a session shows saved account data: the option `statuslineAccountData` is `on` and the
  * person has a login (DEC-157). The shared file can hold the figures of another session of the
@@ -295,7 +319,7 @@ export function isVariableSet(value?: string): boolean {
 export type AccountEnvironment = {
   /** `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set: a request with the handle is refused. */
   readonly nonessentialTrafficOff: boolean;
-  /** `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set (agent's choice 8). */
+  /** `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set: the session asks nothing (DEC-188). */
   readonly tokenVariableSet: boolean;
   /** `CLAUDE_CONFIG_DIR`. */
   readonly configDir?: string;
@@ -450,19 +474,20 @@ async function ask<Address extends AccountAddress>(
  * the turn in the shared file: first the credits address, so that the usage figures keep the
  * credits left of their time. It never throws: a failed call is no answer.
  *
- * The order keeps a quiet minute cheap: the two switches, then the shared file (2 file calls),
- * which ends a round with no address due. Then the gates of R6.1, each before any request: no
- * `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` and a handle of the kind `bearer`. The credits address
- * also needs no token variable (agent's choice 8) and an organization id; the config file is read
- * only after the claim, so at most one time in 5 minutes for the config folder.
+ * The order keeps a quiet minute cheap, and each gate comes before any request:
+ * 1. The two switches.
+ * 2. The variables of the environment. A session with a token variable takes no part in the
+ *    account data (DEC-188): it reads and writes no shared file, so this part of the rule of
+ *    `takesPartInAccountData` ends the round before the file. A set
+ *    `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` ends it here too (R6.1).
+ * 3. The shared file (2 file calls), which ends a round with no address due.
+ * 4. The handle, only for a round that asks: with no login the session takes no part.
+ * The credits address also needs an organization id; the config file is read only after the
+ * claim, so at most one time in 5 minutes for the config folder.
  */
 export async function askAccountData(round: AccountRound): Promise<void> {
   const { calls, file, now } = round;
   if (!isAccountDataOn(round.options)) {
-    return;
-  }
-  const data = await readAccountData(file);
-  if (!isAskDue(data, "credits", now) && !isAskDue(data, "usage", now)) {
     return;
   }
   let environment: AccountEnvironment;
@@ -471,11 +496,17 @@ export async function askAccountData(round: AccountRound): Promise<void> {
   } catch {
     return;
   }
-  if (environment.nonessentialTrafficOff) {
+  const { tokenVariableSet } = environment;
+  if (tokenVariableSet || environment.nonessentialTrafficOff) {
+    return;
+  }
+  const data = await readAccountData(file);
+  if (!isAskDue(data, "credits", now) && !isAskDue(data, "usage", now)) {
     return;
   }
   const handle = await loginHandle(calls);
-  if (handle === undefined) {
+  const session = { hasLogin: handle !== undefined, tokenVariableSet };
+  if (handle === undefined || !takesPartInAccountData(round.options, session)) {
     return;
   }
   const init: AccountFetchInit = {
@@ -484,7 +515,7 @@ export async function askAccountData(round: AccountRound): Promise<void> {
     timeoutMs: REQUEST_TIMEOUT,
     redirect: "manual",
   };
-  if (!environment.tokenVariableSet && isAskDue(data, "credits", now)) {
+  if (isAskDue(data, "credits", now)) {
     await ask(round, "credits", init, async () => {
       const id = await readOrganizationId(calls, environment);
       return id === undefined ? undefined : creditsUrl(id);
