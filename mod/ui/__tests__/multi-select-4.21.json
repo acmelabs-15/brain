@@ -1,0 +1,193 @@
+{
+  "what": "The multi select of prototype version 4.21 (SPEC-010 R15.8): the item rows, the hint row and the item pictures of the 'Directory pill' dialog of run h93, 160 by 60 in fullscreen rendering. Version 5.0 removed that dialog, so no golden state has a multi select.",
+  "madeBy": "T44-multi-fixture.ts in the build results folder of SPEC-010, from row89/out/ of the prototype",
+  "taken": "Screen rows 38 to 49, columns 3 to 150, and the hint row 51. A run is '<fg>|<bg>|<mark>|<text>', as in the focus reference. A row of pictures is the cell count of each picture. The captures have no record of bold.",
+  "sources": {
+    "h93-15-160x60-show-look1.cells.json": "4b9a35461dc6c86d8d1bce6b574f274bcfb2990c0000ad919d0c86b8230c50e9",
+    "h93-16-160x60-show-down-space.cells.json": "3855cda84a14f085ad4df978d15978f504f837f53bedf54b4808af4c7ed7bbc1",
+    "h93-all.raw.txt": "8d10e1f4ba129377425468de716eb07686987228c8914bdd42200312605f7676"
+  },
+  "width": 148,
+  "items": [
+    {
+      "title": "Cut long names",
+      "description": "Cuts a name longer than 11 characters to 8 and ..."
+    },
+    {
+      "title": "Full path",
+      "description": "Shows the path from the home folder, not the name only."
+    },
+    {
+      "title": "Worktree icon",
+      "description": "Shows the icon of a linked worktree before the name."
+    }
+  ],
+  "pictures": [
+    {
+      "edge": "top",
+      "columns": 100,
+      "width": 1900,
+      "height": 40,
+      "sha256": "961650a1ec030ff086143897860f334aeecfd454d4648339244081ebe49022b1",
+      "sent": 2
+    },
+    {
+      "edge": "top",
+      "columns": 48,
+      "width": 912,
+      "height": 40,
+      "sha256": "049a278825be997722ee7f0466e8ccb7a20df83e0ec20e71dd0ddf4b4e11b413",
+      "sent": 2
+    },
+    {
+      "edge": "bottom",
+      "columns": 100,
+      "width": 1900,
+      "height": 40,
+      "sha256": "29cbbf0b42866d1fb77ab3a405dd3930f3d914f5ca4a0ea49b064834e3f9f24b",
+      "sent": 2
+    },
+    {
+      "edge": "bottom",
+      "columns": 48,
+      "width": 912,
+      "height": 40,
+      "sha256": "e23a9c40f6898f01136051fbf6f45e0dab795cdb93c73e86e2e0be864016ebb7",
+      "sent": 2
+    }
+  ],
+  "states": {
+    "h93-15-160x60-show-look1": {
+      "what": "The dialog after it opens: the cursor on item 1; items 1 and 3 are chosen.",
+      "cursor": 0,
+      "chosen": [0, 2],
+      "rows": [
+        {
+          "pictures": [100, 48]
+        },
+        [
+          "#ffffff|#ff6b80||\u16dc",
+          "|#ff6b80|| ",
+          "#ffffff|#ff6b80||Cut long names",
+          "|#ff6b80|*131| ",
+          "#ffffff|#ff6b80||\u16dd"
+        ],
+        [
+          "#ffffff|#ff6b80||\u16dc",
+          "|#ff6b80|| ",
+          "#ffe8ee|#ff6b80||Cuts a name longer than 11 characters to 8 and ...",
+          "|#ff6b80|*95| ",
+          "#ffffff|#ff6b80||\u16dd"
+        ],
+        {
+          "pictures": [100, 48]
+        },
+        [
+          "#464a54|#2f3239||\udbc4\udcc4\udbc4\udcc6",
+          "#464a54|#2f3239|*144|\udbc4\udcc8",
+          "#464a54|#2f3239||\udbc4\udcc7\udbc4\udcc5"
+        ],
+        [
+          "#464a54|#2f3239||\udbc4\udc96",
+          "|#2f3239||\u2800",
+          "#ffffff|#2f3239||Full path",
+          "|#2f3239|*136| ",
+          "#464a54|#2f3239||\udbc4\udc97"
+        ],
+        [
+          "#464a54|#2f3239||\udbc4\udc96",
+          "|#2f3239||\u2800",
+          "#abb2bf|#2f3239||Shows the path from the home folder, not the name only.",
+          "|#2f3239|*90| ",
+          "#464a54|#2f3239||\udbc4\udc97"
+        ],
+        [
+          "#464a54|#2f3239||\udbc4\udcc9\udbc4\udccb",
+          "#464a54|#2f3239|*144|\udbc4\udccd",
+          "#464a54|#2f3239||\udbc4\udccc\udbc4\udcca"
+        ],
+        [
+          "#ff6b80|#2f3239||\udbc4\udcba\udbc4\udcbc",
+          "#ff6b80|#2f3239|*144|\udbc4\udcbe",
+          "#ff6b80|#2f3239||\udbc4\udcbd\udbc4\udcbb"
+        ],
+        ["|#ff6b80||  ", "#ffffff|#ff6b80||Worktree icon", "|#ff6b80|*133| "],
+        [
+          "|#ff6b80||  ",
+          "#ffe8ee|#ff6b80||Shows the icon of a linked worktree before the name.",
+          "|#ff6b80|*94| "
+        ],
+        [
+          "#2f3239|#ff6b80||\udbc4\udcbf\udbc4\udcc1",
+          "#2f3239|#ff6b80|*144|\udbc4\udcc3",
+          "#2f3239|#ff6b80||\udbc4\udcc2\udbc4\udcc0"
+        ]
+      ],
+      "hints": [
+        "#7f848e|#2f3239||\u1560\u1649\u1570\u164b\u1561\u2800\u160e\u1610\u1617\u1606\u2800\u2800\u1620\u2800\u2800\u1560\u15b4\u15b1\u15a2\u15a4\u15a6\u1561\u2800\u1614\u1606\u160d\u1606\u1604\u1615\u2800\u2800\u1620\u2800\u2800\u1560\u15a6\u15af\u15b5\u15a6\u15b3\u1561\u2800\u1602\u1611\u1611\u160d\u161a\u2800\u2800\u1620\u2800\u2800\u1560\u15a6\u15b4\u15a4\u1561\u2800\u1604\u160d\u1610\u1614\u1606\u2800\u2800\u1620\u2800\u2800\u1560\u15b7\u1561\u2800\u160d\u1610\u1610\u160c\u2800\u15d2\u15d0\u15d2\u15d9"
+      ]
+    },
+    "h93-16-160x60-show-down-space": {
+      "what": "After Down and Space: the cursor on item 2; each item is chosen.",
+      "cursor": 1,
+      "chosen": [0, 1, 2],
+      "rows": [
+        [
+          "#ff6b80|#2f3239||\udbc4\udcba\udbc4\udcbc",
+          "#ff6b80|#2f3239|*144|\udbc4\udcbe",
+          "#ff6b80|#2f3239||\udbc4\udcbd\udbc4\udcbb"
+        ],
+        ["|#ff6b80||  ", "#ffffff|#ff6b80||Cut long names", "|#ff6b80|*132| "],
+        [
+          "|#ff6b80||  ",
+          "#ffe8ee|#ff6b80||Cuts a name longer than 11 characters to 8 and ...",
+          "|#ff6b80|*96| "
+        ],
+        [
+          "#2f3239|#ff6b80||\udbc4\udcbf\udbc4\udcc1",
+          "#2f3239|#ff6b80|*144|\udbc4\udcc3",
+          "#2f3239|#ff6b80||\udbc4\udcc2\udbc4\udcc0"
+        ],
+        {
+          "pictures": [100, 48]
+        },
+        [
+          "#ffffff|#ff6b80||\u16dc",
+          "|#ff6b80|| ",
+          "#ffffff|#ff6b80||Full path",
+          "|#ff6b80|*136| ",
+          "#ffffff|#ff6b80||\u16dd"
+        ],
+        [
+          "#ffffff|#ff6b80||\u16dc",
+          "|#ff6b80|| ",
+          "#ffe8ee|#ff6b80||Shows the path from the home folder, not the name only.",
+          "|#ff6b80|*90| ",
+          "#ffffff|#ff6b80||\u16dd"
+        ],
+        {
+          "pictures": [100, 48]
+        },
+        [
+          "#ff6b80|#2f3239||\udbc4\udcba\udbc4\udcbc",
+          "#ff6b80|#2f3239|*144|\udbc4\udcbe",
+          "#ff6b80|#2f3239||\udbc4\udcbd\udbc4\udcbb"
+        ],
+        ["|#ff6b80||  ", "#ffffff|#ff6b80||Worktree icon", "|#ff6b80|*133| "],
+        [
+          "|#ff6b80||  ",
+          "#ffe8ee|#ff6b80||Shows the icon of a linked worktree before the name.",
+          "|#ff6b80|*94| "
+        ],
+        [
+          "#2f3239|#ff6b80||\udbc4\udcbf\udbc4\udcc1",
+          "#2f3239|#ff6b80|*144|\udbc4\udcc3",
+          "#2f3239|#ff6b80||\udbc4\udcc2\udbc4\udcc0"
+        ]
+      ],
+      "hints": [
+        "#7f848e|#2f3239||\u1560\u1649\u1570\u164b\u1561\u2800\u160e\u1610\u1617\u1606\u2800\u2800\u1620\u2800\u2800\u1560\u15b4\u15b1\u15a2\u15a4\u15a6\u1561\u2800\u1614\u1606\u160d\u1606\u1604\u1615\u2800\u2800\u1620\u2800\u2800\u1560\u15a6\u15af\u15b5\u15a6\u15b3\u1561\u2800\u1602\u1611\u1611\u160d\u161a\u2800\u2800\u1620\u2800\u2800\u1560\u15a6\u15b4\u15a4\u1561\u2800\u1604\u160d\u1610\u1614\u1606\u2800\u2800\u1620\u2800\u2800\u1560\u15b7\u1561\u2800\u160d\u1610\u1610\u160c\u2800\u15d2\u15d0\u15d2\u15d9"
+      ]
+    }
+  }
+}

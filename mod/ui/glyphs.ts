@@ -105,6 +105,15 @@ export const ITEM_BOX_OUTLINE = {
   bottom: "\u{1010CD}",
 } as const;
 
+/**
+ * The two ends of a chosen value or of an item in the one-row form: the segment ends of the
+ * statusline pills. They are shapes of `Brain` already (R10.3), so no glyph set here has them.
+ */
+export const ONE_ROW_ENDS = { open: "\u{E0D7}", close: "\u{E0D6}" } as const;
+
+/** The mark of the focus or of the cursor in the one-row form: a character of the text font. */
+export const ONE_ROW_MARK = "\u{203A}";
+
 /** The dot between two hints, on the center line of the keys. */
 export const MID_DOT = "\u{1012B7}";
 

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import path from "node:path";
 
+import { decodeFocusRow } from "../../../scripts/statusline/golden/focus-file";
 import type { FocusSite } from "../../../scripts/statusline/golden/focus-file";
 import { Hints } from "../hints";
 import { cellsOf, elements, goldenRuns } from "./stand-in";
@@ -49,5 +51,38 @@ describe("the hint rows of the dialogs (R15.5)", () => {
       elements,
     );
     expect(cellsOf(row)).toEqual(goldenHintRow("main-full-210x60-23-directory-dialog", "band"));
+  });
+});
+
+describe("the hint row of a multi select (R15.8)", () => {
+  // No golden state has this row. The fixture has it from the capture `h93-15` of prototype
+  // version 4.21: the low glyphs on the panel, under the last item of the "Directory pill" dialog.
+  test("draws the cells of the 4.21 capture: move, select, apply and close, without the look hint that version 5.0 removed", async () => {
+    const fixture = (await Bun.file(
+      path.join(import.meta.dir, "multi-select-4.21.json"),
+    ).json()) as { states: Record<string, { hints: string[] }> };
+    const captured = decodeFocusRow(fixture.states["h93-15-160x60-show-look1"]?.hints ?? []);
+    const row = cellsOf(
+      Hints(
+        { hints: ["move", "select", "apply", "close"], backgroundColor: "#2f3239", low: true },
+        elements,
+      ),
+    );
+    expect(row).toHaveLength(63);
+    expect(row).toEqual(captured.slice(0, 63).filter((cell) => cell !== null));
+    // The one difference: 4.21 ends the row with the hint `v` and its word "look 1/18". Version
+    // 5.0 has one look and no `v` key. U+15B7 is the low key letter "v".
+    const rest = captured.slice(63).map((cell) => cell?.char ?? "");
+    expect(rest).toHaveLength(18);
+    expect(rest.slice(0, 8)).toEqual([
+      "\u{2800}",
+      "\u{2800}",
+      "\u{1620}",
+      "\u{2800}",
+      "\u{2800}",
+      "\u{1560}",
+      "\u{15B7}",
+      "\u{1561}",
+    ]);
   });
 });

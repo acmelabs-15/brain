@@ -27,6 +27,7 @@ import type { LetterSet } from "./glyphs";
  */
 const HINTS = [
   { name: "move", chords: [["\u{2191}/\u{2193}"]], word: "move" },
+  { name: "select", chords: [["space"]], word: "select" },
   { name: "change", chords: [["\u{2190}/\u{2192}"]], word: "change" },
   { name: "open", chords: [["enter"]], word: "open" },
   { name: "apply", chords: [["enter"]], word: "apply" },
