@@ -74,10 +74,12 @@ describe("the option table", () => {
   });
 
   test("lets each icon option take a cheat-sheet name, a cheat-sheet code and none (DEC-172)", () => {
+    // DEC-165 names each icon option with the part word `Icon`; the count of 23 guards the match.
     const icons = statuslineOptions.filter((each) => /Icon/u.test(each.key));
     expect(icons).toHaveLength(23);
     for (const each of icons) {
-      expect(each.kind === "text" && each.values).toEqual(
+      expect([each.key, each.kind]).toEqual([each.key, "text"]);
+      expect(each.kind === "text" ? each.values : []).toEqual(
         expect.arrayContaining(["name", "code", "none"]),
       );
     }

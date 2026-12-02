@@ -119,7 +119,9 @@ describe("bun run statusline:options", () => {
     expect(run(root).code).toBe(0);
     const file = `${root}/.claude-plugin/plugin.json`;
     const written = await Bun.file(file).text();
-    await Bun.write(file, written.replace('"default": 75', '"default": 70'));
+    const changed = written.replace(/"default": (?<number>\d+)/u, '"default": 1$<number>');
+    expect(changed).not.toBe(written);
+    await Bun.write(file, changed);
     expect(run(root, "--check").code).toBe(1);
   });
 
