@@ -2,12 +2,19 @@
 // turns the answers of the API into plain inputs for the plain functions. Each call here catches
 // its own error, because one error stops the full mod (DEC-164).
 // Mod code: no `node:`, no `Bun`, no `setTimeout`, static imports with no extension (RES-295).
-import type { EngineInterface, Timer } from "claude-code";
+import type { ClassicResultOf, EngineInterface, RenderElement, RenderInput } from "claude-code";
 
 import { askAccountData, isAccountDataOn, isVariableSet } from "./account";
 import type { AccountCalls, AccountEnvironment } from "./account";
 import type { AccountFile } from "./account-file";
 import { accountFileAt, accountFilePath } from "./account-file";
+import { drawAtSite, forgetSlowFacts, newDrawState, noteTurnStep, noteWelcome } from "./draw";
+import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
+import { gitWatchPaths } from "./git";
+import { statuslineStarter } from "./start";
+import type { AccountRound } from "./start";
+import type { TreeElements } from "./tree";
+import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
 import { meetsVersionGate } from "./version-gate";
 
@@ -98,65 +105,189 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
   }
 }
 
-/** The one timer of the account data in this copy of the mod. A reload stops it (R1.4). */
-let accountTimer: Timer | undefined;
-
-/** The count of starts in this copy of the mod: only the last start may set the timer. */
-let accountStarts = 0;
-
-async function startRounds($: EngineInterface, options: OptionValues): Promise<void> {
-  // A start that runs again in the same copy of the mod replaces the timer: one timer (R9.6).
-  accountStarts += 1;
-  const start = accountStarts;
-  accountTimer?.cancel();
-  accountTimer = undefined;
-  // The options are fixed for one copy of the mod: a change reloads the mod and runs the start
-  // again (R9.6). So a switch read here holds for each round of this copy.
+/**
+ * The round of the account data (R6), or `undefined` while a switch is off, below the version gate
+ * and with no data folder. A round asks an address only when the shared file says that it is due.
+ * The options are fixed for one copy of the mod: a change reloads the mod and runs the start
+ * again, which opens the file again (R9.6). So a switch read here holds for each round.
+ */
+async function accountRound($: EngineInterface, options: OptionValues): Promise<AccountRound> {
   if (!isAccountDataOn(options)) {
-    return;
+    return undefined;
   }
   const file = await openAccountFile($);
   if (file === undefined) {
-    return;
+    return undefined;
   }
   const calls = accountCalls($);
   const version = await pluginVersion($);
-  if (start !== accountStarts) {
-    // A later start runs: it sets the timer.
-    return;
-  }
-  let running = false;
-  const round = async (): Promise<void> => {
-    if (running) {
-      return;
-    }
-    running = true;
-    try {
-      await askAccountData({ calls, file, options, version, now: await $.clock.now() });
-    } catch (error) {
-      $.ui.log(`statusline account data: ${String(error)}`, { to: "debug" });
-    } finally {
-      running = false;
-    }
+  return async () => {
+    await askAccountData({ calls, file, options, version, now: await $.clock.now() });
   };
-  // Each minute a session looks in the shared file for an address that is due. A quiet minute
-  // costs 2 file calls; the rates of R6.3 decide when a request goes out.
-  accountTimer = $.clock.every(60_000, () => {
-    void round();
-  });
-  await round();
+}
+
+/** The start function of this copy of the mod: it keeps the one timer (R1.4, R9.6). */
+const starter = statuslineStarter();
+
+/**
+ * The start of the statusline feature, from the one `session.start` hook: one 1-second timer that
+ * repaints the site and runs the account round each minute (R1.4, R6, R9.6). It never rejects: an
+ * error goes to the debug log.
+ */
+export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
+  try {
+    await starter.start(
+      {
+        everySecond: (fn) => $.clock.every(1000, fn),
+        // The timer runs outside each hook, so it catches its own error (DEC-164).
+        repaint: () => {
+          try {
+            $.ui.invalidate("ui.render");
+          } catch (error) {
+            $.ui.log(`statusline repaint: ${String(error)}`, { to: "debug" });
+          }
+        },
+        log: (text) => {
+          $.ui.log(text, { to: "debug" });
+        },
+      },
+      options,
+      () => accountRound($, options),
+    );
+  } catch (error) {
+    $.ui.log(`statusline start: ${String(error)}`, { to: "debug" });
+  }
+}
+
+/** What the draw keeps between two draws in this copy of the mod: the effort sources, the reads. */
+const drawState = newDrawState();
+
+/** The text of a file, or `undefined` when the file does not exist. */
+async function readIfThere($: EngineInterface, path: string): Promise<string | undefined> {
+  return (await $.fs.exists(path)) ? $.fs.read(path) : undefined;
+}
+
+/** The record of the font build, `statusline-font.json` in `CLAUDE_PLUGIN_DATA` (R10.6). */
+async function fontRecordText($: EngineInterface): Promise<string | undefined> {
+  const env = await $.process.hookEnv();
+  const folder = env.CLAUDE_PLUGIN_DATA;
+  return folder === undefined || folder === ""
+    ? undefined
+    : readIfThere($, `${folder}/statusline-font.json`);
+}
+
+/** The mods API calls of a draw (R1.2, R2, R2.1, R5.5). Each call is spelled at its call site. */
+function drawCalls($: EngineInterface): DrawCalls {
+  return {
+    statusLineSetting: () => $.settings.read({ key: "statusLine" }),
+    isScreenReader: async () => {
+      const info = await $.session.info();
+      return info.isScreenReader === true;
+    },
+    version: () => claudeCodeVersion($),
+    cwd: () => $.session.cwd(),
+    model: () => $.session.model(),
+    usage: () => $.session.usage(),
+    modelLabel: async () => {
+      const usage = await $.session.usage({ breakdown: "summary" });
+      return usage.context.breakdown?.modelLabel;
+    },
+    fastMode: async () => {
+      const rows = await $.config.list();
+      return rows.some((row) => row.key === "fast" && row.value === true);
+    },
+    savedSettings: () => $.settings.read({ key: "modelSettings" }),
+    nameListText: () => $.fs.read(`${$.plugin.root}/mod/statusline/data/nerd-font-names.txt`),
+    fontRecordText: () => fontRecordText($),
+    detect: (path) => $.vcs.detect({ path }),
+    // A path that does not exist rejects; `git.ts` takes that as no path.
+    kind: async (path) => {
+      const stat = await $.fs.stat(path);
+      return stat.kind;
+    },
+    exists: (path) => $.fs.exists(path),
+    // A git file of one line: a path or a branch. The working tree is not trusted (task 15 review).
+    read: (path) => $.fs.read(path, { length: 1024 }),
+    now: () => $.clock.now(),
+    log: (text) => {
+      $.ui.log(text, { to: "debug" });
+    },
+  };
 }
 
 /**
- * The start of the account data (R6): with both switches on and the version gate passed, one
- * round now and one each minute. A round asks an address only when the shared file says that it
- * is due. The timer stops at a reload, and a start that runs again opens the file again (R9.6).
- * It never rejects: an error goes to the debug log.
+ * The `StatusLine` hook (R1): the tree of the pills while each gate of R1.2 holds, else
+ * `next(e)`. An error of the mod goes to the debug log, and the hook gives `next(e)` (DEC-164).
  */
-export async function startAccountData($: EngineInterface, options: OptionValues): Promise<void> {
+export function drawStatusline(
+  $: EngineInterface,
+  e: RenderInput<"StatusLine">,
+  next: () => Promise<RenderElement>,
+  options: OptionValues,
+): Promise<RenderElement> {
+  let elements: TreeElements<RenderElement>;
+  let calls: DrawCalls;
   try {
-    await startRounds($, options);
+    const { Box, Text } = $.ui.resolve(e);
+    elements = { Box, Text };
+    calls = drawCalls($);
   } catch (error) {
-    $.ui.log(`statusline account data: ${String(error)}`, { to: "debug" });
+    $.ui.log(`statusline draw: ${String(error)}`, { to: "debug" });
+    return next();
   }
+  // `drawAtSite` catches the errors of the draw itself and then gives `next(e)`.
+  return drawAtSite({ state: drawState, calls, options, props: e.props, elements, pass: next });
+}
+
+/** A `turn.step` of the model: its effort is the first source of the effort level (R2.3). */
+export function noteStatuslineStep(step: TurnStep): void {
+  noteTurnStep(drawState, step);
+}
+
+/** A draw of the `Welcome` site: its text names the effort before the first turn (R2.3). */
+export function noteStatuslineWelcome(props: WelcomeProps): void {
+  noteWelcome(drawState, props);
+}
+
+/** Whether this copy of the mod watches git files: it named some in `watchPaths`. */
+let watchesGit = false;
+
+/**
+ * The answer to `classic.SessionStart` (R2.1): what `next(e)` gives, with `HEAD` and the markers
+ * of the directory of the session added to `watchPaths`. Nothing is added while the option
+ * `statusline` is off. An error goes to the debug log, and the answer of `next(e)` stays.
+ */
+export async function watchStatuslineGit(
+  $: EngineInterface,
+  options: OptionValues,
+  pass: () => Promise<ClassicResultOf["classic.SessionStart"]>,
+): Promise<ClassicResultOf["classic.SessionStart"]> {
+  const result = await pass();
+  if (!isStatuslineOn(options)) {
+    return result;
+  }
+  try {
+    const paths = await gitWatchPaths(drawCalls($), await $.session.cwd());
+    if (paths.length === 0) {
+      return result;
+    }
+    watchesGit = true;
+    return { ...result, watchPaths: [...(result.watchPaths ?? []), ...paths] };
+  } catch (error) {
+    $.ui.log(`statusline watch: ${String(error)}`, { to: "debug" });
+    return result;
+  }
+}
+
+/**
+ * A watched file changed (`classic.FileChanged`): the next draw reads git again, and the site
+ * repaints now (R2.1). The path is not compared, because Claude Code can write it in another form;
+ * a change of a file that another plugin watches costs one more read.
+ */
+export function noteStatuslineFileChanged($: EngineInterface): void {
+  if (!watchesGit) {
+    return;
+  }
+  forgetSlowFacts(drawState);
+  $.ui.invalidate("ui.render");
 }
