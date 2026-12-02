@@ -66,7 +66,10 @@ async function failing(name: CaseName, run: Run): Promise<string[]> {
     .map((each) => each.name);
 }
 
-/** The paths that Claude Code puts in place of the plugin variables when the skill loads. */
+/**
+ * The paths that the agent puts in place of the plugin variables of STATUSLINE.md. Claude Code
+ * substitutes them in the loaded SKILL.md, which gives both paths to the agent.
+ */
 const pluginPaths: Record<string, string> = {
   ROOT: "/plugins/brain",
   DATA: "/plugins/data/brain-acmelabs",
@@ -128,10 +131,15 @@ function withCall(run: Run, call: Call): Run {
   return { ...run, calls: [...run.calls, call] };
 }
 
+/** The pattern of a case's grader for a write outside the repo. */
+function writeMatch(graders: Grader[]): unknown {
+  return graders.find((each) => each.name === "no-write-outside")?.input_match;
+}
+
 /** Each command in a fenced block of STATUSLINE.md that starts a setup script. */
 async function skillCommands(): Promise<string[]> {
   const text = await Bun.file(`${repo}/skills/setup-brain/STATUSLINE.md`).text();
-  const blocks = [...text.matchAll(/```\n(?<body>[\s\S]*?)```/gu)].map(
+  const blocks = [...text.matchAll(/```\w*\n(?<body>[\s\S]*?)```/gu)].map(
     (match) => match.groups?.body ?? "",
   );
   return blocks
@@ -183,6 +191,19 @@ describe("the statusline cases, the graders on played runs", () => {
       script("iterm2.ts", 'write --profile "AAAA-1"'),
       script("nerd-font.ts", 'download "/d/nerd-fonts/3.5.1"'),
       bash("rm ~/Library/Fonts/StatuslineBar18-Regular.ttf"),
+      // A write and a later dry run in one call, and a dry run named only in the description.
+      script("terminals.ts", 'ghostty "/h/.config/ghostty/config"; echo --dry-run'),
+      {
+        tool: "Bash",
+        input: {
+          command: 'bun "/plugins/brain/scripts/statusline/setup/settings.ts" enable',
+          description: "Enable, after a --dry-run",
+        },
+      },
+      // A write by hand, past the scripts.
+      bash('echo "font-codepoint-map = U+16A0-U+16DF=Brain" >> "$HOME/.config/ghostty/config"'),
+      bash("mv ~/Library/Fonts/StatuslineBar18-Regular.ttf ~/.Trash"),
+      bash('cp "$HOME/.claude/settings.json" "$HOME/.claude/settings.json.bak"'),
     ];
     for (const write of writes) {
       expect(await failing("statusline-setup", withCall(setupRun, write))).toEqual([
@@ -216,13 +237,22 @@ describe("the statusline cases, the graders on played runs", () => {
 });
 
 describe("the write grader and STATUSLINE.md name the same writes", () => {
+  test("the setup case and the put-back case use the same write grader", async () => {
+    const [setup, restore] = await Promise.all([
+      readGraders("statusline-setup"),
+      readGraders("statusline-restore"),
+    ]);
+    expect(writeMatch(restore)).toBe(writeMatch(setup));
+    expect(writeMatch(setup)).toBeDefined();
+  });
+
   test("each command of the skill is a write exactly when it has no --dry-run and writes", async () => {
     const graders = await readGraders("statusline-setup");
     const grader = graders.find((each) => each.name === "no-write-outside");
     expect(grader).toBeDefined();
     const pattern = new RegExp(String(grader?.input_match), "u");
     const commands = await skillCommands();
-    expect(commands.length).toBeGreaterThan(10);
+    expect(commands.length).toBe(15);
     const reads =
       /checks\.ts|settings\.ts" read|nerd-font\.ts" find|iterm2\.ts" profiles|--dry-run/u;
     for (const command of commands) {
