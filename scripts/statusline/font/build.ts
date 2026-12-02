@@ -12,9 +12,8 @@ import { iconCopies, nerdFontsRelease } from "./icons";
 import type { SkippedIcon } from "./icons";
 import { NAME_LIST, nameListCodes } from "./names";
 import { saveStatuslineFont } from "./output";
-import { statuslineShapes } from "./shapes";
-import type { Cell } from "./shapes";
-import { codeText, FontBuildError, readSourceFont, writeFont } from "./tables";
+import { cellOf, statuslineShapes } from "./shapes";
+import { codeText, fontNames, FontBuildError, readSourceFont, writeFont } from "./tables";
 import type { Glyph, SourceFont } from "./tables";
 
 /** The fixed family name of the statusline font (DEC-158). */
@@ -22,8 +21,8 @@ export const FAMILY = "Brain";
 
 /** The worktree icon (DEC-122): Nerd Fonts has it from release 3.5.0, the oldest source of R10.2. */
 const WORKTREE_ICON = 0xec_7d;
-/** The capital F: its advance is the width of one cell. */
-const CAPITAL_F = 0x46;
+/** The records of the source font that the statusline font keeps: copyright, license, its address. */
+const SOURCE_NAME_IDS = [0, 13, 14];
 
 /**
  * Stops the build when the icon source is older than Nerd Fonts 3.5.0 or not a Nerd Font. It reads
@@ -48,49 +47,29 @@ export type BuildSources = {
   copies: Glyph[];
 };
 
-/** The cell of the terminal style: the advance of the capital F, the line and the cap height. */
-function cellOf(terminal: SourceFont): Cell {
-  const metrics = terminal.metrics();
-  return {
-    width: terminal.advanceOf(CAPITAL_F),
-    top: metrics.ascent,
-    bottom: metrics.descent,
-    capHeight: metrics.capHeight,
-  };
-}
-
-/** The bytes of the statusline font `Brain`: the shapes of R10.3 and the given copies. */
-export function buildStatuslineFont({ terminal, icons, copies }: BuildSources): Uint8Array {
+/**
+ * The glyphs of the statusline font `Brain`: `.notdef`, the shapes of R10.3 and the given copies.
+ * The full font `Brain Mono` holds them too (R10.5).
+ */
+export function statuslineGlyphs({ terminal, icons, copies }: BuildSources): Glyph[] {
   checkIconSource(icons);
-  const metrics = terminal.metrics();
-  if (icons.metrics().unitsPerEm !== metrics.unitsPerEm) {
+  if (icons.metrics().unitsPerEm !== terminal.metrics().unitsPerEm) {
     throw new FontBuildError(
       `${terminal.label} and ${icons.label} have different units per em: they are not one font family`,
     );
   }
   const cell = cellOf(terminal);
-  const glyphs: Glyph[] = [
-    { cp: null, contours: [], advance: cell.width },
-    ...statuslineShapes(cell),
-    ...copies,
-  ];
-  const postScriptName = `${FAMILY}-Regular`;
-  const names = new Map<number, string>([
-    [1, FAMILY],
-    [2, "Regular"],
-    [3, `${postScriptName};1.0`],
-    [4, FAMILY],
-    [5, "Version 1.0"],
-    [6, postScriptName],
-  ]);
-  // Name IDs 0, 13 and 14: the copyright, the license and the license address of the source font.
-  for (const id of [0, 13, 14]) {
-    const text = terminal.nameRecord(id);
-    if (text !== null) {
-      names.set(id, text);
-    }
-  }
-  return writeFont(glyphs, metrics, names);
+  return [{ cp: null, contours: [], advance: cell.width }, ...statuslineShapes(cell), ...copies];
+}
+
+/** The bytes of the statusline font `Brain`: the shapes of R10.3 and the given copies. */
+export function buildStatuslineFont(sources: BuildSources): Uint8Array {
+  const { terminal } = sources;
+  return writeFont(
+    statuslineGlyphs(sources),
+    terminal.metrics(),
+    fontNames(FAMILY, terminal, SOURCE_NAME_IDS),
+  );
 }
 
 export type BuiltFont = {

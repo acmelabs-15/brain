@@ -835,6 +835,34 @@ function utf16(text: string): number[] {
   return units;
 }
 
+/**
+ * The name records of a built font: the family, the style Regular, the version 1.0 and the
+ * PostScript name, and each record of `sourceIds` that the source font has, such as its copyright
+ * and its license.
+ */
+export function fontNames(
+  family: string,
+  source: SourceFont,
+  sourceIds: number[],
+): Map<number, string> {
+  const postScriptName = `${family.replaceAll(" ", "")}-Regular`;
+  const names = new Map<number, string>([
+    [1, family],
+    [2, "Regular"],
+    [3, `${postScriptName};1.0`],
+    [4, family],
+    [5, "Version 1.0"],
+    [6, postScriptName],
+  ]);
+  for (const id of sourceIds) {
+    const text = source.nameRecord(id);
+    if (text !== null) {
+      names.set(id, text);
+    }
+  }
+  return names;
+}
+
 function nameTable(records: Map<number, string>): Uint8Array {
   const ids = [...records.keys()].toSorted((a, b) => a - b);
   const strings = byteWriter();

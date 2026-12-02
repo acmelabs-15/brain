@@ -5,10 +5,24 @@
 // The rounding follows the Python build: Python's round() for the points it rounds, and the
 // rounding and the contour rules of the fontTools pen TTGlyphPen for each stored point.
 
-import type { Contour, Glyph, Point } from "./tables";
+import type { Contour, Glyph, Point, SourceFont } from "./tables";
 
 /** The cell of the terminal font in font units: its width, top (ascent), bottom (descent), and the cap height. */
 export type Cell = { width: number; top: number; bottom: number; capHeight: number };
+
+/** The capital F: its advance is the width of one cell. */
+const CAPITAL_F = 0x46;
+
+/** The cell of the terminal style: the advance of the capital F, the line and the cap height. */
+export function cellOf(terminal: SourceFont): Cell {
+  const metrics = terminal.metrics();
+  return {
+    width: terminal.advanceOf(CAPITAL_F),
+    top: metrics.ascent,
+    bottom: metrics.descent,
+    capHeight: metrics.capHeight,
+  };
+}
 
 /** The codes of the dividers: U+E0D6 closes the segment on the left, U+E0D7 opens the next one. */
 export const DIVIDER_CODE = 0xe0_d6;
