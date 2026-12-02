@@ -115,6 +115,16 @@ describe("writeFont", () => {
     expect(smallFont()).toEqual(smallFont());
   });
 
+  test("writes a font of many glyphs, each one read back", () => {
+    const glyphs: Glyph[] = [{ cp: null, contours: [], advance: 1200 }];
+    for (let i = 0; i < 300; i += 1) {
+      glyphs.push({ cp: 0x10_00_00 + i, contours: i % 2 ? SQUARE : CURVE, advance: 1200 });
+    }
+    const font = readSourceFont(writeFont(glyphs, METRICS, new Map()), "many");
+    expect(font.outline(0x10_00_00).contours).toEqual(CURVE);
+    expect(font.outline(0x10_01_2b).contours).toEqual(SQUARE);
+  });
+
   test("stops when glyph 0 is not the empty .notdef glyph", () => {
     expect(() =>
       writeFont([{ cp: 0x46, contours: SQUARE, advance: 1200 }], METRICS, new Map()),

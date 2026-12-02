@@ -349,6 +349,8 @@ function byteWriter(): ByteWriter {
   let data = new Uint8Array(1024);
   let view = new DataView(data.buffer);
   let length = 0;
+  // The position of n new bytes. It can replace `data` and `view`, so each caller reads them only
+  // after this call.
   function room(n: number): number {
     if (length + n > data.length) {
       const bigger = new Uint8Array(Math.max(data.length * 2, length + n));
@@ -365,27 +367,33 @@ function byteWriter(): ByteWriter {
       return length;
     },
     u8(v) {
-      view.setUint8(room(1), v);
+      const at = room(1);
+      view.setUint8(at, v);
       return writer;
     },
     u16(v) {
-      view.setUint16(room(2), v);
+      const at = room(2);
+      view.setUint16(at, v);
       return writer;
     },
     i16(v) {
-      view.setInt16(room(2), v);
+      const at = room(2);
+      view.setInt16(at, v);
       return writer;
     },
     u32(v) {
-      view.setUint32(room(4), v);
+      const at = room(4);
+      view.setUint32(at, v);
       return writer;
     },
     tag(text) {
-      data.set(new TextEncoder().encode(text), room(4));
+      const at = room(4);
+      data.set(new TextEncoder().encode(text), at);
       return writer;
     },
     bytes(b) {
-      data.set(b, room(b.length));
+      const at = room(b.length);
+      data.set(b, at);
       return writer;
     },
     pad4() {
