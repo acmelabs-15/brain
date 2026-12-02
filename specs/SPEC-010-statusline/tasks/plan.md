@@ -88,7 +88,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 21 | The shared account file, the rates and the age limits | task | resolved | 03 | a3b0861d (merge of cdb1e69e); `bun test mod/statusline`: 139 pass on the branch; `bun run check`: 1503 tests, 0 fail |
 | 22 | The requests to the two addresses and the model match | task | resolved | 21 | cd2bd362 (merge of 10c1bdb8), then 943ccdff (fixture trimmed); `bun test mod/statusline`: 373 pass; `bun run check`: 1656 tests, 0 fail; `bun run validate` lists `$.session.authorize` and `$.http.fetch` |
 | 23 | The account data in the pills | task | open | 12, 20, 22 | — |
-| 24 | The login tests of RES-284, each with Peter's approval | task | open | 22 | — |
+| 24 | The login tests of RES-284, each with Peter's approval | task | resolved | 22 | cefabb11 (merge of d2f47f60): RES-297; tests 1 and 2 skipped by Peter; test 3: handle `bearer` with a custom base URL on a stored login, 0 model requests; no constant of DEC-156 or DEC-157 changes; `brain check`: no finding |
 | 25 | Checkpoint 2: the account data | checkpoint | open | 20, 21, 22, 23, 24 | — |
 | 26 | The setup scripts for the platform, the Nerd Font and the font install | task | resolved | 08, 09 | 63fdec6f (merge of 906abac9); CI on Ubuntu https://github.com/acmelabs-15/brain/actions/runs/46826938664: success, `fc-match` finds `Brain`; `bun run check`: 1549 tests, 0 fail |
 | 27 | The terminal config for Ghostty, kitty and iTerm2 | task | resolved | 06 | acaa9653 (merge of b8868778); `bun test scripts/statusline/setup`: 46 pass; `bun run check`: 1304 tests, 0 fail; the Ghostty writer on a copy of Peter's config: 3 old lines out, 3 `Brain` lines in |
@@ -107,7 +107,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 14, 15, 24, 29 |
+| 1 | 14, 15, 29 |
 | 2 | 16, 17, 18, 19 |
 | 3 | 20 (checkpoint) |
 | 4 | 23 |
@@ -124,9 +124,7 @@ Files that more than one task in a wave touches:
 - Wave 2: `mod/register.ts` (17, 19)
 
 Phases that share a wave, each named by its checkpoint row:
-- 20 and 25: wave 1
 - 20 and 30: wave 1
-- 25 and 30: wave 1
 
 ## Risks
 | Risk | Impact | Mitigation |

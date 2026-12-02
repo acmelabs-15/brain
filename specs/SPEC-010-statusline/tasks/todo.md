@@ -436,11 +436,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Ask Peter for each test at this time, one question each: the end time of the login token for one day; a session that stays open past a renewal; the handle with a custom base URL. Run each approved test with the method of RES-294 and write one RES record. A declined test is named in the record as not run; the rules of R6 hold without it.
 
 **Acceptance criteria:**
-- [ ] Each test has Peter's answer and, when approved, its result in the RES record.
-- [ ] A result that changes a constant of DEC-156 or DEC-157 goes to Peter as a decision.
+- [x] Each test has Peter's answer and, when approved, its result in the RES record.
+- [x] A result that changes a constant of DEC-156 or DEC-157 goes to Peter as a decision.
 
 **Verification:**
-- [ ] `brain check` passes for the record.
+- [x] `brain check` passes for the record.
 
 **Files likely touched:**
 - `docs/research/RES-NNN-statusline-login-tests.md`
