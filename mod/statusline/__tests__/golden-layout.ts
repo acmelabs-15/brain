@@ -379,17 +379,58 @@ export function hidePill(layout: Layout, name: PillName): Layout {
   return layout;
 }
 
-/** The context pill in the colors of another level: its fill and its free progress bar. */
-export function contextLevel(layout: Layout, from: Level, to: Level): Layout {
-  const swaps = new Map([
-    [LEVEL_COLORS[from].fill, LEVEL_COLORS[to].fill],
-    [LEVEL_COLORS[from].free, LEVEL_COLORS[to].free],
-  ]);
-  mapCells(onePill(layout, "context"), (cell) => {
+/** Each cell of the pill whose color is a key of `swaps` takes the color of that key. */
+function swapColors(pill: GoldenPill, swaps: ReadonlyMap<string, string>): void {
+  mapCells(pill, (cell) => {
     const fg = cell.fg === undefined ? undefined : (swaps.get(cell.fg) ?? cell.fg);
     const bg = cell.bg === undefined ? undefined : (swaps.get(cell.bg) ?? cell.bg);
     return { ...cell, ...(fg === undefined ? {} : { fg }), ...(bg === undefined ? {} : { bg }) };
   });
+}
+
+/** The context pill in the colors of another level: its fill and its free progress bar. */
+export function contextLevel(layout: Layout, from: Level, to: Level): Layout {
+  swapColors(
+    onePill(layout, "context"),
+    new Map([
+      [LEVEL_COLORS[from].fill, LEVEL_COLORS[to].fill],
+      [LEVEL_COLORS[from].free, LEVEL_COLORS[to].free],
+    ]),
+  );
+  return layout;
+}
+
+/**
+ * The colors of the level warning (R3.6, DEC-182), each by the color that the script has in its
+ * place: the fill, the text and used progress, and the free progress.
+ */
+const WARNING_COLORS: ReadonlyMap<string, string> = new Map([
+  [LEVEL_COLORS.warning.fill, "#f58130"],
+  ["#ffe8ee", "#fff1e6"],
+  [LEVEL_COLORS.warning.free, "#b85f22"],
+]);
+
+/** Each pill at the level warning in the colors of DEC-182. A pill at another level stays. */
+export function warningColors(layout: Layout): Layout {
+  // The left round end of a pill has the fill of the pill as its color.
+  const pills = allPills(layout).filter((pill) => pill.head[0]?.fg === LEVEL_COLORS.warning.fill);
+  if (pills.length === 0) {
+    throw new Error("no pill at the level warning to color");
+  }
+  for (const pill of pills) {
+    swapColors(pill, WARNING_COLORS);
+  }
+  return layout;
+}
+
+/** The effort segment of the model pill says `medium`, the last step of the chain (DEC-187). */
+export function mediumEffort(layout: Layout): Layout {
+  const division = onePill(layout, "model").divisions.find((part) => part.tag === "effort");
+  const [first] = division?.cells ?? [];
+  if (division === undefined || first === undefined) {
+    throw new Error("no effort segment to change");
+  }
+  division.cells = [..."medium"].map((char) => ({ ...first, char }));
   return layout;
 }
 

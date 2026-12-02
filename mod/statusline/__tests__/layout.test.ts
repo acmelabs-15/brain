@@ -182,9 +182,10 @@ describe("the cells of a pill", () => {
       columns: 80,
       maxRows: 1,
     });
-    const fill = "#c4881c";
-    const used = "#ffe8ee";
-    const free = "#956715";
+    // The context pill is at the level warning: the colors of R3.6 (DEC-182).
+    const fill = "#f58130";
+    const used = "#fff1e6";
+    const free = "#b85f22";
     expect(row.slice(2, 4)).toEqual([
       { char: "\u{16A6}", fg: used, bg: fill },
       { char: "\u{16C6}", fg: free, bg: fill },

@@ -59,14 +59,15 @@ export type PillColors = {
 };
 
 /**
- * The colors of each level, from the script (`LEVEL_LOOKS`). Colors are no option (DEC-137). A pill
- * with no level (directory, repo, model) takes the colors of the level good.
+ * The colors of each level. Good and critical are from the script (`LEVEL_LOOKS`); warning is
+ * from R3.6 (DEC-182). Colors are no option (DEC-137). A pill with no level (directory, repo,
+ * model) takes the colors of the level good.
  */
 export const pillColors: Readonly<Record<Level, PillColors>> = {
   // Pink, the color of `error` in the dark theme of Claude Code.
   good: { fill: "#ff6b80", text: "#ffe8ee", progressUsed: "#ffe8ee", progressFree: "#c25161" },
-  // Deep amber, dark enough for the white text.
-  warning: { fill: "#c4881c", text: "#ffe8ee", progressUsed: "#ffe8ee", progressFree: "#956715" },
+  // Orange (DEC-182), with the text and the progress colors of the reference (RES-303).
+  warning: { fill: "#f58130", text: "#fff1e6", progressUsed: "#fff1e6", progressFree: "#b85f22" },
   // Deep red with white text, as a stop sign.
   critical: { fill: "#c9343f", text: "#ffe8ee", progressUsed: "#ffe8ee", progressFree: "#992830" },
 };

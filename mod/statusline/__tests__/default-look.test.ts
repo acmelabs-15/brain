@@ -33,6 +33,7 @@ import {
   drawLayout,
   hidePill,
   hideSegment,
+  mediumEffort,
   mergeRows,
   noEmptyRow,
   noVimMode,
@@ -40,6 +41,7 @@ import {
   pullRequestColor,
   reloadsLabel,
   swapRows,
+  warningColors,
   worktreeIcon,
 } from "./golden-layout";
 import type { Layout, Level, PillName } from "./golden-layout";
@@ -109,9 +111,13 @@ const exceptionTable = {
     text: "The rows in a low terminal",
     decisions: ["DEC-140", "DEC-161"],
   },
-  noEffortBeforeFirstTurn: {
-    text: "No effort segment before the first turn when no source gives one",
-    decisions: ["DEC-151"],
+  mediumEffortBeforeFirstTurn: {
+    text: "The effort segment shows medium before the first turn when no other source gives an effort level",
+    decisions: ["DEC-151", "DEC-187"],
+  },
+  warningColors: {
+    text: "A pill at the level warning has the fill #f58130, the text and used progress #fff1e6 and the free progress #b85f22",
+    decisions: ["DEC-182"],
   },
 } as const;
 
@@ -136,7 +142,8 @@ type Edit =
   | { readonly op: "sharedRow" }
   | { readonly op: "noEmptyRow" }
   | { readonly op: "noRows" }
-  | { readonly op: "noEffortSegment" };
+  | { readonly op: "mediumEffort" }
+  | { readonly op: "warningColors" };
 
 /** An edit's row of the exception table, and how it changes the rows. */
 type EditRule<Op extends Edit["op"]> = {
@@ -199,10 +206,13 @@ const editRules: { readonly [Op in Edit["op"]]: EditRule<Op> } = {
   cut: { exception: "stepsAndHideOrder", apply: (layout, edit) => cutName(layout, edit.name) },
   noEmptyRow: { exception: "lowTerminalRows", apply: (layout) => noEmptyRow(layout) },
   noRows: { exception: "lowTerminalRows", apply: (layout) => ({ ...layout, rows: [] }) },
-  noEffortSegment: {
-    exception: "noEffortBeforeFirstTurn",
-    apply: (layout) => hideSegment(layout, "model", "effort"),
+  // The script draws the effort level of its input; the mod has no source and draws `medium`.
+  mediumEffort: {
+    exception: "mediumEffortBeforeFirstTurn",
+    apply: (layout) => mediumEffort(layout),
   },
+  // Each pill that the rows have at the level warning, in the colors of R3.6.
+  warningColors: { exception: "warningColors", apply: (layout) => warningColors(layout) },
 };
 
 const exceptionOf = (edit: Edit): ExceptionId => editRules[edit.op].exception;
@@ -213,6 +223,8 @@ function applyEdit(layout: Layout, edit: Edit): Layout {
 }
 
 const reloads: Edit = { op: "reloadsLabel" };
+/** The colors of the level warning (DEC-182): on each case whose rows have a pill at that level. */
+const warningLook: Edit = { op: "warningColors" };
 const step3: Edit = { op: "step", step: 3 };
 /** The first entry of the left row's hide order that the cases reach (DEC-133 rule 4). */
 const hideBranch: Edit = { op: "hideSegment", pill: "repo", segment: "branch" };
@@ -247,9 +259,9 @@ const editsOfCase: Readonly<Record<string, readonly Edit[]>> = {
   "repo-pull-request": [reloads],
   "repo-pull-request-review-vim": [{ op: "noVimMode" }, { op: "pullRequestColor" }, reloads],
   "model-effort-saved": [reloads],
-  "model-effort-none": [{ op: "noEffortSegment" }, reloads],
+  "model-effort-none": [{ op: "mediumEffort" }, reloads],
   "model-no-effort": [reloads],
-  "level-context-warning": [reloads],
+  "level-context-warning": [warningLook, reloads],
   "level-context-critical": [reloads],
   // 40k of 200k: good on both sides, but the progress bar breaks at the limits of DEC-138
   // (cells 5 and 8).
@@ -258,9 +270,11 @@ const editsOfCase: Readonly<Record<string, readonly Edit[]>> = {
     { op: "contextBreak", edge: 8 },
     reloads,
   ],
-  // 120k of 200k: the script is good below 70 %; the mod has warning from 50 %.
+  // 120k of 200k: the script is good below 70 %; the mod has warning from 50 %. First the
+  // warning of the script, then its colors of DEC-182.
   "level-context-small-warning": [
     { op: "contextLevel", from: "good", to: "warning" },
+    warningLook,
     { op: "contextBreak", edge: 8 },
     reloads,
   ],
@@ -269,11 +283,11 @@ const editsOfCase: Readonly<Record<string, readonly Edit[]>> = {
     { op: "contextLevel", from: "warning", to: "critical" },
     reloads,
   ],
-  "level-usage-warning": [reloads],
-  "level-empty-and-full": [reloads],
+  "level-usage-warning": [warningLook, reloads],
+  "level-empty-and-full": [warningLook, reloads],
   "context-no-window": [reloads],
   "model-weekly-limit": [reloads],
-  "level-credits-warning": [reloads],
+  "level-credits-warning": [warningLook, reloads],
   "level-credits-critical": [reloads],
   "credits-auto-reload-no-limit": [reloads],
   "credits-no-login": [{ op: "noUsageCreditsPill" }],
