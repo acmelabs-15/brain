@@ -299,7 +299,7 @@ export const goldenCases: readonly GoldenCase[] = [
   {
     ...full,
     id: "level-empty-and-full",
-    title: "an empty and a full progress icon and bar, and no reset time",
+    title: "an empty and a full progress icon and progress bar, and no reset time",
     rateLimits: { fiveHour: { percent: 0, resetMinutes: 45 }, sevenDay: { percent: 100 }, spend },
   },
   {
@@ -337,13 +337,13 @@ export const goldenCases: readonly GoldenCase[] = [
   {
     ...full,
     id: "credits-all-credits",
-    title: "usage credits pill: no limit and no auto reload, the bar is all the credits",
+    title: "usage credits pill: no limit and no auto reload, the progress bar is all the credits",
     account: { ...account, credits: { usedUsd: 30, leftUsd: 170 } },
   },
   {
     ...full,
     id: "credits-auto-reload-no-limit",
-    title: "usage credits pill: auto reload and no limit, no bar",
+    title: "usage credits pill: auto reload and no limit, no progress bar",
     account: { ...account, credits: { usedUsd: 30, leftUsd: 170, autoReloadUsd: 50 } },
   },
   {

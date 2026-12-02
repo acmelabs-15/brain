@@ -5,8 +5,8 @@
 //   "<fg>|<bg>|<mark>|<text>"
 //
 // `fg` and `bg` are `#rrggbb` or empty. `mark` is empty, `dim` (dim text), or `icon` (the text is
-// then the name of a Nerd Font icon, R13.3). In the file each glyph of the font (the private-use
-// codes and the Runic codes of the ring and the bar) and the empty row's U+2800 are escapes.
+// then the name of a Nerd Font icon, R13.3). In the file, each glyph of the font is an escape:
+// the private-use codes, the Runic codes of the progress icon and the progress bar, and U+2800.
 
 /** One cell, as the test compares it. */
 export type GoldenCell = {
@@ -99,12 +99,35 @@ export function decodeRow(runs: readonly string[]): GoldenCell[] {
 }
 
 /**
+ * The codes of the script's glyphs, which the statusline font draws (`statusline.ts`, lines
+ * 270-286 and 378-379). The test and this file share them.
+ */
+export const GLYPH = {
+  leftEnd: 0xe0_b6,
+  rightEnd: 0xe0_b4,
+  dividerClose: 0xe0_d6,
+  /** The empty row: U+2800 draws as empty, but Claude Code does not trim it. */
+  spacer: 0x28_00,
+  /** The first and last Runic code of the progress icon and the progress bar. */
+  progressFirst: 0x16_a0,
+  progressLast: 0x16_df,
+  /** The four pieces of the progress bar, by their round ends. */
+  progressBarLeft: 0x16_d8,
+  progressBarMid: 0x16_d9,
+  progressBarRight: 0x16_da,
+  progressBarBoth: 0x16_db,
+} as const;
+
+/**
  * A glyph of the font or the empty row's spacer, which the file writes as an escape: U+2800, the
- * Runic block of the ring and the bar, and the private-use area of the round ends and dividers.
+ * Runic codes of the progress icon and the progress bar, and the private-use area of the round
+ * ends and the dividers.
  */
 function isFontGlyph(code: number): boolean {
   return (
-    code === 0x28_00 || (code >= 0x16_a0 && code <= 0x16_ff) || (code >= 0xe0_00 && code <= 0xf8_ff)
+    code === GLYPH.spacer ||
+    (code >= GLYPH.progressFirst && code <= GLYPH.progressLast) ||
+    (code >= 0xe0_00 && code <= 0xf8_ff)
   );
 }
 

@@ -324,7 +324,7 @@ const SGR_START = `${ESC}[`;
 const hex = (parts: readonly string[]): string =>
   `#${parts.map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`;
 
-/** The style after one SGR sequence: reset, dim, and 24-bit colors are the only codes the script writes. */
+/** The style after one SGR sequence: the script writes only reset, dim and 24-bit colors. */
 function applySgr(style: Style, params: string): Style {
   const codes = params === "" ? ["0"] : params.split(";");
   let next: Style = { ...style };
