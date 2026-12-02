@@ -278,6 +278,58 @@ describe("the move of the right group to a second row (R4.3)", () => {
   });
 });
 
+// The round ends of a pill, in the fill of the pill. In the typical content the directory pill
+// and the usage credits pill are at the level good (`#ff6b80`), and the context pill is at the
+// level warning (`#f58130`).
+const leftEnd = (fill: Cell["fg"]): Cell => ({ char: "\u{E0B6}", fg: fill });
+const rightEnd = (fill: Cell["fg"]): Cell => ({ char: "\u{E0B4}", fg: fill });
+
+describe("the place of each group (R4.5, DEC-181)", () => {
+  const rows = (columns: number): Cell[][] =>
+    statuslineRows({ left: typicalLeft(), right: typicalRight(), columns, maxRows: 5 });
+
+  test("in one row the left group starts at the left edge and the right group ends at the right edge", () => {
+    // 300, 235 (the last width of the full pills), 234 and 210 (step 1), 200 (step 2), 156 (step 3).
+    for (const columns of [300, 235, 234, 210, 200, 156]) {
+      const [row = [], empty] = rows(columns);
+      expect({ columns, cells: row.length }).toEqual({ columns, cells: columns });
+      expect(row[0]).toEqual(leftEnd("#ff6b80"));
+      expect(row.at(-1)).toEqual(rightEnd("#ff6b80"));
+      expect(view(row).startsWith(typicalLeftRow)).toBe(true);
+      expect(view(empty ?? [])).toBe("~");
+    }
+    expect(view(rows(300)[0] ?? [])).toBe(`${typicalLeftRow}${spaces(67)}${rightStep0}`);
+  });
+
+  test("in one row at least 2 cells with no color are between the groups: the gap of two pills", () => {
+    // 235 cells are the 72 of the left group, the gap of 2 and the 161 of the right group.
+    const [row = []] = rows(235);
+    expect(row.slice(72, 74)).toEqual([{ char: " " }, { char: " " }]);
+    expect(row[71]).toEqual(rightEnd("#ff6b80"));
+    expect(row[74]).toEqual(leftEnd("#f58130"));
+    // One cell more goes between the groups, not after the right group.
+    expect(rows(236)[0]?.slice(72, 76)).toEqual([
+      { char: " " },
+      { char: " " },
+      { char: " " },
+      leftEnd("#f58130"),
+    ]);
+  });
+
+  test("in a second row the right group starts at the left edge, as the left group does", () => {
+    // Below 156 cells the right group moves to a second row, at each width down to its own steps.
+    for (const columns of [155, 140, 126, 100]) {
+      const [left = [], , right = []] = rows(columns);
+      expect(left[0]).toEqual(leftEnd("#ff6b80"));
+      expect(right[0]).toEqual(leftEnd("#f58130"));
+    }
+    // The second row has no cell before and no cell after the right group: 136 cells at step 1.
+    const right = rows(155)[2] ?? [];
+    expect(view(right)).toBe(rightStep1);
+    expect(right).toHaveLength(136);
+  });
+});
+
 describe("the hide order of the right row (R4.4, DEC-133 rule 4, DEC-167)", () => {
   // The typical right group with a spend pill at 20 %, reset in 6d 2h. At step 3 the right row is
   // 104 cells; the left row is the typical one.
