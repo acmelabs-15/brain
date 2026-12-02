@@ -335,6 +335,35 @@ Version 4.5 compromises:
 3. The chip's pink is 0.31 px lower at the top and 0.45 px shorter at the bottom than in 4.4, to put its edges on whole pixels.
 4. UNVERIFIED: the plane-16 rule comes from two measures in one screenshot (the chip's corners 1.13 px higher, the outline's side 1.1 px lower). It fits both, and the outline's straight lines that stay inside the range sit exactly where designed.
 
+### Version 4.15: the key hints
+
+Peter gave six points on the key hints under the pills and in the dialogs.
+
+| Point | Peter | Version 4.15 |
+|---|---|---|
+| 1 | An empty row between the pills and the hints; the hints at the left edge | Done. In focus mode the statusline is the pill row, an empty row, then the hint row: 3 of its at most 5 rows (R4.6). With two pill rows it is 5. The hints start at the left edge of the statusline, not under their pill. |
+| 2 | The key outline as high as a pill, as wide as its text; key names as words | Done. A key is the whole cell high (40 px at 2x, as a pill's fill). It is one cell for each letter plus an end cell on each side: `esc` is 5 cells (95 px), `enter` 7 cells. Its letters are at the normal text size (x-height 16.8 px). The keys are `enter`, `esc`, `ctrl` and `space`, the words of Claude Code's own hints ("Enter to confirm · Esc to cancel"), in lower case as Peter asked in 4.1. The arrow keys stay one cell (↑↓, ←→). The dialogs' hint row uses the same keys. |
+| 3 | More space between the text and the outline | Across: 16 px from the side line to the edge of the end cell, plus the letter's own space. Up and down: the letters move up 4.6 px so that the x-height is in the middle, 8.6 px from each line. Before, the gap was about 380 units (6 px) round a smaller letter. |
+| 4 | The corner radius 2 px larger | 505 units, 8.1 px (4.14: 380 units, 6.1 px). The line is 3 px, on whole pixels. |
+| 5 | The hint text at the label size, not capitals | Done: small letters at the label's scale (73 %, x-height 12.3 px), on the text baseline. They are glyphs at U+101200 + the ASCII code. |
+| 6 | A mid dot between the hints | Done: `·` in the hint color, with two blank cells on each side. |
+
+**How the full-height key is drawn.** A glyph at a plane-16 code cannot reach the top 70 units of its cell, so a line at the cell top is impossible there. Ghostty puts its symbol constraint on "anything in a private use area, and anything in several unicode blocks" (arrows, dingbats, emoticons and other symbol blocks). So the key letters are at Glagolitic codes, U+2C00 + (the ASCII code − 0x20), and the arrow keys at Coptic U+2C80 and U+2C81. Ghostty draws those blocks with no constraint. The test window's config (row89/ghostty-config-r89font) now maps U+2C00-U+2C5F and U+2C80-U+2C81 to "Brain R89". The key ends at U+16D4 and U+16D5 (Runic) are redrawn at the full height.
+
+**A low terminal.** The forms, roomiest first:
+
+1. The pill row, an empty row, the hints.
+2. The hints in the empty row's place, with no empty row.
+3. No hints.
+
+In a terminal of 18 rows the statusline has 2 rows, so the hints take form 2. In 14 rows the statusline has 0 rows and nothing draws. While a dialog leaves the band short of rows, the statusline gives its hint rows back, as before.
+
+Version 4.15 compromises:
+
+1. In form 2 (2 statusline rows) the hints have no empty row above them. The other way is no hints at all. Say if Peter wants that.
+2. The font changed (405 new glyphs), and the test window's config changed. Peter's window must be opened again after the main session installs the font.
+3. UNVERIFIED in Ghostty: the Glagolitic and Coptic glyphs drawn from "Brain R89" at full height with no seam. The letters with an ascender (t, f, l) come within about 0.6 px of the top line.
+
 ### Version 4.14: the space above and below the controls, and labels in small capitals
 
 Peter on 4.13 gave three points:
@@ -688,6 +717,14 @@ The version 4.14 sources and checks:
 - Text `size` is "a step on a scale each surface maps to its own type sizes … The terminal has one size and ignores it" (Claude Code 2.1.334). Source: row89/plugin/.claude-plugin/types/claude-code/index.d.ts:19367-19373, checked 2026-12-02.
 - `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 10878 glyphs, 215 new; a read back found every code. The 39 small capitals have a union box of x 178 to 1041 and y −500 to 872, inside the plane-16 range; E spans y −480 to 570. Source: row89/font/build-r89.ts, verify-r89.ts and check414.ts output, checked 2026-12-02.
 - Runs h52 (full 210 by 60), h53 (full 160 by 44), h54 (classic 210 by 60), h55 (classic 160 by 44) and h56 (full 160 by 60), with `R89_FAST=1`. No tree was refused. After Enter in the test dialog the prompt took `Y` (`helloY`). The model dialog took 19 of 23 rows with "effort and fast mode side by side" (full, 210 by 60), 25 of 60 and 25 of 44 rows stacked (classic), and 8 of 15 rows in the one-row form (full, 160 by 44). The test dialog took 20 rows and the "Directory pill" dialog 19. The test dialog logged `test dialog: would open in Cursor with the path as home`. Source: row89/log/h52 to h56/r89-events.log and debug.log, row89/out/h52-02-210x60-model-look1.txt rows 38 and 44, h56-08-160x60-groups-look1.txt, made with row89/harness/run414.zsh, checked 2026-12-02.
+
+The version 4.15 sources and checks:
+
+- Ghostty's `isSymbol` is true for "anything in a private use area, and anything in several unicode blocks: Arrows, Dingbats, Emoticons, Miscellaneous Symbols, Enclosed Alphanumerics, Enclosed Alphanumeric Supplement, Miscellaneous Symbols and Pictographs, Transport and Map Symbols". Glagolitic and Coptic are not among them. Source: https://raw.githubusercontent.com/ghostty-org/ghostty/v1.4.0/src/renderer/cell.zig lines 230-246, checked 2026-12-02.
+- Claude Code's own fast mode dialog names its keys as words: "Space to toggle · Enter to confirm · Esc to cancel". Source: RES-302, point 4 table (run f2), checked 2026-12-02.
+- `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 11068 glyphs, 405 new; a read back found every code. The key ends U+16D4 and U+16D5 and the key letter `e` (U+2C45) span y −436 to 2064, the whole cell. The 94 small hint letters have a union box of x 170 to 1041 and y −419 to 1304, inside the plane-16 range. Source: row89/font/build-r89.ts, verify-r89.ts and check415.ts output, checked 2026-12-02.
+- Runs h57 (full 210 by 60), h58 (full 160 by 44), h59 (classic 210 by 60) and h60 (classic 160 by 44): no tree was refused, and the prompt took `Y` and `X` after the dialogs. In focus mode each statusline draw had 3 rows of `maxRows` 5. Row 58 of h57 starts at the left with the key `enter` (U+16D4, U+2C45 U+2C4E U+2C54 U+2C45 U+2C52, U+16D5), then small text, then ` · `. Source: row89/log/h57 to h60/r89-events.log (`draw {"maxRows":5,…,"rows":3,"note":""}`) and debug.log, row89/out/h57-01-210x60-focus-model.txt rows 56 to 58, made with row89/harness/run414.zsh, checked 2026-12-02.
+- Low terminals (full, 160 columns): with 18 rows the statusline had `maxRows` 2 and drew the hints with no empty row above (`hints in 3 rows, no empty row above (maxRows 2)`). With 14 rows it had `maxRows` 0 and drew nothing. Source: row89/log/h62r18, h62r24 and h61/r89-events.log, checked 2026-12-02.
 
 ## Follow-ups
 - After Peter's look: do the version 4 shapes meet without a seam or a step in Ghostty, and do the three fit numbers (110, 70, 62 units) need a change? This also decides whether the product's font build takes these shapes.
