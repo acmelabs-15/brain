@@ -96,7 +96,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 29 | `STATUSLINE.md` and the changes of setup-brain | task | open | 05, 09, 26, 27, 28 | — |
 | 30 | Checkpoint 3: the setup, Peter's switch, kitty, iTerm2 and Linux | checkpoint | open | 25, 26, 27, 28, 29 | — |
 | 31 | The Apple Terminal test (DEC-176) | task | resolved | — | 22aff322 (merge of bf3888e8): RES-296; profile D passes (line spacing 0.8333), A, B and C fail; cleanup checked; `brain check`: no finding |
-| 32 | The full font `Brain Mono` | task | open | 08, 09, 31 | — |
+| 32 | The full font `Brain Mono` | task | resolved | 08, 09, 31 | 2779ceaa (merge of 015ded8a); `bun test scripts/statusline/font`: 97 pass; Core Text loads `Brain Mono`; each code of `Brain` with the same outline, except the wider dividers U+E0D6 and U+E0D7; `bun run check`: 1684 tests, 0 fail |
 | 33 | The setup for Apple Terminal | task | open | 29, 30, 31, 32 | — |
 | 34 | Checkpoint 4: Apple Terminal | checkpoint | open | 30, 31, 32, 33 | — |
 | 35 | The user docs, the README and the Changeset | task | open | 05, 29, 30 | — |
@@ -107,7 +107,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 14, 15, 24, 29, 32 |
+| 1 | 14, 15, 24, 29 |
 | 2 | 16, 17, 18, 19 |
 | 3 | 20 (checkpoint) |
 | 4 | 23 |
@@ -126,10 +126,7 @@ Files that more than one task in a wave touches:
 Phases that share a wave, each named by its checkpoint row:
 - 20 and 25: wave 1
 - 20 and 30: wave 1
-- 20 and 34: wave 1
 - 25 and 30: wave 1
-- 25 and 34: wave 1
-- 30 and 34: wave 1
 
 ## Risks
 | Risk | Impact | Mitigation |

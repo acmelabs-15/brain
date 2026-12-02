@@ -554,11 +554,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Note from task 31 (RES-296):** profile D passes: the full font with line spacing 0.8333 at size 16. Profile B (line spacing 1) fails: the fill stands 4 pixels above the round ends. In D a faint line of 1 pixel stays on the right side of each divider, because Apple Terminal draws a cell 10 pixels wide and the divider glyph is 9.6 pixels wide; let the divider glyphs U+E0D6 and U+E0D7 reach a little past the cell edge, as U+E0B6 does, and check it in a new screenshot run as in task 31.
 
 **Acceptance criteria:**
-- [ ] The build makes `Brain Mono`, and Core Text loads it.
-- [ ] Each code of `Brain` is in `Brain Mono` with the same outline.
+- [x] The build makes `Brain Mono`, and Core Text loads it.
+- [x] Each code of `Brain` is in `Brain Mono` with the same outline.
 
 **Verification:**
-- [ ] `bun test scripts/statusline/font`.
+- [x] `bun test scripts/statusline/font`.
 
 **Files likely touched:**
 - `scripts/statusline/font/full-font.ts`
