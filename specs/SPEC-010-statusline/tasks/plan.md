@@ -124,7 +124,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 41 | The colors of the level warning and the effort `medium` | task | resolved | 11, 12, 14, 20 | 8fb90541 (merge of 9452cc49); `bun test mod/statusline`: 553 pass on the branch; `bun run check` on 8fb90541: 1893 tests pass, 0 fail, 4 skip |
 | 42 | The focus reference in the repo: the import and the golden data | task | resolved | 14, 20, 23, 25 | 8e2019f1 (merge of 7ef65da2); 174 states, 656 glyph hashes and 4 pictures, 1.10 MB; the frozen folder is equal before and after; `bun test scripts/statusline/golden`: 68 pass; `bun run check` on 8e2019f1: 2184 tests pass, 0 fail; the five-axis review found no defect |
 | 43 | `mod/ui`: the glyph codes, the labels and `Hints` | task | resolved | 20, 23, 25, 42 | 4c289999 (merge of 8e03f7db); the four hint rows and the three labels draw the cells of the golden states; `bun test mod/ui`: 9 pass; `bun run check` on 4c289999: 2200 tests pass, 0 fail; the wave review has not run (Open questions) |
-| 44 | `mod/ui`: `SegmentControl` and `Select` | task | open | 20, 23, 25, 43 | — |
+| 44 | `mod/ui`: `SegmentControl` and `Select` | task | resolved | 20, 23, 25, 43 | 6b47f38e (merge of 90e025d0); the controls of the Model dialog and the single select of the Directory dialog draw the cells of the golden states; the multi form meets the measures of R15.8, and its four pictures equal the pictures of run h93 by SHA-256; `bun test mod/ui`: 37 pass; `bun run check` on 6b47f38e: 2259 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; the wave review has not run (Open questions) |
 | 45 | `mod/ui`: `Dialog` and the corner pictures | task | open | 20, 23, 25, 43, 44 | — |
 | 46 | The font build: the shape sets of the reference | task | resolved | 08, 09, 20, 23, 25, 42, 43 | e9ae50fb (merge of 3cda11b3); the 56 codes of the 9 shape sets have the hash of the frozen font in `Brain` and in `Brain Mono`; both fonts build in 0.49 s; `bun test scripts/statusline/font`: 103 pass; `bun run check` on e9ae50fb: 2231 tests pass, 0 fail; the wave review has not run (Open questions) |
 | 47 | The font build: the letter sets of the reference | task | open | 09, 20, 23, 25, 46 | — |
@@ -141,20 +141,19 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 36, 44, 47, 49 |
-| 2 | 45 |
-| 3 | 50 |
-| 4 | 51 |
-| 5 | 52 |
-| 6 | 53 |
-| 7 | 56 (checkpoint) |
-| 8 | 30 (checkpoint) |
-| 9 | 33, 35 |
-| 10 | 34 (checkpoint) |
-| 11 | 37 |
-| 12 | 38 (checkpoint) |
+| 1 | 36, 45, 47, 49 |
+| 2 | 50 |
+| 3 | 51 |
+| 4 | 52 |
+| 5 | 53 |
+| 6 | 56 (checkpoint) |
+| 7 | 30 (checkpoint) |
+| 8 | 33, 35 |
+| 9 | 34 (checkpoint) |
+| 10 | 37 |
+| 11 | 38 (checkpoint) |
 
-Critical path, 12 rows: 44, 45, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
+Critical path, 11 rows: 45, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 

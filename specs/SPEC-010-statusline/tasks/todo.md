@@ -635,6 +635,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 **Notes from task 23:** (1) The credits amounts need usage figures that are not older than 9 hours, because `accountCredits` of task 22 takes the used amount from the usage answer; R6.6 gives the credits amounts 2 hours of their own. Check this against R6.6. (2) `account-file.ts` has no range check of a saved figure; the mod alone writes the file. (3) With a token variable set, a session saves the usage figures of that token in the shared file, and another session of the config folder shows them. (4) The definition of `statuslineAccountData` does not say that `off` hides saved account data at once.
 
+**Notes from task 44:** (1) RES-303, part "SegmentControl", says that a disabled control has its outline in `#7f848e`; the golden states draw it in `#464a54`, and the build follows the golden states. Correct the line of RES-303. (2) The script that wrote the fixture `multi-select-4.21.json` is `T44-multi-fixture.ts` in the build results folder, not in the repo.
+
 **Notes from task 48:** (1) A Claude Code version below 2.1.334 is not tested with the hooks `ui.key` and `command.run`. With the option `statusline` on, such a version can fail to load the mod, against R1.3 (nothing shows and no error). Check it with the versions of RES-295, or name it in the docs. (2) The review of tasks 43, 44, 46, 48 and 55 has not run; see the plan's part "Open questions".
 
 **Note from task 55:** `keybinding.ts` reads a file as absent when the system refuses the read of its folder (`Bun.file(path).exists()` gives false; a probe with `sandbox-exec` showed it). Where such a file can be written, `bind` writes a new file over it, against the agent's choice 50. Fix: a path that exists and cannot be read stops the script. `T55-result.md`, part 9, has the probe.
@@ -771,12 +773,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write `SegmentControl` and both forms of `Select` of R15.8 at seam 2 (Peter, 2026-12-02: "Build both now"): the outline, the chosen value, the focus outline, the disabled look, the wrap-around, the items with a title, a description or both, and the spaces of 40 px and 58 px, from RES-303 ("SegmentControl", "Select"). The multi form takes its look and keys from version 4.21 (the "Directory pill" dialog of runs h92 and h93) and from `optionCells` and `optionRowPicture` of the frozen `proto.tsx` (lines 1222 to 1357): the white cursor outline that Up and Down move, Space that turns the pink on or off, and the pictures of the chosen item with the cursor within 1,500,000 bytes.
 
 **Acceptance criteria:**
-- [ ] Each control of the Model dialog and the single select of the Directory dialog draw the same cells as the golden states, in each form with and without blank rows.
-- [ ] Left and Right go round; a disabled control draws in `#7f848e` with the chip `#393d46`.
-- [ ] No golden state has a multi select, so tests at seam 2 check the multi form against R15.8: the cursor outline glyphs U+1010C4 to U+1010CD with U+101096 and U+101097 in `#ffffff`; the chosen item with the cursor as two pictures with a 3 px white line and a radius of 22.4 px; white side lines only above the budget; Space, Up and Down; and the hint row `↑/↓` move, `space` select, `enter` apply, `esc` close. A test also compares the multi rows with the cells of `row89/out/h93-15-160x60-show-look1.cells.json` and `h93-16-160x60-show-down-space.cells.json` where the 4.21 look still holds, and names each difference that the 5.0 rules make.
+- [x] Each control of the Model dialog and the single select of the Directory dialog draw the same cells as the golden states, in each form with and without blank rows.
+- [x] Left and Right go round; a disabled control draws in `#7f848e` with the chip `#393d46`.
+- [x] No golden state has a multi select, so tests at seam 2 check the multi form against R15.8: the cursor outline glyphs U+1010C4 to U+1010CD with U+101096 and U+101097 in `#ffffff`; the chosen item with the cursor as two pictures with a 3 px white line and a radius of 22.4 px; white side lines only above the budget; Space, Up and Down; and the hint row `↑/↓` move, `space` select, `enter` apply, `esc` close. A test also compares the multi rows with the cells of `row89/out/h93-15-160x60-show-look1.cells.json` and `h93-16-160x60-show-down-space.cells.json` where the 4.21 look still holds, and names each difference that the 5.0 rules make.
 
 **Verification:**
-- [ ] `bun test mod/ui`.
+- [x] `bun test mod/ui`.
 
 **Files likely touched:**
 - `mod/ui/segment-control.ts`
@@ -787,6 +789,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M. With the multi form the task is near L; split the multi form into its own task if it does not fit one session.
 
 ## Task 45: `mod/ui`: `Dialog` and the corner pictures
+
+**Notes from tasks 43 and 44:** `T44-result.md` in the build results folder has the part "The interface, for tasks 45, 50 and 51": `segmentControlRows` and `SegmentControl`, `selectRows` and `Select`, the key functions `valueAfter`, `itemAfter` and `toggled`, the prop `oneRow` for a band of 15 rows, and what `mod/ui/cells.ts` now has (`bold`, `picture`, the element `Image`, `columnTree`, `safeBlanks`). `Dialog` uses `Image` for the four corner pictures; their pixel hashes are in `mod/statusline/__tests__/golden-focus/pictures/index.json`. `Hints` has the hint `select` for the multi form.
 
 **Description:** Write `Dialog` of R15.8: the panel with its outline and fill, the four corner pictures, the 1.5x title, the description, the 69 px spaces, the hint row, and the forms that fit the band, roomiest first (RES-303, "Dialog"). It takes `title`, `description`, `hints` and its children.
 

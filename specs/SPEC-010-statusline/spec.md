@@ -697,6 +697,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 56 | The branch "put the old statusline back" leaves the key binding; only "turn it off" removes it, as R11.8 says. With the switch `off`, Ctrl+X S does nothing | R11.3, R11.8 |
 | 57 | The `command.run` hook and the `ui.key` hook of the focus are registered only while the option `statusline` is `on` (task 48) | R15.1, R15.3 |
 | 58 | The font build stops with a message when the Mono file of the terminal style has no letter "e" or no U+00B7, which the key ends and the mid dot of R15.9 read (task 46 asked) | R10.2, R15.9 |
+| 59 | In the multi form of `Select`, Up and Down stop at the ends, as in the single form (task 44 asked; R15.8 does not say) | R15.8 |
 
 ## Open Questions
 
