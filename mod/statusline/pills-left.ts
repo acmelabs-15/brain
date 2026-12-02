@@ -5,10 +5,12 @@
 // turns the pills into cells.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { copyCode } from "./copy-code";
+import { effortLevel } from "./effort";
+import type { EffortSources } from "./effort";
 import type { NameList } from "./icons";
 import { statuslineOptions } from "./options";
 import { pillColors } from "./pill";
-import type { IconPart, LabelPart, Part, PillOf, Segment } from "./pill";
+import type { IconPart, LabelPart, Part, Pill, PillOf, Segment } from "./pill";
 import { iconValue } from "./values";
 import type { IconValue, OptionValues } from "./values";
 
@@ -49,12 +51,32 @@ export type RepoInput = {
   readonly pullRequest?: number;
 };
 
+/** The facts of the model pill. */
+export type ModelInput = {
+  /** `$.session.model()`, such as `claude-fable-5-2`: the key of the saved effort setting. */
+  readonly id?: string;
+  /** `modelLabel` of `$.session.usage({ breakdown: "summary" })`, such as `Fable 5.2`. */
+  readonly name?: string;
+  /** The sources of the effort chain (R2.3, DEC-151). */
+  readonly effort: EffortSources;
+  /** Fast mode is on: the `fast` row of `$.config.list()`. */
+  readonly fast: boolean;
+  /**
+   * The used share of the weekly limit of the model, in percent (R6.4): the model entry of the
+   * account data, else the limit for all models, else `seven_day` of `rateLimits`. Absent with no
+   * limit at all.
+   */
+  readonly weeklyPercent?: number;
+};
+
 /** All inputs of the left group, as `api.ts` reads them at a tick. */
 export type LeftGroupInput = {
   /** `$.session.cwd()`: the directory that the session works in. */
   readonly directory: string;
   /** The git facts of the directory; absent outside a git repo. */
   readonly repo?: RepoInput;
+  /** The facts of the model pill. */
+  readonly model: ModelInput;
   /** The options of the statusline, as `register(on, options)` gives them. */
   readonly options: OptionValues;
   /** The name list of Nerd Fonts (R5.2). */
@@ -268,4 +290,70 @@ export function repoPill(input: LeftGroupInput): PillOf<"repo"> | undefined {
   };
   const showNumber = isPullRequest(repo.pullRequest) && isOn(options, "statuslinePullRequest");
   return showNumber ? { ...pill, pullRequest: repo.pullRequest } : pill;
+}
+
+// The icon of the model pill with no limit data: nf-md-robot_outline (DEC-157, DEC-141 reading 8).
+const ROBOT = 0xf_16_7a;
+
+/** The icon of the model pill: `progress` is the progress icon of the weekly limit, else the robot. */
+function modelIcon(input: LeftGroupInput): Part | undefined {
+  const value = icon(input, "statuslineModelIcon");
+  if (value.kind !== "progress") {
+    return plainIcon(value);
+  }
+  const percent = input.model.weeklyPercent;
+  return percent !== undefined && Number.isFinite(percent)
+    ? { kind: "progressIcon", fraction: percent / 100 }
+    : logo(ROBOT);
+}
+
+/**
+ * The model pill: the icon, the label and the name of the model, then the effort segment and the
+ * fast segment. The effort segment shows while its switch is on and the chain gives a level; the
+ * fast segment shows while fast mode is on, its switch is on, and it has an icon or a label
+ * (DEC-166).
+ */
+export function modelPill(input: LeftGroupInput): PillOf<"model"> | undefined {
+  const { model, options } = input;
+  if (!isOn(options, "statuslineModel")) {
+    return undefined;
+  }
+  const segments: Segment<"effort" | "fast">[] = [];
+  const effort = effortLevel(model.effort, model.id);
+  if (effort !== undefined && isOn(options, "statuslineModelEffort")) {
+    segments.push({
+      id: "effort",
+      parts: parts(
+        plainIcon(icon(input, "statuslineModelEffortIcon")),
+        labelPart(options, "statuslineModelEffortLabel"),
+        { kind: "text", text: effort },
+      ),
+    });
+  }
+  if (model.fast && isOn(options, "statuslineModelFast")) {
+    const fastParts = parts(
+      plainIcon(icon(input, "statuslineModelFastIcon")),
+      labelPart(options, "statuslineModelFastLabel"),
+    );
+    if (fastParts.length > 0) {
+      segments.push({ id: "fast", parts: fastParts });
+    }
+  }
+  const name = textOf(model.name).trim();
+  return {
+    id: "model",
+    colors: pillColors.good,
+    parts: parts(modelIcon(input), labelPart(options, "statuslineModelLabel"), {
+      kind: "text",
+      text: name === "" ? "Claude" : name,
+    }),
+    segments,
+  };
+}
+
+/** The pills of the left group that show, in the order of the screen (R2). */
+export function leftPills(input: LeftGroupInput): Pill[] {
+  return [directoryPill(input), repoPill(input), modelPill(input)].filter(
+    (pill): pill is Exclude<typeof pill, undefined> => pill !== undefined,
+  );
 }

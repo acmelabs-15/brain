@@ -3,8 +3,8 @@ import path from "node:path";
 
 import { parseNameList } from "../icons";
 import { pillColors } from "../pill";
-import { directoryPill, repoPill } from "../pills-left";
-import type { LeftGroupInput, RepoInput } from "../pills-left";
+import { directoryPill, leftPills, modelPill, repoPill } from "../pills-left";
+import type { LeftGroupInput, ModelInput, RepoInput } from "../pills-left";
 
 // The expected values come from `~/.claude/statusline.ts` (the parts of each pill and the order of
 // its segments), from the defaults of DEC-165, from DEC-122, DEC-151, DEC-157, DEC-166 and
@@ -18,10 +18,23 @@ const names = parseNameList(
 const folderIcon = { kind: "icon", source: 0xf_02_56, copy: 0x10_42_56 } as const;
 const gitIcon = { kind: "icon", source: 0xe7_02, copy: 0x10_e7_02 } as const;
 
-/** A session in `/Users/peter/Dev/brain` with each option at its default. */
+/** Fable 5.2 on high effort with 40 % of its weekly limit used, fast mode off. */
+function model(change: Partial<ModelInput> = {}): ModelInput {
+  return {
+    id: "claude-fable-5-2",
+    name: "Fable 5.2",
+    effort: { turnStep: { effort: "high" } },
+    fast: false,
+    weeklyPercent: 40,
+    ...change,
+  };
+}
+
+/** A session in `/Users/peter/Dev/brain`, outside git, with each option at its default. */
 function input(change: Partial<LeftGroupInput> = {}): LeftGroupInput {
   return {
     directory: "/Users/peter/Dev/brain",
+    model: model(),
     options: {},
     names,
     ...change,
@@ -332,5 +345,138 @@ describe("the repo pill", () => {
     for (const pullRequest of [0, -3, 1.5, Number.NaN]) {
       expect(repoPill(input({ repo: repo({ pullRequest }) }))).not.toHaveProperty("pullRequest");
     }
+  });
+});
+
+// nf-md-robot_outline is U+F167A, so its copy is U+10567A (R5.3); nf-fa-bolt is U+F0E7.
+const robotIcon = { kind: "icon", source: 0xf_16_7a, copy: 0x10_56_7a } as const;
+const boltIcon = { kind: "icon", source: 0xf0_e7, copy: 0x10_f0_e7 } as const;
+
+const effortSegment = (text: string) =>
+  ({ id: "effort", parts: [{ kind: "text", text }] }) as const;
+const fastSegment = { id: "fast", parts: [{ kind: "label", text: "fast" }] } as const;
+
+describe("the model pill", () => {
+  test("with the defaults: the progress icon of the weekly limit, the name and the effort", () => {
+    expect(modelPill(input())).toEqual({
+      id: "model",
+      colors: pillColors.good,
+      parts: [
+        { kind: "progressIcon", fraction: 0.4 },
+        { kind: "text", text: "Fable 5.2" },
+      ],
+      segments: [effortSegment("high")],
+    });
+  });
+
+  test("with no figure of a weekly limit the robot icon shows (DEC-157)", () => {
+    for (const weeklyPercent of [undefined, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(modelPill(input({ model: model({ weeklyPercent }) }))?.parts[0]).toEqual(robotIcon);
+    }
+  });
+
+  test("a model with no name is Claude, as in the script", () => {
+    for (const name of [undefined, "", "  "]) {
+      expect(modelPill(input({ model: model({ name }) }))?.parts[1]).toEqual({
+        kind: "text",
+        text: "Claude",
+      });
+    }
+  });
+
+  test("the effort comes from the chain of DEC-151", () => {
+    const welcome = model({ effort: { welcomeText: "Fable 5.2 with xhigh effort" } });
+    expect(modelPill(input({ model: welcome }))?.segments).toEqual([effortSegment("xhigh")]);
+    const saved = model({
+      effort: { savedSettings: { "claude-fable-5-2": { effortLevel: "low" } } },
+    });
+    expect(modelPill(input({ model: saved }))?.segments).toEqual([effortSegment("low")]);
+    expect(modelPill(input({ model: model({ effort: {} }) }))?.segments).toEqual([]);
+  });
+
+  test("the effort segment takes its switch, its icon and its label", () => {
+    expect(modelPill(input({ options: { statuslineModelEffort: "off" } }))?.segments).toEqual([]);
+    expect(
+      modelPill(
+        input({
+          options: {
+            statuslineModelEffortIcon: "nf-fa-bolt",
+            statuslineModelEffortLabel: "effort",
+          },
+        }),
+      )?.segments,
+    ).toEqual([
+      {
+        id: "effort",
+        parts: [boltIcon, { kind: "label", text: "effort" }, { kind: "text", text: "high" }],
+      },
+    ]);
+  });
+
+  test("the fast segment shows with its label while fast mode is on (DEC-166)", () => {
+    expect(modelPill(input({ model: model({ fast: true }) }))?.segments).toEqual([
+      effortSegment("high"),
+      fastSegment,
+    ]);
+  });
+
+  test("the fast segment does not show while fast mode is off", () => {
+    expect(
+      modelPill(input({ options: { statuslineModelFastIcon: "nf-fa-bolt" } }))?.segments,
+    ).toEqual([effortSegment("high")]);
+  });
+
+  test("the fast segment needs its switch and an icon or a label", () => {
+    const fast = model({ fast: true });
+    expect(
+      modelPill(input({ model: fast, options: { statuslineModelFast: "off" } }))?.segments,
+    ).toEqual([effortSegment("high")]);
+    expect(
+      modelPill(input({ model: fast, options: { statuslineModelFastLabel: "none" } }))?.segments,
+    ).toEqual([effortSegment("high")]);
+    expect(
+      modelPill(
+        input({
+          model: fast,
+          options: { statuslineModelFastLabel: "none", statuslineModelFastIcon: "nf-fa-bolt" },
+        }),
+      )?.segments,
+    ).toEqual([effortSegment("high"), { id: "fast", parts: [boltIcon] }]);
+    expect(
+      modelPill(input({ model: fast, options: { statuslineModelFastLabel: "" } }))?.segments,
+    ).toEqual([effortSegment("high"), fastSegment]);
+  });
+
+  test("a person's own icon, or none, takes the place of the progress icon", () => {
+    expect(modelPill(input({ options: { statuslineModelIcon: "nf-fa-bolt" } }))?.parts[0]).toEqual(
+      boltIcon,
+    );
+    expect(modelPill(input({ options: { statuslineModelIcon: "none" } }))?.parts).toEqual([
+      { kind: "text", text: "Fable 5.2" },
+    ]);
+  });
+
+  test("the label option puts a label after the icon", () => {
+    expect(modelPill(input({ options: { statuslineModelLabel: "model" } }))?.parts).toEqual([
+      { kind: "progressIcon", fraction: 0.4 },
+      { kind: "label", text: "model" },
+      { kind: "text", text: "Fable 5.2" },
+    ]);
+  });
+
+  test("the switch off hides the pill", () => {
+    expect(modelPill(input({ options: { statuslineModel: "off" } }))).toBeUndefined();
+  });
+});
+
+describe("the left group", () => {
+  test("is the directory pill, the repo pill and the model pill, in that order", () => {
+    const pills = leftPills(input({ repo: repo() }));
+    expect(pills.map((pill) => pill.id)).toEqual(["directory", "repo", "model"]);
+  });
+
+  test("leaves out each pill that does not show", () => {
+    const pills = leftPills(input({ options: { statuslineDirectory: "off" } }));
+    expect(pills.map((pill) => pill.id)).toEqual(["model"]);
   });
 });
