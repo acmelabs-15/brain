@@ -1,0 +1,23 @@
+{
+  "description": "A change of an option while the session runs reloads the Brain mod: each frame keeps the pill row, the new value shows, and the start runs again, so its new timer repaints a change of git with no key (SPEC-010 R9.6, RES-288, RES-290).",
+  "cols": 120,
+  "rows": 30,
+  "renderers": ["fullscreen", "classic"],
+  "mods": [],
+  "settings": { "pluginConfigs": { "brain@inline": { "options": { "statusline": "on" } } } },
+  "steps": [
+    { "waitFor": "ctx", "timeoutMs": 60000 },
+    { "wait": 1500 },
+    { "snap": "before", "pills": { "texts": ["project", "ctx"] } },
+    {
+      "settings": {
+        "pluginConfigs": { "brain@inline": { "options": { "statuslineContextLabel": "brainctx" } } }
+      }
+    },
+    { "watch": 6000, "sees": ["options changed", "brainctx"] },
+    { "run": ["git", "init", "-q", "-b", "brain-screen-branch"] },
+    { "waitFor": "brain-screen-branch", "timeoutMs": 20000 },
+    { "wait": 1500 },
+    { "snap": "after", "pills": { "texts": ["project", "brainctx", "brain-screen-branch"] } }
+  ]
+}
