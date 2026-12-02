@@ -128,7 +128,7 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150 and D
    With no account data the progress icon shows the `seven_day` limit of `rateLimits`; with no limit at all, the robot icon (DEC-157, DEC-141 reading 8).
 5. **The shared file** (DEC-156) **(agent's choice for name and fields)**: `statusline-account.json` in the data folder of the plugin (`CLAUDE_PLUGIN_DATA`), written with `$.fs.write` and `ifVersion`.
    - Fields: for each address, `askedAt`, `waitUntil` and the parts of the answer that the pills use (`answeredAt` with the figures). No token, no handle and no account id beyond what the pills need. The organization id is not stored.
-   - Absent, empty, part-written or not readable: the mod takes it as empty and writes a new file at its next answer.
+   - Absent, empty, part-written or not readable: the mod takes it as empty and writes a new file. The first write is the claim of a session before it asks, not the answer: without the claim, the sessions cannot share one rate (task 21).
    - Two sessions that write at one time: the write with the older version fails, and that session reads the file again before it asks.
 6. **Old data** (DEC-157): saved credits amounts show for 2 hours, saved usage figures for 9 hours. After that, the pills act as with no account data. No pill shows a mark for missing or old data.
 7. **No account data** (DEC-157): the pills act as the script does today; table in DEC-157.

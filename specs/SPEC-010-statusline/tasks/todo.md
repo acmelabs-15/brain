@@ -375,11 +375,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R6.3, R6.5 and R6.6 as plain functions and their API adapter: the file `statusline-account.json` in the data folder of the plugin, the write with `ifVersion`, the 30-minute and 5-minute rates, the 1-hour wait after a 429, and the 2-hour and 9-hour age limits.
 
 **Acceptance criteria:**
-- [ ] With a stand-in clock and file, 4 sessions of one config folder ask the usage address at most one time in 30 minutes and the credits address at most one time in 5 minutes, and wait 1 hour after a 429.
-- [ ] An absent, empty, part-written or unreadable file reads as empty.
+- [x] With a stand-in clock and file, 4 sessions of one config folder ask the usage address at most one time in 30 minutes and the credits address at most one time in 5 minutes, and wait 1 hour after a 429.
+- [x] An absent, empty, part-written or unreadable file reads as empty.
 
 **Verification:**
-- [ ] `bun test mod/statusline`.
+- [x] `bun test mod/statusline`.
 
 **Files likely touched:**
 - `mod/statusline/account-file.ts`
@@ -391,6 +391,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Task 22: The requests to the two addresses and the model match
 
 **Description:** Write R6.1, R6.2 and R6.4: the gates (the two switches, a `bearer` handle, no `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`), the organization id from `.claude.json`, no credits request while a token variable is set, the two requests, the parse of the two answers with a made-up answer of the structure of RES-294 (DEC-171), the credits figures as the job computes them, and the model match.
+
+**Note from task 21:** the account file keeps any `figures` object today. Make the figures a concrete type and check it on read, so that the file can hold no token, handle or id (R6.5). The file interface for this task is in `mod/statusline/account-file.ts` and `api.ts`.
 
 **Acceptance criteria:**
 - [ ] The model match finds `Fable` for `claude-fable-5-2`, prefers a text `scope.model.id`, and falls back to the limit for all models.

@@ -85,7 +85,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 18 | The pull request number | task | open | 11, 15 | — |
 | 19 | The session-end message | task | open | 03, 10, 15 | — |
 | 20 | Checkpoint 1: the pills without the account data | checkpoint | open | 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 | — |
-| 21 | The shared account file, the rates and the age limits | task | open | 03 | — |
+| 21 | The shared account file, the rates and the age limits | task | resolved | 03 | a3b0861d (merge of cdb1e69e); `bun test mod/statusline`: 139 pass on the branch; `bun run check`: 1503 tests, 0 fail |
 | 22 | The requests to the two addresses and the model match | task | open | 21 | — |
 | 23 | The account data in the pills | task | open | 12, 20, 22 | — |
 | 24 | The login tests of RES-284, each with Peter's approval | task | open | 22 | — |
@@ -107,9 +107,9 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 13, 21, 26, 31 |
-| 2 | 14, 15, 22, 29, 32 |
-| 3 | 16, 17, 18, 19, 24 |
+| 1 | 13, 22, 26, 31 |
+| 2 | 14, 15, 24, 29, 32 |
+| 3 | 16, 17, 18, 19 |
 | 4 | 20 (checkpoint) |
 | 5 | 23 |
 | 6 | 25 (checkpoint) |
@@ -122,11 +122,10 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 Critical path, 11 rows: 13, 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
-- Wave 2: `mod/statusline/api.ts` (15, 22)
 - Wave 3: `mod/register.ts` (17, 19)
 
 Phases that share a wave, each named by its checkpoint row:
-- 20 and 25: waves 1, 2, 3
+- 20 and 25: waves 1, 2
 - 20 and 30: waves 1, 2
 - 20 and 34: waves 1, 2
 - 25 and 30: waves 1, 2
