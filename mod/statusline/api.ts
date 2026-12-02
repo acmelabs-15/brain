@@ -18,7 +18,7 @@ import type { AccountFile, AccountFileData } from "./account-file";
 import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
 import { runAction } from "./actions";
 import type { Action, ActionCalls } from "./actions";
-import { dialogTree } from "./dialogs";
+import { DIALOG_PANE, PANE_MAX_ROWS, dialogTree } from "./dialogs";
 import {
   drawAtSite,
   forgetSlowFacts,
@@ -369,8 +369,8 @@ export function drawStatusline(
 
 /**
  * The `AbovePrompt` hook (R15.5, DEC-183): the tree of the open dialog in the band above the
- * prompt, `bodyColumns` wide and in the first form that fits `maxRows`. While no dialog is open
- * the hook gives `next(e)`. An error goes to the debug log, and the hook then gives `next(e)`
+ * prompt, `bodyColumns` wide and in the first form that fits `maxRows`. While no dialog is open,
+ * and while the dialog is in the pane, the hook gives `next(e)`. An error goes to the debug log, and the hook then gives `next(e)`
  * (DEC-164). The statusline has one dialog state, in the focus state of this copy of the mod.
  * Only the terminal has `Image`, which draws the corners of the panel (R15.13), and only there a
  * key opens a dialog: on each other surface the hook gives `next(e)`.
@@ -395,10 +395,42 @@ export function drawStatuslineBand(
   }
   try {
     const { Box, Text, Image } = $.ui.resolve(e);
-    const site = { columns: e.props.bodyColumns, maxRows: e.props.maxRows };
+    const site = {
+      place: "band",
+      columns: e.props.bodyColumns,
+      maxRows: e.props.maxRows,
+    } as const;
     return dialogTree(drawState.focus, site, { Box, Text, Image }) ?? next();
   } catch (error) {
     $.ui.log(`statusline dialog: ${String(error)}`, { to: "debug" });
+    return next();
+  }
+}
+
+/**
+ * The `Pane` hook of the pane of the dialogs (R15.5, DEC-183): the tree of a dialog that opened
+ * while the band could not show it, `bodyColumns` wide. A pane has no `maxRows`, so the dialog
+ * takes its roomiest form. For another pane, and while no dialog is open in the pane, the hook
+ * gives `next(e)`. An error goes to the debug log, and the hook then gives `next(e)` (DEC-164).
+ */
+export function drawStatuslinePane(
+  $: EngineInterface,
+  e: RenderInput<"Pane">,
+  next: () => Promise<RenderElement>,
+): RenderElement | Promise<RenderElement> {
+  if (e.requestId !== DIALOG_PANE || e.surface !== "terminal") {
+    return next();
+  }
+  try {
+    const { Box, Text, Image } = $.ui.resolve(e);
+    const site = {
+      place: "pane",
+      columns: e.props.bodyColumns,
+      maxRows: PANE_MAX_ROWS,
+    } as const;
+    return dialogTree(drawState.focus, site, { Box, Text, Image }) ?? next();
+  } catch (error) {
+    $.ui.log(`statusline dialog pane: ${String(error)}`, { to: "debug" });
     return next();
   }
 }
@@ -424,6 +456,9 @@ function actionCalls($: EngineInterface): ActionCalls {
     run: (argv) => $.process.run([...argv]),
     // The command name is a literal: the mod runs `/effort <level>` and no other command (R15.7).
     runEffortCommand: (level) => $.command.run({ command: "effort", args: level }),
+    // The pane of a dialog while the band cannot show it (R15.5). `dialogPane` gives the options.
+    openPane: (pane) => $.ui.open(pane),
+    closePane: (pane) => $.ui.close(pane),
     log: (text) => {
       $.ui.log(text, { to: "debug" });
     },

@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { runAction } from "../actions";
 import type { ActionCalls } from "../actions";
 
-// SPEC-010 R15.6 and R15.7: an action of a key or of a dialog is plain data, one call of the mods
+// SPEC-010 R15.5 to R15.7: an action of a key or of a dialog is plain data, one call of the mods
 // API with its arguments. `runAction` makes the call with the calls that `api.ts` gives; a test
 // gives a stand-in (Testing Strategy, seam 1).
 
@@ -32,12 +32,30 @@ function standIn(change: Partial<ActionCalls> = {}): ActionCalls & { readonly as
       asked.push(["command.run effort", level]);
       return Promise.resolve({ text: "" });
     },
+    openPane: (pane) => {
+      asked.push(["ui.open", pane]);
+      return Promise.resolve({ isPlaced: true });
+    },
+    closePane: (pane) => {
+      asked.push(["ui.close", pane]);
+      return Promise.resolve();
+    },
     log: (text) => {
       asked.push(["ui.log", text]);
     },
     ...change,
   };
 }
+
+/** The pane of a dialog, as `$.ui.open` gets it (R15.5). */
+const PANE = {
+  id: "brain-statusline-dialog",
+  title: "Model",
+  rows: 24,
+  focus: true,
+  closeOnEscape: true,
+  holdToasts: true,
+} as const;
 
 describe("runAction", () => {
   test("makes the mods API call of each action, and writes no line when the call works", async () => {
@@ -53,6 +71,8 @@ describe("runAction", () => {
     await runAction(calls, { call: "process.run", argv: ["/usr/bin/open", "/work/proj"] });
     await runAction(calls, { call: "config.set", key: "model", value: "fable" });
     await runAction(calls, { call: "command.run", command: "effort", args: "xhigh" });
+    await runAction(calls, { call: "ui.open", pane: PANE });
+    await runAction(calls, { call: "ui.close", id: PANE.id });
 
     expect(calls.asked).toEqual([
       ["ui.copy", { text: "/work/proj" }],
@@ -61,6 +81,8 @@ describe("runAction", () => {
       ["process.run", ["/usr/bin/open", "/work/proj"]],
       ["config.set", { key: "model", value: "fable" }],
       ["command.run effort", "xhigh"],
+      ["ui.open", PANE],
+      ["ui.close", { id: "brain-statusline-dialog" }],
     ]);
     expect(worked).toBe(true);
   });
@@ -82,8 +104,14 @@ describe("runAction", () => {
     ];
     await runAction(denied, { call: "config.set", key: "fast", value: true });
     await runAction(exited, { call: "process.run", argv: ["/usr/bin/open", "/work/proj"] });
+    // A pane that Claude Code did not draw, as with no surface that places panes.
+    const notPlaced = standIn({
+      openPane: () => Promise.resolve({ isPlaced: false, reason: "no surface" }),
+    });
+    worked.push(await runAction(notPlaced, { call: "ui.open", pane: PANE }));
 
-    expect(worked).toEqual([false, false]);
+    expect(worked).toEqual([false, false, false]);
+    expect(notPlaced.asked).toEqual([["ui.log", "statusline action ui.open: no surface"]]);
     expect(rejected.asked).toEqual([["ui.log", "statusline action ui.copy: Error: no surface"]]);
     expect(refused.asked).toEqual([["ui.log", "statusline action ui.copy: no-clipboard"]]);
     expect(denied.asked).toEqual([["ui.log", "statusline action config.set: a hook refused"]]);

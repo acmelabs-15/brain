@@ -8,7 +8,7 @@
 import { hintCells } from "../ui/hints";
 import type { HintName } from "../ui/hints";
 import type { Action } from "./actions";
-import { dialogKey, dialogOf } from "./dialogs";
+import { DIALOG_PANE, dialogKey, dialogOf, dialogPane } from "./dialogs";
 import type { DialogState } from "./dialogs";
 import { isHaiku } from "./fast-mode";
 import type { Cell } from "./layout";
@@ -83,6 +83,18 @@ export type FocusState = {
    */
   dialog?: DialogState;
   /**
+   * The band cannot show a dialog, by the last draw of the band (R15.5): the person collapsed
+   * it, or a survey of Claude Code holds it (agent's choice 62).
+   */
+  bandHidden: boolean;
+  /**
+   * The open dialog draws in the pane, not in the band: it opened while the band could not show
+   * it (R15.5, DEC-183). It stays in the pane until it closes. Read only while a dialog is open.
+   */
+  dialogInPane: boolean;
+  /** The mod asked Claude Code for the pane of a dialog, and did not ask to close it. */
+  paneOpen: boolean;
+  /**
    * The effort level that the last effort call of the Model dialog set (R15.7). The model pill
    * learns a new level only at the next `turn.step` (R2.3). Until then this level is the level
    * of the session for the dialog, as in the prototype, which keeps the values that its dialog
@@ -92,7 +104,7 @@ export type FocusState = {
 };
 
 export function newFocusState(): FocusState {
-  return { draws: false, shown: [] };
+  return { draws: false, shown: [], bandHidden: false, dialogInPane: false, paneOpen: false };
 }
 
 /**
@@ -124,16 +136,35 @@ export type BandFacts = {
  * A draw of the band (R15.5, DEC-183). While the person has collapsed the band, a tree of the
  * mod is not on the screen. A survey that holds the band acts as a collapse (agent's choice 62).
  * So a dialog in the band closes then, as Esc does: the pill that owns it has the focus again,
- * and no dialog that does not show takes the keys. It gives true when the dialog closed, so that
- * the site draws again.
+ * and no dialog that does not show takes the keys. While the band stays so, a dialog opens in
+ * the pane (`openDialog`). A dialog in the pane stays open through a change of the band. It
+ * gives true when the dialog closed, so that the site draws again.
  */
 export function noteBand(state: FocusState, band: BandFacts): boolean {
-  if (!(band.isCollapsed || band.hasSurvey) || state.dialog === undefined) {
+  state.bandHidden = band.isCollapsed || band.hasSurvey;
+  if (!state.bandHidden || state.dialog === undefined || state.dialogInPane) {
     return false;
   }
   state.stop = state.dialog.pill;
   state.dialog = undefined;
   return true;
+}
+
+/**
+ * The pane call that the focus state needs now (R15.5), or `undefined` while the pane is as the
+ * state needs it. The pane is open while a dialog is open in the pane, and for no longer.
+ */
+function paneAction(state: FocusState): Action | undefined {
+  const { dialog, facts } = state;
+  const pane =
+    dialog === undefined || facts === undefined || !state.dialogInPane
+      ? undefined
+      : dialogPane(dialog, facts);
+  if ((pane !== undefined) === state.paneOpen) {
+    return undefined;
+  }
+  state.paneOpen = pane !== undefined;
+  return pane === undefined ? { call: "ui.close", id: DIALOG_PANE } : { call: "ui.open", pane };
 }
 
 /**
@@ -163,7 +194,9 @@ export type KeyResult = {
   readonly changed: boolean;
   /**
    * The actions of a hint key or of an applied dialog (R15.6, R15.7), which `api.ts` runs in
-   * this order, each one after the one before ended. Absent for each other key.
+   * this order, each one after the one before ended. A key that opens a dialog in the pane, or
+   * closes a dialog there, has the call of the pane as its first action (R15.5). Absent for each
+   * other key.
    */
   readonly actions?: readonly Action[];
 };
@@ -239,7 +272,8 @@ function shownStop(state: Readonly<FocusState>): FocusStop | undefined {
 /**
  * A key that opens a dialog on a focused pill: Enter opens the one dialog of that pill (R15.5),
  * and the pill is its owner. It gives false for a key that opens no dialog there. A dialog reads
- * the facts of a draw, and the focus is on only after a draw.
+ * the facts of a draw, and the focus is on only after a draw. While the band cannot show a
+ * dialog, the dialog opens in the pane (DEC-183).
  */
 function openDialog(state: FocusState, stop: FocusStop, name: string): boolean {
   const dialog = state.facts === undefined ? undefined : dialogOf(stop, name, state.facts);
@@ -248,6 +282,7 @@ function openDialog(state: FocusState, stop: FocusStop, name: string): boolean {
   }
   state.stop = stop;
   state.dialog = dialog;
+  state.dialogInPane = state.bandHidden;
   return true;
 }
 
@@ -287,7 +322,7 @@ function openDialogKey(
  * one, and while a dialog is open it gets each key (R15.5). The prototype reads a key in lower
  * case and does not read the modifier keys, so this function gets none.
  */
-export function focusKey(state: FocusState, key: string): KeyResult {
+function keyAtFocus(state: FocusState, key: string): KeyResult {
   // While the rows show no focus stop, the keys read the focus stop of the state.
   const stop = shownStop(state) ?? state.stop;
   if (stop === undefined) {
@@ -310,6 +345,18 @@ export function focusKey(state: FocusState, key: string): KeyResult {
   }
   state.stop = undefined;
   return { taken: name === "escape", changed: true };
+}
+
+/**
+ * A key at the prompt, as `ui.key` names it (R15.3): what the mod does with it (`keyAtFocus`).
+ * A key can open a dialog in the pane, or close a dialog that is there (R15.5). The call that
+ * opens or closes the pane is then the first of the actions, so the pane does not wait for a
+ * call of the dialog, such as the effort command, which waits until the session is idle.
+ */
+export function focusKey(state: FocusState, key: string): KeyResult {
+  const result = keyAtFocus(state, key);
+  const pane = paneAction(state);
+  return pane === undefined ? result : { ...result, actions: [pane, ...(result.actions ?? [])] };
 }
 
 // A dim pill: each of its colors moves 60 % of the way to the background of the terminal

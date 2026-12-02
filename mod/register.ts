@@ -7,6 +7,7 @@ import {
   checkStatuslineSessionEnd,
   drawStatusline,
   drawStatuslineBand,
+  drawStatuslinePane,
   noteStatuslineCompaction,
   noteStatuslineFileChanged,
   noteStatuslineStep,
@@ -17,6 +18,7 @@ import {
   watchStatuslineGit,
 } from "./statusline/api";
 import { describeStatuslineRow } from "./statusline/config-rows";
+import type { DIALOG_PANE } from "./statusline/dialogs";
 import type { focusCommand } from "./statusline/focus";
 import { isStatuslineOn } from "./statusline/values";
 
@@ -73,6 +75,14 @@ export function register(on: On, options: PluginOptions): void {
     // DEC-183). While no dialog is open, the hook gives `next(e)`.
     on("ui.render", { component: "AbovePrompt" }, ($, e, next) =>
       drawStatuslineBand($, e, () => next(e)),
+    );
+    // While the band is collapsed, or a survey holds it, the dialog opens in a pane, and this
+    // hook draws it there. `claude plugin validate` reads the id only as a literal; `satisfies`
+    // holds it to `dialogs.ts`.
+    on(
+      "ui.render",
+      { component: "Pane", requestId: "brain-statusline-dialog" satisfies typeof DIALOG_PANE },
+      ($, e, next) => drawStatuslinePane($, e, () => next(e)),
     );
   }
 
