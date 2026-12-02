@@ -1,0 +1,81 @@
+name: Statusline setup
+
+# The Linux path of the statusline setup (SPEC-010 R11.2, R11.5, R11.6; DEC-173; R14): the
+# checks, the search for Google Sans Code Nerd Font, the download of Nerd Fonts 3.5.1 with its
+# SHA-256 check and the system tar, the build and install of the font Brain into
+# ~/.local/share/fonts, fc-cache, and the wait until fc-match finds Brain.
+#
+# The runner has no Nerd Font, so the job runs each step for real in the home of the runner. No
+# login and no model request: Claude Code is installed only for `claude --version`. The workflow
+# has no secret. The look of the pills on a Linux desktop is not in this job (R14, checkpoint 3).
+
+on:
+  pull_request:
+    paths:
+      - "scripts/statusline/setup/**"
+      - "scripts/statusline/font/**"
+      # The font build reads the name list and the copy code rule.
+      - "mod/statusline/data/**"
+      - "mod/statusline/copy-code.ts"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/statusline-setup.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Setup on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.0"
+      - run: bun install --frozen-lockfile
+      - name: Install fontconfig, xz and Claude Code 2.1.334
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends fontconfig xz-utils
+          bun add -g @anthropic-ai/claude-code@2.1.334
+      # The tests of the setup scripts, with the Linux test that runs fc-cache and fc-match in a
+      # throwaway home.
+      - run: bun test scripts/statusline/setup
+      - name: Check the host, the version and the platform
+        env:
+          # Claude Code sets this in each program that it starts; the job stands in for it.
+          CLAUDECODE: "1"
+        run: bun scripts/statusline/setup/checks.ts
+      - name: Find no Nerd Font on the runner
+        run: |
+          bun scripts/statusline/setup/nerd-font.ts find | tee "$RUNNER_TEMP/find.json"
+          test "$(jq -r .result "$RUNNER_TEMP/find.json")" = none
+      - name: Download Nerd Fonts 3.5.1 and check its SHA-256
+        run: |
+          folder="$RUNNER_TEMP/plugin-data/nerd-fonts/3.5.1"
+          bun scripts/statusline/setup/nerd-font.ts download "$folder" --dry-run
+          test ! -e "$folder"
+          bun scripts/statusline/setup/nerd-font.ts download "$folder" | tee "$RUNNER_TEMP/download.json"
+          test "$(jq -r .result "$RUNNER_TEMP/download.json")" = downloaded
+          ls -l "$folder"
+      - name: Build and install Brain, run fc-cache, wait for fc-match
+        run: |
+          style='.styles[] | select(.style == "Regular")'
+          terminal="$(jq -r "$style | .terminal" "$RUNNER_TEMP/download.json")"
+          icons="$(jq -r "$style | .icons" "$RUNNER_TEMP/download.json")"
+          data="$RUNNER_TEMP/plugin-data"
+          bun scripts/statusline/setup/install-font.ts install "$terminal" "$icons" --data-dir "$data" --dry-run
+          test ! -e "$HOME/.local/share/fonts/Brain.ttf"
+          bun scripts/statusline/setup/install-font.ts install "$terminal" "$icons" --data-dir "$data" | tee "$RUNNER_TEMP/install.json"
+          test "$(jq -r .result "$RUNNER_TEMP/install.json")" = installed
+      - name: What fontconfig gives for Brain
+        run: |
+          fc-match --format '%{file}\t%{family}\n' Brain
+          fc-list Brain file family
+          bun scripts/statusline/setup/install-font.ts wait --timeout 5
+          ls -l "$HOME/.local/share/fonts" "$RUNNER_TEMP/plugin-data"
