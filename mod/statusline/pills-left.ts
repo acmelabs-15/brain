@@ -5,6 +5,7 @@
 // turns the pills into cells.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { copyCode } from "./copy-code";
+import { fixedCut, fixedCutOf } from "./cut";
 import { effortLevel } from "./effort";
 import type { EffortSources } from "./effort";
 import type { NameList } from "./icons";
@@ -132,20 +133,24 @@ function lastName(path: string): string {
 }
 
 /**
- * The directory pill: its icon, its label and the name of the directory. With no directory there
- * is no pill, as in the script.
+ * The directory pill: its icon, its label and the name of the directory, with its fixed cut
+ * (R4.1). With no directory there is no pill, as in the script.
  */
 export function directoryPill(input: LeftGroupInput): PillOf<"directory"> | undefined {
   if (!isOn(input.options, "statuslineDirectory") || input.directory === "") {
     return undefined;
   }
+  const name = fixedCut(
+    lastName(input.directory),
+    fixedCutOf(input.options, "statuslineDirectoryCut"),
+  );
   return {
     id: "directory",
     colors: pillColors.good,
     parts: parts(
       plainIcon(icon(input, "statuslineDirectoryIcon")),
       labelPart(input.options, "statuslineDirectoryLabel"),
-      { kind: "text", text: lastName(input.directory), cut: "directory" },
+      { kind: "text", text: name, cut: "directory" },
     ),
     segments: [],
   };
@@ -288,7 +293,8 @@ function isPullRequest(value: number | undefined): value is number {
 
 /**
  * The repo pill: the icon of the state of the working tree, the label and the project, then the
- * branch segment. Outside a git repo there is no pill.
+ * branch segment. The name of the project and the name of the branch each have their fixed cut
+ * (R4.1). Outside a git repo there is no pill.
  */
 export function repoPill(input: LeftGroupInput): PillOf<"repo"> | undefined {
   const { repo, options } = input;
@@ -296,9 +302,10 @@ export function repoPill(input: LeftGroupInput): PillOf<"repo"> | undefined {
     return undefined;
   }
   const state = repoState(repo);
-  const { name, onGitHub } = project(repo);
+  const { name: fullName, onGitHub } = project(repo);
+  const name = fixedCut(fullName, fixedCutOf(options, "statuslineRepoCut"));
   const stateIcon = icon(input, repoIconKey[state]);
-  const branch = branchName(repo, state);
+  const branch = fixedCut(branchName(repo, state), fixedCutOf(options, "statuslineRepoBranchCut"));
   const segments: Segment<"branch">[] = [];
   if (branch !== "" && isOn(options, "statuslineRepoBranch")) {
     segments.push({

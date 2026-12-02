@@ -323,9 +323,15 @@ export function applyStep(layout: Layout, step: 1 | 2 | 3): Layout {
   return layout;
 }
 
-/** Cuts a name to as much as its row needs, at least 8 characters and `...` (DEC-141, DEC-150). */
-export function cutName(layout: Layout, name: "branch" | "directory"): Layout {
-  const pillOfName: PillName = name === "branch" ? "repo" : "directory";
+/** A name that a cut can change: the directory name, the repo name or the branch name. */
+export type CutName = "directory" | "repo" | "branch";
+
+/** Where a name is: its row, its division, and the cell of the division where the name starts. */
+function namePlace(
+  layout: Layout,
+  name: CutName,
+): { row: PillRow; division: Division; start: number } {
+  const pillOfName: PillName = name === "directory" ? "directory" : "repo";
   const row = pillRows(layout).find((candidate) =>
     candidate.left.some((pill) => pill.name === pillOfName),
   );
@@ -335,8 +341,35 @@ export function cutName(layout: Layout, name: "branch" | "directory"): Layout {
   if (row === undefined || division === undefined) {
     throw new Error(`no ${name} name to cut`);
   }
-  // The directory name follows its icon and a space; the branch name is the whole segment.
-  const start = name === "directory" ? 2 : 0;
+  // The directory name and the repo name follow an icon and a space; the branch name is the
+  // whole segment.
+  return { row, division, start: name === "branch" ? 0 : 2 };
+}
+
+/** The cell of the mark `…` (U+2026), in the colors of the name. */
+const markCell = (letter: GoldenCell): GoldenCell => ({ ...letter, char: "…" });
+
+/**
+ * The fixed cut of R4.1 with the defaults: a name longer than 20 cells shows 19 cells and `…`.
+ * Each golden name has only characters of one cell.
+ */
+export function fixedCutName(layout: Layout, name: CutName): Layout {
+  const { division, start } = namePlace(layout, name);
+  const letters = division.cells.slice(start);
+  if (letters.length <= 20) {
+    throw new Error(`the ${name} name is not longer than 20 cells`);
+  }
+  division.cells = [
+    ...division.cells.slice(0, start),
+    ...letters.slice(0, 19),
+    markCell(letters[0] as GoldenCell),
+  ];
+  return layout;
+}
+
+/** Cuts a name to as much as its row needs, at least 8 characters and `...` (DEC-141, DEC-150). */
+export function cutName(layout: Layout, name: "branch" | "directory"): Layout {
+  const { row, division, start } = namePlace(layout, name);
   const letters = division.cells.slice(start);
   const excess = rowWidth(row, layout.separator) - layout.usable;
   const keep = Math.max(8, letters.length - excess - 3);

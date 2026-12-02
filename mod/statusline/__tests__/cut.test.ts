@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { cellsOf, cutToCells, fixedCut } from "../cut";
+import { cellsOf, cutToCells, fixedCut, fixedCutOf } from "../cut";
 
 // The expected values come from SPEC-010 R4.1 and R4.4 (DEC-178, the agent's choices 26 and 45):
 // a name of 21 cells shows 19 cells and `…`; a name of 20 cells shows in full; a character that
@@ -112,5 +112,30 @@ describe("the fixed cut (R4.1, DEC-178)", () => {
     const long = "a".repeat(500);
     expect(fixedCut(long, { on: true, length: 1e9 })).toBe(long);
     expect(fixedCut(long, { on: true, length: Number.MAX_VALUE })).toBe(long);
+  });
+});
+
+describe("the fixed cut that the options give a name (R9.1)", () => {
+  test("is on and 20 cells for each name with no option set", () => {
+    expect(fixedCutOf({}, "statuslineDirectoryCut")).toEqual({ on: true, length: 20 });
+    expect(fixedCutOf({}, "statuslineRepoCut")).toEqual({ on: true, length: 20 });
+    expect(fixedCutOf({}, "statuslineRepoBranchCut")).toEqual({ on: true, length: 20 });
+  });
+
+  test("takes the switch and the length of its own name", () => {
+    const options = {
+      statuslineDirectoryCut: "off",
+      statuslineDirectoryCutLength: 12,
+      statuslineRepoCutLength: 30,
+      statuslineRepoBranchCut: "off",
+    };
+    expect(fixedCutOf(options, "statuslineDirectoryCut")).toEqual({ on: false, length: 12 });
+    expect(fixedCutOf(options, "statuslineRepoCut")).toEqual({ on: true, length: 30 });
+    expect(fixedCutOf(options, "statuslineRepoBranchCut")).toEqual({ on: false, length: 20 });
+  });
+
+  test("takes on for a switch value that is not in the list, and 9 for a length below 9", () => {
+    const options = { statuslineDirectoryCut: "yes", statuslineDirectoryCutLength: 4 };
+    expect(fixedCutOf(options, "statuslineDirectoryCut")).toEqual({ on: true, length: 9 });
   });
 });

@@ -342,8 +342,10 @@ describe("the hide order of the right row (R4.4, DEC-133 rule 4, DEC-167)", () =
 
 describe("the hide order of the left row (R4.4, DEC-150, DEC-141 readings 2 and 3)", () => {
   // `statusline-playground` (21 characters) and `feat/statusline-responsive-layout` (33): the
-  // left row is 102 cells.
+  // left row is 102 cells. The fixed cut of the two names is off, so that these tests see the
+  // width cut alone.
   const long = {
+    options: { statuslineDirectoryCut: "off", statuslineRepoBranchCut: "off" },
     directory: "/Users/peter/Dev/statusline-playground",
     repo: {
       root: "/Users/peter/Dev/statusline-playground",

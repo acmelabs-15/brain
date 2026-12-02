@@ -4,6 +4,8 @@
 // fixed cut before the layout measures; the width cut of `layout.ts` cuts a name further in a row
 // that is too wide.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { numberValue, pickValue } from "./values";
+import type { OptionValues } from "./values";
 
 /** The mark at the end of a cut name: U+2026, which takes one cell (DEC-178). */
 export const CUT_MARK = "…";
@@ -73,4 +75,22 @@ export type FixedCut = {
  */
 export function fixedCut(name: string, cut: FixedCut): string {
   return cut.on ? cutToCells(name, cut.length) : name;
+}
+
+/** The length option of each cut switch (R9.1). */
+const lengthKeyOf = {
+  statuslineDirectoryCut: "statuslineDirectoryCutLength",
+  statuslineRepoCut: "statuslineRepoCutLength",
+  statuslineRepoBranchCut: "statuslineRepoBranchCutLength",
+} as const;
+
+/** The switch option of a fixed cut: of the directory name, the repo name or the branch name. */
+export type CutSwitchKey = keyof typeof lengthKeyOf;
+
+/** The fixed cut that the options give a name: its switch and its length. */
+export function fixedCutOf(options: OptionValues, key: CutSwitchKey): FixedCut {
+  return {
+    on: pickValue(options, key) === "on",
+    length: numberValue(options, lengthKeyOf[key]),
+  };
 }
