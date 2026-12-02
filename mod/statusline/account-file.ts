@@ -23,16 +23,25 @@ export type AccountAddress = "usage" | "credits";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-/** The rates of R6.3 (DEC-156): the least time between two asks of one address. Constants. */
+/**
+ * The rates of R6.3 (DEC-156): the least time between two asks of one address, in milliseconds.
+ * Constants, no options (DEC-137).
+ */
 export const ASK_INTERVAL: Readonly<Record<AccountAddress, number>> = {
   usage: 30 * MINUTE,
   credits: 5 * MINUTE,
 };
 
-/** After a status 429, no session asks that address for 1 hour (DEC-156). */
+/** After a status 429, no session asks that address for 1 hour (DEC-156), in milliseconds. */
 export const REFUSAL_WAIT = HOUR;
 
-/** How long saved figures show (R6.6, DEC-157): usage figures 9 hours, credits amounts 2 hours. */
+/** How many times a session reads the file again after a write that missed. */
+const MAX_TRIES = 3;
+
+/**
+ * How long saved figures show (R6.6, DEC-157), in milliseconds: usage figures 9 hours, credits
+ * amounts 2 hours.
+ */
 export const AGE_LIMIT: Readonly<Record<AccountAddress, number>> = {
   usage: 9 * HOUR,
   credits: 2 * HOUR,
@@ -198,6 +207,9 @@ export function freshFigures(
   return figures;
 }
 
+/** The part of `$.fs.stat` that the shared file needs. */
+export type FileStat = { readonly kind: string; readonly version?: number };
+
 /**
  * The three file calls of `$.fs` that the shared file needs. `api.ts` passes `$.fs`; a test
  * passes a stand-in. A write with `ifVersion` answers `{ isSet }` from 2.1.333 on, and nothing on
@@ -208,9 +220,6 @@ export type AccountFileCalls = {
   readonly read: (path: string) => Promise<string>;
   readonly write: (path: string, data: string, options: { ifVersion: number }) => Promise<unknown>;
 };
-
-/** The part of `$.fs.stat` that the shared file needs. */
-export type FileStat = { readonly kind: string; readonly version?: number };
 
 /** What a read of the shared file gives: the data, and the version to write at. */
 export type AccountFileRead = {
@@ -258,14 +267,14 @@ export function accountFileAt(calls: AccountFileCalls, path: string): AccountFil
   };
 }
 
-/** How many times a session reads the file again after a write that missed. */
-const MAX_TRIES = 3;
-
 /**
  * Takes the turn to ask the address now, for all sessions of the config folder (R6.3, R6.5). It
  * reads the file, and while the address is due it writes the time of the ask at the version that
  * it read. A write that misses means another session wrote first: it reads again and decides
  * again. True: this session asks now, and gives the outcome to `recordOutcome` after.
+ *
+ * Each call costs 2 or 3 file calls, up to 9. A caller on a timer keeps its own next-check time
+ * and calls this only after that time, not on each repaint.
  */
 export async function claimAsk(
   file: AccountFile,
@@ -310,7 +319,11 @@ export async function recordOutcome(
   return false;
 }
 
-/** The data of the shared file for the pills; `freshFigures` applies the age limits. */
+/**
+ * The data of the shared file for the pills; `freshFigures` applies the age limits. It costs 2
+ * file calls, so a caller reads on a slow timer or after an ask, keeps the data in memory, and
+ * applies `freshFigures` at each repaint.
+ */
 export async function readAccountData(file: AccountFile): Promise<AccountFileData> {
   const { data } = await file.read();
   return data;

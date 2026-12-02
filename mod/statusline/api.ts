@@ -21,8 +21,9 @@ async function claudeCodeVersion($: EngineInterface): Promise<string | undefined
 /**
  * The shared account file of R6.5, `statusline-account.json` in `CLAUDE_PLUGIN_DATA`, which only
  * `$.process.hookEnv()` gives (RES-295). `undefined` below 2.1.334 (R1.2, agent's choice 23) and
- * when the data folder is not known: the mod then writes no file and asks no address. The file
- * keeps no contents in memory, so a start that runs again reads it again (R9.6).
+ * when the data folder is not known: the mod then writes no file and asks no address. It makes two
+ * API calls, so the start function opens the file once and keeps it. The file keeps no contents
+ * in memory, so each read goes to the disk, and a start that runs again reads it again (R9.6).
  */
 export async function openAccountFile($: EngineInterface): Promise<AccountFile | undefined> {
   if (!meetsVersionGate(await claudeCodeVersion($))) {
