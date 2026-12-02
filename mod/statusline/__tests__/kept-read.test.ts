@@ -81,14 +81,22 @@ describe("a kept read", () => {
     expect(seen).toEqual([undefined, "read 1"]);
   });
 
-  test("reads again at once after `stale` is set, and clears it when the read starts", async () => {
+  test("reads again before the period ends after `stale` is set", async () => {
+    const kept = newKeptRead<{ readonly text: string }>();
+    const read = readOf(["first", "second"]);
+    await keptRead(kept, read, { now: NOW, ...EVERY });
+    kept.stale = true;
+    await keptRead(kept, read, { now: NOW + 1000, ...EVERY });
+    await readEnds();
+    expect(await keptRead(kept, read, { now: NOW + 2000, ...EVERY })).toEqual({ text: "second" });
+  });
+
+  test("clears `stale` when the read starts", async () => {
     const kept = newKeptRead<{ readonly text: string }>();
     const read = readOf(["first", "second"]);
     await keptRead(kept, read, { now: NOW, ...EVERY });
     kept.stale = true;
     await keptRead(kept, read, { now: NOW + 1000, ...EVERY });
     expect(kept.stale).toBe(false);
-    await readEnds();
-    expect(await keptRead(kept, read, { now: NOW + 2000, ...EVERY })).toEqual({ text: "second" });
   });
 });

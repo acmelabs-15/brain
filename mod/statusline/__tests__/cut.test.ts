@@ -125,8 +125,11 @@ describe("the limit of 30 characters in a row that take no cell (R4.1, the agent
     expect(limitNoCellRuns(`a${mark.repeat(40)}b${mark.repeat(40)}`)).toBe(name);
   });
 
-  test("limits a run at the start of a name, and a run of characters that the layout removes", () => {
+  test("limits a run at the start of a name", () => {
     expect(limitNoCellRuns(`${mark.repeat(50)}a`)).toBe(`${mark.repeat(30)}a`);
+  });
+
+  test("limits a run of characters that the layout removes", () => {
     // The zero-width space U+200B.
     expect(limitNoCellRuns(`a${fromCodes(0x20_0b).repeat(50)}b`)).toBe(
       `a${fromCodes(0x20_0b).repeat(30)}b`,

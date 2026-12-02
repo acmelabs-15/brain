@@ -352,7 +352,7 @@ describe("a person with no login (DEC-157, point 2)", () => {
 });
 
 describe("a session with a token variable (R6.2, R6.7, DEC-188)", () => {
-  /** `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set; the shared file has new figures. */
+  /** A token variable is set, and the shared file has new figures of the stored login. */
   const withToken: SessionFacts = { ...session, tokenVariableSet: true, data: fileData() };
 
   test("shows no account data, also while the shared file holds new figures", async () => {

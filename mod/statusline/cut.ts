@@ -2,8 +2,9 @@
 // terminal, a name cut to a number of cells with the mark `…`, and the fixed cut of the directory
 // name, the repo name and the branch name (DEC-178, DEC-179, DEC-180). `pills-left.ts` applies the
 // limit of `limitNoCellRuns` and then the fixed cut, before the layout measures; the width cut of
-// `layout.ts` cuts a name further in a row that is too wide. `fixedCutOf` in `values.ts` reads the switch and the length from the options.
-// `printable` is here too: the measure and it take one list of the characters that a text loses.
+// `layout.ts` cuts a name further in a row that is too wide. `fixedCutOf` in `values.ts` reads the
+// switch and the length from the options. `printable` is here too: the measure and it take one
+// list of the characters that a text loses.
 // Mod code: no `node:`, no `Bun`, no mods API, no import (RES-288).
 
 /** The mark at the end of a cut name: U+2026, which takes one cell (DEC-178). */
