@@ -6,6 +6,8 @@ spec: SPEC-010
 ## Overview
 This plan builds the statusline feature of SPEC-010 in six phases, as DEC-126 asks: the pills without the account data come first, with a checkpoint where Peter looks at them, and the account data comes next. Phase 0 makes an empty Brain mod load, moves the screen-test harness into the repo and CI, proves the mod calls that the spec needs, and writes the option table and the name list. The font phase builds the statusline font `Brain` on Bun and ends with Peter's font checkpoint. The pill phase builds the levels, the pills, the layout, the default look check, the draw at the `StatusLine` site, the `/config` rows, the pull request number and the session-end message, and ends with checkpoint 1. The account phase adds the account data and ends with checkpoint 2. The setup phase writes the setup inside setup-brain for macOS and Linux and ends with checkpoint 3, where Peter switches from his script. The Apple Terminal phase starts with Peter's own test and ends with checkpoint 4. The release phase finishes the docs, the last tests and the checks.
 
+Rows 39 to 56 add the answers of rows 80 to 92 of IDEA-022 (row 87, a draft for Peter's review). Three small slices change the pills: the fixed cuts of the three names with the mark `…`, and the warning colors with the effort `medium`. The focus phase then moves the frozen reference into the repo, builds the shared components of `mod/ui/`, adds the glyph sets to the font build, and builds the focus, the pill hints, the two dialogs and the pane. It ends with the replay of the 174 golden states, the setup of the focus key, and a checkpoint where Peter compares the build with the frozen prototype. Peter chose the place on 2026-12-02 (option B): rows 39 to 41 come before checkpoint 25, and the focus rows 42 to 56 come after checkpoint 25 and before checkpoint 30. So Peter's switch at checkpoint 30 already sets up the focus key and the new code ranges. Each focus row lists task 23 beside checkpoint 25, because it builds on the finished pills.
+
 ## Decisions
 - DEC-122: The worktree icon is nf-cod-worktree_small
 - DEC-123: The mod draws all of the statusline
@@ -35,8 +37,8 @@ This plan builds the statusline feature of SPEC-010 in six phases, as DEC-126 as
 - DEC-147: The statusline needs Claude Code 2.1.334
 - DEC-148: The statusline setup supports Ghostty, kitty and iTerm2
 - DEC-149: The statusline setup asks which terminals get the statusline, and asks before it sets a terminal font
-- DEC-150: The branch name is cut with three dots before the branch segment goes
-- DEC-151: Before the first turn, the effort level comes from a chain of sources
+- DEC-150: The branch name is cut with three dots before the branch segment goes (changed by DEC-178)
+- DEC-151: Before the first turn, the effort level comes from a chain of sources (changed by DEC-187)
 - DEC-152: The /config menu hides the detail rows of the statusline, and one switch shows them
 - DEC-153: The statusline setup stores only the options that it changes
 - DEC-154: Each content of a pill sits on one center line
@@ -49,8 +51,8 @@ This plan builds the statusline feature of SPEC-010 in six phases, as DEC-126 as
 - DEC-161: The statusline draws in both renderers, and not in screen reader mode
 - DEC-162: The cut of the statusline by an open task list is a known limit
 - DEC-163: The ten open points of the statusline option list
-- DEC-164: The Brain mod has one entry file with each hook, and one folder for each part
-- DEC-165: The list of the statusline options
+- DEC-164: The Brain mod has one entry file with each hook, and one folder for each part (DEC-184 adds `mod/ui/`)
+- DEC-165: The list of the statusline options (DEC-178 to DEC-180 add six)
 - DEC-166: A segment shows when it has content, and the default look is the look of today
 - DEC-167: The spend pill goes before the usage pill 7d in a narrow row
 - DEC-168: Feature is the word for one thing that the mod does
@@ -60,6 +62,16 @@ This plan builds the statusline feature of SPEC-010 in six phases, as DEC-126 as
 - DEC-172: An icon option takes the cheat-sheet name or code; the copies keep their own codes
 - DEC-173: The statusline setup supports macOS and Linux
 - DEC-177: The session-end note names the critical limit and its reason
+- DEC-178: The directory name is cut at 20 cells with an ellipsis, and the width cut stays
+- DEC-179: The repo name gets its own fixed cut at 20 cells
+- DEC-180: The branch name gets its own fixed cut at 20 cells
+- DEC-181: The two pill groups sit at the edges in one row and at the left in two rows
+- DEC-182: A pill at the level warning has the fill #f58130
+- DEC-183: The statusline dialogs draw in the band above the prompt, with its collapse mark
+- DEC-184: The mod draws its dialogs, hints and controls with shared components in mod/ui
+- DEC-185: The final focus prototype is the exact reference for the build
+- DEC-186: The directory pill takes the focus and opens the Directory dialog
+- DEC-187: The model pill takes the focus and opens the Model dialog
 
 ## Tasks
 This table holds the only status of each task; its block in `todo.md` holds the detail. A resolved row's result is the commit SHA, then the verification command and its outcome.
@@ -90,33 +102,61 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 22 | The requests to the two addresses and the model match | task | resolved | 21 | cd2bd362 (merge of 10c1bdb8), then 943ccdff (fixture trimmed); `bun test mod/statusline`: 373 pass; `bun run check`: 1656 tests, 0 fail; `bun run validate` lists `$.session.authorize` and `$.http.fetch` |
 | 23 | The account data in the pills | task | open | 12, 20, 22 | — |
 | 24 | The login tests of RES-284, each with Peter's approval | task | resolved | 22 | cefabb11 (merge of d2f47f60): RES-297; tests 1 and 2 skipped by Peter; test 3: handle `bearer` with a custom base URL on a stored login, 0 model requests; no constant of DEC-156 or DEC-157 changes; `brain check`: no finding |
-| 25 | Checkpoint 2: the account data | checkpoint | open | 20, 21, 22, 23, 24 | — |
+| 25 | Checkpoint 2: the account data | checkpoint | open | 20, 21, 22, 23, 24, 39, 40, 41 | — |
 | 26 | The setup scripts for the platform, the Nerd Font and the font install | task | resolved | 08, 09 | 63fdec6f (merge of 906abac9); CI on Ubuntu https://github.com/acmelabs-15/brain/actions/runs/46826938664: success, `fc-match` finds `Brain`; `bun run check`: 1549 tests, 0 fail |
 | 27 | The terminal config for Ghostty, kitty and iTerm2 | task | resolved | 06 | acaa9653 (merge of b8868778); `bun test scripts/statusline/setup`: 46 pass; `bun run check`: 1304 tests, 0 fail; the Ghostty writer on a copy of Peter's config: 3 old lines out, 3 `Brain` lines in |
 | 28 | The settings: the switch and the old `statusLine` command | task | resolved | 01 | a7682894 (merge of 0a28130e); `bun test scripts/statusline/setup`: 20 pass; `bun run check` on a7682894: 1180 tests, 0 fail |
 | 29 | `STATUSLINE.md` and the changes of setup-brain | task | resolved | 05, 09, 26, 27, 28 | af65c71b (merge of e7c073c5); evaluation on Peter's login (37 runs, $11.90): statusline-setup and statusline-restore 3 of 3 pass with the new skill and fail with the old one, no repo setup reads STATUSLINE.md, statusline-option 3 of 3 and statusline-named 3 of 3 after the fixes; migrate-08 stops on a sandbox git fault (note in task 37); `bun run check`: 1895 tests, 0 fail; `bun run validate`: accepted with one approved warning |
-| 30 | Checkpoint 3: the setup, Peter's switch, kitty, iTerm2 and Linux | checkpoint | open | 25, 26, 27, 28, 29 | — |
+| 30 | Checkpoint 3: the setup, Peter's switch, kitty, iTerm2 and Linux | checkpoint | open | 25, 26, 27, 28, 29, 56 | — |
 | 31 | The Apple Terminal test (DEC-176) | task | resolved | — | 22aff322 (merge of bf3888e8): RES-296; profile D passes (line spacing 0.8333), A, B and C fail; cleanup checked; `brain check`: no finding |
 | 32 | The full font `Brain Mono` | task | resolved | 08, 09, 31 | 2779ceaa (merge of 015ded8a); `bun test scripts/statusline/font`: 97 pass; Core Text loads `Brain Mono`; each code of `Brain` with the same outline, except the wider dividers U+E0D6 and U+E0D7; `bun run check`: 1684 tests, 0 fail |
 | 33 | The setup for Apple Terminal | task | open | 29, 30, 31, 32 | — |
 | 34 | Checkpoint 4: Apple Terminal | checkpoint | open | 30, 31, 32, 33 | — |
 | 35 | The user docs, the README and the Changeset | task | open | 05, 29, 30 | — |
 | 36 | The tests for a Team or Enterprise seat and a Console API key | task | open | 22, 25 | — |
-| 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 33, 34, 35, 36 | — |
+| 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 33, 34, 35, 36, 47, 53, 55, 56 | — |
 | 38 | Checkpoint: the release is ready | checkpoint | open | 37 | — |
+| 39 | The six cut options in the option table | task | open | 04, 05, 17, 20 | — |
+| 40 | The fixed cut and the mark `…` in the pills and the layout | task | open | 13, 20, 39 | — |
+| 41 | The colors of the level warning and the effort `medium` | task | open | 11, 12, 14, 20 | — |
+| 42 | The focus reference in the repo: the import and the golden data | task | open | 14, 20, 23, 25 | — |
+| 43 | `mod/ui`: the glyph codes, the labels and `Hints` | task | open | 20, 23, 25, 42 | — |
+| 44 | `mod/ui`: `SegmentControl` and `Select` | task | open | 20, 23, 25, 43 | — |
+| 45 | `mod/ui`: `Dialog` and the corner pictures | task | open | 20, 23, 25, 43, 44 | — |
+| 46 | The font build: the shape sets of the reference | task | open | 08, 09, 20, 23, 25, 42, 43 | — |
+| 47 | The font build: the letter sets of the reference | task | open | 09, 20, 23, 25, 46 | — |
+| 48 | The focus: the command, the focus stops, the keys and the dim pills | task | open | 15, 20, 23, 25, 42 | — |
+| 49 | The pill hints and the keys `c`, `t` and `f` | task | open | 20, 25, 40, 41, 43, 48 | — |
+| 50 | The Directory dialog and its actions | task | open | 20, 25, 45, 49 | — |
+| 51 | The Model dialog and its actions | task | open | 20, 25, 45, 49, 50 | — |
+| 52 | The collapse of the band and the pane | task | open | 20, 25, 51 | — |
+| 53 | The replay of the 174 golden states, and the focus plan of the screen test | task | open | 16, 20, 25, 52 | — |
+| 54 | The setup: the Ctrl+X S binding and the four new code ranges | task | open | 23, 25 | — |
+| 55 | `STATUSLINE.md`, the docs and the evaluation for the cuts and the focus | task | open | 20, 25, 39, 54 | — |
+| 56 | Checkpoint 5: the focus and the dialogs beside the frozen prototype | checkpoint | open | 25, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55 | — |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 23 |
-| 2 | 25 (checkpoint) |
-| 3 | 30 (checkpoint), 36 |
-| 4 | 33, 35 |
-| 5 | 34 (checkpoint) |
-| 6 | 37 |
-| 7 | 38 (checkpoint) |
+| 1 | 23, 39, 41 |
+| 2 | 40 |
+| 3 | 25 (checkpoint) |
+| 4 | 36, 42, 54 |
+| 5 | 43, 48, 55 |
+| 6 | 44, 46, 49 |
+| 7 | 45, 47 |
+| 8 | 50 |
+| 9 | 51 |
+| 10 | 52 |
+| 11 | 53 |
+| 12 | 56 (checkpoint) |
+| 13 | 30 (checkpoint) |
+| 14 | 33, 35 |
+| 15 | 34 (checkpoint) |
+| 16 | 37 |
+| 17 | 38 (checkpoint) |
 
-Critical path, 7 rows: 23, 25, 30, 33, 34, 37, 38.
+Critical path, 17 rows: 39, 40, 25, 42, 43, 44, 45, 50, 51, 52, 53, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
@@ -132,6 +172,13 @@ Phases that share a wave: none.
 | The usage address refuses a person that Peter's rate does not show | medium | The 1-hour wait and the age limits (DEC-156, DEC-157); the pills act as the script with no account data. |
 | kitty, iTerm2, Apple Terminal or Linux size or place the font differently from Ghostty | medium | A look at checkpoints 3 and 4; the config lines and the build can change per terminal. |
 | No Linux desktop and no Team or Enterprise seat for a test | low | The docs mark the case as not tested (R14). |
+| The golden captures are 204 MB as the harness wrote them | medium | Task 42 keeps only the mod's rows as runs of equal cells (about 9.5 MB for the full screens before the trim) and reports the size; a size above 5 MB goes to Peter. |
+| The `ui.key` hook adds a warning of `claude plugin validate` ("may take Enter in the prompt box", RES-301), and `bun run validate` accepts only one approved warning | medium | Task 48 runs `bun run validate` first. A new warning goes to Peter with `docs/maintainers/changes.md` before the task goes on. |
+| The font golden of the reference has the outline points of letters of Google Sans Code; the plugin ships no glyph (DEC-124) | medium | The repo gets one hash for each code (R15.11, agent's choice 36). The points stay in the scratch folder. |
+| The equality of the letter sets holds only for the SemiBold source of 3.5.1 | low | Task 47 tests with that file; another style builds from its own letters (agent's choice 38). |
+| kitty, iTerm2 and Apple Terminal place the new glyphs otherwise than Ghostty | medium | A look at the checkpoints of R14; the docs name each terminal that is not tested. |
+| A golden state depends on a prototype detail that the build does not have, such as the logged calls | medium | The import removes the log text, and the stand-in records the calls (R15.11). A remaining difference goes to Peter as a decision (DEC-185). |
 
 ## Open questions
-- None. Peter approved the spec and this plan on 2026-12-01: the task size ("Size is correct"), the blocking edges ("Edges are correct") and the task boundaries ("Keep the boundaries"). The build starts when Peter asks.
+- None for rows 01 to 38. Peter approved the spec and this plan on 2026-12-01: the task size ("Size is correct"), the blocking edges ("Edges are correct") and the task boundaries ("Keep the boundaries"). The build starts when Peter asks.
+- Rows 39 to 56 (row 87 of IDEA-022): Peter chose their place on 2026-12-02, option B: rows 39 to 41 before checkpoint 25, rows 42 to 56 after checkpoint 25 and before checkpoint 30. He also reversed choice 43: `Select` gets its multi form now (task 44). He has not reviewed the size and the boundaries of the new rows.

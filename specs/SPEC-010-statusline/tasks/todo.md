@@ -450,7 +450,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Checkpoint 25: The account data
 - [ ] All tests pass, `bun run check`, `bun run validate` and the CI screen test pass.
 - [ ] With Peter's approval at that time: one session on his login with the account data, and one run in fast mode for the fast segment and the usage pills (R14).
-- [ ] Peter looks at the full statusline in Ghostty.
+- [ ] Peter looks at the full statusline in Ghostty, with the fixed cuts, the warning colors and the effort `medium` of tasks 39 to 41.
 - [ ] Review with Peter before the setup.
 
 ## Task 26: The setup scripts for the platform, the Nerd Font and the font install
@@ -629,6 +629,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 **Note from tasks 11 and 12:** `pills-left.ts` and `pills-right.ts` each have small helpers for a switch, a label and an icon (`pickValue`, `labelValue`); move them into one shared file.
 
+**Note from row 87 (DEC-184):** the `mod/ui` tasks 43 to 45 do not cover this move. The helpers read the options of the pills, so they belong to the statusline, not to the shared components. Move them into `mod/statusline/values.ts`, which already holds `iconValue` and `numberValue` (SPEC-010, agent's choice 39).
+
 **Note from task 29:** in the `claude plugin eval` sandbox on macOS, `/usr/bin/git` (the Xcode shim) fails with `couldn't create cache file ... xcrun_db` and `xcode-select: Failed to locate 'git'`, so the case `setup/migrate-08` stops before its migration in most runs. Give the eval a usable git, or run these cases on the Ubuntu CI. The graders `overlap-ran` (migrate-08) and `reports-unchanged` (second-run) and the second-run scaffold failed before task 29 too; update them.
 
 **Acceptance criteria:**
@@ -646,3 +648,343 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Checkpoint 38: The release is ready
 - [ ] Each row of this plan is resolved, and each Success Criterion of SPEC-010 has its evidence.
 - [ ] Peter decides on the commit, the push and the release.
+
+## Task 39: The six cut options in the option table
+
+**Description:** Add the six options of SPEC-010 R9.1 (DEC-178 to DEC-180) to the option table, each with its definition by R12.2, in the order of R9.3. Run the generator, so that `userConfig`, `OPTIONS.md` and the option part of `docs/statusline.md` hold them. Each new row is a detail row of `/config` (DEC-152).
+
+**Acceptance criteria:**
+- [ ] The table has 85 options: 34 picks, 39 free texts and 12 numbers; the manifest test passes.
+- [ ] `/config` shows 5 statusline rows with `statuslineAllOptions` `off` and 85 with it `on`, in a stand-in test.
+- [ ] Each definition of a cut length names cells, the mark `…`, the least length 9 and the width cut.
+
+**Verification:**
+- [ ] `bun test mod/statusline`; `bun run statusline:options -- --check`; `bun run validate`.
+
+**Files likely touched:**
+- `mod/statusline/options.ts`
+- `.claude-plugin/plugin.json`
+- `skills/setup-brain/statusline/OPTIONS.md`
+- `docs/statusline.md`
+- `mod/statusline/__tests__/config-rows.test.ts`
+
+**Scope:** M
+
+## Task 40: The fixed cut and the mark `…` in the pills and the layout
+
+**Description:** Write R4.1 and the changed R4.4 as plain functions: the fixed cut of the directory name, the repo name and the branch name by their switches and lengths, with the length rules of agent's choices 25 and 26; the mark `…` for the width cut too; the 9-cell rule; no width cut for the repo name. Check the place of each group of DEC-181 with a test. Add the cut exceptions to the default look test of R13, each with its decision.
+
+**Acceptance criteria:**
+- [ ] With the defaults, a name of 21 cells shows 19 cells and `…`; a name of 20 cells shows in full; with a switch `off` the name shows in full.
+- [ ] A length below 9, not finite, below 0 or not whole gives the value of agent's choice 25; a wide character is never split.
+- [ ] The width cut cuts the directory name and the branch name to 8 characters and `…`, never a name of 9 cells or fewer, and never the repo name.
+- [ ] In one row the right group ends at the right edge; in a second row it starts at the left edge.
+
+**Verification:**
+- [ ] `bun test mod/statusline`, the default look test included.
+
+**Files likely touched:**
+- `mod/statusline/cut.ts`
+- `mod/statusline/layout.ts`
+- `mod/statusline/pills-left.ts`
+- `mod/statusline/__tests__/cut.test.ts`
+- `mod/statusline/__tests__/layout.test.ts`
+
+**Scope:** M
+
+## Task 41: The colors of the level warning and the effort `medium`
+
+**Description:** Write R3.6: the fill `#f58130`, the text and used progress `#fff1e6` and the free progress `#b85f22` of the level warning (DEC-182). Write the last step of the effort chain of R2.3: `medium` when no other source gives a level (DEC-187). Add both exceptions to the default look test of R13.
+
+**Acceptance criteria:**
+- [ ] Each pill with a level draws the new warning colors; good and critical do not change.
+- [ ] Before the first turn, with no Welcome text and no saved level, the model pill shows `medium`.
+- [ ] The default look test passes, with each new exception named with its decision.
+
+**Verification:**
+- [ ] `bun test mod/statusline`.
+
+**Files likely touched:**
+- `mod/statusline/pill.ts`
+- `mod/statusline/effort.ts`
+- `mod/statusline/__tests__/effort.test.ts`
+- `mod/statusline/__tests__/default-look.test.ts`
+
+**Scope:** S
+
+## Task 42: The focus reference in the repo: the import and the golden data
+
+**Description:** Write the import tool of R15.11 in `scripts/statusline/golden/` and run it on Peter's machine. It reads the 174 states of `~/Dev/ACMElabs/brain-statusline-scratch/session-5/row89/final/golden/` and writes only the mod's rows, the key sequence, the inputs and the picture commands as runs of equal cells. It removes the prototype's log text and marks the cells of Claude Code as not compared. It writes one SHA-256 for each glyph code of the font golden, and copies the four corner pictures. It writes the SHA-256 of each source file, so that a later run shows a change of the frozen folder. Add a loader and a stand-in that later tasks use for the replay. The frozen folder does not change.
+
+**Acceptance criteria:**
+- [ ] The repo holds 174 states, the glyph hashes of the 19 drawn sets (656 codes) and 4 pictures; no row of Claude Code itself and no path of Peter's home folder.
+- [ ] A second run writes the same files. The size of the data is in the task result, and a size above 5 MB goes to Peter.
+- [ ] The loader reads each state back into full rows of cells, and a test compares 3 states with the source files cell by cell.
+
+**Verification:**
+- [ ] `bun test scripts/statusline/golden`; the output of the import run in the task result.
+
+**Files likely touched:**
+- `scripts/statusline/golden/import-focus.ts`
+- `scripts/statusline/golden/focus-file.ts`
+- `scripts/statusline/golden/__tests__/import-focus.test.ts`
+- `mod/statusline/__tests__/golden-focus/` (the data)
+- `package.json`
+
+**Scope:** M
+
+## Task 43: `mod/ui`: the glyph codes, the labels and `Hints`
+
+**Description:** Start the shared folder of DEC-184 with the glyph code table of R15.9, the label in small capitals, and the `Hints` component with its fixed table of known hints, their keys, words and order (RES-303, "Hints"). A caller lists the hints to show. Test at seam 2 against the hint rows and labels of the golden states of task 42.
+
+**Acceptance criteria:**
+- [ ] `Hints` draws the four hint rows of RES-303 (two pill rows, two dialog rows) with the same cells as the golden states.
+- [ ] A label draws "MODEL", "EFFORT" and "FAST MODE" with the same cells as the golden states.
+- [ ] No file in `mod/ui/` calls the mods API.
+
+**Verification:**
+- [ ] `bun test mod/ui`; `bun run typecheck`.
+
+**Files likely touched:**
+- `mod/ui/glyphs.ts`
+- `mod/ui/hints.ts`
+- `mod/ui/label.ts`
+- `mod/ui/__tests__/hints.test.ts`
+- `mod/ui/__tests__/label.test.ts`
+
+**Scope:** M
+
+## Task 44: `mod/ui`: `SegmentControl` and `Select`
+
+**Description:** Write `SegmentControl` and both forms of `Select` of R15.8 at seam 2 (Peter, 2026-12-02: "Build both now"): the outline, the chosen value, the focus outline, the disabled look, the wrap-around, the items with a title, a description or both, and the spaces of 40 px and 58 px, from RES-303 ("SegmentControl", "Select"). The multi form takes its look and keys from version 4.21 (the "Directory pill" dialog of runs h92 and h93) and from `optionCells` and `optionRowPicture` of the frozen `proto.tsx` (lines 1222 to 1357): the white cursor outline that Up and Down move, Space that turns the pink on or off, and the pictures of the chosen item with the cursor within 1,500,000 bytes.
+
+**Acceptance criteria:**
+- [ ] Each control of the Model dialog and the single select of the Directory dialog draw the same cells as the golden states, in each form with and without blank rows.
+- [ ] Left and Right go round; a disabled control draws in `#7f848e` with the chip `#393d46`.
+- [ ] No golden state has a multi select, so tests at seam 2 check the multi form against R15.8: the cursor outline glyphs U+1010C4 to U+1010CD with U+101096 and U+101097 in `#ffffff`; the chosen item with the cursor as two pictures with a 3 px white line and a radius of 22.4 px; white side lines only above the budget; Space, Up and Down; and the hint row `↑/↓` move, `space` select, `enter` apply, `esc` close. A test also compares the multi rows with the cells of `row89/out/h93-15-160x60-show-look1.cells.json` and `h93-16-160x60-show-down-space.cells.json` where the 4.21 look still holds, and names each difference that the 5.0 rules make.
+
+**Verification:**
+- [ ] `bun test mod/ui`.
+
+**Files likely touched:**
+- `mod/ui/segment-control.ts`
+- `mod/ui/select.ts`
+- `mod/ui/__tests__/segment-control.test.ts`
+- `mod/ui/__tests__/select.test.ts`
+
+**Scope:** M. With the multi form the task is near L; split the multi form into its own task if it does not fit one session.
+
+## Task 45: `mod/ui`: `Dialog` and the corner pictures
+
+**Description:** Write `Dialog` of R15.8: the panel with its outline and fill, the four corner pictures, the 1.5x title, the description, the 69 px spaces, the hint row, and the forms that fit the band, roomiest first (RES-303, "Dialog"). It takes `title`, `description`, `hints` and its children.
+
+**Acceptance criteria:**
+- [ ] The two dialogs, built from the components with the inputs of the golden states, draw the same cells and pictures at 210 by 60 and 160 by 44, in fullscreen rendering and in the classic renderer.
+- [ ] The four corner pictures equal the pictures of task 42 byte for byte, and a tree never holds more than 2,097,152 bytes of `Image` source.
+
+**Verification:**
+- [ ] `bun test mod/ui`.
+
+**Files likely touched:**
+- `mod/ui/dialog.ts`
+- `mod/ui/picture.ts`
+- `mod/ui/__tests__/dialog.test.ts`
+- `mod/ui/__tests__/picture.test.ts`
+
+**Scope:** M
+
+## Task 46: The font build: the shape sets of the reference
+
+**Description:** Add to the build of `Brain` the glyph sets of R15.9 that the build draws from its own geometry: the segment outline, the chip, the selected and unselected item boxes, the panel edges, the key ends and the mid dot, at the codes and measures of RES-303 ("Every value the font defines"). `Brain Mono` gets them through R10.5. The copy code check of R5.3 covers the new codes. Compare each glyph with the hashes of task 42, and the code table with `mod/ui/glyphs.ts`.
+
+**Acceptance criteria:**
+- [ ] Each glyph of these sets has the hash of the glyph of the frozen font at the same code.
+- [ ] No icon copy gets a code of these sets, and `Brain Mono` holds each of them.
+- [ ] The build still takes less than 5 seconds.
+
+**Verification:**
+- [ ] `bun test scripts/statusline/font`; in the scratch folder, `bun final/check-font.ts <built font>` for the codes of these sets.
+
+**Files likely touched:**
+- `scripts/statusline/font/ui-glyphs.ts`
+- `scripts/statusline/font/build.ts`
+- `scripts/statusline/font/__tests__/ui-glyphs.test.ts`
+- `scripts/statusline/font/__tests__/fixtures/ui-glyph-hashes.json`
+
+**Scope:** M
+
+## Task 47: The font build: the letter sets of the reference
+
+**Description:** Add the glyph sets of R15.9 that the build cuts from the letters of the terminal style: the 1.5x titles "Model" and "Directory", the labels, the key letters, the arrow keys, the hint words, the raised description and their low forms (RES-303). The cut of a title keeps the direction of the contours. Test with Google Sans Code Nerd Font Mono SemiBold 3.5.1 where it is installed (agent's choice 38).
+
+**Acceptance criteria:**
+- [ ] With the SemiBold source of 3.5.1, each glyph of these sets has the hash of the glyph of the frozen font; the 656 codes of R15.9 are all in `Brain`.
+- [ ] The tests skip with a message where the source file is not installed, as the build tests do.
+
+**Verification:**
+- [ ] `bun test scripts/statusline/font`; `bun final/check-font.ts <built font>` gives no difference for the 656 codes.
+
+**Files likely touched:**
+- `scripts/statusline/font/ui-glyphs.ts`
+- `scripts/statusline/font/__tests__/ui-glyphs.test.ts`
+
+**Scope:** M
+
+## Task 48: The focus: the command, the focus stops, the keys and the dim pills
+
+**Description:** Write R15.1 to R15.3: the command `statusline-focus`, the `ui.key` hook, the two focus stops with Left and Right, Esc and the other keys that end the focus, and the dim pills. The focus state is plain logic in `focus.ts`; only `api.ts` and `register.ts` call the mods API. Run `bun run validate` first and report a new warning (see the risks of the plan).
+
+**Acceptance criteria:**
+- [ ] With the stand-in, the golden states `focus-directory`, `focus-model` and `focus-esc-idle` draw the same pill rows, with the dim pills.
+- [ ] Esc and each other key end the focus; a key other than the focus keys goes on to the prompt.
+- [ ] The command does nothing while the mod does not draw (R1.2).
+
+**Verification:**
+- [ ] `bun test mod/statusline`; `bun run validate`.
+
+**Files likely touched:**
+- `mod/statusline/focus.ts`
+- `mod/statusline/api.ts`
+- `mod/statusline/draw.ts`
+- `mod/register.ts`
+- `mod/statusline/__tests__/focus.test.ts`
+
+**Scope:** M
+
+## Task 49: The pill hints and the keys `c`, `t` and `f`
+
+**Description:** Write R15.4 and the pill keys of R15.6 and R15.7: the hint row through `Hints`, the hint conditions (agent's choice 31 for `t`), the rows for each `maxRows`, `c` with `$.ui.copy`, `t` with a `$.state` value of the session (agent's choice 42, declared in `types/index.d.ts`), and `f` with `$.config.set`. The actions are plain data that `api.ts` runs.
+
+**Acceptance criteria:**
+- [ ] The golden states of the pill hints draw the same rows at each size and in both renderers, with the three cut switches `off` (R15.11).
+- [ ] `t` cuts a long name and shows it in full again, and its hint shows only while the name is longer than its cut length; `f` shows only where it can act.
+- [ ] With `maxRows` from 0 to 5 the rows follow R15.4.
+
+**Verification:**
+- [ ] `bun test mod/statusline`.
+
+**Files likely touched:**
+- `mod/statusline/focus.ts`
+- `mod/statusline/api.ts`
+- `types/index.d.ts`
+- `mod/statusline/__tests__/focus-hints.test.ts`
+
+**Scope:** M
+
+## Task 50: The Directory dialog and its actions
+
+**Description:** Write R15.5 and R15.6: Enter on the directory pill opens the dialog in the band with an `AbovePrompt` hook; Up and Down move the chosen item; Enter applies with no confirmation and gives the keys back to the prompt; Esc goes back to the pill. The actions are plain data for macOS and Linux (agent's choice 32), and a failed action writes one debug line (agent's choice 33).
+
+**Acceptance criteria:**
+- [ ] The golden states of the Directory dialog draw the same cells and pictures, and Enter records the call of RES-303's table for each item.
+- [ ] On a stand-in Linux platform each item records the Linux call.
+- [ ] With `BRAIN_STATUSLINE_TEST_DIALOG=1`, `g` on the focused directory pill opens the test dialog of the multi select (agent's choice 44); no action runs. Without the variable there is no `g` key and no `g` hint.
+
+**Verification:**
+- [ ] `bun test mod/statusline`; `bun run validate`.
+
+**Files likely touched:**
+- `mod/statusline/dialogs.ts`
+- `mod/statusline/api.ts`
+- `mod/register.ts`
+- `mod/statusline/__tests__/dialogs.test.ts`
+
+**Scope:** M
+
+## Task 51: The Model dialog and its actions
+
+**Description:** Write R15.7: the three segment controls, FAST MODE only with the `fast` row and disabled while Haiku is chosen, the session values chosen at open, and the calls of RES-303's table only for a changed value (agent's choice 34). `f` on the model pill uses the same fast mode call.
+
+**Acceptance criteria:**
+- [ ] The golden states of the Model dialog, in the runs `main`, `nofast` and `haiku`, draw the same cells and pictures.
+- [ ] Enter records the calls in the order model, effort, fast mode, only for changed values, and no fast mode call while Haiku is chosen.
+
+**Verification:**
+- [ ] `bun test mod/statusline`.
+
+**Files likely touched:**
+- `mod/statusline/dialogs.ts`
+- `mod/statusline/api.ts`
+- `mod/statusline/__tests__/dialogs.test.ts`
+
+**Scope:** M
+
+## Task 52: The collapse of the band and the pane
+
+**Description:** Write the collapse rule of R15.5 (DEC-183): a collapse of the band closes the dialog as Esc does, and while the band stays collapsed, Enter opens the dialog in a pane with `$.ui.open` (`focus`, `closeOnEscape`, `holdToasts`, `rows: 24`).
+
+**Acceptance criteria:**
+- [ ] The golden states `band-collapsed`, `pane-fallback`, `pane-esc`, `band-expanded` and `band-dialog-again` draw the same cells, with the cells of Claude Code not compared.
+
+**Verification:**
+- [ ] `bun test mod/statusline`.
+
+**Files likely touched:**
+- `mod/statusline/api.ts`
+- `mod/statusline/dialogs.ts`
+- `mod/statusline/__tests__/dialogs.test.ts`
+
+**Scope:** S
+
+## Task 53: The replay of the 174 golden states, and the focus plan of the screen test
+
+**Description:** Write the reference test of R15.11: one test that replays the key sequence of each of the 174 states and compares every cell, each picture and each recorded call. Add the focus plan of the screen test (agent's choice 40): Ctrl+X S bound in the throwaway config folder, the focus, a dialog, Enter and Esc in both renderers, and the prompt text kept. A difference that no decision names goes to Peter (DEC-185).
+
+**Acceptance criteria:**
+- [ ] All 174 states pass, with only the exceptions of R15.11, each named with its rule.
+- [ ] The screen test passes the focus plan in both renderers, locally and in CI.
+
+**Verification:**
+- [ ] `bun test mod/statusline/__tests__/focus-golden.test.ts`; `bun run statusline:screen`; one CI run.
+
+**Files likely touched:**
+- `mod/statusline/__tests__/focus-golden.test.ts`
+- `scripts/statusline/screen/plans/focus.json`
+- `scripts/statusline/screen/run.ts`
+
+**Scope:** M
+
+## Task 54: The setup: the Ctrl+X S binding and the four new code ranges
+
+**Description:** Write the binding writer of R11.8: ask, keep a copy of `keybindings.json`, write `"ctrl+x s": "command:statusline-focus"` in the `Chat` context, name an existing binding of `ctrl+x s` and change it only after a yes, and remove only the setup's own binding in the branch "turn it off" (agent's choice 30). Add the four ranges of R11.7 to the config writers of Ghostty, kitty and iTerm2, with the old lines removed in the same write.
+
+**Acceptance criteria:**
+- [ ] A test writes the binding into a throwaway config folder twice and gets the same file; "turn it off" gives back the file of the start.
+- [ ] A test writes each terminal config twice and gets the same file, with the seven ranges mapped to `Brain`.
+
+**Verification:**
+- [ ] `bun test scripts/statusline/setup`.
+
+**Files likely touched:**
+- `scripts/statusline/setup/keybinding.ts`
+- `scripts/statusline/setup/font-map.ts`
+- `scripts/statusline/setup/terminals.ts`
+- `scripts/statusline/setup/__tests__/keybinding.test.ts`
+- `scripts/statusline/setup/__tests__/terminals.test.ts`
+
+**Scope:** M
+
+## Task 55: `STATUSLINE.md`, the docs and the evaluation for the cuts and the focus
+
+**Description:** Follow `docs/maintainers/changes.md`. Load skill-creator and writing-for-agents. Add to `skills/setup-brain/STATUSLINE.md` the question and the write of the binding, the note of R15.10 before the write of the terminal config, and the line of R11.9 for the last message. Add to `docs/statusline.md` the focus keys, the two dialogs and the known limits of R15.13. Run the evaluation of the setup branches again, with Peter's approval at that time.
+
+**Acceptance criteria:**
+- [ ] The evaluation shows that the setup asks before it writes the binding, and that "turn it off" removes it.
+- [ ] Each known limit of R15.13 is in `docs/statusline.md`, in ASD-STE100 and the glossary's words.
+
+**Verification:**
+- [ ] The evaluation report; `bun run check`; `bun run validate`.
+
+**Files likely touched:**
+- `skills/setup-brain/STATUSLINE.md`
+- `docs/statusline.md`
+- `evals/` (the cases for the binding)
+
+**Scope:** M
+
+## Checkpoint 56: The focus and the dialogs beside the frozen prototype
+- [ ] All tests pass, `bun run check`, `bun run validate` and the CI screen test pass; the replay of task 53 passes all 174 states.
+- [ ] The agent opens two Ghostty windows: the frozen prototype (`final/launch.zsh`) and the built mod with the built `Brain` and the new map. Peter compares the focus, the hints and both dialogs in fullscreen rendering and in the classic renderer (DEC-185, R15.12). The agent tells Peter when to load the Ghostty config again and open a new window.
+- [ ] Peter looks at the multi select in its test dialog (`BRAIN_STATUSLINE_TEST_DIALOG=1`, then `g`), beside the 4.21 captures of runs h92 and h93.
+- [ ] With Peter's approval at that time: Open in Finder, Open in Cursor and Copy path on his Mac; a model change, an effort change and, as R14 says, fast mode on his login.
+- [ ] Review with Peter before the release phase.

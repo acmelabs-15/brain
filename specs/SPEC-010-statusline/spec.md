@@ -1,10 +1,10 @@
 ---
 spec: SPEC-010
-sources: [IDEA-022, DEC-122, DEC-123, DEC-124, DEC-125, DEC-126, DEC-127, DEC-128, DEC-129, DEC-130, DEC-131, DEC-132, DEC-133, DEC-134, DEC-135, DEC-136, DEC-137, DEC-138, DEC-139, DEC-140, DEC-141, DEC-142, DEC-143, DEC-144, DEC-145, DEC-146, DEC-147, DEC-148, DEC-149, DEC-150, DEC-151, DEC-152, DEC-153, DEC-154, DEC-155, DEC-156, DEC-157, DEC-158, DEC-159, DEC-160, DEC-161, DEC-162, DEC-163, DEC-164, DEC-165, DEC-166, DEC-167, DEC-168, DEC-169, DEC-170, DEC-171, DEC-172, DEC-173, DEC-177, RES-267, RES-268, RES-269, RES-270, RES-271, RES-272, RES-273, RES-274, RES-275, RES-276, RES-278, RES-279, RES-280, RES-281, RES-282, RES-283, RES-284, RES-285, RES-286, RES-287, RES-288, RES-289, RES-290, RES-291, RES-292, RES-293, RES-294] # the IDEA, DEC and RES files this spec comes from
+sources: [IDEA-022, DEC-122, DEC-123, DEC-124, DEC-125, DEC-126, DEC-127, DEC-128, DEC-129, DEC-130, DEC-131, DEC-132, DEC-133, DEC-134, DEC-135, DEC-136, DEC-137, DEC-138, DEC-139, DEC-140, DEC-141, DEC-142, DEC-143, DEC-144, DEC-145, DEC-146, DEC-147, DEC-148, DEC-149, DEC-150, DEC-151, DEC-152, DEC-153, DEC-154, DEC-155, DEC-156, DEC-157, DEC-158, DEC-159, DEC-160, DEC-161, DEC-162, DEC-163, DEC-164, DEC-165, DEC-166, DEC-167, DEC-168, DEC-169, DEC-170, DEC-171, DEC-172, DEC-173, DEC-177, DEC-178, DEC-179, DEC-180, DEC-181, DEC-182, DEC-183, DEC-184, DEC-185, DEC-186, DEC-187, RES-267, RES-268, RES-269, RES-270, RES-271, RES-272, RES-273, RES-274, RES-275, RES-276, RES-278, RES-279, RES-280, RES-281, RES-282, RES-283, RES-284, RES-285, RES-286, RES-287, RES-288, RES-289, RES-290, RES-291, RES-292, RES-293, RES-294, RES-299, RES-300, RES-301, RES-302, RES-303] # the IDEA, DEC and RES files this spec comes from
 ---
 # SPEC-010: The statusline feature of the Brain mod
 
-Status: approved by Peter on 2026-12-01.
+Status: approved by Peter on 2026-12-01. Amended on 2026-12-02 with the answers of rows 80 to 92 of IDEA-022 (row 87): R2.3, R3.6, R4, R9, R11, R13, R14 and the new R15. The amendment is a draft for Peter's review.
 
 This spec carries IDEA-022 on, whose intent Peter confirmed on 2026-12-01. Each rule names its decision record. The decision record holds the reason and the rejected options; this spec holds the rule that the build must meet. Where a decision said "the spec decides", the rule is a choice of the agent and is marked **(agent's choice)**. The part "Choices of the agent" lists them for Peter's check.
 
@@ -12,11 +12,11 @@ The words are the words of `GLOSSARY.md`, part "The mod and its statusline". DEC
 
 ## Objective
 
-Brain ships Peter's Claude Code statusline as one feature of its one mod (DEC-164, DEC-168). The mod draws the directory pill, the repo pill, the model pill, the context pill, the usage pills `5h`, `7d` and `spend`, and the usage credits pill at the `StatusLine` site of Claude Code, with no script and no `statusLine` entry (DEC-123). It draws in the two renderers of Claude Code (DEC-161). It gets the account data itself (DEC-125). It sends the session-end message at the level critical of the context pill (DEC-143). A setup inside setup-brain builds the statusline font, writes the terminal config and enables the statusline (DEC-130).
+Brain ships Peter's Claude Code statusline as one feature of its one mod (DEC-164, DEC-168). The mod draws the directory pill, the repo pill, the model pill, the context pill, the usage pills `5h`, `7d` and `spend`, and the usage credits pill at the `StatusLine` site of Claude Code, with no script and no `statusLine` entry (DEC-123). It draws in the two renderers of Claude Code (DEC-161). It gets the account data itself (DEC-125). It sends the session-end message at the level critical of the context pill (DEC-143). A setup inside setup-brain builds the statusline font, writes the terminal config and enables the statusline (DEC-130). A key chord gives the statusline the keyboard focus: the directory pill and the model pill each open a dialog with actions (DEC-186, DEC-187). The final focus prototype is the exact reference for that work (DEC-185).
 
 - User: Peter first. Then each person on Claude Code 2.1.334 or newer (DEC-147), on macOS or Linux (DEC-173), in Ghostty, kitty, iTerm2 or Apple Terminal (DEC-148, DEC-160), with the built statusline font (DEC-131).
 - Why now: the statusline is a script outside the plugin, and Claude Code holds data back from that script (RES-271). The views (IDEA-015), the opening question (IDEA-013) and the board tool are features of the same mod, so the statusline sets the layout of the mod (DEC-164).
-- Done: the part "Success Criteria" lists the conditions. In short: all pills in one release (DEC-126); with each option at its default the statusline looks as `~/.claude/statusline.ts` does today, with the exceptions of R13 (DEC-166); the 79 options of DEC-165 work and each one has a clear definition (DEC-165); after the switch, `~/.claude/statusline.ts` is not necessary.
+- Done: the part "Success Criteria" lists the conditions. In short: all pills in one release (DEC-126); with each option at its default the statusline looks as `~/.claude/statusline.ts` does today, with the exceptions of R13 (DEC-166); the 85 options of R9 work and each one has a clear definition (DEC-165, DEC-178 to DEC-180); the focus and the dialogs look and act as the frozen prototype (DEC-185); after the switch, `~/.claude/statusline.ts` is not necessary.
 
 ## Requirements
 
@@ -48,10 +48,10 @@ The pills, their parts and their segments are the ones of today's script (DEC-13
 
 1. **When the mod reads git.** It reads the git state at the session start, when the directory changes, at each `classic.FileChanged` of a watched path, and each 5 seconds **(agent's choice)**. `classic.*` hooks do not run where the built-in guard of a Team or Enterprise login loads (RES-272), so the 5-second read is necessary. `$.vcs.detect` costs 4 to 13 ms.
 2. **The repo pill icon.** The icon shows the state of the working tree: main branch, branch, linked worktree, detached HEAD, merge, rebase, bisect, cherry-pick or revert (DEC-136, DEC-165). `statuslineRepoIconMain` has the value `host`: the GitHub logo for a project on GitHub, the git logo for a project on another host (DEC-165, point 3). The worktree icon is `nf-cod-worktree_small` (DEC-122).
-3. **The effort level** (DEC-151). From the first `turn.step` the typed value `e.effort` wins. Before it, the mod uses this chain:
+3. **The effort level** (DEC-151, changed by DEC-187). From the first `turn.step` the typed value `e.effort` wins. Before it, the mod uses this chain:
    1. The text of the `Welcome` site, `props.model`, when it matches the strict pattern `^(.+) with (low|medium|high|xhigh|max) effort$` (RES-272; tested on 2.1.334).
    2. Else the saved setting: `$.settings.read({ key: "modelSettings" })[<model id>].effortLevel`.
-   3. Else no effort segment until the first turn.
+   3. Else `medium`, the default level of each model (DEC-187, RES-302).
 4. **The fast segment** shows only while fast mode is on, its switch is on, and it has an icon or a label (DEC-166).
 5. **A segment with data** (branch, effort, the three reset segments, total, reloads) shows while its switch is on and its data is there, with or without an icon and a label (DEC-166).
 6. **The usage credits pill.** It shows by the logic of today: not when `cachedExtraUsageDisabledReason` in the config file of Claude Code says that extra usage is off (DEC-157). When the key is absent, the pill shows by the account data **(agent's choice)**. A person with no login gets no usage credits pill (DEC-157). The total segment shows the credits left; the reloads segment shows one reload with the label `reloads` (DEC-133 rule 6, DEC-163 point 5; `~/.claude/statusline.ts:718-724`).
@@ -67,12 +67,17 @@ The pills, their parts and their segments are the ones of today's script (DEC-13
    - A percent above 100: 100.
    - A warning limit above its critical limit: the warning limit takes the critical value, so the pill goes from good to critical.
    - The mod declares no `min` and no `max`, so a wrong number cannot stop the mod (DEC-134). A text in a number option still stops the full mod at the next start; the docs say so (RES-278).
+6. **The colors of the level warning** (DEC-182): a pill at the level warning has the fill `#f58130`, the text and the used progress `#fff1e6`, and the free progress `#b85f22` (RES-303, part "Final reference (version 5.0)", table "The colors"). The colors of good and critical do not change. Colors stay no option (DEC-137).
 
 ### R4. Layout
 
-The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150 and DEC-167. In short:
+The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150, DEC-167 and DEC-178 to DEC-181. In short:
 
 1. The mod measures at each draw from `e.props.columns` and `e.props.maxRows` (RES-279).
+   - **The fixed cuts** (DEC-178, DEC-179, DEC-180) apply before the mod measures. The directory name, the repo name (the project on its host) and the branch name each have a switch and a length (R9). While the switch is `on`, a name that takes more cells than its length shows its first cells and `…` (U+2026, one cell), so that the name and the mark take exactly the length. The defaults are `on` and 20 cells.
+   - The length counts cells. The cut does not split a character that takes two cells; that character goes too, and the name can take one cell less than the length **(agent's choice 26)**.
+   - A length that makes no sense **(agent's choice 25, from DEC-178)**: below 9, the cut takes 9, so the fixed cut never cuts shorter than the width cut (R4.4); not finite or below 0, the default; not a whole number, the whole number below it.
+   - While the directory pill has the keyboard focus, `t` turns the fixed cut of the directory name on or off for this session only (R15.6).
 2. One row while possible. Before the right group moves to a second row, these steps apply, each to all pills with a progress bar at one time (DEC-133):
    1. The pull request number goes.
    2. Step 1: each progress value goes.
@@ -81,10 +86,13 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150 and D
 3. Then the right group moves to a second row. Each row is measured alone, and its steps start again (DEC-133 rule 3).
 4. A row that is still too wide hides parts in a fixed order (DEC-133 rule 4, DEC-150, DEC-167):
    - Right row: the segments `reloads` and `total`; the usage credits pill; the reset segment of the spend pill; the spend pill; the reset segment of the usage pill `7d`; the usage pill `7d`.
-   - Left row: the branch name is cut to at least 8 characters and `...`; the branch segment goes; the directory name is cut to at least 8 characters and `...`; the effort segment goes.
-   - A name of 11 characters or fewer is not cut (DEC-150).
+   - Left row: the branch name is cut to at least 8 characters and `…`; the branch segment goes; the directory name is cut to at least 8 characters and `…`; the effort segment goes.
+   - This width cut uses the mark `…` (U+2026, one cell), as the fixed cut does (DEC-178). It starts from the name as the fixed cut left it, and it cuts a name that already ends in `…` further, with one mark only.
+   - A name of 9 cells or fewer is not cut by the width cut: 8 characters and `…` are not shorter (DEC-178, which changes the 11 characters of DEC-150).
+   - The repo name has no width cut. Its fixed cut bounds it, and the hide order of the left row stays (DEC-179).
 5. A pill that still does not fit is hidden whole, from the right end of its row, in each row at each height (DEC-141 reading 2). When no pill fits, the row is empty **(agent's choice)**.
-6. Rows (DEC-140, DEC-161): an empty row follows each pill row. With `maxRows` of 4 or 5 the layout uses the rows that the width needs (2 or 4). With 2 or 3 one pill row and its empty row. With 1 one pill row. With 0 nothing. In the one shared row the right list goes first, then the left list (DEC-141 reading 9).
+   - **The place of each group** (DEC-181): in one shared row, the left group starts at the left edge and the right group ends at the right edge, with at least 2 cells between the groups, the gap between two pills of one group (`mod/statusline/layout.ts`, `GAP`). When the right group moves to a second row, it starts at the left edge of that row, as the left group does.
+6. Rows (DEC-140, DEC-161): an empty row follows each pill row. With `maxRows` of 4 or 5 the layout uses the rows that the width needs (2 or 4). With 2 or 3 one pill row and its empty row. With 1 one pill row. With 0 nothing. In the one shared row the right list goes first, then the left list (DEC-141 reading 9). While the statusline has the keyboard focus, the hint row adds rows by R15.4.
 7. An option that hides a part comes first; a step hides only a part that still shows (DEC-133).
 8. Known limit: an open task list in an idle session cuts rows with no signal to the mod. The docs name it, with Ctrl+T as the way out (DEC-162).
 
@@ -100,7 +108,7 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150 and D
 3. **The copy code.** The statusline font holds a copy of each icon at its own code (DEC-172). The rule **(agent's choice, from RES-291 B2 and B3)**:
    - a source code from U+F0000 (the `md` set): `C + 0x14000`, that is `0x100000 + 0x4000 + (C & 0xFFFF)`, which gives U+104001 to U+105AF0;
    - each other source code: `0x100000 + (C & 0xFFFF)`, which gives U+1023FB to U+102B58 and U+10E000 to U+10F533.
-   - The build stops with an error when two copies get the same code, or a copy gets a code of a shape of R10.2.
+   - The build stops with an error when two copies get the same code, or a copy gets a code of a shape of R10.3 or of a glyph set of R15.9.
 4. **A value that the mod cannot use** (DEC-136, DEC-159 consequences) **(agent's choice)**:
    - an empty text: the default of the option;
    - a name or code that the list does not hold: the default of the option;
@@ -151,13 +159,24 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150 and D
 
 ### R9. Options
 
-1. The option list is the table of DEC-165: 79 options. The key, the title, the kind, the values and the default of each option are as in that table. DEC-172 adds the code form to each icon option.
+1. The option list is the table of DEC-165 with the six options of DEC-178 to DEC-180: 85 options (34 picks, 39 free texts and 12 numbers). The key, the title, the kind, the values and the default of each option are as in that table. DEC-172 adds the code form to each icon option. The six new options, each a detail row of `/config` (DEC-152):
+
+   | Key | Title | Kind | Values | Default | Decision |
+   |---|---|---|---|---|---|
+   | `statuslineDirectoryCut` | Statusline directory cut | pick | `on`, `off` | `on` | DEC-178 |
+   | `statuslineDirectoryCutLength` | Statusline directory cut length | number | a number of cells | `20` | DEC-178 |
+   | `statuslineRepoCut` | Statusline repo cut | pick | `on`, `off` | `on` | DEC-179 |
+   | `statuslineRepoCutLength` | Statusline repo cut length | number | a number of cells | `20` | DEC-179 |
+   | `statuslineRepoBranchCut` | Statusline repo branch cut | pick | `on`, `off` | `on` | DEC-180 |
+   | `statuslineRepoBranchCutLength` | Statusline repo branch cut length | number | a number of cells | `20` | DEC-180 |
+
+   The keys are the agent's choices inside DEC-178 to DEC-180; the titles follow the rule of DEC-165 (the words of the key, in order) **(agent's choice 27)**.
 2. Each option is one declared flat key in `userConfig` of `.claude-plugin/plugin.json` (DEC-142). A pick is `type: "string"` with `options`; a free text is `type: "string"`; a number is `type: "number"` with no `min` and no `max` (DEC-134, RES-278).
-3. The rows are in the order of the table of DEC-165 **(agent's choice)**: the 5 main switches first, then the pills in the order of the screen, and in each pill its switch, icon, label, progress bar, progress value, segments and limits.
+3. The rows are in the order of the table of DEC-165 **(agent's choice)**: the 5 main switches first, then the pills in the order of the screen, and in each pill its switch, icon, label, progress bar, progress value, segments and limits. Each cut switch and its length come right after the label of their pill or segment: the directory cut after `statuslineDirectoryLabel`, the repo cut after `statuslineRepoLabel`, the branch cut after `statuslineRepoBranchLabel` **(agent's choice 27)**.
 4. One source file holds the table, with a definition for each option (R12). A generator writes the `userConfig` block from it; `bun run check` fails when the block differs **(agent's choice)**.
 5. The mod reads the options from the second argument of `register(on, options)`. It never reads `pluginConfigs` with `$.settings.read` (RES-267).
 6. A change of an option reloads the mod, and `session.start` runs again (RES-278, RES-290). The start function of the feature must be safe to run again: it starts one timer, and it reads the shared file again.
-7. `/config` hides each row except the 5 rows that DEC-165 marks as visible, while `statuslineAllOptions` is `off`. A `config.describe` hook answers `isHidden: true` for the other rows (DEC-152, RES-290).
+7. `/config` hides each row except the 5 rows that DEC-165 marks as visible, while `statuslineAllOptions` is `off`. A `config.describe` hook answers `isHidden: true` for the other 80 rows (DEC-152, RES-290).
 
 ### R10. Font build
 
@@ -166,9 +185,10 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150 and D
 3. **The statusline font `Brain`** (DEC-158) holds:
    - the dividers at U+E0D6 and U+E0D7 and the progress bar pieces at U+16D8 to U+16DB, as `build-font.py` draws them today;
    - the progress icon steps at U+16A1 to U+16B4 (fill) and U+16C0 to U+16D3 (track);
-   - a copy of each icon of the Nerd Font at its copy code (R5.3, DEC-159).
+   - a copy of each icon of the Nerd Font at its copy code (R5.3, DEC-159);
+   - the glyph sets of the keyboard focus and the dialogs (R15.9).
 4. **Size and place** (DEC-124, DEC-136, DEC-154): each icon is scaled by `min(cap height / icon height, 1700 / icon width)` and centered on x 600 and on the middle of a capital letter. The text, the icons, the progress icon and the progress bar sit on that one center line (DEC-154; the bar moves from 680 to 716 units). The build copies the x-height of the person's terminal style, so Ghostty scales the mapped font by exactly 1 (RES-274).
-5. **The full font `Brain Mono`** for Apple Terminal (DEC-160, DEC-169): the letters of Google Sans Code Nerd Font Mono with each shape and copy of the statusline font, and the pill caps U+E0B4 and U+E0B6 and the spacer U+2800, which Ghostty draws itself but Apple Terminal does not (RES-287).
+5. **The full font `Brain Mono`** for Apple Terminal (DEC-160, DEC-169): the letters of Google Sans Code Nerd Font Mono with each shape and copy of the statusline font, and the pill caps U+E0B4 and U+E0B6 and the spacer U+2800, which Ghostty draws itself but Apple Terminal does not (RES-287). It holds the glyph sets of R15.9 too, because it holds each shape of `Brain`.
 6. **Output:** the build writes each font to a temporary name and renames it (RES-291 A4). It removes each older file with the same family name. It writes `statusline-font.json` into the data folder of the plugin with the Nerd Fonts release of the source and the list of copied codes (R5.4) **(agent's choice)**.
 7. The plugin ships no font file and no glyph (DEC-124).
 
@@ -182,14 +202,16 @@ The setup is a reference file of setup-brain, `skills/setup-brain/STATUSLINE.md`
 4. **Terminals** (DEC-148, DEC-149, DEC-160, DEC-173): the setup finds which supported terminals the person has (macOS: Ghostty, kitty, iTerm2, Apple Terminal; Linux: Ghostty, kitty) and asks in which of them the person wants the statusline. For Apple Terminal it tells the person that `Brain Mono` becomes the font of all text in that profile, and asks first (RES-287 follow-up). Apple Terminal needs macOS 26 or newer for 24-bit colors; on an older macOS the setup does not offer it **(agent's choice)**. It tells the person that the statusline shows wrong glyphs in a terminal that is not set up (DEC-149 consequence).
 5. **The Nerd Font:** the setup looks for an installed Google Sans Code Nerd Font of release 3.5.0 or newer (macOS: `~/Library/Fonts`, `/Library/Fonts`; Linux: `fc-list`, `~/.local/share/fonts`). Without one it offers a download of release 3.5.1 from the Nerd Fonts releases on GitHub, with a check of the SHA-256 of that release, and extracts it with the system `tar` (RES-274 §5). It asks before the download.
 6. **The font install:** macOS `~/Library/Fonts`; Linux `~/.local/share/fonts` and then `fc-cache` (DEC-173). The setup changes a terminal config only after the system finds the font: Core Text on macOS, `fc-match` on Linux (DEC-158, RES-291 A2).
-7. **The terminal config,** one map for the codes U+16A0-U+16DF, U+E0D6-U+E0D7 and U+100000-U+10FFFF to `Brain` (DEC-159):
+7. **The terminal config,** one map for the codes U+16A0-U+16DF, U+E0D6-U+E0D7 and U+100000-U+10FFFF to `Brain` (DEC-159), and for the four ranges of the glyph sets of R15.9: U+1400-U+167F, U+2C00-U+2C5F, U+2C80-U+2C85 and U+A640-U+A666 (RES-303, `final/ghostty-config-r89font` lines 29 to 39). The setup tells the person the consequence of R15.10 before the write:
    - Ghostty: `font-codepoint-map` lines (RES-269).
    - kitty: `symbol_map` lines (RES-269).
    - iTerm2: the Special Exceptions of the profile, with the non-ASCII font option (RES-269). The way to write them is a task of the plan.
    - Apple Terminal: the font of a profile; the way (a new profile or the person's profile, `defaults` or AppleScript) is decided after Peter's test (DEC-160).
    - Before each write the setup keeps a copy of the old file. It removes the old lines of Peter's font "Statusline Bar 18" in the same write, and asks before it removes the old font files `StatuslineBar*` (DEC-158).
 8. **Enable:** the setup sets only `pluginConfigs["brain@acmelabs"].options.statusline = "on"` in the user settings (DEC-153). It writes only `on` or `off`.
-9. **The last message** tells the person: open a new terminal window after the first setup; restart the terminal after a later build, which ends each program in it, a Claude Code session too (DEC-158); press `Esc` in the options dialog of Claude Code to keep each default live (DEC-153).
+   - **The focus key** (DEC-186; IDEA-022 Notes, rows 84 and 85): the setup asks, then writes one binding to `keybindings.json` in the config folder of Claude Code: `"ctrl+x s": "command:statusline-focus"` in the `Chat` context. A mod cannot declare a key binding, so the setup writes it (RES-301 point 7).
+   - Before the write the setup keeps a copy of the old file. When `ctrl+x s` is already bound to another action, the setup names that binding and changes it only after a yes. The branch "turn it off" removes the binding that the setup wrote, and no other line **(agent's choice 30)**.
+9. **The last message** tells the person: open a new terminal window after the first setup; restart the terminal after a later build, which ends each program in it, a Claude Code session too (DEC-158); press `Esc` in the options dialog of Claude Code to keep each default live (DEC-153); press Ctrl+X S to give the statusline the keyboard focus.
 10. **The repo setup** of setup-brain names the statusline setup in its final report when the host is Claude Code and `statusline` is not `on` (DEC-130) **(agent's choice for the condition)**.
 11. The description of setup-brain names the statusline, so that "set up the statusline" or "turn my old statusline on again" reaches the skill (DEC-130). The words are set in the plan, with the evaluation of `docs/maintainers/changes.md`.
 
@@ -206,6 +228,7 @@ Peter's requirement (DEC-165, point 4): each option has a definition that says c
    - each value and what it does; for an icon option the name form, the code form and `none`, and `progress` or `host` where they apply;
    - the default, and that an option not in `settings.json` has its default;
    - for a limit: its unit, which window size it is for, and that for each level the limit that comes first decides. With the defaults the percent limits decide up to a window of 400K tokens for warning and 500K for critical (DEC-165 consequence of point 4);
+   - for a cut length: its unit (cells), the mark `…`, the least length 9, and that in a row that is too wide the width cut can cut the directory name and the branch name further (R4);
    - that the logic of the pill still decides if a part shows (DEC-135);
    - what a wrong value does (R3.5, R5.4, RES-278).
 3. A repo test checks each definition: it is present, it names each value of a pick, and it names the default.
@@ -230,9 +253,11 @@ With each option at its default, the mod draws the same pills as `~/.claude/stat
 | No usage credits pill for a person with no login | DEC-157 |
 | Credits amounts stay for 2 hours, not 1 | DEC-157 |
 | Usage figures stay up to 9 hours; the script drops all account data after 1 hour | DEC-157 |
-| The steps and the hide order in a narrow row | DEC-133, DEC-140, DEC-141, DEC-150, DEC-167 |
+| The steps, the hide order and the width cut with `…` in a narrow row | DEC-133, DEC-140, DEC-141, DEC-150, DEC-167, DEC-178 |
 | The rows in a low terminal | DEC-140, DEC-161 |
-| No effort segment before the first turn when no source gives one | DEC-151 |
+| The effort segment shows `medium` before the first turn when no other source gives a level | DEC-151, DEC-187 |
+| The fixed cut: a directory name, a repo name or a branch name longer than 20 cells shows 19 cells and `…` | DEC-178, DEC-179, DEC-180 |
+| A pill at the level warning has the fill `#f58130`, the text and used progress `#fff1e6` and the free progress `#b85f22` | DEC-182 |
 
 The center line of the progress bar (DEC-154) is in the font, not in the cells; Peter checks it at the font checkpoint.
 
@@ -261,6 +286,88 @@ DEC-170 left these tests to the spec and the plan. Each test with Peter's login,
 | The pills in Ghostty and kitty on a Linux desktop | DEC-173 | Checkpoint 3 | A Linux desktop, and Peter's approval |
 | Apple Terminal: the test of RES-287 part 5 | DEC-160, DEC-170, DEC-176 | Phase 5, first task. If it fails, Peter decides again. | An agent runs it with screenshots (DEC-176) |
 | A Claude Code session in Apple Terminal: the colors and characters pass unchanged | DEC-160 | Checkpoint 4 | Peter starts it |
+| The focus and the dialogs in Ghostty beside the frozen prototype, in both renderers | DEC-185 | The focus checkpoint (R15.12) | Peter |
+| The multi select in its test dialog, against the 4.21 captures of runs h92 and h93 | DEC-184, R15.8 | The focus checkpoint | Peter |
+| The actions with real effects: Finder, Cursor and the clipboard on Peter's Mac | DEC-186, RES-299, RES-302 | The focus checkpoint | Peter's approval at that time |
+| The Model dialog on Peter's login: a model change with a warm cache, effort, and fast mode with a real fast mode check | DEC-187, RES-302 follow-ups | The focus checkpoint | Peter's approval for each; fast mode as R14 says |
+| The focus, the key outlines and the dialog glyphs in kitty and iTerm2 | R15.10 | The checkpoint where Peter looks at kitty and iTerm2 | Peter, with the two terminals installed. Without them the docs mark it as not tested |
+| The dialogs in Apple Terminal: no kitty graphics, so the panel corners show as blank cells | R15.10 | Checkpoint 4 | Peter starts it |
+| The Directory dialog on Linux: `xdg-open` and `cursor` | RES-299 | With the Linux look of checkpoint 3 | A Linux desktop, and Peter's approval |
+
+### R15. Keyboard focus and dialogs
+
+The final focus prototype, version 5.0, is the exact reference (DEC-185). It is frozen in `~/Dev/ACMElabs/brain-statusline-scratch/session-5/row89/final/` and does not change from 2026-12-02 on. RES-303, part "Final reference (version 5.0)", holds each measure, color, glyph code, key, hint word, hint condition and action call. This requirement gives the rules and cites that part; it does not copy its tables. The build can use any code structure, but each state must draw the same cells and act the same way. Any difference from the reference is a defect, unless a decision names it (DEC-185).
+
+1. **The focus key** (DEC-186, RES-301):
+   - The mod registers the command `statusline-focus` with `$.command.register` and `immediate: true`, so the command runs while a turn runs **(agent's choice 29)**. The setup binds Ctrl+X S to it (R11.8).
+   - The command starts the focus on the directory pill. A second Ctrl+X S ends the focus.
+   - The command does nothing while the mod does not draw by R1.2 **(agent's choice 41)**.
+   - The focus does not interrupt, pause or delay a running turn (RES-301 point 5, RES-302 point 5).
+2. **The focus stops** (DEC-186, DEC-187): the directory pill and the model pill, in that order. Left and Right move the focus between them. The focused pill keeps its colors. Each other pill moves 60 % of the way to the background `#23252a` (RES-303, "Pill focus"). No outline marks the focus.
+3. **The keys** (`ui.key`, RES-301 point 2). While the focus is on, the mod takes Left, Right, Enter, Esc and the hint keys of the focused pill. The prompt text and its cursor do not change, Enter does not submit, and Esc does not interrupt the turn. Esc ends the focus. Each other key ends the focus and goes on to the prompt. The keys and their actions are the table "Keys, actions and hint words" of RES-303.
+4. **The hint row** (RES-303, "Hints"):
+   - One row of keys in outlines, each with a word, in `#7f848e`. It starts at the left edge of the terminal, not under its pill. Pill hints: `enter` open, `c` copy, `t` truncate, `esc` close and `ctrl+x s` toggle for the directory pill; `enter` open, `f` fast mode, `esc` close and `ctrl+x s` toggle for the model pill.
+   - A hint shows only when its action can act now. `f` shows while `$.config.list()` has the `fast` row and the session model is not Haiku. `t` shows while the directory name takes more cells than its fixed cut length (R4.1), so that `t` can cut the name or show it in full **(agent's choice 31)**.
+   - The rows: the pill row, an empty row, the hint row and an empty row, 4 rows of at most 5. With 3 rows the last empty row goes. With 2 rows the hint row takes the place of the empty row above it. With 1 row only the pill row shows, with its dim pills. With 0 rows nothing shows. With two pill rows, the hint row comes after the first pill row and its empty row. The prototype's `focusRows` (`proto.tsx` lines 553 to 605) holds each case.
+   - While a dialog is open, the hint row does not show.
+5. **The dialogs** (DEC-183, RES-303, "Dialog"):
+   - Enter on a focused pill opens the one dialog of that pill. The dialog draws in the band above the prompt (`AbovePrompt`), `bodyColumns − 1` wide. It takes the first form that fits the band, roomiest first (RES-303, "Fitting the band").
+   - Each dialog has a title, a description, its controls and a hint row. The dialog hints are `↑/↓` move, `←/→` change (Model dialog only), `enter` apply and `esc` close.
+   - Enter applies the dialog with no confirmation, closes it, ends the focus and gives the keys back to the prompt. Esc closes the dialog, and the focus stays on its pill.
+   - **The collapse** (DEC-183): a click on the band's `[-]` mark, or Ctrl+X Ctrl+A, collapses the band. The mod then closes the dialog, as Esc does. While the band stays collapsed, Enter opens the dialog in a pane (`$.ui.open` with `focus`, `closeOnEscape`, `holdToasts` and `rows: 24`), and its ✕ mark closes it.
+6. **The Directory dialog** (DEC-186): the title "Directory", the description, and one single select with three items: Open in Finder, Open in Cursor and Copy path. The texts are in RES-303, "Select". Up and Down move the chosen item and stop at the ends. Each action applies with no confirmation:
+
+   | Action | Call |
+   |---|---|
+   | Open in Finder | macOS: `$.process.run(["/usr/bin/open", <directory>])`. Linux: `xdg-open <directory>`, with the item title "Open in file manager" and the description "Shows the directory in the file manager." **(agent's choice 32)** |
+   | Open in Cursor | macOS: `$.process.run(["/usr/bin/open", "-a", "Cursor", <directory>])`. Linux: `cursor <directory>` (RES-299, not verified) **(agent's choice 32)** |
+   | Copy path, and the key `c` on the pill | `$.ui.copy({ text: <directory> })` (RES-299) |
+   | The key `t` on the pill | A `$.state` value turns the fixed cut of the directory name on or off for this session only. It stays through a reload of the mod, and `settings.json` does not change (DEC-186, RES-302 point 1) **(agent's choice 42)** |
+
+   A failed action draws nothing and writes one line to the debug log with `$.ui.log` **(agent's choice 33)**.
+7. **The Model dialog** (DEC-187): the title "Model", the description, and three segment controls with the labels MODEL, EFFORT and FAST MODE. The texts and values are in RES-303, "SegmentControl".
+   - FAST MODE shows only while `$.config.list()` has the `fast` row. It is disabled while Haiku 5.5 is chosen. Up and Down skip a disabled control. Left and Right go round.
+   - The dialog opens with the model, the effort level and fast mode of the session chosen. A session model that is none of the four opens with Opus 5.5 chosen (`proto.tsx` lines 1770 to 1772).
+   - The calls are the table "The calls each action makes" of RES-303. A model change is also the default for new sessions (DEC-187). The effort call waits until the session is idle, adds one line to the transcript, and is saved as the default of the model, except `max` (RES-302 point 3). `/model` and a bare `/fast` are not used, because each opens a question.
+   - The mod makes a call only for a value that differs from the session's value: the model first, then the effort level, then fast mode **(agent's choice 34)**. No fast mode call goes while Haiku 5.5 is chosen.
+   - The key `f` on the model pill turns fast mode on or off with `$.config.set({ key: "fast", value })`.
+8. **The shared components** (DEC-184), in `mod/ui/`. Each component is a plain function that takes props and returns a tree of `Box`, `Text` and, for the panel corners only, `Image`. It calls no other part of the mods API, so it is tested at seam 2.
+   - `Dialog`: `title`, `description`, `hints` and its children as content. It owns the panel, the corner pictures, the 1.5x title, the 69 px spaces, the forms that fit the band, and the hint row.
+   - `Hints`: the fixed table of the known hints, each with its key, its word and its place in the order. A caller lists the hints to show. The pill hint row and the dialog hint rows use it.
+   - `SegmentControl`: its label above it, its outline, the chosen value, the focus outline, the disabled look, the wrap-around and the 58 px space.
+   - `Select`: its label above it when the dialog has more than one group or also has segment controls (IDEA-022 Notes, version 4.13); items with a title, a description or both; the 40 px space between items. It has a single form and a multi form, as DEC-184 says (Peter, 2026-12-02: "Build both now").
+     - Single: the chosen item is pink, Up and Down move it and stop at the ends (RES-303, "Select").
+     - Multi: the cursor is a white `#ffffff` outline that Up and Down move; Space turns the pink of the item at the cursor on or off; Enter applies and Esc closes. The hint row is `↑/↓` move, `space` select, `enter` apply, `esc` close (RES-303, version 4.20, the row "Directory pill dialog").
+     - The multi look comes from the last version that drew it, version 4.21: the "Directory pill" dialog of runs h92 (210 by 60) and h93 (160 by 60), with the box and the spaces of RES-303 "Select". Version 5.0 removed that dialog, but its drawing code stays in the frozen `proto.tsx`: `optionCells` (lines 1222 to 1292) and `optionRowPicture` (lines 1294 to 1357).
+     - An item that is not chosen, with the cursor: the outline glyphs U+1010C4 to U+1010CD and the side glyphs U+101096 and U+101097 in `#ffffff` in place of `#464a54`. A chosen item with the cursor: its top and bottom rows are pictures with a white 3 px line and the radius of 22.4 px, while they take 1,500,000 bytes or less (`OPTION_PICTURE_BUDGET`); in a wider window, pink glyphs with the white line on the two sides only (RES-303, version 4.12).
+     - No golden capture of 5.0 has a multi state. The multi form is held to these measures by tests at seam 2, and Peter looks at it at the focus checkpoint in a test dialog. The build keeps that dialog behind a test flag **(agent's choice 44)**.
+   - The table of glyph codes of R15.9 is one file in `mod/ui/`. A test compares it with the code tables of the font build.
+   - The pill shapes, the dim pills and the option helpers of the pills stay in `mod/statusline/` **(agent's choice 39)**.
+9. **The glyph sets of the font build** (RES-303, "Every value the font defines", "The codes and why they were chosen" and the font golden table):
+   - The build adds to `Brain` the 19 glyph sets that version 5.0 draws: 656 glyphs. It does not add the 167 glyphs that version 5.0 does not draw **(agent's choice 37)**.
+   - Each added glyph equals the glyph at the same code in the frozen font `final/font/BrainR89.ttf`: the code, the advance and the contour points, as `final/check-font.ts` compares them.
+   - The letter sets (the 1.5x titles, the labels, the key letters, the hint words and the raised description) are cut from the person's terminal style of Google Sans Code Nerd Font Mono. The equality holds for the SemiBold file of Nerd Fonts 3.5.1, the source of the frozen font **(agent's choice 38)**.
+   - The 1.5x titles exist for "Model" and "Directory" only (U+1400 to U+142B).
+   - A plane-16 glyph stays inside x 0 to 1200 and y −506 to 1994, and the mod puts U+2800, not a space, in a blank cell right after one (RES-303).
+10. **The code ranges and their consequence.** The glyph sets use plane-16 codes from U+101090 to U+1012B7, Runic codes, and four blocks of real scripts: Canadian Aboriginal Syllabics U+1400-U+167F, Glagolitic U+2C00-U+2C5F, Coptic U+2C80-U+2C85 and Cyrillic Extended-B U+A640-U+A666. Ghostty places a glyph of these blocks with no symbol constraint, so it can reach the cell edges (RES-303). The terminal config maps them to `Brain` (R11.7), and `Brain Mono` holds them (R10.5). The consequence: in a terminal that is set up, real text in those scripts shows statusline shapes. That is text in Inuktitut, Cree or Ojibwe syllabics, in Glagolitic, in the first three Coptic letters (capital and small), and in early Cyrillic letters. Runic text already shows statusline shapes (R10.3). The setup and the docs say so.
+11. **The reference test** (DEC-185):
+   - The 174 golden captures of `final/golden/` become repo test data: 58 states each at 210 by 60 and 160 by 44 in fullscreen rendering and at 210 by 60 in the classic renderer, in the runs `main`, `nofast`, `longname` and `haiku`.
+   - An import tool, run on Peter's machine, writes them into the repo **(agent's choice 35)**. It keeps only the rows that the mod draws (the `StatusLine` rows, and the band or pane rows), the key sequence, the inputs of the state and the picture commands, as runs of equal cells. It removes the prototype's log text (`→ would …` in `#98c379`), which the build does not draw. It marks the cells that Claude Code draws (the `[-]` mark, the frame of the pane) as not compared. The rows of Claude Code itself, with the path of the scratch folder, stay out.
+   - A repo test at seam 2 replays the key sequence of each state on the built mod, with the stand-in for the mods API, and compares every cell (character, colors, attributes, width) and each picture. The stand-in records each action call and does not change the session, as the prototype only logged its calls. The test compares the recorded calls with the table of RES-303.
+   - The golden pill rows have no fixed cut: the names "a-directory-with-a-long-name" and "feat/statusline-focus" show in full. The replay therefore sets the three cut switches to `off`. Seam-2 tests of their own cover the cuts with the focus, the hint `t` and its action **(agent's choice 35)**.
+   - The font golden of `final/golden/font/` gives the repo one SHA-256 for each code: of its outline points, on-curve flags, contour directions, advance and bounds. The repo does not get the points, because the plugin ships no glyph (DEC-124) **(agent's choice 36)**. The font test builds from the source file and compares each hash. It is skipped where the source file is not installed, as the build tests are. The four corner pictures of `final/golden/pictures/` are repo test data.
+12. **The focus checkpoint:** Peter looks at the built mod in Ghostty beside the frozen prototype (`final/launch.zsh`), in both renderers, with the built font and the new map (DEC-185).
+13. **Known limits:**
+   - The band's `[-]` mark stays beside each dialog, and a collapse closes the dialog (DEC-183). The mark goes when Claude Code gives a band prop or a site for it.
+   - The panel corners are `Image` pictures. They need kitty graphics: Ghostty, kitty and iTerm2. In another terminal, such as Apple Terminal, the corners are blank cells (RES-303, version 4.5).
+   - Claude Code refuses a tree with more than 2,097,152 bytes (2 MiB) of `Image` source (RES-303, version 4.12). The four corners take 24,320 bytes. The only other picture is the chosen item with the cursor of a multi select, at most 1,500,000 bytes; in a window wider than about 250 columns that item has its white line on the two sides only.
+   - The pixel fit is tuned for Peter's setup: a 2x display, 16 pt, and `adjust-font-baseline = -1`. At another scale or size a line can fall on part pixels. This is not verified (RES-303, version 4.2).
+   - The glyph places follow Ghostty's rules: a plane-16 glyph is a symbol, kept in its cell and placed as designed only inside y −509.5 to 1994.5; the four real-script blocks have no constraint. kitty, iTerm2 and Apple Terminal can place them in another way (R14).
+   - Keys that arrive in one write do not reach `ui.key` and act in the prompt. With the legacy encoding of Apple Terminal, Esc and a key less than 50 ms after it join as one Meta key. The question dialog of Claude Code hides the statusline and takes the keys (RES-301).
+   - In the forms without blank rows and in the one-row form (a band of 15 rows, as at 160 by 44), the dialog has no 69, 40 or 58 px spaces and no 1.5x title (RES-303, "Limits").
+   - A dialog title other than "Model" and "Directory" shows as plain bold text until the font build gets its 1.5x cells.
+   - The model list is fixed to four aliases. On another provider an alias can name another model (RES-302 point 2).
+   - The checks that need Peter are rows of R14.
 
 ## Tech Stack
 
@@ -283,6 +390,7 @@ bun run statusline:options     # writes userConfig, OPTIONS.md and the doc table
 bun run statusline:font        # the font build (also started by the setup)
 bun run statusline:screen      # the screen test in real Claude Code sessions
 bun run statusline:golden      # the capture of R13; Peter's machine only
+bun run statusline:golden-focus  # the import of the focus reference of R15.11; Peter's machine only
 bun run check                  # the repository check, with statusline:options -- --check added
 bun run validate               # the host validators, claude plugin validate included
 ```
@@ -301,14 +409,23 @@ mod/
     options.ts                 the option table: key, title, kind, values, default, definition (R9.4, R12)
     layout.ts, levels.ts, pill.ts, pills-left.ts, pills-right.ts, icons.ts, account.ts, account-file.ts,
     pull-request.ts, session-end.ts, tree.ts, draw.ts, git.ts, start.ts
+    cut.ts                     the fixed cut and the width cut of a name (R4)
+    focus.ts                   the focus state, the keys, the dim pills and the pill hints (R15.1 to R15.4)
+    dialogs.ts                 the Directory dialog and the Model dialog as props for mod/ui, and their actions as plain data (R15.6, R15.7)
     data/nerd-font-names.txt   the name list (R5.5)
     __tests__/                 bun:test files, golden files of R13
+    __tests__/golden-focus/    the focus reference of R15.11: the states, the corner pictures
+  ui/                          the shared components of DEC-184 (R15.8)
+    dialog.ts, hints.ts, segment-control.ts, select.ts, label.ts
+    glyphs.ts                  the glyph codes of R15.9, compared with the font build's tables
+    picture.ts                 the panel corner pictures
+    __tests__/                 bun:test files at seam 2
 types/index.d.ts               the state declaration of the mod (RES-288)
 scripts/statusline/
-  font/                        the font build (R10) and its tests
-  setup/                       the setup scripts of R11: find, install, wait, config lines, settings, version
+  font/                        the font build (R10) and its tests; ui-glyphs.ts adds the glyph sets of R15.9, and __tests__ holds their hashes
+  setup/                       the setup scripts of R11: find, install, wait, config lines, settings, version, the key binding
   options/                     the generator of R9.4 and R12
-  golden/                      the capture tool of R13
+  golden/                      the capture tool of R13, and the import of the focus reference of R15.11
   screen/                      the screen-test harness and its plans (DEC-155)
 scripts/hooks/claude-code.json gets "modules": ["../../mod/register.ts"] (RES-288)
 skills/setup-brain/STATUSLINE.md          the setup steps (DEC-130)
@@ -320,7 +437,8 @@ licenses/                                 the Nerd Fonts notice for the name lis
 ```
 
 - The entry file is outside `hooks/`, because `hooks/` holds vendored files (DEC-164). `scripts/hooks/claude-code.json` is Brain-owned and named by `plugin.json`, and a `modules` key there loads (RES-288). The marketplace install is proved in Phase 0.
-- Each later feature (the views, the opening question, the board tool) gets its own folder beside `statusline/` and its hooks in `register.ts` (DEC-164). Each state key and each option key starts with the name of its feature (RES-288).
+- Each later feature (the views, the opening question, the board tool) gets its own folder beside `statusline/` and its hooks in `register.ts` (DEC-164). `mod/ui/` is the one shared folder; each feature draws its dialogs with it (DEC-184).
+- Only `api.ts` and `register.ts` call the mods API. An action of a dialog is plain data that `api.ts` runs, so a test at seam 2 can record it (R15.11). Each state key and each option key starts with the name of its feature (RES-288).
 - The plugin has no `*.test.ts` file that `claude plugin test` must run; the four kinds of test of DEC-155 do not use that command (DEC-164).
 
 ## Code Style
@@ -358,12 +476,14 @@ Task 01 checked the call names against the type file of 2.1.334: it has no `$.lo
 
 The seams are the four kinds of test of DEC-155, which Peter accepted on 2026-12-01. No test needs a step by hand.
 
-1. **Plain functions** with `bun:test`, in the repo checks: the layout rules, the levels, the option values, the icon lookup, the copy code rule, the model match of R6.4, the pull request rule, the account file, the font tables.
-2. **The rows that the mod returns** for given inputs, with a stand-in for the mods API, with `bun:test`, in the repo checks. The default look check of R13 is at this seam.
+1. **Plain functions** with `bun:test`, in the repo checks: the layout rules, the fixed cut and the width cut, the levels, the option values, the icon lookup, the copy code rule, the model match of R6.4, the pull request rule, the account file, the font tables, the focus state and its keys, the hint conditions, the actions of the dialogs as plain data.
+2. **The rows that the mod returns** for given inputs, with a stand-in for the mods API, with `bun:test`, in the repo checks. The default look check of R13 is at this seam. The reference test of R15.11 is at this seam too: it replays the key sequence of each of the 174 golden states on the built mod and compares every cell, each picture and each recorded call (DEC-185). The components of `mod/ui/` have their own tests at this seam.
 3. **The manifest test**, in the repo checks: each default has the type of its field, each pick default is in its list, each option has its definition (R12.3), and the generated places match the table (DEC-142).
-4. **The screen test** in real Claude Code sessions with the harness of RES-270 (`@xterm/headless`), in CI with no person (DEC-155). It runs in the two renderers (DEC-161). It reads cells and colors, not shapes.
+4. **The screen test** in real Claude Code sessions with the harness of RES-270 (`@xterm/headless`), in CI with no person (DEC-155). It runs in the two renderers (DEC-161). It reads cells and colors, not shapes. A focus plan binds Ctrl+X S in the throwaway config folder and checks that the focus, a dialog, Enter and Esc work and that the prompt keeps its text **(agent's choice 40)**.
 
-Shapes and looks are not in a test: Peter looks at the checkpoints (DEC-126, DEC-148, DEC-155). Each test with a login, a real model or fast mode follows R14.
+The font build has one more check: each glyph of R15.9 equals the frozen font by its hash (R15.11). It runs with `bun:test` where the source file is installed.
+
+Other shapes and looks are not in a test: Peter looks at the checkpoints (DEC-126, DEC-148, DEC-155), and at the focus checkpoint he compares the built mod with the frozen prototype (DEC-185). Each test with a login, a real model or fast mode follows R14.
 
 ## Boundaries
 
@@ -372,6 +492,7 @@ Shapes and looks are not in a test: Peter looks at the checkpoints (DEC-126, DEC
   - Use a throwaway config folder and a dummy key in each test session, with the variables of RES-285 that stop unplanned requests.
   - Ask through ask-user-question before each write outside the repo, in the setup and in a test.
   - Stage files by name; keep unrelated work and the other worktrees as they are.
+  - Hold the focus and the dialogs to the reference of R15; a difference needs a decision (DEC-185).
 - Ask first:
   - Each use of Peter's login, each real model call, each run in fast mode (DEC-170).
   - Each change to Peter's terminal config, fonts or `~/.claude/settings.json`.
@@ -383,6 +504,8 @@ Shapes and looks are not in a test: Peter looks at the checkpoints (DEC-126, DEC
   - Put the raw usage answer of RES-294 into the repo (DEC-171).
   - Ship a font file or a glyph (DEC-124).
   - Commit or push before Peter asks.
+  - Change the frozen prototype in `~/Dev/ACMElabs/brain-statusline-scratch/session-5/row89/final/` (DEC-185).
+  - Put the outline points of a glyph into the repo (DEC-124, R15.11).
 
 ## User Stories
 
@@ -425,6 +548,28 @@ Shapes and looks are not in a test: Peter looks at the checkpoints (DEC-126, DEC
 37. As a maintainer, I want the screen test to run in CI by itself, so that a new Claude Code version that breaks the statusline shows the next day.
 38. As a maintainer, I want a test that the default look equals the script, so that each difference is one that a decision names.
 39. As a maintainer of the views or the opening question, I want a mod layout with one folder for each feature, so that my branch works mostly in its own files.
+40. As a user with a long directory name, I want it cut at 20 cells with `…`, so that the directory pill stays short in each row.
+41. As a user with a long project name or branch name, I want each one cut at its own length, so that the repo pill stays short.
+42. As a user, I want to turn each fixed cut off or set its length, so that I see as much of a name as I want.
+43. As a user with a narrow terminal, I want one mark `…` of one cell for each cut, so that a cut name keeps as many characters as possible.
+44. As a user, I want the right group at the right edge in one row and at the left edge in a second row, so that the pills line up.
+45. As a user, I want a pill at the level warning in orange `#f58130`, so that a warning stands out from the pink of good.
+46. As a user, I want an effort level in the model pill before the first turn, so that the pill shows a level from the start of the session.
+47. As a keyboard user, I want Ctrl+X S to give the statusline the focus, so that I can act on a pill with no mouse.
+48. As a user, I want the other pills dim while a pill has the focus, so that I see which pill has it.
+49. As a user, I want a hint row that names only the keys that can act now, so that I do not try a key that does nothing.
+50. As a user, I want `c` to copy the path of the directory at once, so that I need no dialog for it.
+51. As a user, I want `t` to show a cut directory name in full for this session, so that I can read it and cut it again.
+52. As a user, I want to open the directory in Finder or in Cursor from the Directory dialog, so that I need not find it by hand.
+53. As a user, I want to change the model, the effort level and fast mode from the Model dialog, so that I need no slash command.
+54. As a user, I want Enter to apply a dialog with no confirmation and Esc to close it, so that a dialog takes one key to finish.
+55. As a user, I want the prompt to get my keys again after a dialog, so that I can type at once.
+56. As a user, I want the focus and the dialogs to leave a running turn alone, so that I can use them while the agent works.
+57. As a user who collapsed the band, I want the dialog in a pane, so that the dialog still opens.
+58. As a user of the setup, I want it to ask before it writes the key binding, so that it does not change my keys without my yes.
+59. As a user who writes Inuktitut, Glagolitic, Coptic or early Cyrillic text, I want the setup to tell me that this text shows statusline shapes, so that I can choose.
+60. As a maintainer of a later feature, I want shared dialog components in `mod/ui/`, so that my dialogs look and act as the statusline dialogs.
+61. As Peter, I want a test that holds the build to the frozen prototype cell by cell, so that the look that I refined does not drift.
 
 ## Out of scope
 
@@ -440,6 +585,12 @@ Shapes and looks are not in a test: Peter looks at the checkpoints (DEC-126, DEC
 - A setup on Windows (DEC-173).
 - The views, the opening question and the board tool: they get their folders in their own branches (DEC-164).
 - Options for the rates of the account data, the age limits, the repaint time and the pull request read time: they are constants (DEC-137, DEC-156, DEC-157).
+- A click or a double click on a pill: no click reaches the `StatusLine` site (RES-299, DEC-186).
+- A focus stop or a dialog for a pill other than the directory pill and the model pill (DEC-185, DEC-186).
+- A second dialog for a pill, a second look for a part, and the `v` key of the prototype (DEC-185).
+- A floating dialog, and a dialog with no `[-]` mark (DEC-183).
+- A model change for this session only (DEC-187).
+- Options for the look of the focus and the dialogs: colors stay no option (DEC-137).
 
 ## Prior-art tests
 
@@ -447,15 +598,17 @@ Shapes and looks are not in a test: Peter looks at the checkpoints (DEC-126, DEC
 - `scripts/plain-talk/` with its `--check`: the pattern for a generated file that `bun run check` compares (R9.4, R12.1).
 - `~/Dev/ACMElabs/brain-statusline-scratch/harness/run.ts` and `session-3/row63/harness/compare.ts`: the screen harness and the cell compare of RES-270 and RES-289, which move into `scripts/statusline/screen/`.
 - `~/Dev/ACMElabs/brain-statusline-scratch/session-3/row66/allicons/build-all.ts`: the proof of the font build on Bun (RES-291), the base of `scripts/statusline/font/`.
+- `mod/statusline/__tests__/default-look.test.ts` and `scripts/statusline/golden/`: the golden form and the cell compare that the reference test of R15.11 follows.
+- `~/Dev/ACMElabs/brain-statusline-scratch/session-5/row89/final/`: `harness/golden.ts` (the captures), `check-font.ts` (the glyph compare), `font/build-r89.ts` (the glyph sets) and `plugin/mod/proto.tsx` (the reference behavior). They are the reference, not code to copy into the repo.
 
 ## Success Criteria
 
 1. With `statusline` `on`, no `statusLine` command and the font set up, a new Claude Code 2.1.334 session draws all pills at the `StatusLine` site, in fullscreen rendering and in the classic renderer. The screen test shows it in CI.
 2. With `statusline` `off`, with a `statusLine` command, in screen reader mode or on a version before 2.1.334, the mod draws nothing and shows no error. The screen test shows each case it can reach.
 3. The default look test of R13 passes, with only the exceptions of its table.
-4. Each of the 79 options of DEC-165 changes the pills as its definition says. A test at seam 1 or 2 covers each option.
+4. Each of the 85 options of R9 changes the pills as its definition says. A test at seam 1 or 2 covers each option.
 5. The manifest test passes: types, pick defaults, definitions, and the generated places match the table. `bun run validate` passes with only its one approved warning.
-6. `/config` shows 5 statusline rows while `statuslineAllOptions` is `off`, and 79 while it is `on`.
+6. `/config` shows 5 statusline rows while `statuslineAllOptions` is `off`, and 85 while it is `on`.
 7. The mod asks the usage address at most one time in 30 minutes and the credits address at most one time in 5 minutes for one config folder, with 4 open sessions; it waits 1 hour after a 429. A test with a stand-in clock and a stand-in file shows it.
 8. The model match of R6.4 finds the entry `Fable` for `claude-fable-5-2` in a made-up answer with the structure of RES-294.
 9. The session-end message goes one time when the context gets to critical, again after a compaction, and never while its switch is `off`. Peter's approved test with a real model shows that the agent follows it.
@@ -464,6 +617,14 @@ Shapes and looks are not in a test: Peter looks at the checkpoints (DEC-126, DEC
 12. Peter confirms the look at each checkpoint: the font checkpoint, checkpoint 1 (pills without account data), checkpoint 2 (account data), checkpoint 3 (kitty, iTerm2, Linux) and checkpoint 4 (Apple Terminal).
 13. Peter switches from his script with the setup, and `~/.claude/statusline.ts` and its job are not necessary any more.
 14. `bun run check` passes, and the release has a Changeset.
+15. With the default options, a directory name, a repo name and a branch name longer than 20 cells show 19 cells and `…`, and the width cut ends a name with `…`. A test at seam 1 covers each length rule of R4.1.
+16. Ctrl+X S focuses the directory pill; Left and Right move the focus; the other pills go dim; the hint row shows only the hints that can act; Esc and each other key end the focus. A running turn goes on with no interrupt. The screen test shows it in both renderers.
+17. The Directory dialog and the Model dialog open with Enter, apply with Enter with no confirmation, and close with Esc. Each action makes exactly the calls of RES-303's table, and only for a changed value. With the band collapsed, the dialog opens in a pane.
+18. The multi form of `Select` meets the measures of R15.8 in tests at seam 2, and Peter confirms its look in the test dialog at the focus checkpoint.
+19. The reference test of R15.11 passes: each of the 174 golden states draws the same cells and pictures as the frozen prototype, with no exception that a decision does not name.
+20. The font build adds the 656 glyphs of R15.9, and each one has the hash of the frozen font's glyph when the source is Google Sans Code Nerd Font Mono SemiBold 3.5.1.
+21. The setup writes the Ctrl+X S binding only after a yes, keeps a copy of `keybindings.json`, and maps the four new ranges in each supported terminal.
+22. Peter confirms at the focus checkpoint that the built mod looks and acts as the frozen prototype in Ghostty, in both renderers.
 
 ## Choices of the agent
 
@@ -495,7 +656,31 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 22 | At step 3 a person's own icon, or `none`, stays in the place of the progress icon | R4.2 |
 | 23 | One version gate for the whole feature: below 2.1.334 no draw, no request, no file write and no session-end message | R1.2 (RES-295) |
 | 24 | After a compaction the session-end message is ready again from the first changed token count | R8.4 |
+| 25 | A cut length below 9 takes 9; not finite or below 0, the default; not whole, the whole number below it (proposed in DEC-178) | R4.1 |
+| 26 | The fixed cut does not split a character that takes two cells | R4.1 |
+| 27 | The keys and titles of the six cut options, and their rows right after the label of their pill or segment | R9.1, R9.3 |
+| 28 | The text and progress colors of the level warning, `#fff1e6` and `#b85f22`, as the reference has them (DEC-182 left them to the agent) | R3.6 |
+| 29 | The focus command is `statusline-focus`, with `immediate: true` | R15.1 |
+| 30 | The setup keeps a copy of `keybindings.json`, changes a binding of `ctrl+x s` only after a yes, and its "turn it off" branch removes its own binding | R11.8 |
+| 31 | The hint `t` shows while the directory name is longer than its fixed cut length, not "longer than 11 characters" as the prototype has it | R15.4 |
+| 32 | On Linux the first item of the Directory dialog says "Open in file manager" and runs `xdg-open`; Open in Cursor runs `cursor` | R15.6 |
+| 33 | A failed action draws nothing and writes one line to the debug log | R15.6 |
+| 34 | The Model dialog makes a call only for a changed value: model, then effort, then fast mode | R15.7 |
+| 35 | The form of the golden data in the repo, the removed log text, the cells of Claude Code that are not compared, and the cut switches `off` in the replay | R15.11 |
+| 36 | The font golden is one SHA-256 for each code, not the outline points | R15.11 |
+| 37 | The build adds only the 656 glyphs that version 5.0 draws | R15.9 |
+| 38 | The letter sets follow the person's terminal style; the equality holds for SemiBold 3.5.1 | R15.9 |
+| 39 | The pill shapes, the dim pills and the option helpers of the pills stay in `mod/statusline/`, not in `mod/ui/` | R15.8 |
+| 40 | The screen test gets one focus plan in both renderers | Testing Strategy |
+| 41 | The focus command does nothing while the mod does not draw | R15.1 |
+| 42 | The session value of `t` is a `$.state` value | R15.6 |
+| 43 | Reversed by Peter on 2026-12-02 ("Build both now"): `Select` gets its single and its multi form now | R15.8 |
+| 44 | The test dialog of the multi select: with the variable `BRAIN_STATUSLINE_TEST_DIALOG` set to `1`, the key `g` on the focused directory pill opens "Test: multi select" with the three items of the Directory dialog; no action runs, and the hint `g` shows only with the variable | R15.8 |
 
 ## Open Questions
 
 None that blocks the spec. Gaps for the domain-modeling skill, which the spec does not fill with new words: the glossary has no entry for the empty row, the hint line, the two renderers, the round end and the divider of a pill, a profile of a terminal, and the full font `Brain Mono` (RES-287, RES-289 follow-ups). The spec uses the words of the docs of Claude Code for them.
+
+Gaps of the amendment of 2026-12-02, with the words that R15 takes from DEC-183 to DEC-187 and RES-303: keyboard focus, focus stop, hint, hint row, key outline, dialog, band, pane, segment control, chosen value, select, item, fixed cut and width cut. Three words collide with glossary words: "label" is a part of a pill and also the text above a control; "option" is a setting of R9 and also, in RES-303 and DEC-184, an item of a select (R15 says "item"); "component" is a word to avoid for a part of a pill, and DEC-184 uses it for a function in `mod/ui/`.
+
+For Peter's review of the amendment: the agent's choices 25 to 42 and 44, and choice 34 in particular, because the prototype logged all three calls of the Model dialog on each Enter.
