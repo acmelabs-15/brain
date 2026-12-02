@@ -96,7 +96,10 @@ export type LabelPart = {
   readonly text: string;
 };
 
-/** The name of a text that the layout can cut to 8 characters and `...` (DEC-150). */
+/**
+ * The name of a text that the width cut of the layout can cut to 8 cells and `…` (R4.4, DEC-150,
+ * DEC-178). The repo name is not one: only its fixed cut cuts it (DEC-179).
+ */
 export type CutName = "branch" | "directory";
 
 /**
@@ -107,8 +110,9 @@ export type TextPart = {
   readonly kind: "text";
   readonly text: string;
   /**
-   * Set on the branch name and on the directory name only: the layout cuts this text in the hide
-   * order of the left row (R4.4). A text of 11 characters or fewer is not cut.
+   * Set on the branch name and on the directory name only: the width cut of the layout cuts this
+   * text in the hide order of the left row (R4.4), from the name as the fixed cut left it. A text
+   * of 9 cells or fewer is not cut.
    */
   readonly cut?: CutName;
 };

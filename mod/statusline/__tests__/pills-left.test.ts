@@ -497,3 +497,116 @@ describe("the left group", () => {
     expect(pills.map((pill) => pill.id)).toEqual(["model"]);
   });
 });
+
+// The fixed cut of R4.1 (DEC-178, DEC-179, DEC-180): with the defaults `on` and 20 cells, a name
+// of 21 cells shows 19 cells and `…`. Each name below is the alphabet, so a reader can count it.
+const name21 = "abcdefghijklmnopqrstu";
+const name20 = "abcdefghijklmnopqrst";
+const cut21 = "abcdefghijklmnopqrs…";
+
+type ShownNames = { directory: string; repo: string; branch: string };
+
+function textOf(parts: readonly { kind: string; text?: string }[] | undefined): string {
+  return parts?.find((part) => part.kind === "text")?.text ?? "";
+}
+
+/** The names that the left group shows for a directory, a project and a branch of one name. */
+function shownNames(options: LeftGroupInput["options"], name = name21): ShownNames {
+  const [directory, repoOfGroup] = leftPills(
+    input({
+      directory: `/Users/peter/Dev/${name}`,
+      repo: repo({ remote: `git@github.com:example-owner/${name}.git`, branch: name }),
+      options,
+    }),
+  );
+  return {
+    directory: textOf(directory?.parts),
+    repo: textOf(repoOfGroup?.parts),
+    branch: textOf(repoOfGroup?.segments[0]?.parts),
+  };
+}
+
+/** The same text for each of the three names. */
+function sameForAll(text: string): ShownNames {
+  return { directory: text, repo: text, branch: text };
+}
+
+/** The names that show with one value for each of the three cut lengths. */
+function withLength(length: unknown): ShownNames {
+  return shownNames({
+    statuslineDirectoryCutLength: length,
+    statuslineRepoCutLength: length,
+    statuslineRepoBranchCutLength: length,
+  });
+}
+
+describe("the fixed cut of a name (R4.1)", () => {
+  test("with the defaults, a name of 21 cells shows 19 cells and the mark", () => {
+    expect(shownNames({})).toEqual(sameForAll(cut21));
+  });
+
+  test("with the defaults, a name of 20 cells shows in full", () => {
+    expect(shownNames({}, name20)).toEqual(sameForAll(name20));
+  });
+
+  test("each name shows in full while its own switch is off", () => {
+    expect(shownNames({ statuslineDirectoryCut: "off" })).toEqual({
+      directory: name21,
+      repo: cut21,
+      branch: cut21,
+    });
+    expect(shownNames({ statuslineRepoCut: "off" })).toEqual({
+      directory: cut21,
+      repo: name21,
+      branch: cut21,
+    });
+    expect(shownNames({ statuslineRepoBranchCut: "off" })).toEqual({
+      directory: cut21,
+      repo: cut21,
+      branch: name21,
+    });
+  });
+
+  test("each name takes its own length", () => {
+    expect(
+      shownNames({
+        statuslineDirectoryCutLength: 12,
+        statuslineRepoCutLength: 16,
+        statuslineRepoBranchCutLength: 30,
+      }),
+    ).toEqual({ directory: "abcdefghijk…", repo: "abcdefghijklmno…", branch: name21 });
+  });
+
+  test("a length below 9 takes 9: 8 cells and the mark (the agent's choice 25)", () => {
+    expect(withLength(5)).toEqual(sameForAll("abcdefgh…"));
+    expect(withLength(0)).toEqual(sameForAll("abcdefgh…"));
+  });
+
+  test("a length that is not whole takes the whole number below it", () => {
+    expect(withLength(12.9)).toEqual(sameForAll("abcdefghijk…"));
+  });
+
+  test("a length that is below 0, not finite or no number takes the default 20", () => {
+    expect(withLength(-3)).toEqual(sameForAll(cut21));
+    expect(withLength(Number.NaN)).toEqual(sameForAll(cut21));
+    expect(withLength(Number.POSITIVE_INFINITY)).toEqual(sameForAll(cut21));
+    expect(withLength("12")).toEqual(sameForAll(cut21));
+  });
+
+  test("a very large length cuts no name", () => {
+    expect(withLength(1e9)).toEqual(sameForAll(name21));
+  });
+
+  test("a wide character is not split: the name and the mark then take 19 cells", () => {
+    // 18 cells, then two wide characters: 22 cells.
+    expect(shownNames({}, "abcdefghijklmnopqr日本")).toEqual(sameForAll("abcdefghijklmnopqr…"));
+  });
+
+  test("the directory name and the branch name stay names that the width cut can cut further", () => {
+    const [directory, repoOfGroup] = leftPills(
+      input({ directory: `/Users/peter/Dev/${name21}`, repo: repo({ branch: name21 }) }),
+    );
+    expect(directory?.parts.at(-1)).toEqual({ kind: "text", text: cut21, cut: "directory" });
+    expect(repoOfGroup?.segments[0]?.parts).toEqual([{ kind: "text", text: cut21, cut: "branch" }]);
+  });
+});

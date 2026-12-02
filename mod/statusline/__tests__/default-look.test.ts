@@ -30,6 +30,7 @@ import {
   contextLevel,
   cutName,
   drawLayout,
+  fixedCutName,
   hidePill,
   hideSegment,
   mediumEffort,
@@ -43,7 +44,7 @@ import {
   warningColors,
   worktreeIcon,
 } from "./golden-layout";
-import type { Layout, Level, PillName } from "./golden-layout";
+import type { FixedCutTarget, Layout, Level, PillName } from "./golden-layout";
 
 const GOLDEN_DIR = path.join(import.meta.dir, "golden");
 
@@ -103,8 +104,12 @@ const exceptionTable = {
     decisions: ["DEC-157"],
   },
   stepsAndHideOrder: {
-    text: "The steps and the hide order in a narrow row",
-    decisions: ["DEC-133", "DEC-140", "DEC-141", "DEC-150", "DEC-167"],
+    text: "The steps, the hide order and the width cut with … in a narrow row",
+    decisions: ["DEC-133", "DEC-140", "DEC-141", "DEC-150", "DEC-167", "DEC-178"],
+  },
+  fixedCut: {
+    text: "The fixed cut: a directory name, a repo name or a branch name longer than 20 cells shows 19 cells and …",
+    decisions: ["DEC-178", "DEC-179", "DEC-180"],
   },
   lowTerminalRows: {
     text: "The rows in a low terminal",
@@ -138,6 +143,7 @@ type Edit =
   | { readonly op: "hideSegment"; readonly pill: PillName; readonly segment: string }
   | { readonly op: "hidePill"; readonly pill: PillName }
   | { readonly op: "cut"; readonly name: "branch" | "directory" }
+  | { readonly op: "fixedCut"; readonly name: FixedCutTarget }
   | { readonly op: "sharedRow" }
   | { readonly op: "noEmptyRow" }
   | { readonly op: "noRows" }
@@ -201,8 +207,10 @@ const editRules: { readonly [Op in Edit["op"]]: EditRule<Op> } = {
     exception: "stepsAndHideOrder",
     apply: (layout, edit) => hidePill(layout, edit.pill),
   },
-  // A name cut with `...`, by as much as its row needs.
+  // The width cut: a name cut with `…`, by as much as its row needs (R4.4).
   cut: { exception: "stepsAndHideOrder", apply: (layout, edit) => cutName(layout, edit.name) },
+  // A name longer than 20 cells shows 19 cells and `…`, before the row is measured (R4.1).
+  fixedCut: { exception: "fixedCut", apply: (layout, edit) => fixedCutName(layout, edit.name) },
   noEmptyRow: { exception: "lowTerminalRows", apply: (layout) => noEmptyRow(layout) },
   noRows: { exception: "lowTerminalRows", apply: (layout) => ({ ...layout, rows: [] }) },
   // The script draws the effort level of its input; the mod has no source and draws `medium`.
@@ -227,6 +235,9 @@ const warningLook: Edit = { op: "warningColors" };
 const step3: Edit = { op: "step", step: 3 };
 /** The first entry of the left row's hide order that the cases reach (DEC-133 rule 4). */
 const hideBranch: Edit = { op: "hideSegment", pill: "repo", segment: "branch" };
+/** The fixed cut of a name longer than 20 cells (DEC-178, DEC-180). */
+const fixedCutDirectory: Edit = { op: "fixedCut", name: "directory" };
+const fixedCutBranch: Edit = { op: "fixedCut", name: "branch" };
 /** The hide order of the right row up to the usage pill 7d (DEC-133 rule 4, DEC-167). */
 const rightOrder: readonly Edit[] = [
   { op: "hideSegment", pill: "usageCredits", segment: "reloads" },
@@ -326,10 +337,20 @@ const editsOfCase: Readonly<Record<string, readonly Edit[]>> = {
     { op: "hidePill", pill: "usage5h" },
     { op: "hideSegment", pill: "model", segment: "effort" },
   ],
-  "left-cut-branch": [{ op: "cut", name: "branch" }],
-  "left-hide-branch": [hideBranch],
-  "left-cut-directory": [hideBranch, { op: "cut", name: "directory" }],
+  // The four cases of the long names: the directory name has 31 cells and the branch name 41, so
+  // the fixed cut comes first (R4.1). The left row then needs 97 cells, not 129, and each case
+  // gets to an earlier entry of the hide order than its id says. A row has 4 cells fewer than the
+  // columns of its case (`golden.columns - 4`).
+  // 124 columns, a row of 120 cells: the row fits after the fixed cut.
+  "left-cut-branch": [fixedCutDirectory, fixedCutBranch],
+  // 94 columns, a row of 90 cells: the width cut cuts the branch name further.
+  "left-hide-branch": [fixedCutDirectory, fixedCutBranch, { op: "cut", name: "branch" }],
+  // 79 columns, a row of 75 cells: the branch segment goes.
+  "left-cut-directory": [fixedCutDirectory, hideBranch],
+  // 64 columns, a row of 60 cells: the effort segment goes, and the width cut cuts the directory
+  // name further.
   "left-hide-effort": [
+    fixedCutDirectory,
     hideBranch,
     { op: "hideSegment", pill: "model", segment: "effort" },
     { op: "cut", name: "directory" },

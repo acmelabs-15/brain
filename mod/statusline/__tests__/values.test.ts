@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { parseFontRecord, parseNameList } from "../icons";
 import { contextLevel } from "../levels";
-import { contextLimits, iconValue, numberValue, usageCreditsLimits } from "../values";
+import { contextLimits, fixedCutOf, iconValue, numberValue, usageCreditsLimits } from "../values";
 
 // The expected values come from SPEC-010 R3.5, R5.1, R5.3 and R5.4, from the defaults of DEC-165
 // (75, 90, 200000, 400000, 50, 80, nf-md-folder_outline, nf-dev-git_branch), from the Nerd Fonts
@@ -62,6 +62,75 @@ describe("a number option (R3.5)", () => {
   test("stops on a key that is not a number option of the table", () => {
     expect(() => numberValue({}, "statuslineNoSuchKey")).toThrow("statuslineNoSuchKey");
     expect(() => numberValue({}, "statuslineContextLabel")).toThrow("statuslineContextLabel");
+  });
+});
+
+/** The value that the mod uses for a cut length that `settings.json` holds as `value`. */
+function lengthOf(key: string, value: unknown): number {
+  return numberValue({ [key]: value }, key);
+}
+
+describe("a cut length (R4.1, the agent's choice 25)", () => {
+  // The three cut lengths of R9.1, each with the default 20 (DEC-178, DEC-179, DEC-180).
+  const keys = [
+    "statuslineDirectoryCutLength",
+    "statuslineRepoCutLength",
+    "statuslineRepoBranchCutLength",
+  ] as const;
+
+  for (const key of keys) {
+    test(`${key}: gives 20 when the value is absent, and a whole number from 9 as it is`, () => {
+      expect(numberValue({}, key)).toBe(20);
+      expect(lengthOf(key, 9)).toBe(9);
+      expect(lengthOf(key, 30)).toBe(30);
+    });
+
+    test(`${key}: gives 9 for a number from 0 to below 9`, () => {
+      expect(lengthOf(key, 0)).toBe(9);
+      expect(lengthOf(key, 5)).toBe(9);
+      expect(lengthOf(key, 8.9)).toBe(9);
+    });
+
+    test(`${key}: gives the default for a number that is below 0 or not finite`, () => {
+      expect(lengthOf(key, -1)).toBe(20);
+      expect(lengthOf(key, Number.NaN)).toBe(20);
+      expect(lengthOf(key, Number.POSITIVE_INFINITY)).toBe(20);
+      expect(lengthOf(key, Number.NEGATIVE_INFINITY)).toBe(20);
+    });
+
+    test(`${key}: gives the whole number below a number that is not whole`, () => {
+      expect(lengthOf(key, 9.7)).toBe(9);
+      expect(lengthOf(key, 20.99)).toBe(20);
+    });
+
+    test(`${key}: keeps a very large number`, () => {
+      expect(lengthOf(key, 1e9)).toBe(1_000_000_000);
+    });
+  }
+});
+
+describe("the fixed cut that the options give a name (R4.1, R9.1)", () => {
+  test("is on and 20 cells for each name with no option set", () => {
+    expect(fixedCutOf({}, "statuslineDirectoryCut")).toEqual({ on: true, length: 20 });
+    expect(fixedCutOf({}, "statuslineRepoCut")).toEqual({ on: true, length: 20 });
+    expect(fixedCutOf({}, "statuslineRepoBranchCut")).toEqual({ on: true, length: 20 });
+  });
+
+  test("takes the switch and the length of its own name", () => {
+    const options = {
+      statuslineDirectoryCut: "off",
+      statuslineDirectoryCutLength: 12,
+      statuslineRepoCutLength: 30,
+      statuslineRepoBranchCut: "off",
+    };
+    expect(fixedCutOf(options, "statuslineDirectoryCut")).toEqual({ on: false, length: 12 });
+    expect(fixedCutOf(options, "statuslineRepoCut")).toEqual({ on: true, length: 30 });
+    expect(fixedCutOf(options, "statuslineRepoBranchCut")).toEqual({ on: false, length: 20 });
+  });
+
+  test("takes on for a switch value that is not in the list, and 9 for a length below 9", () => {
+    const options = { statuslineDirectoryCut: "yes", statuslineDirectoryCutLength: 4 };
+    expect(fixedCutOf(options, "statuslineDirectoryCut")).toEqual({ on: true, length: 9 });
   });
 });
 

@@ -278,6 +278,60 @@ describe("the move of the right group to a second row (R4.3)", () => {
   });
 });
 
+// The round ends of a pill, in the fill of the pill. In the typical content the directory pill
+// and the usage credits pill are at the level good (`#ff6b80`), and the context pill is at the
+// level warning (`#f58130`).
+const leftEnd = (fill: Cell["fg"]): Cell => ({ char: "\u{E0B6}", fg: fill });
+const rightEnd = (fill: Cell["fg"]): Cell => ({ char: "\u{E0B4}", fg: fill });
+
+describe("the place of each group (R4.5, DEC-181)", () => {
+  const rows = (columns: number): Cell[][] =>
+    statuslineRows({ left: typicalLeft(), right: typicalRight(), columns, maxRows: 5 });
+
+  test("in one row the left group starts at the left edge and the right group ends at the right edge", () => {
+    // 300, 235 (the last width of the full pills), 234 and 210 (step 1), 200 (step 2), 156 (step 3).
+    // Each character of the typical content takes one cell, so the count of the cells is the
+    // width of the row. The tests of a name with wide characters measure a row with such a name.
+    for (const columns of [300, 235, 234, 210, 200, 156]) {
+      const [row = [], empty] = rows(columns);
+      expect({ columns, cells: row.length }).toEqual({ columns, cells: columns });
+      expect(row[0]).toEqual(leftEnd("#ff6b80"));
+      expect(row.at(-1)).toEqual(rightEnd("#ff6b80"));
+      expect(view(row).startsWith(typicalLeftRow)).toBe(true);
+      expect(view(empty ?? [])).toBe("~");
+    }
+    expect(view(rows(300)[0] ?? [])).toBe(`${typicalLeftRow}${spaces(67)}${rightStep0}`);
+  });
+
+  test("in one row at least 2 cells with no color are between the groups: the gap of two pills", () => {
+    // 235 cells are the 72 of the left group, the gap of 2 and the 161 of the right group.
+    const [row = []] = rows(235);
+    expect(row.slice(72, 74)).toEqual([{ char: " " }, { char: " " }]);
+    expect(row[71]).toEqual(rightEnd("#ff6b80"));
+    expect(row[74]).toEqual(leftEnd("#f58130"));
+    // One cell more goes between the groups, not after the right group.
+    expect(rows(236)[0]?.slice(72, 76)).toEqual([
+      { char: " " },
+      { char: " " },
+      { char: " " },
+      leftEnd("#f58130"),
+    ]);
+  });
+
+  test("in a second row the right group starts at the left edge, as the left group does", () => {
+    // Below 156 cells the right group moves to a second row, at each width down to its own steps.
+    for (const columns of [155, 140, 126, 100]) {
+      const [left = [], , right = []] = rows(columns);
+      expect(left[0]).toEqual(leftEnd("#ff6b80"));
+      expect(right[0]).toEqual(leftEnd("#f58130"));
+    }
+    // The second row has no cell before and no cell after the right group: 136 cells at step 1.
+    const right = rows(155)[2] ?? [];
+    expect(view(right)).toBe(rightStep1);
+    expect(right).toHaveLength(136);
+  });
+});
+
 describe("the hide order of the right row (R4.4, DEC-133 rule 4, DEC-167)", () => {
   // The typical right group with a spend pill at 20 %, reset in 6d 2h. At step 3 the right row is
   // 104 cells; the left row is the typical one.
@@ -340,10 +394,9 @@ describe("the hide order of the right row (R4.4, DEC-133 rule 4, DEC-167)", () =
   });
 });
 
-describe("the hide order of the left row (R4.4, DEC-150, DEC-141 readings 2 and 3)", () => {
-  // `statusline-playground` (21 characters) and `feat/statusline-responsive-layout` (33): the
-  // left row is 102 cells.
-  const long = {
+describe("the hide order of the left row (R4.4, DEC-150, DEC-178, DEC-141 readings 2 and 3)", () => {
+  // `statusline-playground` (21 cells) and `feat/statusline-responsive-layout` (33).
+  const longNames = {
     directory: "/Users/peter/Dev/statusline-playground",
     repo: {
       root: "/Users/peter/Dev/statusline-playground",
@@ -352,6 +405,12 @@ describe("the hide order of the left row (R4.4, DEC-150, DEC-141 readings 2 and 
       remote: "https://github.com/example/brain.git",
       markers: [],
     },
+  };
+  // The fixed cut of the two names is off, so that the width cut starts from the full names:
+  // the left row is 102 cells.
+  const long = {
+    ...longNames,
+    options: { statuslineDirectoryCut: "off", statuslineRepoBranchCut: "off" },
   };
   const leftRow = (columns: number, change: Partial<LeftGroupInput> = long): string | undefined =>
     views(
@@ -364,69 +423,112 @@ describe("the hide order of the left row (R4.4, DEC-150, DEC-141 readings 2 and 
     );
   });
 
-  test("1: cuts the branch name only as much as the row needs, to 8 characters and `...` at least", () => {
+  test("1: cuts the branch name only as much as the row needs, to 8 cells and `…` at least", () => {
     expect(leftRow(90)).toBe(
-      "( * statusline-playground )  ( * brain ][ feat/statusline-re... )  ( @@Fable 5.2 ][ high )",
+      "( * statusline-playground )  ( * brain ][ feat/statusline-resp… )  ( @@Fable 5.2 ][ high )",
     );
-    expect(leftRow(80)).toBe(
-      "( * statusline-playground )  ( * brain ][ feat/sta... )  ( @@Fable 5.2 ][ high )",
+    expect(leftRow(78)).toBe(
+      "( * statusline-playground )  ( * brain ][ feat/sta… )  ( @@Fable 5.2 ][ high )",
     );
   });
 
   test("2: hides the branch segment", () => {
     const row = "( * statusline-playground )  ( * brain )  ( @@Fable 5.2 ][ high )";
-    expect(leftRow(79)).toBe(row);
+    expect(leftRow(77)).toBe(row);
     expect(leftRow(65)).toBe(row);
   });
 
-  test("3: cuts the directory name only as much as the row needs, to 8 characters and `...` at least", () => {
-    expect(leftRow(60)).toBe("( * statusline-pl... )  ( * brain )  ( @@Fable 5.2 ][ high )");
-    expect(leftRow(55)).toBe("( * statusli... )  ( * brain )  ( @@Fable 5.2 ][ high )");
+  test("3: cuts the directory name only as much as the row needs, to 8 cells and `…` at least", () => {
+    expect(leftRow(60)).toBe("( * statusline-play… )  ( * brain )  ( @@Fable 5.2 ][ high )");
+    expect(leftRow(53)).toBe("( * statusli… )  ( * brain )  ( @@Fable 5.2 ][ high )");
   });
 
   test("4: hides the effort segment, and the directory name takes back the room that it can", () => {
-    expect(leftRow(54)).toBe("( * statusline-play... )  ( * brain )  ( @@Fable 5.2 )");
-    expect(leftRow(50)).toBe("( * statusline-... )  ( * brain )  ( @@Fable 5.2 )");
-    expect(leftRow(47)).toBe("( * statusli... )  ( * brain )  ( @@Fable 5.2 )");
+    expect(leftRow(52)).toBe("( * statusline-play… )  ( * brain )  ( @@Fable 5.2 )");
+    expect(leftRow(50)).toBe("( * statusline-pl… )  ( * brain )  ( @@Fable 5.2 )");
+    expect(leftRow(45)).toBe("( * statusli… )  ( * brain )  ( @@Fable 5.2 )");
   });
 
   test("then hides each pill whole from the right end, and leaves the row empty (R4.5)", () => {
-    expect(leftRow(46)).toBe("( * statusline-playground )  ( * brain )");
-    expect(leftRow(30)).toBe("( * statusli... )  ( * brain )");
-    expect(leftRow(29)).toBe("( * statusline-playground )");
-    expect(leftRow(26)).toBe("( * statusline-playgr... )");
-    expect(leftRow(17)).toBe("( * statusli... )");
-    expect(leftRow(16)).toBe("~");
+    expect(leftRow(44)).toBe("( * statusline-playground )  ( * brain )");
+    expect(leftRow(28)).toBe("( * statusli… )  ( * brain )");
+    expect(leftRow(27)).toBe("( * statusline-playground )");
+    expect(leftRow(26)).toBe("( * statusline-playgrou… )");
+    expect(leftRow(15)).toBe("( * statusli… )");
+    expect(leftRow(14)).toBe("~");
   });
 
-  test("does not cut a branch name of 11 characters: the branch segment goes", () => {
-    const eleven = {
-      repo: { ...long.repo, branch: "feature-abc" },
+  test("does not cut a branch name of 9 cells: the branch segment goes", () => {
+    const nine = {
+      repo: { ...long.repo, branch: "feature-a" },
       directory: "/Users/peter/brain",
     };
-    expect(leftRow(64, eleven)).toBe(
-      "( * brain )  ( * brain ][ feature-abc )  ( @@Fable 5.2 ][ high )",
+    expect(leftRow(62, nine)).toBe(
+      "( * brain )  ( * brain ][ feature-a )  ( @@Fable 5.2 ][ high )",
     );
-    expect(leftRow(63, eleven)).toBe("( * brain )  ( * brain )  ( @@Fable 5.2 ][ high )");
+    expect(leftRow(61, nine)).toBe("( * brain )  ( * brain )  ( @@Fable 5.2 ][ high )");
   });
 
-  test("cuts a branch name of 12 characters to 8 characters and `...`", () => {
-    const twelve = {
-      repo: { ...long.repo, branch: "feature-abcd" },
+  test("cuts a branch name of 10 cells to 8 cells and `…`", () => {
+    const ten = {
+      repo: { ...long.repo, branch: "feature-ab" },
       directory: "/Users/peter/brain",
     };
-    expect(leftRow(65, twelve)).toBe(
-      "( * brain )  ( * brain ][ feature-abcd )  ( @@Fable 5.2 ][ high )",
+    expect(leftRow(63, ten)).toBe(
+      "( * brain )  ( * brain ][ feature-ab )  ( @@Fable 5.2 ][ high )",
     );
-    expect(leftRow(64, twelve)).toBe(
-      "( * brain )  ( * brain ][ feature-... )  ( @@Fable 5.2 ][ high )",
-    );
+    expect(leftRow(62, ten)).toBe("( * brain )  ( * brain ][ feature-… )  ( @@Fable 5.2 ][ high )");
   });
 
-  test("does not cut a directory name of 11 characters: the effort segment goes", () => {
-    const eleven = { directory: "/Users/peter/playground1", repo: undefined };
-    expect(leftRow(42, eleven)).toBe("( * playground1 )  ( @@Fable 5.2 ][ high )");
-    expect(leftRow(41, eleven)).toBe("( * playground1 )  ( @@Fable 5.2 )");
+  test("does not cut a directory name of 9 cells: the effort segment goes", () => {
+    const nine = { directory: "/Users/peter/workspace", repo: undefined };
+    expect(leftRow(40, nine)).toBe("( * workspace )  ( @@Fable 5.2 ][ high )");
+    expect(leftRow(39, nine)).toBe("( * workspace )  ( @@Fable 5.2 )");
+  });
+
+  test("cuts a directory name of 10 cells to 8 cells and `…`", () => {
+    const ten = { directory: "/Users/peter/workspaces", repo: undefined };
+    expect(leftRow(41, ten)).toBe("( * workspaces )  ( @@Fable 5.2 ][ high )");
+    expect(leftRow(40, ten)).toBe("( * workspac… )  ( @@Fable 5.2 ][ high )");
+  });
+
+  test("never cuts the repo name: its pill goes whole (DEC-179)", () => {
+    // A repo name of 30 cells with its fixed cut off. The branch `main` and the directory `brain`
+    // are too short to cut.
+    const longRepo = {
+      directory: "/Users/peter/brain",
+      repo: {
+        ...long.repo,
+        branch: "main",
+        remote: "https://github.com/example/a-project-with-a-long-name-123.git",
+      },
+      options: { statuslineRepoCut: "off" },
+    };
+    expect(leftRow(82, longRepo)).toBe(
+      "( * brain )  ( * a-project-with-a-long-name-123 ][ main )  ( @@Fable 5.2 ][ high )",
+    );
+    expect(leftRow(74, longRepo)).toBe(
+      "( * brain )  ( * a-project-with-a-long-name-123 )  ( @@Fable 5.2 ][ high )",
+    );
+    expect(leftRow(49, longRepo)).toBe("( * brain )  ( * a-project-with-a-long-name-123 )");
+    expect(leftRow(48, longRepo)).toBe("( * brain )");
+  });
+
+  test("starts from the names as the fixed cut left them, and cuts them further with one mark", () => {
+    // With the defaults the fixed cut leaves 19 cells and `…` of each name: the left row is 88
+    // cells.
+    expect(leftRow(88, longNames)).toBe(
+      "( * statusline-playgrou… )  ( * brain ][ feat/statusline-res… )  ( @@Fable 5.2 ][ high )",
+    );
+    expect(leftRow(87, longNames)).toBe(
+      "( * statusline-playgrou… )  ( * brain ][ feat/statusline-re… )  ( @@Fable 5.2 ][ high )",
+    );
+    expect(leftRow(77, longNames)).toBe(
+      "( * statusline-playgrou… )  ( * brain ][ feat/sta… )  ( @@Fable 5.2 ][ high )",
+    );
+    expect(leftRow(60, longNames)).toBe(
+      "( * statusline-play… )  ( * brain )  ( @@Fable 5.2 ][ high )",
+    );
   });
 });
 
@@ -472,7 +574,7 @@ describe("the one shared row of a low terminal (DEC-141 reading 9)", () => {
 
   test("applies the whole right list before the first entry of the left list", () => {
     expect(row(100)).toEqual([
-      "( * brain )  ( * brain ][ feat/statusli... )  ( @@Fable 5.2 ][ high )  ( @@ctx )  ( @@5h ][ 2h 30m )",
+      "( * brain )  ( * brain ][ feat/statusline… )  ( @@Fable 5.2 ][ high )  ( @@ctx )  ( @@5h ][ 2h 30m )",
       "~",
     ]);
   });
@@ -583,5 +685,42 @@ describe("the text that the layout draws", () => {
     };
     expect(icon(150)).toEqual(["\u{16B4}", " "]);
     expect(icon(-10)).toEqual([" ", "\u{16C0}"]);
+  });
+});
+
+describe("a name with wide characters (R4.1, R4.4, the agent's choices 26 and 45)", () => {
+  // `日本語プロジェクト` has 9 characters of two cells: 18 cells. With the model pill the left row
+  // takes 49 cells: 24 for the directory pill, the gap of 2, and 23.
+  const wide = { directory: "/Users/peter/日本語プロジェクト", repo: undefined };
+  const leftRow = (columns: number): string | undefined =>
+    views(statuslineRows({ left: typicalLeft(wide), right: [], columns, maxRows: 5 }))[0];
+
+  test("takes two cells for each wide character in the measure of the row", () => {
+    expect(leftRow(49)).toBe("( * 日本語プロジェクト )  ( @@Fable 5.2 ][ high )");
+    // One cell too few: the width cut leaves 16 cells and the mark.
+    expect(leftRow(48)).toBe("( * 日本語プロジェク… )  ( @@Fable 5.2 ][ high )");
+  });
+
+  test("is not split by the width cut: the name and the mark then take one cell less", () => {
+    // 10 cells for the name: 9 cells before the mark would split the fifth character.
+    expect(leftRow(41)).toBe("( * 日本語プ… )  ( @@Fable 5.2 ][ high )");
+    expect(leftRow(40)).toBe("( * 日本語プ… )  ( @@Fable 5.2 ][ high )");
+    // Below 8 cells and the mark the effort segment goes, and the name takes the room back.
+    expect(leftRow(39)).toBe("( * 日本語プロジェ… )  ( @@Fable 5.2 )");
+  });
+
+  test("leaves the right group at the right edge of one row", () => {
+    // The left group takes 49 cells and the context pill 28: 3 cells are between them at 80.
+    const [row] = views(
+      statuslineRows({
+        left: typicalLeft(wide),
+        right: typicalRight().slice(0, 1),
+        columns: 80,
+        maxRows: 5,
+      }),
+    );
+    expect(row).toBe(
+      `( * 日本語プロジェクト )  ( @@Fable 5.2 ][ high )${spaces(3)}( @@ctx ========== 286k/1M )`,
+    );
   });
 });

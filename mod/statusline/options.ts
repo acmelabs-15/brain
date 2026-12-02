@@ -89,6 +89,13 @@ const permits =
 const cutPermits =
   "This option changes how the name shows. The logic of the pill still decides if the name shows.";
 
+/**
+ * The least length of a fixed cut, in cells (R4.1, the agent's choice 25): the 8 cells and the
+ * mark `…` that the width cut keeps (R4.4), so the fixed cut never cuts shorter than the width
+ * cut. The definition of each cut length names this number.
+ */
+export const leastCutLength = 9;
+
 const handEdit =
   "Only a hand edit of `settings.json` can store such a value, because `/config` refuses it.";
 
@@ -108,7 +115,7 @@ function wrongValue(row: TableRow): string[] {
     if (row.unit === "cells") {
       // The rules of a cut length (R4.1, agent's choice 25).
       out.push(
-        "A number from 0 to below 9 counts as 9.",
+        `A number from 0 to below ${leastCutLength} counts as ${leastCutLength}.`,
         "A number that is not a whole number counts as the whole number below it.",
       );
     }
@@ -269,7 +276,7 @@ const table: readonly TableRow[] = [
     unit: "cells",
     default: 20,
     about:
-      "The length of the fixed cut of the name of the directory in the directory pill. The unit is cells: the character places of the terminal. Most characters take one cell, and a wide character, such as an emoji, takes two cells. While `statuslineDirectoryCut` is `on`, a name that takes more cells than this length shows its first cells and the mark `…`. The mark takes one cell, and the name and the mark together take this length. With the default, a name of 21 cells shows its first 19 cells and `…`. The cut does not split a character that takes two cells, so the name and the mark can take one cell less than this length. The least length is 9 cells. In a row that is too wide for the terminal, the width cut can cut the name further: it keeps at least 8 characters and `…`. While `statuslineDirectoryCut` is `off`, this option changes nothing.",
+      "The length of the fixed cut of the name of the directory in the directory pill. The unit is cells: the character places of the terminal. Most characters take one cell, and a wide character, such as an emoji, takes two cells. While `statuslineDirectoryCut` is `on`, a name that takes more cells than this length shows its first cells and the mark `…`. The mark takes one cell, and the name and the mark together take this length. With the default, a name of 21 cells shows its first 19 cells and `…`. The cut does not split a character that takes two cells, so the name and the mark can take one cell less than this length. The least length is 9 cells. In a row that is too wide for the terminal, the width cut can cut the name further: it keeps at least 8 cells and `…`, or one cell less before a character that takes two cells. While `statuslineDirectoryCut` is `off`, this option changes nothing.",
   },
   {
     key: "statuslineRepo",
@@ -450,7 +457,7 @@ const table: readonly TableRow[] = [
     unit: "cells",
     default: 20,
     about:
-      "The length of the fixed cut of the name of the branch in the branch segment of the repo pill. The unit is cells: the character places of the terminal. Most characters take one cell, and a wide character, such as an emoji, takes two cells. While `statuslineRepoBranchCut` is `on`, a name that takes more cells than this length shows its first cells and the mark `…`. The mark takes one cell, and the name and the mark together take this length. With the default, a name of 21 cells shows its first 19 cells and `…`. The cut does not split a character that takes two cells, so the name and the mark can take one cell less than this length. The least length is 9 cells. In a row that is too wide for the terminal, the width cut can cut the name further: it keeps at least 8 characters and `…`. While `statuslineRepoBranchCut` is `off`, this option changes nothing.",
+      "The length of the fixed cut of the name of the branch in the branch segment of the repo pill. The unit is cells: the character places of the terminal. Most characters take one cell, and a wide character, such as an emoji, takes two cells. While `statuslineRepoBranchCut` is `on`, a name that takes more cells than this length shows its first cells and the mark `…`. The mark takes one cell, and the name and the mark together take this length. With the default, a name of 21 cells shows its first 19 cells and `…`. The cut does not split a character that takes two cells, so the name and the mark can take one cell less than this length. The least length is 9 cells. In a row that is too wide for the terminal, the width cut can cut the name further: it keeps at least 8 cells and `…`, or one cell less before a character that takes two cells. While `statuslineRepoBranchCut` is `off`, this option changes nothing.",
   },
   {
     key: "statuslineModel",

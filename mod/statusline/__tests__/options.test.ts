@@ -2,7 +2,7 @@
 // expected value is a literal from those records, not a value that the table computes.
 import { describe, expect, test } from "bun:test";
 
-import { statuslineOptions } from "../options";
+import { leastCutLength, statuslineOptions } from "../options";
 
 const keys = statuslineOptions.map((each) => each.key);
 
@@ -199,5 +199,19 @@ describe("the option table", () => {
       "statuslineRepoBranchCut",
       "statuslineRepoBranchCutLength",
     ]);
+  });
+
+  test("has the least cut length 9 of R4.1 as one number, which each cut length names", () => {
+    expect(leastCutLength).toBe(9);
+    for (const key of [
+      "statuslineDirectoryCutLength",
+      "statuslineRepoCutLength",
+      "statuslineRepoBranchCutLength",
+    ]) {
+      expect([key, option(key).definition]).toEqual([
+        key,
+        expect.stringContaining(`The least length is ${leastCutLength} cells.`),
+      ]);
+    }
   });
 });

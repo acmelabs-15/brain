@@ -4,12 +4,15 @@
 // and turns the pills into rows of cells. Task 15 turns the cells into the `Box` and `Text` tree;
 // the default look check of task 14 compares them with the cells of `~/.claude/statusline.ts`.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { cellsOf, cutToCells } from "./cut";
+import { leastCutLength } from "./options";
 import type { Color, CutName, Part, Pill, PillColors, PillId, PillOf, SegmentIds } from "./pill";
 
 /**
  * One cell of a row: one character with its colors, as the script prints it (R13). A cell with no
  * `bg` is on the background of the terminal; a cell with no `fg` has the text color of the
- * terminal.
+ * terminal. Each character of a row is one entry of this type. A wide character of a name takes
+ * two cells of the terminal, and a combining mark takes none: `widthOf` measures a row so.
  */
 export type Cell = {
   /** One code point. An icon cell holds the copy code of its icon (R5.3). */
@@ -58,9 +61,6 @@ const PULL_REQUEST_COLOR: Color = "#dcb464";
 const PULL_REQUEST_ROOM = 7;
 // The most rows that the layout uses: two pill rows, each with its empty row (DEC-140).
 const MOST_ROWS = 4;
-// A cut name keeps 8 characters at least, and ends with `...` (DEC-141 reading 3, DEC-150).
-const CUT_KEEP = 8;
-const CUT_END = "...";
 
 /**
  * One entry of the hide order of a row (R4.4): segments of a pill go, a pill goes, or a name is
@@ -106,7 +106,10 @@ type Form = {
   readonly hiddenPills: ReadonlySet<PillId>;
   /** Each hidden segment, by its `segmentKey`. */
   readonly hiddenSegments: ReadonlySet<string>;
-  /** The characters that each cut name keeps before `...`. */
+  /**
+   * The cut length of each name that the width cut cuts: the cells that the name can take, its
+   * mark `…` included (R4.4).
+   */
   readonly cuts: ReadonlyMap<CutName, number>;
 };
 
@@ -181,15 +184,6 @@ function divisions(pill: Pill, form: Form): Part[][] {
   return [partsAt(pill.parts, form), ...segments].filter((parts) => parts.length > 0);
 }
 
-/** A name cut to `keep` characters and `...`. A name that is not longer than that stays whole. */
-function cutText(text: string, keep: number | undefined): string {
-  const letters = [...text];
-  if (keep === undefined || letters.length <= keep + CUT_END.length) {
-    return text;
-  }
-  return `${letters.slice(0, keep).join("")}${CUT_END}`;
-}
-
 /** The step of the progress icon: 0 and the last step show only at 0 % and at 100 %. */
 function ringStep(value: number): number {
   if (value <= 0 || value >= 1) {
@@ -255,8 +249,10 @@ function partCells(part: Part, colors: PillColors, form: Form): Cell[] {
       return progressBarCells(part.fraction, part.breaks, colors);
     }
     case "text": {
-      const keep = part.cut === undefined ? undefined : form.cuts.get(part.cut);
-      return textCells(cutText(part.text, keep), colors);
+      // The width cut: it starts from the name as the fixed cut left it (R4.4).
+      const cutLength = part.cut === undefined ? undefined : form.cuts.get(part.cut);
+      const text = cutLength === undefined ? part.text : cutToCells(part.text, cutLength);
+      return textCells(text, colors);
     }
     default: {
       return textCells(part.text, colors);
@@ -295,6 +291,18 @@ function pillCells(pill: Pill, form: Form): Cell[] {
 
 const blank = (count: number): Cell[] => Array.from({ length: count }, () => ({ char: " " }));
 
+/**
+ * The width of drawn characters, in cells of the terminal: the unit of `columns` and of a cut
+ * length (R4.1). A wide character in a name takes two cells, and a combining mark takes none.
+ */
+function widthOf(cells: readonly Cell[]): number {
+  let width = 0;
+  for (const cell of cells) {
+    width += cellsOf(cell.char);
+  }
+  return width;
+}
+
 /** The pills of a group with a gap between two of them. A pill with no cell is left out. */
 function groupCells(pills: readonly Pill[], form: Form): Cell[] {
   const drawn = pills.map((pill) => pillCells(pill, form)).filter((cells) => cells.length > 0);
@@ -326,9 +334,9 @@ function pullRequestCells(row: RowPills, form: Form): Cell[] {
  * shows the number only in that room. This is a rule of the measure, not of the draw.
  */
 function rowWidth(row: RowPills, form: Form): number {
-  const left = groupCells(row.left, form).length;
-  const right = groupCells(row.right, form).length;
-  const pullRequest = pullRequestCells(row, form).length;
+  const left = widthOf(groupCells(row.left, form));
+  const right = widthOf(groupCells(row.right, form));
+  const pullRequest = widthOf(pullRequestCells(row, form));
   if (pullRequest > 0 && left > 0) {
     return left + PULL_REQUEST_ROOM + pullRequest + right;
   }
@@ -348,7 +356,7 @@ function rowCells(row: RowPills, form: Form, columns: number): Cell[] {
   if (left.length === 0 || right.length === 0) {
     return [...left, ...right];
   }
-  return [...left, ...blank(Math.max(GAP, columns - left.length - right.length)), ...right];
+  return [...left, ...blank(Math.max(GAP, columns - widthOf(left) - widthOf(right))), ...right];
 }
 
 /**
@@ -370,7 +378,10 @@ function withEntry(form: Form, entry: HideEntry): Form {
       return { ...form, hiddenPills: new Set([...form.hiddenPills, entry.pill]) };
     }
     default: {
-      return { ...form, cuts: new Map([...form.cuts, [entry.name, CUT_KEEP]]) };
+      // The width cut leaves a name 8 cells and the mark `…` at least (R4.4, DEC-178, DEC-141
+      // reading 3). That is the least length of a fixed cut, so a name of 9 cells or fewer is
+      // not cut.
+      return { ...form, cuts: new Map([...form.cuts, [entry.name, leastCutLength]]) };
     }
   }
 }
@@ -397,13 +408,16 @@ function firstFit(row: RowPills, forms: readonly Form[], columns: number): Form 
   return forms.find((form) => rowWidth(row, form) <= columns);
 }
 
-/** The length of the cut name in the row, or `undefined` when no pill of the row shows it. */
-function cutNameLength(row: RowPills, form: Form, name: CutName): number | undefined {
+/**
+ * The name that the width cut can cut, as the row has it before that cut, or `undefined` when no
+ * pill of the row shows it.
+ */
+function cutNameText(row: RowPills, form: Form, name: CutName): string | undefined {
   for (const pill of [...row.left, ...row.right]) {
     for (const parts of divisions(pill, form)) {
       const part = parts.find((shown) => shown.kind === "text" && shown.cut === name);
       if (part?.kind === "text") {
-        return [...part.text].length;
+        return part.text;
       }
     }
   }
@@ -412,20 +426,22 @@ function cutNameLength(row: RowPills, form: Form, name: CutName): number | undef
 
 /**
  * A cut takes only as much as the row needs (DEC-141 reading 3): each cut name that still shows
- * gets back the room that the row has at its level, up to its full length. The loop changes
- * `cuts` in place, so each name measures the row with the cuts decided before it.
+ * gets back the room that the row has at its level, up to its length before the width cut. The
+ * loop changes `cuts` in place, so each name measures the row with the cuts decided before it.
  */
 function cutOnlyAsNeeded(row: RowPills, form: Form, columns: number): Form {
   const cuts = new Map(form.cuts);
   const result: Form = { ...form, cuts };
-  for (const [name, keep] of [...form.cuts].toReversed()) {
-    const length = cutNameLength(row, result, name);
-    if (length !== undefined) {
+  for (const [name, cutLength] of [...form.cuts].toReversed()) {
+    const text = cutNameText(row, result, name);
+    if (text !== undefined) {
       const room = columns - rowWidth(row, result);
-      if (length <= keep + CUT_END.length + room) {
+      // The longer cut length: the cells that the name takes now, and the room of the row.
+      const longerCutLength = cellsOf(cutToCells(text, cutLength)) + room;
+      if (cellsOf(text) <= longerCutLength) {
         cuts.delete(name);
       } else {
-        cuts.set(name, keep + room);
+        cuts.set(name, longerCutLength);
       }
     }
   }

@@ -205,11 +205,12 @@ describe("the definition of each option (R12.2, R12.3)", () => {
     const definition = Object.fromEntries(
       statuslineOptions.map((each) => [each.key, each.definition]),
     );
+    // The width cut counts cells, as the fixed cut does (the agent's choice 45).
     for (const key of ["statuslineDirectoryCutLength", "statuslineRepoBranchCutLength"]) {
       expect([key, definition[key]]).toEqual([
         key,
         expect.stringContaining(
-          "the width cut can cut the name further: it keeps at least 8 characters and `…`.",
+          "the width cut can cut the name further: it keeps at least 8 cells and `…`, or one cell less before a character that takes two cells.",
         ),
       ]);
     }

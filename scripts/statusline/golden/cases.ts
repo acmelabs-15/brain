@@ -559,16 +559,33 @@ export const goldenCases: readonly GoldenCase[] = [
     columns: 30,
   },
 
-  // Each hide step of the left row (R4.4, DEC-150).
-  { ...longNames, id: "left-cut-branch", title: "left row: the branch name is cut", columns: 124 },
-  { ...longNames, id: "left-hide-branch", title: "left row: the branch segment goes", columns: 94 },
+  // The hide steps of the left row (R4.4, DEC-150). Each id names the step that its width got to
+  // before the fixed cut (R4.1, DEC-178); the id is the name of the golden file, so it stays. Each
+  // title says what the mod draws at that width now.
+  {
+    ...longNames,
+    id: "left-cut-branch",
+    title: "left row: the long names fit after the fixed cut",
+    columns: 124,
+  },
+  {
+    ...longNames,
+    id: "left-hide-branch",
+    title: "left row: the width cut cuts the branch name further",
+    columns: 94,
+  },
   {
     ...longNames,
     id: "left-cut-directory",
-    title: "left row: the directory name is cut",
+    title: "left row: the branch segment goes",
     columns: 79,
   },
-  { ...longNames, id: "left-hide-effort", title: "left row: the effort segment goes", columns: 64 },
+  {
+    ...longNames,
+    id: "left-hide-effort",
+    title: "left row: the effort segment goes, and the directory name is cut further",
+    columns: 64,
+  },
 
   // The rows in a low terminal (R4.6, DEC-140).
   {
