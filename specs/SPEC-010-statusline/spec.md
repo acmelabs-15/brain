@@ -77,7 +77,7 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150 and D
    1. The pull request number goes.
    2. Step 1: each progress value goes.
    3. Step 2: the total segment shows only the amount; the reloads segment shows only its label.
-   4. Step 3: each progress bar goes; the pill shows its progress icon and its label. The segments stay.
+   4. Step 3: each progress bar goes; the pill shows its progress icon and its label. The segments stay. A pill whose icon option holds a person's own icon or `none` keeps that icon, because the person chose it in place of the progress icon **(agent's choice)**.
 3. Then the right group moves to a second row. Each row is measured alone, and its steps start again (DEC-133 rule 3).
 4. A row that is still too wide hides parts in a fixed order (DEC-133 rule 4, DEC-150, DEC-167):
    - Right row: the segments `reloads` and `total`; the usage credits pill; the reset segment of the spend pill; the spend pill; the reset segment of the usage pill `7d`; the usage pill `7d`.
@@ -489,6 +489,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 19 | The folders of the mod and the command names | Project Structure, Commands |
 | 20 | The CI workflow runs for a pull request that touches the mod, before a release and each day | Commands (DEC-155) |
 | 21 | The setup moves only the `statusLine` entry of the user settings, and names an entry of a repo's settings | R11.3 |
+| 22 | At step 3 a person's own icon, or `none`, stays in the place of the progress icon | R4.2 |
 
 ## Open Questions
 
