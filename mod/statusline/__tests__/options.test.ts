@@ -26,14 +26,18 @@ function takes(form: string): string[] {
 }
 
 describe("the option table", () => {
-  test("has the 79 options of DEC-165 and the cut options of R9.1: 33 picks, 39 free texts and 11 numbers", () => {
-    expect(statuslineOptions).toHaveLength(83);
-    expect([count("pick"), count("text"), count("number")]).toEqual([33, 39, 11]);
+  test("has the 85 options of R9.1: 34 picks, 39 free texts and 12 numbers", () => {
+    expect(statuslineOptions).toHaveLength(85);
+    expect([count("pick"), count("text"), count("number")]).toEqual([34, 39, 12]);
   });
 
   test("has no two equal keys and no two equal titles", () => {
-    expect(new Set(keys).size).toBe(83);
-    expect(new Set(statuslineOptions.map((each) => each.title)).size).toBe(83);
+    expect(new Set(keys).size).toBe(85);
+    expect(new Set(statuslineOptions.map((each) => each.title)).size).toBe(85);
+  });
+
+  test("names the count of the options in the definition of statuslineAllOptions", () => {
+    expect(option("statuslineAllOptions").definition).toContain("shows all 85 options");
   });
 
   test("starts with the 5 main switches, which alone stay visible in /config (DEC-152)", () => {
@@ -163,6 +167,23 @@ describe("the option table", () => {
     });
   });
 
+  test("holds the cut switch and the cut length of the branch name (R9.1, DEC-180)", () => {
+    expect(option("statuslineRepoBranchCut")).toMatchObject({
+      title: "Statusline repo branch cut",
+      group: "Repo pill, branch segment",
+      kind: "pick",
+      values: ["on", "off"],
+      default: "on",
+    });
+    expect(option("statuslineRepoBranchCutLength")).toMatchObject({
+      title: "Statusline repo branch cut length",
+      group: "Repo pill, branch segment",
+      kind: "number",
+      unit: "cells",
+      default: 20,
+    });
+  });
+
   test("puts each cut switch and its length right after the label of its pill or segment (R9.3)", () => {
     const after = (label: string) => keys.slice(keys.indexOf(label), keys.indexOf(label) + 3);
     expect(after("statuslineDirectoryLabel")).toEqual([
@@ -174,6 +195,11 @@ describe("the option table", () => {
       "statuslineRepoLabel",
       "statuslineRepoCut",
       "statuslineRepoCutLength",
+    ]);
+    expect(after("statuslineRepoBranchLabel")).toEqual([
+      "statuslineRepoBranchLabel",
+      "statuslineRepoBranchCut",
+      "statuslineRepoBranchCutLength",
     ]);
   });
 });

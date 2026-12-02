@@ -1,8 +1,8 @@
 // The option table of the statusline: the one source of each option (SPEC-010 R9.4). The rows are
-// the 79 options of DEC-165, in its order, which is the order of R9.3: the 5 main switches, then
-// the pills in the order of the screen. The cut options of DEC-178 to DEC-180 come right after
-// the label of their pill or segment (R9.1, R9.3). `bun run statusline:options` writes three
-// places from this table: the `userConfig` block of `.claude-plugin/plugin.json`,
+// the 85 options of R9.1: the 79 options of DEC-165, in its order, which is the order of R9.3 (the
+// 5 main switches, then the pills in the order of the screen), and the six cut options of DEC-178
+// to DEC-180, each pair right after the label of its pill or segment. `bun run statusline:options`
+// writes three places from this table: the `userConfig` block of `.claude-plugin/plugin.json`,
 // `skills/setup-brain/statusline/OPTIONS.md` and the option part of `docs/statusline.md`
 // (R12.1). `bun run check` fails when a place differs.
 //
@@ -209,7 +209,7 @@ const table: readonly TableRow[] = [
     values: ["on", "off"],
     default: "off",
     about:
-      "Shows each statusline option in `/config`. With `off`, `/config` shows only the 5 main options: `statusline`, `statuslineAccountData`, `statuslinePullRequest`, `statuslineSessionEndMessage` and this option. With `on`, `/config` shows all 83 options. A hidden option still works: the mod reads it from `settings.json`, and `/config` still sets it by its key. The search of `/config` does not find a hidden option.",
+      "Shows each statusline option in `/config`. With `off`, `/config` shows only the 5 main options: `statusline`, `statuslineAccountData`, `statuslinePullRequest`, `statuslineSessionEndMessage` and this option. With `on`, `/config` shows all 85 options. A hidden option still works: the mod reads it from `settings.json`, and `/config` still sets it by its key. The search of `/config` does not find a hidden option.",
   },
   {
     key: "statuslineDirectory",
@@ -421,6 +421,28 @@ const table: readonly TableRow[] = [
     default: "none",
     about:
       "The label of the branch segment of the repo pill: a text after its icon and before the name of the branch.",
+  },
+  {
+    key: "statuslineRepoBranchCut",
+    title: "Statusline repo branch cut",
+    group: "Repo pill, branch segment",
+    visible: false,
+    kind: "pick",
+    values: ["on", "off"],
+    default: "on",
+    about:
+      "Turns the fixed cut of the name of the branch in the branch segment of the repo pill on or off. The fixed cut limits the name to the length that `statuslineRepoBranchCutLength` sets. With `on`, a name that takes more cells than that length shows its first cells and the mark `…`. A name that does not take more cells shows in full. With `off`, the fixed cut does not cut the name. With each value, the width cut can still cut the name in a row that is too wide for the terminal.",
+  },
+  {
+    key: "statuslineRepoBranchCutLength",
+    title: "Statusline repo branch cut length",
+    group: "Repo pill, branch segment",
+    visible: false,
+    kind: "number",
+    unit: "cells",
+    default: 20,
+    about:
+      "The length of the fixed cut of the name of the branch in the branch segment of the repo pill. The unit is cells: the character places of the terminal. Most characters take one cell, and a wide character, such as an emoji, takes two cells. While `statuslineRepoBranchCut` is `on`, a name that takes more cells than this length shows its first cells and the mark `…`. The mark takes one cell, and the name and the mark together take this length. With the default, a name of 21 cells shows its first 19 cells and `…`. The cut does not split a character that takes two cells, so the name can take one cell less than this length. The least length is 9 cells. In a row that is too wide for the terminal, the width cut can cut the name further: it keeps at least 8 characters and `…`. While `statuslineRepoBranchCut` is `off`, this option changes nothing.",
   },
   {
     key: "statuslineModel",

@@ -25,8 +25,8 @@ const manifest = (await Bun.file(path.join(repo, ".claude-plugin/plugin.json")).
 const fields = Object.entries(manifest.userConfig ?? {});
 
 describe("the userConfig block of the plugin manifest", () => {
-  test("declares the 83 keys of the option table, in its order", () => {
-    expect(fields).toHaveLength(83);
+  test("declares the 85 keys of the option table, in its order", () => {
+    expect(fields).toHaveLength(85);
     expect(fields.map(([key]) => key)).toEqual(statuslineOptions.map((each) => each.key));
   });
 
@@ -38,7 +38,7 @@ describe("the userConfig block of the plugin manifest", () => {
 
   test("gives each pick a default from its list", () => {
     const picks = fields.filter(([, field]) => field.options !== undefined);
-    expect(picks).toHaveLength(33);
+    expect(picks).toHaveLength(34);
     for (const [key, field] of picks) {
       expect([key, field.options]).toEqual([key, expect.arrayContaining([field.default])]);
     }
@@ -85,6 +85,7 @@ describe("the userConfig block of the plugin manifest", () => {
     const pairs = [
       ["statuslineDirectoryCut", "Statusline directory cut"],
       ["statuslineRepoCut", "Statusline repo cut"],
+      ["statuslineRepoBranchCut", "Statusline repo branch cut"],
     ];
     for (const [key = "", title = ""] of pairs) {
       expect([key, config[key]]).toEqual([
@@ -176,6 +177,7 @@ describe("the definition of each option (R12.2, R12.3)", () => {
     expect(lengths.map((each) => each.key)).toEqual([
       "statuslineDirectoryCutLength",
       "statuslineRepoCutLength",
+      "statuslineRepoBranchCutLength",
     ]);
     for (const each of lengths) {
       const missing = [
@@ -190,13 +192,24 @@ describe("the definition of each option (R12.2, R12.3)", () => {
     }
   });
 
-  test("says which names the width cut can cut further: the directory name, not the repo name (R4.4)", () => {
+  test("says which names the width cut can cut further: the directory name and the branch name, not the repo name (R4.4)", () => {
     const definition = Object.fromEntries(
       statuslineOptions.map((each) => [each.key, each.definition]),
     );
-    expect(definition.statuslineDirectoryCutLength).toContain(
-      "the width cut can cut the name further: it keeps at least 8 characters and `…`.",
-    );
+    for (const key of ["statuslineDirectoryCutLength", "statuslineRepoBranchCutLength"]) {
+      expect([key, definition[key]]).toEqual([
+        key,
+        expect.stringContaining(
+          "the width cut can cut the name further: it keeps at least 8 characters and `…`.",
+        ),
+      ]);
+    }
+    for (const key of ["statuslineDirectoryCut", "statuslineRepoBranchCut"]) {
+      expect([key, definition[key]]).toEqual([
+        key,
+        expect.stringContaining("the width cut can still cut the name"),
+      ]);
+    }
     expect(definition.statuslineRepoCutLength).toContain(
       "the width cut cuts the name of the directory and the name of the branch further, but not the name of the project.",
     );
@@ -209,6 +222,7 @@ describe("the definition of each option (R12.2, R12.3)", () => {
     const pairs = [
       ["statuslineDirectoryCut", "statuslineDirectoryCutLength"],
       ["statuslineRepoCut", "statuslineRepoCutLength"],
+      ["statuslineRepoBranchCut", "statuslineRepoBranchCutLength"],
     ];
     for (const [cut = "", length = ""] of pairs) {
       expect([cut, definitionSpans(cut)]).toEqual([cut, expect.arrayContaining([length, "…"])]);
@@ -419,7 +433,7 @@ describe("bun run statusline:options", () => {
       unknown
     >;
     expect(Object.keys(doc)).toEqual(["name", "version", "hooks", "userConfig"]);
-    expect(Object.keys(doc.userConfig as object)).toHaveLength(83);
+    expect(Object.keys(doc.userConfig as object)).toHaveLength(85);
     const again = run(root, "--check");
     expect(again.code).toBe(0);
     expect(again.out).toContain("matches the option table");
