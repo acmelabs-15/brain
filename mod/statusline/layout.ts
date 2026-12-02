@@ -4,7 +4,7 @@
 // and turns the pills into rows of cells. Task 15 turns the cells into the `Box` and `Text` tree;
 // the default look check of task 14 compares them with the cells of `~/.claude/statusline.ts`.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { cellsOf, cutToCells } from "./cut";
+import { cellsOf, cutToCells, printable } from "./cut";
 import { leastCutLength } from "./options";
 import type { Color, CutName, Part, Pill, PillColors, PillId, PillOf, SegmentIds } from "./pill";
 
@@ -129,19 +129,6 @@ const segmentKey = (pill: PillId, segment: string): string => `${pill}.${segment
 /** A fraction from 0 to 1. A value that is not a number is 0 (pill.ts). */
 function clamp(fraction: number): number {
   return Number.isNaN(fraction) ? 0 : Math.min(1, Math.max(0, fraction));
-}
-
-// The characters that a text loses: control characters (C0, DEL, C1), format characters (bidi
-// overrides, zero-width characters, the byte order mark, tag characters) and the line and
-// paragraph separators.
-const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
-
-/**
- * A text with no character that acts on the terminal or hides from the reader: a branch name, a
- * directory name, an effort level or a label can hold one.
- */
-function printable(text: string): string {
-  return text.replaceAll(NOT_PRINTABLE, "");
 }
 
 /** A part with each text printable, or `undefined` for a text that is then empty. */

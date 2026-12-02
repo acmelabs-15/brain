@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { cellsOf, cutToCells, fixedCut } from "../cut";
+import { cellsOf, cutToCells, fixedCut, printable } from "../cut";
 
 // The expected values come from SPEC-010 R4.1 and R4.4 (DEC-178, the agent's choices 26 and 45):
 // a name of 21 cells shows 19 cells and `…`; a name of 20 cells shows in full; a character that
@@ -73,6 +73,32 @@ describe("the cells of a text (R4.1)", () => {
     expect(Bun.stringWidth("#\u{20E3}")).toBe(2);
     const withSelector = "1\u{FE0F}\u{20E3}";
     expect(cellsOf(withSelector)).toBeGreaterThanOrEqual(Bun.stringWidth(withSelector));
+  });
+});
+
+describe("a printable text", () => {
+  // One character of each class that a text loses: the escape character (a control character),
+  // a zero-width space (a format character), the line separator and the paragraph separator.
+  const removed = [0x1b, 0x20_0b, 0x20_28, 0x20_29].map((code) => String.fromCodePoint(code));
+
+  test("has no character of the four classes that act on the terminal or hide", () => {
+    for (const character of removed) {
+      expect(printable(`ab${character}cd`)).toBe("abcd");
+    }
+  });
+
+  test("keeps a combining mark, a wide character and an emoji", () => {
+    const name = "cafe\u{301}-日本-🚀";
+    expect(printable(name)).toBe(name);
+  });
+
+  test("takes the cells of the text before: a removed character takes no cell", () => {
+    // The fixed cut measures a name before the layout removes these characters.
+    for (const character of removed) {
+      const text = `ab${character}cd`;
+      expect(cellsOf(text)).toBe(4);
+      expect(cellsOf(printable(text))).toBe(4);
+    }
   });
 });
 

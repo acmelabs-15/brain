@@ -3,6 +3,7 @@
 // name, the repo name and the branch name (DEC-178, DEC-179, DEC-180). `pills-left.ts` applies the
 // fixed cut before the layout measures; the width cut of `layout.ts` cuts a name further in a row
 // that is too wide. `fixedCutOf` in `values.ts` reads the switch and the length from the options.
+// `printable` is here too: the measure and it take one list of the characters that a text loses.
 // Mod code: no `node:`, no `Bun`, no mods API, no import (RES-288).
 
 /** The mark at the end of a cut name: U+2026, which takes one cell (DEC-178). */
@@ -11,10 +12,26 @@ export const CUT_MARK = "…";
 /** The first and the last code of a run of characters. */
 type CodeRange = readonly [first: number, last: number];
 
-// The characters that take no cell, by their Unicode class: the ones that the layout removes
-// (control and format characters, the line and paragraph separators) and each combining mark,
-// except the two marks that draw with cells (`EMOJI_SELECTOR` and `KEYCAP_MARK` below).
-const NO_CELL_CLASS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Mn}\p{Me}]/u;
+// The Unicode classes of the characters that a text loses: control characters (C0, DEL, C1),
+// format characters (bidi overrides, zero-width characters, the byte order mark, tag characters)
+// and the line and paragraph separators. The two patterns below take this one list, so the
+// measure gives no cell to each character that `printable` removes.
+const NOT_PRINTABLE_CLASSES = String.raw`\p{Cc}\p{Cf}\p{Zl}\p{Zp}`;
+
+const NOT_PRINTABLE = new RegExp(`[${NOT_PRINTABLE_CLASSES}]`, "gu");
+
+// The characters that take no cell, by their Unicode class: the ones that a text loses and each
+// combining mark, except the two marks that draw with cells (`EMOJI_SELECTOR` and `KEYCAP_MARK`
+// below).
+const NO_CELL_CLASS = new RegExp(String.raw`[${NOT_PRINTABLE_CLASSES}\p{Mn}\p{Me}]`, "u");
+
+/**
+ * A text with no character that acts on the terminal or hides from the reader: a branch name, a
+ * directory name, an effort level or a label can hold one. The layout draws printable texts only.
+ */
+export function printable(text: string): string {
+  return text.replaceAll(NOT_PRINTABLE, "");
+}
 
 // The middle and the end parts of a Hangul syllable take no cell either: they join the first
 // part. macOS writes a syllable of a file name in its parts.
