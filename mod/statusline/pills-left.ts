@@ -128,7 +128,7 @@ function plainIcon(value: IconValue): IconPart | undefined {
 }
 
 /** The name of a path: its last part, or the path itself when it has none (the script's `dirName`). */
-function lastName(path: string): string {
+export function lastName(path: string): string {
   return path.split("/").findLast((name) => name !== "") ?? path;
 }
 

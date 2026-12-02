@@ -6,6 +6,7 @@ import type { On, PluginOptions } from "claude-code";
 import {
   checkStatuslineSessionEnd,
   drawStatusline,
+  drawStatuslineBand,
   noteStatuslineCompaction,
   noteStatuslineFileChanged,
   noteStatuslineStep,
@@ -40,10 +41,10 @@ export function register(on: On, options: PluginOptions): void {
     drawStatusline($, e, () => next(e), options),
   );
 
-  // The keyboard focus of the statusline (SPEC-010 R15.1 to R15.3). Its two hooks are there only
-  // while the option `statusline` is on: a `ui.key` hook hears each key at the prompt, and with
-  // the option off the mod hears none. A change of the option reloads the mod, and this function
-  // runs again (R9.6).
+  // The keyboard focus of the statusline and its dialogs (SPEC-010 R15.1 to R15.6). Their hooks
+  // are there only while the option `statusline` is on: a `ui.key` hook hears each key at the
+  // prompt, and with the option off the mod hears none. A change of the option reloads the mod,
+  // and this function runs again (R9.6).
   if (isStatuslineOn(options)) {
     // The command starts the focus, and its second run ends it. The answer has no text, so the
     // transcript gets no row. `claude plugin validate` reads the name only as a literal;
@@ -68,6 +69,11 @@ export function register(on: On, options: PluginOptions): void {
       }
       return next(e);
     });
+    // Enter on a focused pill opens its dialog in the band above the prompt (SPEC-010 R15.5,
+    // DEC-183). While no dialog is open, the hook gives `next(e)`.
+    on("ui.render", { component: "AbovePrompt" }, ($, e, next) =>
+      drawStatuslineBand($, e, () => next(e)),
+    );
   }
 
   // The two sources of the effort level of the model pill (SPEC-010 R2.3). Each only notes a

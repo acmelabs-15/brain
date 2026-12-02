@@ -210,7 +210,7 @@ describe("the key c on the directory pill (R15.6)", () => {
     expect(focusKey(state.focus, "c")).toEqual({
       taken: true,
       changed: false,
-      action: { call: "ui.copy", text: "/work/proj" },
+      actions: [{ call: "ui.copy", text: "/work/proj" }],
     });
   });
 });
@@ -237,8 +237,8 @@ describe("the key t on the directory pill (R15.6, agent's choices 31 and 42)", (
 
     const t = { call: "state.set", key: "statuslineSessionDirectoryCut" };
     expect(actions).toEqual([
-      { taken: true, changed: false, action: { ...t, value: "off" } },
-      { taken: true, changed: false, action: { ...t, value: "on" } },
+      { taken: true, changed: false, actions: [{ ...t, value: "off" }] },
+      { taken: true, changed: false, actions: [{ ...t, value: "on" }] },
     ]);
     expect(texts[0]).toContain(" a-directory-with-a-… ");
     expect(texts[1]).toContain(` ${LONG_NAME} `);
@@ -278,8 +278,8 @@ describe("the key f on the model pill (R15.4, R15.7, DEC-190)", () => {
     const on = await modelPillIn(session({ fastRow: true }));
 
     const f = { taken: true, changed: false };
-    expect(off.key).toEqual({ ...f, action: { call: "config.set", key: "fast", value: true } });
-    expect(on.key).toEqual({ ...f, action: { call: "config.set", key: "fast", value: false } });
+    expect(off.key).toEqual({ ...f, actions: [{ call: "config.set", key: "fast", value: true }] });
+    expect(on.key).toEqual({ ...f, actions: [{ call: "config.set", key: "fast", value: false }] });
   });
 
   test("its hint shows only where it can act, and the key does nothing where its hint does not show", async () => {
@@ -320,7 +320,7 @@ describe("the focus stop that the draw shows as focused (R15.2, R15.3, agent's c
     expect(focusKey(state.focus, "f")).toEqual({
       taken: true,
       changed: false,
-      action: { call: "config.set", key: "fast", value: true },
+      actions: [{ call: "config.set", key: "fast", value: true }],
     });
     // `c` is a hint key of the directory pill, which does not show: it is a key as each other.
     expect(focusKey(state.focus, "c")).toEqual({ taken: false, changed: true });
