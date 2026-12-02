@@ -17,8 +17,9 @@
  * `site` is needed only by a snap with `checkSite`. `countRows` counts the rows of a menu that hold
  * `text`, such as the rows of the Brain plugin in `/config` (see `countRows` in lib.ts).
  *
- * It fails when a check of the site fails, when a count of rows differs, when the pill cells differ between the renderers, when
- * the Brain mod did not load, or when a request went to the model API.
+ * It fails when a check of the site fails, when a count of rows differs, when the pill cells
+ * differ between the renderers, when the Brain mod did not load, or when a request went to the
+ * model API.
  */
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";

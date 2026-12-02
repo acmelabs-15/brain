@@ -106,6 +106,11 @@ describe("the /config rows of the statusline (R9.7)", () => {
     expect(describeStatuslineRow(manifest.name, row, { statuslineAllOptions: "on" })).toBe(row);
   });
 
+  test("leaves a row of a plugin whose name only starts with the plugin name", () => {
+    const row = { key: `${manifest.name}x.statuslineRepo`, isHidden: false };
+    expect(describeStatuslineRow(manifest.name, row, {})).toBe(row);
+  });
+
   test("keeps a row hidden that an earlier hook hid", () => {
     const row = { key: `${manifest.name}.statusline`, isHidden: true };
     expect(describeStatuslineRow(manifest.name, row, {})).toBe(row);
