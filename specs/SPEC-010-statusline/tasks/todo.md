@@ -279,11 +279,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Note from task 22:** task 22 started the account data from the `session.start` hook with its own 1-minute timer in `api.ts`. R9.6 says that the start function starts one timer: run the account round from the one 1-second repaint timer, and remove the second timer.
 
 **Acceptance criteria:**
-- [ ] With a stand-in API, the hook returns the tree of the layout when the gates hold, and `next(e)` when one fails.
-- [ ] The start function is safe to run again after an option reload: one timer only.
+- [x] With a stand-in API, the hook returns the tree of the layout when the gates hold, and `next(e)` when one fails.
+- [x] The start function is safe to run again after an option reload: one timer only.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate`.
+- [x] `bun test mod/statusline`; `bun run validate`.
 
 **Files likely touched:**
 - `mod/statusline/api.ts`

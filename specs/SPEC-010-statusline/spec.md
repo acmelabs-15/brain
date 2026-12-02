@@ -40,7 +40,7 @@ The pills, their parts and their segments are the ones of today's script (DEC-13
 | Pill | Data | Source in the mod |
 |---|---|---|
 | Directory pill | The directory of the session | `$.session.cwd()`, read at each tick (less than 1 ms, RES-272). |
-| Repo pill | The project on its host, the branch, the state of the working tree, the pull request number | `$.session.repo()` for the remote; `$.vcs.detect()` for the branch, a linked worktree and a detached HEAD; `$.fs.exists` of `MERGE_HEAD`, `rebase-merge`, `rebase-apply`, `CHERRY_PICK_HEAD`, `REVERT_HEAD` and `BISECT_LOG` for an unfinished operation (RES-272). Pull request: R7. |
+| Repo pill | The project on its host, the branch, the state of the working tree, the pull request number | `$.vcs.detect()` for the remote (task 15), the branch, a linked worktree and a detached HEAD; `$.fs.exists` of `MERGE_HEAD`, `rebase-merge`, `rebase-apply`, `CHERRY_PICK_HEAD`, `REVERT_HEAD` and `BISECT_LOG` for an unfinished operation (RES-272). Pull request: R7. |
 | Model pill | The model name, the effort segment, the fast segment, the progress icon of the weekly limit of the model | Name: `modelLabel` of `$.session.usage({breakdown: "summary"})`. Effort: R2.3. Fast mode: the `fast` row of `$.config.list()`. Progress icon: R6.4. |
 | Context pill | The tokens of the context and the context window | `$.session.usage().context` (`tokens`, `window`); `tokens` is absent before the first answer (RES-272). |
 | Usage pills `5h`, `7d`, `spend` | The share used and the reset time of each limit | `rateLimits` of `$.session.usage()`, kinds `five_hour`, `seven_day` and `spend_limit`. In fast mode the list is empty, so the mod takes the account data (R6). |
@@ -298,7 +298,8 @@ mod/
     start.ts                   the start function, called from the one session.start hook
     api.ts                     the only file that calls the mods API; turns API answers into plain inputs
     options.ts                 the option table: key, title, kind, values, default, definition (R9.4, R12)
-    layout.ts, levels.ts, pills.ts, icons.ts, account.ts, pull-request.ts, session-end.ts, tree.ts
+    layout.ts, levels.ts, pill.ts, pills-left.ts, pills-right.ts, icons.ts, account.ts, account-file.ts,
+    pull-request.ts, session-end.ts, tree.ts, draw.ts, git.ts, start.ts
     data/nerd-font-names.txt   the name list (R5.5)
     __tests__/                 bun:test files, golden files of R13
 types/index.d.ts               the state declaration of the mod (RES-288)

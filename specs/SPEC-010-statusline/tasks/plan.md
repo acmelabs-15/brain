@@ -79,7 +79,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 12 | The context pill, the usage pills and the usage credits pill | task | resolved | 10 | 3585238d (merge of 01441cb5); `bun test mod/statusline`: 171 pass on the branch; `bun run check`: 1452 tests, 0 fail |
 | 13 | The layout of the pill rows | task | resolved | 11, 12 | bbd24197 (merge of e36f5dc3); `bun test mod/statusline`: 310 pass on the branch; `bun run check`: 1593 tests, 0 fail |
 | 14 | The default look check against the script | task | open | 13 | — |
-| 15 | The mod draws at the `StatusLine` site | task | open | 03, 13 | — |
+| 15 | The mod draws at the `StatusLine` site | task | resolved | 03, 13 | aabdaee6 (merge of 2bf00bd6); `bun test mod/statusline`: 428 pass on the branch; `bun run check`: 1739 tests, 0 fail; `bun run validate`: accepted with one approved warning; a real session drew the pills in both renderers with 0 requests |
 | 16 | The screen test of the draw rules | task | open | 02, 15 | — |
 | 17 | `/config` hides the detail rows | task | open | 04, 15 | — |
 | 18 | The pull request number | task | open | 11, 15 | — |
@@ -107,21 +107,20 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 14, 15, 29 |
-| 2 | 16, 17, 18, 19 |
-| 3 | 20 (checkpoint) |
-| 4 | 23 |
-| 5 | 25 (checkpoint) |
-| 6 | 30 (checkpoint), 36 |
-| 7 | 33, 35 |
-| 8 | 34 (checkpoint) |
-| 9 | 37 |
-| 10 | 38 (checkpoint) |
+| 1 | 14, 16, 17, 18, 19, 29 |
+| 2 | 20 (checkpoint) |
+| 3 | 23 |
+| 4 | 25 (checkpoint) |
+| 5 | 30 (checkpoint), 36 |
+| 6 | 33, 35 |
+| 7 | 34 (checkpoint) |
+| 8 | 37 |
+| 9 | 38 (checkpoint) |
 
-Critical path, 10 rows: 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
+Critical path, 9 rows: 14, 20, 23, 25, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
-- Wave 2: `mod/register.ts` (17, 19)
+- Wave 1: `mod/register.ts` (17, 19)
 
 Phases that share a wave, each named by its checkpoint row:
 - 20 and 30: wave 1
