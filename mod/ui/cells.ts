@@ -19,6 +19,9 @@ export const PINK: Color = "#ff6b80";
 /** The description of a chosen item, on pink. */
 export const TEXT_ON_PINK: Color = "#ffe8ee";
 
+/** The title of a dialog. */
+export const TITLE_GRAY: Color = "#e6e6e6";
+
 /** The description of a dialog, and of an item that is not chosen. */
 export const DESCRIPTION_GRAY: Color = "#abb2bf";
 
