@@ -132,12 +132,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** From the proof `build-all.ts` of RES-291, write the table reader and writer on Bun with no library (R10.1), and the shapes of R10.3: the dividers, the progress bar pieces on the center line 716 (DEC-154) and the progress icon steps, as `build-font.py` draws them. The family name is `Brain` (DEC-158). The x-height comes from the person's terminal style (R10.4).
 
 **Acceptance criteria:**
-- [ ] The shapes equal `build-font.py` point for point, except the progress bar on its new center line.
-- [ ] The tables pass the structure checks of RES-274 (4-byte boundaries, sorted directory), and Core Text loads the font.
-- [ ] A source with a composite glyph or with no U+EC7D stops the build with a message.
+- [x] The shapes equal `build-font.py` point for point, except the progress bar on its new center line.
+- [x] The tables pass the structure checks of RES-274 (4-byte boundaries, sorted directory), and Core Text loads the font.
+- [x] A source with a composite glyph or with no U+EC7D stops the build with a message.
 
 **Verification:**
-- [ ] `bun test scripts/statusline/font`.
+- [x] `bun test scripts/statusline/font`.
 
 **Files likely touched:**
 - `scripts/statusline/font/tables.ts`
@@ -541,7 +541,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 ## Task 32: The full font `Brain Mono`
 
-**Description:** Add the second output of R10.5: the letters of Google Sans Code Nerd Font Mono with each shape and copy of `Brain`, the pill caps U+E0B4 and U+E0B6 and the spacer U+2800, with the line spacing that task 31 found.
+**Description:** Add the second output of R10.5: the letters of Google Sans Code Nerd Font Mono with each shape and copy of `Brain`, the pill caps U+E0B4 and U+E0B6 and the spacer U+2800, with the line spacing that task 31 found. Note from task 07: the writer in `tables.ts` sets the Unicode ranges of the `OS/2` table as a constant for `Brain`; `Brain Mono` needs them from its own codes.
 
 **Acceptance criteria:**
 - [ ] The build makes `Brain Mono`, and Core Text loads it.

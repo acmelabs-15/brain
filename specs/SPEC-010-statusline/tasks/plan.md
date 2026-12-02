@@ -71,7 +71,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 04 | The option table and the generated `userConfig` | task | open | 01 | — |
 | 05 | The definition of each option in the three places | task | open | 04 | — |
 | 06 | The name list file and the copy code rule | task | open | 01 | — |
-| 07 | The font tables and the shapes of the statusline font | task | open | — | — |
+| 07 | The font tables and the shapes of the statusline font | task | resolved | — | ac324451 (merge of 80c31db5); `bun test scripts/statusline/font`: 33 pass; `bun run check`: 1120 tests, 0 fail |
 | 08 | The icon copies in the statusline font | task | open | 06, 07 | — |
 | 09 | Checkpoint F: the statusline font in Ghostty | checkpoint | open | 07, 08 | — |
 | 10 | The levels and the option values | task | open | 04, 06 | — |
@@ -107,7 +107,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 02, 04, 06, 07, 28, 31 |
+| 1 | 02, 04, 06, 28, 31 |
 | 2 | 03, 05, 08, 10, 27 |
 | 3 | 09 (checkpoint), 11, 12, 21 |
 | 4 | 13, 22, 26, 32 |
@@ -130,8 +130,7 @@ Files that more than one task in a wave touches:
 
 Phases that share a wave, each named by its checkpoint row:
 - 09 and 20: wave 2
-- 09 and 30: waves 1, 2
-- 09 and 34: wave 1
+- 09 and 30: wave 2
 - 20 and 25: waves 3, 4, 5
 - 20 and 30: waves 2, 4, 5
 - 20 and 34: wave 4
