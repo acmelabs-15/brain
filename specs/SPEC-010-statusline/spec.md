@@ -98,7 +98,7 @@ The layout rules are DEC-133 with the changes of DEC-140, DEC-141, DEC-150 and D
    - `host`, for `statuslineRepoIconMain` only.
 2. The mod finds the source code of a name in the name list of Nerd Fonts, which Brain ships (DEC-159). A code value needs no list lookup, but must be a code in the list.
 3. **The copy code.** The statusline font holds a copy of each icon at its own code (DEC-172). The rule **(agent's choice, from RES-291 B2 and B3)**:
-   - a source code from U+F0000 (the `md` set): `0x100000 + 0x14000 + (C & 0xFFFF)`, which gives U+104001 to U+105AF0;
+   - a source code from U+F0000 (the `md` set): `C + 0x14000`, that is `0x100000 + 0x4000 + (C & 0xFFFF)`, which gives U+104001 to U+105AF0;
    - each other source code: `0x100000 + (C & 0xFFFF)`, which gives U+1023FB to U+102B58 and U+10E000 to U+10F533.
    - The build stops with an error when two copies get the same code, or a copy gets a code of a shape of R10.2.
 4. **A value that the mod cannot use** (DEC-136, DEC-159 consequences) **(agent's choice)**:
@@ -178,7 +178,7 @@ The setup is a reference file of setup-brain, `skills/setup-brain/STATUSLINE.md`
 
 1. **Branches** of the reference file: set the statusline up; turn it off; put the old statusline back; build the font again after a Brain update or a new Nerd Fonts release.
 2. **Checks first:** the host is Claude Code (DEC-131); `claude --version` is 2.1.334 or newer, else the setup tells the person to update and stops (DEC-147); the platform is macOS or Linux, else the setup says so and stops (DEC-173).
-3. **A person's own `statusLine` command** (DEC-128, DEC-163 point 10): the setup tells the person that they have a statusline and that Brain gives one, and asks if they want the Brain statusline in its place, with the note that theirs is kept. On a yes, the setup moves the entry to `brain-statusline-previous.json` in the config folder of Claude Code **(agent's choice: outside the plugin data folder, so that an uninstall does not delete it)**. The branch "put the old statusline back" moves it back and sets `statusline` to `off`. A command from managed settings cannot be moved; the setup says so and stops.
+3. **A person's own `statusLine` command** (DEC-128, DEC-163 point 10): the setup tells the person that they have a statusline and that Brain gives one, and asks if they want the Brain statusline in its place, with the note that theirs is kept. On a yes, the setup moves the entry to `brain-statusline-previous.json` in the config folder of Claude Code **(agent's choice: outside the plugin data folder, so that an uninstall does not delete it)**. The branch "put the old statusline back" moves it back and sets `statusline` to `off`. Only the entry of the user settings moves; a `statusLine` entry in the project or local settings of a repo stays, and the setup names it to the person **(agent's choice: a repo's settings can be shared with other people)**. A command from managed settings cannot be moved; the setup says so and stops.
 4. **Terminals** (DEC-148, DEC-149, DEC-160, DEC-173): the setup finds which supported terminals the person has (macOS: Ghostty, kitty, iTerm2, Apple Terminal; Linux: Ghostty, kitty) and asks in which of them the person wants the statusline. For Apple Terminal it tells the person that `Brain Mono` becomes the font of all text in that profile, and asks first (RES-287 follow-up). Apple Terminal needs macOS 26 or newer for 24-bit colors; on an older macOS the setup does not offer it **(agent's choice)**. It tells the person that the statusline shows wrong glyphs in a terminal that is not set up (DEC-149 consequence).
 5. **The Nerd Font:** the setup looks for an installed Google Sans Code Nerd Font of release 3.5.0 or newer (macOS: `~/Library/Fonts`, `/Library/Fonts`; Linux: `fc-list`, `~/.local/share/fonts`). Without one it offers a download of release 3.5.1 from the Nerd Fonts releases on GitHub, with a check of the SHA-256 of that release, and extracts it with the system `tar` (RES-274 §5). It asks before the download.
 6. **The font install:** macOS `~/Library/Fonts`; Linux `~/.local/share/fonts` and then `fc-cache` (DEC-173). The setup changes a terminal config only after the system finds the font: Core Text on macOS, `fc-match` on Linux (DEC-158, RES-291 A2).
@@ -488,6 +488,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 18 | The condition for the note in the final report of the repo setup | R11.10 |
 | 19 | The folders of the mod and the command names | Project Structure, Commands |
 | 20 | The CI workflow runs for a pull request that touches the mod, before a release and each day | Commands (DEC-155) |
+| 21 | The setup moves only the `statusLine` entry of the user settings, and names an entry of a repo's settings | R11.3 |
 
 ## Open Questions
 
