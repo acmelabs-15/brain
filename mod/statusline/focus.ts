@@ -1,9 +1,12 @@
 // The keyboard focus of the statusline (SPEC-010 R15.1 to R15.3, DEC-186, DEC-187): the focus
-// state, the command that starts and ends the focus, and the keys. The frozen prototype is the
-// reference for each rule here (DEC-185; RES-303, "Pill focus" and "Keys, actions and hint words").
+// state, the command that starts and ends the focus, the keys and the dim pills. The frozen
+// prototype is the reference for each rule here (DEC-185; RES-303, "Pill focus" and "Keys, actions
+// and hint words").
 // `api.ts` holds the state of this copy of the mod and makes the mods API calls; a test gives its
 // own state.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import type { Cell } from "./layout";
+import type { Color } from "./pill";
 
 /** The focus stops in their order (R15.2): the directory pill, then the model pill. */
 export const focusStops = ["directory", "model"] as const;
@@ -92,4 +95,60 @@ export function focusKey(state: FocusState, key: string): KeyResult {
   }
   state.stop = undefined;
   return { taken: name === "escape", changed: true };
+}
+
+// A dim pill: each of its colors moves 60 % of the way to the background of the terminal
+// (RES-303, "Pill focus"; the prototype's `DIM_TOWARD_BG` and `TERMINAL_BG`).
+const BACKGROUND: Color = "#23252a";
+const DIM_SHARE = 0.6;
+
+/** A color moved toward the background, each of its three channels rounded as the prototype does. */
+function dimColor(color: Color): Color {
+  const channels = [1, 3, 5].map((at) => {
+    const from = Number.parseInt(color.slice(at, at + 2), 16);
+    const to = Number.parseInt(BACKGROUND.slice(at, at + 2), 16);
+    return Math.round(from + (to - from) * DIM_SHARE)
+      .toString(16)
+      .padStart(2, "0");
+  });
+  return `#${channels.join("")}`;
+}
+
+/** A cell with dim colors. A cell with no color, such as a cell of a gap, does not change. */
+function dimCell(cell: Cell): Cell {
+  return {
+    ...cell,
+    ...(cell.fg === undefined ? {} : { fg: dimColor(cell.fg) }),
+    ...(cell.bg === undefined ? {} : { bg: dimColor(cell.bg) }),
+  };
+}
+
+/**
+ * A draw of the site that does not draw the rows of the mod: a gate of R1.2 fails. The focus
+ * ends, so the mod takes no key while no pill shows the focus.
+ */
+export function noteNoDraw(state: FocusState): void {
+  state.draws = false;
+  state.shown = [];
+  state.stop = undefined;
+}
+
+/**
+ * The rows of a draw with the focus (R15.2): the focused pill keeps its colors, and each other
+ * cell with a color is dim. No outline marks the focus. While the focus is off, the rows stay as
+ * they are. The draw also notes the focus stops that its rows show. When the rows do not show the
+ * focused pill, the first focus stop that shows is drawn as the focused one; when they show no
+ * focus stop, no pill is dim (the prototype's `drawFocus` and `focusRows`).
+ */
+export function focusRows(state: FocusState, rows: Cell[][]): Cell[][] {
+  state.draws = true;
+  state.shown = focusStops.filter((stop) =>
+    rows.some((row) => row.some((cell) => cell.pill === stop)),
+  );
+  const focus =
+    state.stop !== undefined && state.shown.includes(state.stop) ? state.stop : state.shown[0];
+  if (state.stop === undefined || focus === undefined) {
+    return rows;
+  }
+  return rows.map((row) => row.map((cell) => (cell.pill === focus ? cell : dimCell(cell))));
 }

@@ -23,6 +23,8 @@ export type Cell = {
   readonly dim?: true;
   /** On an icon cell: the source code and the copy code, so that a test can name the icon. */
   readonly icon?: { readonly source: number; readonly copy: number };
+  /** On each cell of a pill: its pill, so that the keyboard focus finds the pill (R15.2). */
+  readonly pill?: PillId;
 };
 
 /** What the layout needs at a draw (R4.1). */
@@ -250,7 +252,7 @@ function partCells(part: Part, colors: PillColors, form: Form): Cell[] {
 /**
  * The cells of a pill in a form: the round ends, a space of fill at each end, the divisions with a
  * divider between two of them, and one space between two parts. The progress icon takes the space
- * after it as its second cell. A pill with no division has no cell.
+ * after it as its second cell. Each cell names its pill. A pill with no division has no cell.
  */
 function pillCells(pill: Pill, form: Form): Cell[] {
   const shown = divisions(pill, form);
@@ -273,7 +275,7 @@ function pillCells(pill: Pill, form: Form): Cell[] {
     }
   }
   cells.push(space, edge(RIGHT_END));
-  return cells;
+  return cells.map((cell) => ({ ...cell, pill: pill.id }));
 }
 
 const blank = (count: number): Cell[] => Array.from({ length: count }, () => ({ char: " " }));

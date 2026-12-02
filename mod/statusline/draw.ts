@@ -6,6 +6,8 @@
 import { accountFacts, markStale, newAccountFactsState } from "./account-facts";
 import type { AccountFactCalls, AccountFactsState } from "./account-facts";
 import { accountPillInputs } from "./account-pills";
+import { focusRows, newFocusState, noteNoDraw } from "./focus";
+import type { FocusState } from "./focus";
 import { readRepo } from "./git";
 import type { GitCalls } from "./git";
 import { parseFontRecord, parseNameList } from "./icons";
@@ -94,6 +96,8 @@ type Icons = { readonly names: NameList; readonly fontCodes?: ReadonlySet<number
 
 /** What the draw keeps between two draws in one copy of the mod. */
 export type DrawState = {
+  /** The keyboard focus (R15): the command and the keys change it, and each draw reads it. */
+  readonly focus: FocusState;
   /** The effort of the last `turn.step` of the main conversation; absent before the first. */
   turnStep?: { readonly effort?: string };
   /** `props.model` of the last live `Welcome` site. */
@@ -120,7 +124,7 @@ export type WelcomeProps = { readonly model: string; readonly isLive: boolean };
 const SLOW_READ_MS = 5000;
 
 export function newDrawState(): DrawState {
-  return {};
+  return { focus: newFocusState() };
 }
 
 /** A `turn.step` of the main conversation: its typed effort wins from now on (R2.3). */
@@ -321,7 +325,8 @@ async function drawRows(
 /**
  * The answer of the `StatusLine` hook (R1): the tree of the layout while each gate of R1.2 holds,
  * else what `pass` (`next(e)`) gives. With the option off it calls no API. An error goes to the
- * debug log, and the hook then gives `next(e)`.
+ * debug log, and the hook then gives `next(e)`. While the keyboard focus is on, each pill without
+ * the focus is dim (R15.2).
  */
 export async function drawAtSite<Tree>(input: {
   readonly state: DrawState;
@@ -332,15 +337,18 @@ export async function drawAtSite<Tree>(input: {
   readonly pass: () => Promise<Tree>;
 }): Promise<Tree> {
   const { state, calls, options, props, elements, pass } = input;
-  if (!isStatuslineOn(options) || props.text !== null || props.isManaged) {
-    return pass();
-  }
   let rows: Cell[][] | undefined;
-  try {
-    rows = await drawRows(state, calls, options, props);
-  } catch (error) {
-    calls.log(`statusline draw: ${String(error)}`);
+  if (isStatuslineOn(options) && props.text === null && !props.isManaged) {
+    try {
+      rows = await drawRows(state, calls, options, props);
+    } catch (error) {
+      calls.log(`statusline draw: ${String(error)}`);
+    }
+  }
+  if (rows === undefined) {
+    // No pill shows the focus now, so the focus ends and the command does nothing (R15.1).
+    noteNoDraw(state.focus);
     return pass();
   }
-  return rows === undefined ? pass() : statuslineTree(rows, elements);
+  return statuslineTree(focusRows(state.focus, rows), elements);
 }
