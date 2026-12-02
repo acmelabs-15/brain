@@ -213,27 +213,32 @@ export function accountCredits(
 }
 
 /**
- * The weekly limit of the model of the session (R6.4, agent's choice 9):
+ * The weekly limit that the usage answer has for the model of the session alone (R6.4.1 and
+ * R6.4.2, agent's choice 9), or `undefined` when the model has no entry:
  * 1. the model entry whose text `scope.model.id` equals the model id;
  * 2. else the model entry whose name, in lower case, is one word of the model id split at `-`
- *    (`Fable` matches `claude-fable-5-2`);
- * 3. else the weekly limit for all models: the entry of kind `weekly_all`, else `seven_day` of the
- *    same answer, as the script does (RES-294 part 4).
+ *    (`Fable` matches `claude-fable-5-2`).
+ */
+export function modelLimitOf(usage: UsageFigures, modelId?: string): UsageLimit | undefined {
+  if (modelId === undefined || modelId === "") {
+    return undefined;
+  }
+  const words = modelId.toLowerCase().split("-");
+  const match =
+    usage.models.find((limit) => limit.modelId === modelId) ??
+    usage.models.find(
+      (limit) => limit.modelName !== undefined && words.includes(limit.modelName.toLowerCase()),
+    );
+  return match === undefined ? undefined : usageLimitOf(match);
+}
+
+/**
+ * The weekly limit of the model of the session in the usage answer (R6.4): the entry of the model
+ * (`modelLimitOf`), else the weekly limit for all models: the entry of kind `weekly_all`, else
+ * `seven_day` of the same answer, as the script does (RES-294 part 4).
  */
 export function weeklyLimitOfModel(usage: UsageFigures, modelId?: string): UsageLimit | undefined {
-  if (modelId !== undefined && modelId !== "") {
-    const words = modelId.toLowerCase().split("-");
-    const match =
-      usage.models.find((limit) => limit.modelId === modelId) ??
-      usage.models.find(
-        (limit) => limit.modelName !== undefined && words.includes(limit.modelName.toLowerCase()),
-      );
-    if (match !== undefined) {
-      return usageLimitOf(match);
-    }
-  }
-  const all = usage.allModels ?? usage.sevenDay;
-  return usageLimitOf(all);
+  return modelLimitOf(usage, modelId) ?? usageLimitOf(usage.allModels ?? usage.sevenDay);
 }
 
 /** The usage address (RES-275). It needs no organization id. */

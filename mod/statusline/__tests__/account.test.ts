@@ -11,6 +11,7 @@ import {
   creditsUrl,
   isAccountDataOn,
   isVariableSet,
+  modelLimitOf,
   organizationIdOf,
   usageAnswerFigures,
   weeklyLimitOfModel,
@@ -234,6 +235,15 @@ describe("the weekly limit of the model (R6.4)", () => {
 
   test("with no weekly limit at all, there is none", () => {
     expect(weeklyLimitOfModel({ models: [] }, "claude-fable-5-2")).toBeUndefined();
+  });
+
+  test("the entry of the model alone: none for a model with no entry, and none with no model", () => {
+    expect(modelLimitOf(figures, "claude-fable-5-2")).toEqual({
+      percentUsed: 30,
+      resetsAt: RESET_7D,
+    });
+    expect(modelLimitOf(figures, "claude-haiku-5-5")).toBeUndefined();
+    expect(modelLimitOf(figures)).toBeUndefined();
   });
 });
 
