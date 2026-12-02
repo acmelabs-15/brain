@@ -42,6 +42,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends fontconfig xz-utils
+          # The version is MINIMUM_CLAUDE_CODE of scripts/statusline/setup/checks.ts (DEC-147).
           bun add -g @anthropic-ai/claude-code@2.1.334
       # The tests of the setup scripts, with the Linux test that runs fc-cache and fc-match in a
       # throwaway home.

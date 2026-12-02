@@ -180,6 +180,11 @@ describe("archiveMembers: the safe members of the archive", () => {
     }
   });
 
+  test("refuses a member that occurs two times", () => {
+    const name = "GoogleSansCodeNerdFont-Regular.ttf";
+    expect(() => archiveMembers([name, "OFL.txt", name])).toThrow("two times");
+  });
+
   test("refuses an archive with no font", () => {
     expect(() => archiveMembers(["OFL.txt"])).toThrow("no font file");
   });
@@ -342,5 +347,38 @@ describe("downloadNerdFont (R11.5)", () => {
     expect(error.message).toContain("is not empty");
     expect(await readdir(folder)).toEqual(["notes.txt"]);
     expect(requests).toBe(0);
+  });
+});
+
+describe("the command", () => {
+  const SCRIPT = path.join(import.meta.dir, "..", "nerd-font.ts");
+
+  /** Runs the script with a throwaway home; the cache of the Bun transpiler is off. */
+  function run(args: string[]) {
+    return Bun.spawnSync(["bun", SCRIPT, ...args], {
+      env: { PATH: process.env.PATH ?? "", HOME: work, BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0" },
+    });
+  }
+
+  test("find with --dir answers in JSON and exits 0", async () => {
+    const fonts = path.join(work, "extra");
+    const mono = await put(fonts, "mono", "Regular");
+    await put(fonts, "normal", "Regular");
+    const found = run(["find", "--dir", fonts, "--dry-run"]);
+    expect(found.exitCode).toBe(0);
+    expect(JSON.parse(found.stdout.toString()).styles).toContainEqual(
+      expect.objectContaining({ terminal: mono }),
+    );
+  });
+
+  test("a file system error gives a JSON answer and exit 1, a usage error exit 2", async () => {
+    // The parent of the folder is a file, so the folder cannot be made.
+    await writeFile(path.join(work, "file"), "");
+    const stopped = run(["download", path.join(work, "file", "fonts")]);
+    expect(stopped.exitCode).toBe(1);
+    expect(JSON.parse(stopped.stdout.toString()).result).toBe("error");
+    for (const args of [["download"], ["find", "--what"], ["copy"]]) {
+      expect(run(args).exitCode).toBe(2);
+    }
   });
 });

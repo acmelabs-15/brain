@@ -269,6 +269,27 @@ describe("the command", () => {
     expect(run(["install", terminal, icons]).exitCode).toBe(2);
   });
 
+  test("wait accepts --dry-run and answers found or timeout", () => {
+    const wait = run(["wait", "--timeout", "0", "--dry-run"]);
+    expect(["found", "timeout"]).toContain(JSON.parse(wait.stdout.toString()).result);
+    expect(wait.exitCode).not.toBe(2);
+  });
+
+  test.if(process.platform === "linux")(
+    "Linux without fc-cache: an error answer and no font file",
+    async () => {
+      const home = path.join(work, "home");
+      await mkdir(home);
+      // Only the folder of bun on the PATH, so fc-cache is not found.
+      const result = run(["install", terminal, icons, "--data-dir", dataFolder], {
+        PATH: path.dirname(process.execPath),
+      });
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.stdout.toString()).message).toContain("fc-cache is not found");
+      expect(await readdir(home)).toEqual([]);
+    },
+  );
+
   test("install --dry-run writes nothing in the throwaway home", async () => {
     await mkdir(path.join(work, "home"));
     const dry = run(["install", terminal, icons, "--data-dir", dataFolder, "--dry-run"]);

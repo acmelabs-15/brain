@@ -30,11 +30,13 @@ import path from "node:path";
 
 import { nameRecordsOf } from "../font/output";
 import { compareVersions } from "./checks";
+import { commandOutput } from "./command";
 
 /** The oldest Nerd Fonts release with Google Sans Code and U+EC7D (DEC-122, RES-274). */
 export const MINIMUM_RELEASE = "3.5.0";
-const FAMILY = "GoogleSansCode Nerd Font";
-const MONO_FAMILY = `${FAMILY} Mono`;
+/** The family of the normal files of the source Nerd Font (name ID 16). */
+const SOURCE_FAMILY = "GoogleSansCode Nerd Font";
+const MONO_FAMILY = `${SOURCE_FAMILY} Mono`;
 const RELEASE = /Nerd Fonts (?<release>\d+\.\d+\.\d+)/u;
 /** A file of the font, by its name in the archive of Nerd Fonts. */
 const FONT_FILE = /^GoogleSansCode.*\.ttf$/iu;
@@ -76,28 +78,26 @@ export function nerdFontFolders(
   return [path.join(data, "fonts"), path.join(home, ".fonts")];
 }
 
-/** The font files that `fc-list` gives with Google Sans Code in their family; none without it. */
+/** The folder where the setup installs the font Brain: the first folder of nerdFontFolders. */
+export function fontInstallFolder(
+  platform: NodeJS.Platform,
+  env: Record<string, string | undefined>,
+  home: string,
+): string {
+  return nerdFontFolders(platform, env, home)[0] as string;
+}
+
+/**
+ * The font files that `fc-list` gives with Google Sans Code in their family; none without
+ * fontconfig. Source: https://www.freedesktop.org/software/fontconfig/fontconfig-user.html
+ */
 export async function fcListFiles(): Promise<string[]> {
-  try {
-    // Source: https://www.freedesktop.org/software/fontconfig/fontconfig-user.html (fc-list, FORMAT)
-    const child = Bun.spawn(["fc-list", "--format", "%{file}\t%{family}\n"], {
-      stdout: "pipe",
-      stderr: "ignore",
-      stdin: "ignore",
-    });
-    const [output, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
-    if (code !== 0) {
-      return [];
-    }
-    return output
-      .split("\n")
-      .map((line) => line.split("\t"))
-      .filter(([file, families]) => file && families?.includes("GoogleSansCode"))
-      .map(([file]) => file as string);
-  } catch {
-    // No fontconfig: the folders alone.
-    return [];
-  }
+  const output = await commandOutput(["fc-list", "--format", "%{file}\t%{family}\n"]);
+  return (output ?? "")
+    .split("\n")
+    .map((line) => line.split("\t"))
+    .filter(([file, families]) => file && families?.includes("GoogleSansCode"))
+    .map(([file]) => file as string);
 }
 
 /** The paths of the font files under `folder`, to MAX_DEPTH; none for an absent folder. */
@@ -119,7 +119,7 @@ async function fontFilesIn(folder: string, depth = 0): Promise<string[]> {
 async function readFontFile(file: string): Promise<FontFile | null> {
   const names = await nameRecordsOf(file);
   const family = names && (names(NAME.typographicFamily) ?? names(NAME.family));
-  if (!names || !family?.startsWith(FAMILY)) {
+  if (!names || !family?.startsWith(SOURCE_FAMILY)) {
     return null;
   }
   return {
@@ -155,16 +155,16 @@ export async function findNerdFont({ folders, fcList }: FindOptions): Promise<Fi
       fonts.push(font);
     }
   }
-  const current = (font: FontFile) =>
+  const current = (font: FontFile): font is FontFile & { release: string } =>
     font.release !== null && compareVersions(font.release, MINIMUM_RELEASE) >= 0;
   const styles = new Map<string, NerdFontStyle>();
-  for (const mono of fonts.filter((font) => current(font) && font.family === MONO_FAMILY)) {
+  for (const mono of fonts.filter(current).filter((font) => font.family === MONO_FAMILY)) {
+    const { release } = mono;
     const normal = fonts.find(
       (font) =>
-        font.family === FAMILY && font.style === mono.style && font.release === mono.release,
+        font.family === SOURCE_FAMILY && font.style === mono.style && font.release === release,
     );
     const best = styles.get(mono.style);
-    const release = mono.release as string;
     if (normal && (!best || compareVersions(release, best.release) > 0)) {
       styles.set(mono.style, {
         style: mono.style,
@@ -188,9 +188,9 @@ export type DownloadSource = { release: string; url: string; sha256: string };
 
 /**
  * The release that the setup downloads, the address of its archive and the SHA-256 of that archive
- * (R11.5). The hash is the one in SHA-256.txt of the release and of the archive that RES-274 part 5
- * downloaded; task 26 checked it again on 2026-12-01. A fixed hash in the code is a stronger check
- * than SHA-256.txt from the same server as the archive.
+ * (R11.5). The hash is the one in SHA-256.txt of the release, and the hash of the archive that
+ * RES-274 part 5 downloaded. A fixed hash in the code is a stronger check than SHA-256.txt from the
+ * same server as the archive.
  */
 export const NERD_FONTS_DOWNLOAD: DownloadSource = {
   release: "3.5.1",
@@ -225,7 +225,8 @@ export type DownloadOptions = {
 /**
  * The members of the archive that the extract takes. Each member of the archive of Nerd Fonts is in
  * its top folder, so a member with a folder in its name stops the extract: an absolute path or a
- * parent folder can write outside the target.
+ * parent folder can write outside the target. A name that occurs two times stops it too: a link
+ * and then a file of the same name could write through the link.
  */
 export function archiveMembers(names: string[]): string[] {
   const members: string[] = [];
@@ -234,6 +235,9 @@ export function archiveMembers(names: string[]): string[] {
       throw new NerdFontDownloadError(
         `the archive has the member "${name}" outside its top folder`,
       );
+    }
+    if (members.includes(name)) {
+      throw new NerdFontDownloadError(`the archive has the member "${name}" two times`);
     }
     if (WANTED_MEMBER.test(name)) {
       members.push(name);
@@ -279,12 +283,11 @@ async function fetchArchive(source: DownloadSource, file: string, maxBytes: numb
       `the download of ${source.url} failed: HTTP ${response.status}`,
     );
   }
-  const tooLarge = new NerdFontDownloadError(
-    `the archive at ${source.url} is larger than ${maxBytes} bytes`,
-  );
+  const tooLarge = () =>
+    new NerdFontDownloadError(`the archive at ${source.url} is larger than ${maxBytes} bytes`);
   if (Number(response.headers.get("content-length") ?? 0) > maxBytes) {
     await response.body.cancel();
-    throw tooLarge;
+    throw tooLarge();
   }
   const hasher = new Bun.CryptoHasher("sha256");
   const writer = Bun.file(file).writer();
@@ -293,7 +296,7 @@ async function fetchArchive(source: DownloadSource, file: string, maxBytes: numb
     for await (const chunk of response.body) {
       size += chunk.length;
       if (size > maxBytes) {
-        throw tooLarge;
+        throw tooLarge();
       }
       hasher.update(chunk);
       writer.write(chunk);
@@ -417,10 +420,11 @@ export async function main(argv: string[]): Promise<number> {
     console.log(JSON.stringify(answer, null, 2));
     return 0;
   } catch (error) {
-    if (!(error instanceof NerdFontDownloadError)) {
+    // A file system error, such as a folder that the person cannot write, also gives a JSON answer.
+    if (!(error instanceof NerdFontDownloadError) && !(error as NodeJS.ErrnoException).code) {
       throw error;
     }
-    const { message } = error;
+    const { message } = error as Error;
     console.log(JSON.stringify({ result: "error", folder: command.folder, message }, null, 2));
     return 1;
   }

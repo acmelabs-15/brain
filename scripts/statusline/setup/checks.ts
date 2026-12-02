@@ -15,6 +15,7 @@
  * for "ok", 1 for "stop", 2 for a usage error. The script writes nothing; --dry-run is accepted so
  * that each setup script has the same flag.
  */
+import { commandOutput } from "./command";
 
 export const MINIMUM_CLAUDE_CODE = "2.1.334";
 
@@ -57,19 +58,8 @@ export function compareVersions(a: string, b: string): number {
 
 /** The version that `claude --version` prints, such as "2.1.334", or null. */
 async function claudeCodeVersion(claude: string): Promise<string | null> {
-  try {
-    const child = Bun.spawn([claude, "--version"], {
-      stdout: "pipe",
-      stderr: "ignore",
-      stdin: "ignore",
-      timeout: VERSION_TIMEOUT_MS,
-    });
-    const [output, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
-    return code === 0 ? (VERSION.exec(output.trim())?.groups?.version ?? null) : null;
-  } catch {
-    // No such command.
-    return null;
-  }
+  const output = await commandOutput([claude, "--version"], VERSION_TIMEOUT_MS);
+  return VERSION.exec(output?.trim() ?? "")?.groups?.version ?? null;
 }
 
 function hostCheck(env: ChecksInput["env"]): Check {
