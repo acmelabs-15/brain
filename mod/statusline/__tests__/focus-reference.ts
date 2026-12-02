@@ -33,7 +33,7 @@ import { draw, standIn, working } from "./draw-stand-in";
 import type { Node } from "./draw-stand-in";
 
 /** The folder that holds the directory of a session: a state of the reference has the name only. */
-const ROOT = "/work";
+export const ROOT = "/work";
 
 /**
  * A session as the runs of the focus reference have it: a git repo with no remote, Opus 5.5 with
@@ -198,17 +198,20 @@ export type Drawn = {
   readonly dialog: DialogProps | undefined;
   /** The mod took the key of the last step, so that it did not go on to the prompt. */
   readonly lastKeyTaken: boolean | undefined;
+  /** Each key that the mod did not take, in the order of the steps: it went on to the prompt. */
+  readonly passedKeys: readonly Step[];
 };
 
 /** The cells of each row of the statusline tree, as the reference holds a cell. */
 function statuslineRowsOf(tree: Node, columns: number): FocusCell[][] {
   return (tree.props.children as Node[]).map((row) => {
     const cells = (row.props.children as Node[]).flatMap((text) => {
-      const { color, backgroundColor, children } = text.props;
+      const { color, backgroundColor, dimColor, children } = text.props;
       return [...(children as string)].map((char): FocusCell => ({
         char,
         ...(typeof color === "string" ? { fg: color } : {}),
         ...(typeof backgroundColor === "string" ? { bg: backgroundColor } : {}),
+        ...(dimColor === true ? { dim: true } : {}),
       }));
     });
     // The screen has a blank cell where a row of the mod ends before the width of the site.
@@ -232,16 +235,19 @@ function bandAt(screen: string): Band {
  * The steps of a person on a session that drew. Each action of a key runs as `api.ts` runs it:
  * with the calls of `recorder`, and the focus hears each action whose call worked. After each
  * step Claude Code draws the band again, so the mod hears of a collapse and of a survey as
- * `drawStatuslineBand` of `api.ts` does. It gives whether the mod took the last key, so that it
- * did not go on to the prompt.
+ * `drawStatuslineBand` of `api.ts` does. Then `drawAgain` runs, for the draw of the statusline
+ * that follows a step in a session. It gives which keys the mod took: a key that it did not take
+ * went on to the prompt.
  */
 export async function take(
   state: DrawState,
   steps: readonly Step[],
   recorder: ActionCalls,
   band: Band = bandAt("full-210x60"),
-): Promise<boolean | undefined> {
+  drawAgain: () => Promise<unknown> = () => Promise.resolve(),
+): Promise<Pick<Drawn, "lastKeyTaken" | "passedKeys">> {
   let lastKeyTaken: boolean | undefined;
+  const passedKeys: Step[] = [];
   for (const step of steps) {
     if (step === "statusline-focus") {
       toggleFocus(state.focus);
@@ -268,6 +274,9 @@ export async function take(
     } else {
       const { taken, actions = [] } = focusKey(state.focus, step);
       lastKeyTaken = taken;
+      if (!taken) {
+        passedKeys.push(step);
+      }
       for (const action of actions) {
         if (await runAction(recorder, action)) {
           noteActionDone(state.focus, action);
@@ -275,13 +284,15 @@ export async function take(
       }
     }
     noteBand(state.focus, band);
+    await drawAgain();
   }
-  return lastKeyTaken;
+  return { lastKeyTaken, passedKeys };
 }
 
 /**
  * What the mod draws at a screen after the steps, from the first draw of a session. Each action
- * of a key runs with the stand-in of the focus reference, which records its call.
+ * of a key runs with the stand-in of the focus reference, which records its call. The statusline
+ * draws again after each step, as it does in a session.
  */
 export async function drawnAfter(screen: string, steps: readonly Step[], change: Session = {}) {
   const { statusline, band, pane } = SCREENS[screen] as (typeof SCREENS)[string];
@@ -295,7 +306,9 @@ export async function drawnAfter(screen: string, steps: readonly Step[], change:
   });
   const state = newDrawState();
   await draw(calls, REFERENCE_OPTIONS, statusline, state);
-  const lastKeyTaken = await take(state, steps, recorder, bandAt(screen));
+  const taken = await take(state, steps, recorder, bandAt(screen), () =>
+    draw(calls, REFERENCE_OPTIONS, statusline, state),
+  );
   const tree = dialogTree(state.focus, band, uiElements);
   const paneTree = dialogTree(state.focus, pane, uiElements);
   const { dialog, facts } = state.focus;
@@ -316,7 +329,7 @@ export async function drawnAfter(screen: string, steps: readonly Step[], change:
     bandRows: tree === undefined ? 0 : rowNodes(tree).length,
     dialog:
       dialog === undefined || facts === undefined ? undefined : dialogProps(dialog, facts, band),
-    lastKeyTaken,
+    ...taken,
   };
   return drawn;
 }
