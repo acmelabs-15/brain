@@ -1,9 +1,10 @@
-// The account data in the pills (SPEC-010 R6.4, R6.6, R6.7, DEC-157): what the usage pills, the
-// usage credits pill and the progress icon of the model pill get from the shared account file.
-// A figure that is too old is absent, and no pill shows a mark for it: a pill only loses the parts
-// that need the data. `account-facts.ts` reads the file; the pill functions take the inputs.
+// The account data in the pills (SPEC-010 R6.4, R6.6, R6.7, DEC-157, DEC-188): what the usage
+// pills, the usage credits pill and the progress icon of the model pill get from the shared
+// account file. A figure that is too old is absent, and no pill shows a mark for it: a pill only
+// loses the parts that need the data. `account-facts.ts` reads the file; the pill functions take
+// the inputs.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { accountCredits, allModelsLimitOf, modelLimitOf, showsAccountData } from "./account";
+import { accountCredits, allModelsLimitOf, modelLimitOf, takesPartInAccountData } from "./account";
 import type { AccountFacts } from "./account-facts";
 import { freshFigures } from "./account-file";
 import type { AccountFigures, RateLimit } from "./pills-right";
@@ -19,7 +20,7 @@ export type AccountPillInputs = {
 
 /** The facts of one draw that decide what the pills get from the account data. */
 export type AccountPillFacts = {
-  /** The account facts, as last read: the login and the data of the shared account file. */
+  /** The account facts, as last read: the login, the token variable and the shared account file. */
   readonly facts: AccountFacts;
   readonly options: OptionValues;
   /** `$.session.usage().rateLimits`; empty in fast mode. */
@@ -33,8 +34,9 @@ export type AccountPillFacts = {
 /**
  * The inputs of the pills from the account data, with the age limits of R6.6: usage figures show
  * for 9 hours and credits amounts for 2 hours; after that the pills act as with no account data
- * (DEC-157). The rule of `showsAccountData` holds here for each caller; `account-facts.ts` uses it
- * too, only to read no file that the session does not show.
+ * (DEC-157). The rule of `takesPartInAccountData` holds here for each caller: a session with no
+ * login, with a token variable or with the option `off` shows no saved account data (R6.7).
+ * `account-facts.ts` uses the rule too, only to read no file that the session does not show.
  *
  * The progress icon of the model pill shows, in this order (R6.4):
  * 1. the weekly limit that the account data has for the model of the session;
@@ -47,7 +49,7 @@ export type AccountPillFacts = {
 export function accountPillInputs(input: AccountPillFacts): AccountPillInputs {
   const { facts, now } = input;
   const { data } = facts;
-  const shown = data !== undefined && showsAccountData(input.options, facts.hasLogin);
+  const shown = data !== undefined && takesPartInAccountData(input.options, facts);
   const usage = shown ? freshFigures(data, "usage", now) : undefined;
   const credits = shown ? accountCredits(usage, freshFigures(data, "credits", now)) : undefined;
   const weekly =

@@ -51,6 +51,8 @@ export const working: GitWorkingCopy = {
 export type SessionFacts = {
   /** `$.session.authorize()` gives a handle of the kind `bearer`. */
   readonly hasLogin: boolean;
+  /** `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set. */
+  readonly tokenVariableSet: boolean;
   /** Fast mode is on: the `fast` row of `$.config.list()`. */
   readonly fast: boolean;
   /** `rateLimits` of `$.session.usage()`; empty in fast mode. */
@@ -64,6 +66,7 @@ export type SessionFacts = {
 /** The typical session: a person with no login and no account data, not in fast mode. */
 export const typicalFacts: SessionFacts = {
   hasLogin: false,
+  tokenVariableSet: false,
   fast: false,
   rateLimits: [
     { kind: "five_hour", percentUsed: 42, resetsAt: RESET_5H },
@@ -72,8 +75,9 @@ export const typicalFacts: SessionFacts = {
   config: "{}",
 };
 
-/** The names that the stand-in logs for the three calls of the account facts. */
+/** The names that the stand-in logs for the four calls of the account facts. */
 export const ACCOUNT_CALLS: readonly string[] = [
+  "env.get token variables",
   "session.authorize",
   "fs.read .claude.json",
   "account file",
@@ -131,6 +135,7 @@ export function standIn(
     read: (file) => Promise.reject(new Error(`no file ${file}`)),
     // No git process in the stand-in: the pull request read fails and shows no number (R7.4).
     run: () => Promise.reject(new Error("no git in the stand-in")),
+    tokenVariableSet: answer("env.get token variables", () => calls.facts.tokenVariableSet),
     hasLogin: answer("session.authorize", () => calls.facts.hasLogin),
     configText: answer("fs.read .claude.json", () => calls.facts.config),
     accountData: answer("account file", () => calls.facts.data),

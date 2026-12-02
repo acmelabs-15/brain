@@ -283,8 +283,12 @@ export type AccountSession = {
  * `statuslineAccountData` is `on`, the person has a login (DEC-157) and no token variable is set
  * (DEC-188). All sessions of a config folder share one account file, and a token of a variable can
  * belong to another account than the stored login; the mod never sees a token, so it cannot tell
- * two accounts apart. A session that takes no part asks no address, reads and writes no shared
- * file, and its pills act as with no account data, also while the file holds new figures.
+ * two accounts apart. A session with an API key has no part in the account of the stored login
+ * either. A session that takes no part asks no address, reads and writes no shared file, and its
+ * pills act as with no account data, also while the file holds new figures.
+ *
+ * This is the one rule of the request gate and the show gate: the round of the account data, the
+ * read of the account facts and the inputs of the pills each use it.
  */
 export function takesPartInAccountData(options: OptionValues, session: AccountSession): boolean {
   return (
@@ -292,16 +296,6 @@ export function takesPartInAccountData(options: OptionValues, session: AccountSe
     session.hasLogin &&
     !session.tokenVariableSet
   );
-}
-
-/**
- * Whether a session shows saved account data: the option `statuslineAccountData` is `on` and the
- * person has a login (DEC-157). The shared file can hold the figures of another session of the
- * config folder; a session with an API key has no part in that account. The read of the account
- * facts and the inputs of the pills both use this gate.
- */
-export function showsAccountData(options: OptionValues, hasLogin: boolean): boolean {
-  return hasLogin && pickValue(options, "statuslineAccountData") === "on";
 }
 
 /**
@@ -319,7 +313,7 @@ export function isVariableSet(value?: string): boolean {
 export type AccountEnvironment = {
   /** `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set: a request with the handle is refused. */
   readonly nonessentialTrafficOff: boolean;
-  /** `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set: the session asks nothing (DEC-188). */
+  /** `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set: the round ends (DEC-188). */
   readonly tokenVariableSet: boolean;
   /** `CLAUDE_CONFIG_DIR`. */
   readonly configDir?: string;

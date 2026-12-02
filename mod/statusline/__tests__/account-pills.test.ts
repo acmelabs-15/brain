@@ -61,9 +61,12 @@ function fileData(usageAge = 2 * MINUTE, creditsAge = 2 * MINUTE): AccountFileDa
 /** The credits amounts that the made-up file gives: $30 used of $200, a limit and a reload. */
 const credits = { usedUsd: 30, totalUsd: 200, monthlyLimitUsd: 100, autoReloadUsd: 50 };
 
-/** The account facts of a person with a login, with the data of the shared file when given. */
+/**
+ * The account facts of a person with a login and no token variable, with the data of the shared
+ * file when given.
+ */
 function login(data?: AccountFileData): AccountFacts {
-  return { hasLogin: true, ...(data === undefined ? {} : { data }) };
+  return { hasLogin: true, tokenVariableSet: false, ...(data === undefined ? {} : { data }) };
 }
 
 const fable = { facts: login(), options: {}, rateLimits, modelId: "claude-fable-5-2", now: NOW };
@@ -178,9 +181,14 @@ describe("saved account data that the session does not show (DEC-157)", () => {
   });
 
   test("a person with no login gets no account data of another session", () => {
-    expect(accountPillInputs({ ...fable, facts: { hasLogin: false, data: fileData() } })).toEqual({
-      weeklyPercent: 12,
-    });
+    const facts = { ...login(fileData()), hasLogin: false };
+    expect(accountPillInputs({ ...fable, facts })).toEqual({ weeklyPercent: 12 });
+  });
+
+  test("a session with a token variable gets no account data of the stored login (DEC-188)", () => {
+    const facts = { ...login(fileData()), tokenVariableSet: true };
+    expect(accountPillInputs({ ...fable, facts })).toEqual({ weeklyPercent: 12 });
+    expect(accountPillInputs({ ...fable, rateLimits: [], facts })).toEqual({});
   });
 });
 
@@ -193,8 +201,14 @@ describe("saved account data that the session does not show (DEC-157)", () => {
 const WIDE: SiteProps = { ...PROPS, columns: 300 };
 const DIRECTORY = "/work/sample-project";
 
-/** A session with a login, not in fast mode, with no account data. */
-const session: SessionFacts = { hasLogin: true, fast: false, rateLimits, config: "{}" };
+/** A session with a login and no token variable, not in fast mode, with no account data. */
+const session: SessionFacts = {
+  hasLogin: true,
+  tokenVariableSet: false,
+  fast: false,
+  rateLimits,
+  config: "{}",
+};
 /** A session in fast mode: Claude Code gives no limits. */
 const fastSession: SessionFacts = { ...session, fast: true, rateLimits: [] };
 
@@ -337,6 +351,48 @@ describe("a person with no login (DEC-157, point 2)", () => {
   });
 });
 
+describe("a session with a token variable (R6.2, R6.7, DEC-188)", () => {
+  /** `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set; the shared file has new figures. */
+  const withToken: SessionFacts = { ...session, tokenVariableSet: true, data: fileData() };
+
+  test("shows no account data, also while the shared file holds new figures", async () => {
+    expect(await draw(standIn(withToken))).toEqual(treeOf({ weeklyPercent: 12 }));
+  });
+
+  test("the usage credits pill shows its label with no amounts, as for a person with a login", async () => {
+    const text = textOf(await draw(standIn(withToken)));
+    expect(text).toContain("credits");
+    expect(text).not.toContain("$");
+  });
+
+  test("fast mode: no usage pill shows, and the robot icon shows", async () => {
+    const calls = standIn({ ...withToken, fast: true, rateLimits: [] });
+    const tree = await draw(calls);
+    expect(tree).toEqual(treeOf({ fast: true, rateLimits: [] }));
+    expect(textOf(tree)).not.toContain("5h");
+  });
+
+  test("reads no shared file", async () => {
+    const calls = standIn(withToken);
+    await draw(calls);
+    expect(accountCallsOf(calls)).toEqual([
+      "env.get token variables",
+      "session.authorize",
+      "fs.read .claude.json",
+    ]);
+  });
+
+  test("the draws of one minute read the variables one time", async () => {
+    const calls = standIn(withToken);
+    const state = newDrawState();
+    for (let second = 0; second < 60; second += 1) {
+      calls.time = NOW + second * 1000;
+      await draw(calls, ON, state);
+    }
+    expect(calls.asked.filter((name) => name === "env.get token variables")).toHaveLength(1);
+  });
+});
+
 describe("the account data in the pills (R2, R6.4)", () => {
   test("the progress icon of the model pill shows the weekly limit of the model", async () => {
     const tree = await draw(standIn({ ...session, data: fileData() }));
@@ -419,6 +475,7 @@ describe("the read of the account facts at the site", () => {
     calls.time += 59_000;
     await draw(calls, ON, state);
     expect(accountCallsOf(calls)).toEqual([
+      "env.get token variables",
       "session.authorize",
       "fs.read .claude.json",
       "account file",

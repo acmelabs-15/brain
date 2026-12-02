@@ -1,10 +1,12 @@
-// The account facts of a draw (SPEC-010 R2.6, R6, DEC-157): whether the person has a login, the
-// key `cachedExtraUsageDisabledReason` of the config file of Claude Code, and the data of the
-// shared account file. They change slowly, so the mod reads them at the first draw, each minute
-// and after each round of the account data. `api.ts` gives the calls; a test gives a stand-in.
-// `account-pills.ts` turns the facts into the inputs of the pills.
+// The account facts of a draw (SPEC-010 R2.6, R6, DEC-157, DEC-188): whether a token variable is
+// set, whether the person has a login, the key `cachedExtraUsageDisabledReason` of the config file
+// of Claude Code, and the data of the shared account file. They change slowly, so the mod reads
+// them at the first draw, each minute and after each round of the account data. `api.ts` gives
+// the calls; a test gives a stand-in. `account-pills.ts` turns the facts into the inputs of the
+// pills.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { showsAccountData } from "./account";
+import { takesPartInAccountData } from "./account";
+import type { AccountSession } from "./account";
 import type { AccountFileData } from "./account-file";
 import { isPlainObject } from "./account-file";
 import { settled } from "./settled";
@@ -26,6 +28,8 @@ export function extraUsageDisabledReasonOf(configText: string): string | null | 
 
 /** The mods API calls of the account facts, each as `api.ts` spells it. */
 export type AccountFactCalls = {
+  /** `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set (DEC-188); never its value. */
+  readonly tokenVariableSet: () => Promise<boolean>;
   /** `$.session.authorize()` gives a handle of the kind `bearer`: the person has a login (DEC-157). */
   readonly hasLogin: () => Promise<boolean>;
   /** The text of the config file of Claude Code, `.claude.json` (R2.6). */
@@ -34,13 +38,18 @@ export type AccountFactCalls = {
   readonly accountData: () => Promise<AccountFileData | undefined>;
 };
 
-/** The account facts, as the last read gave them. */
-export type AccountFacts = {
-  /** The person has a login (DEC-157). A failed read counts as no login. */
-  readonly hasLogin: boolean;
+/**
+ * The account facts, as the last read gave them. The login and the token variable are the facts
+ * of the rule `takesPartInAccountData`. The draw reads them here, one time each minute, so that
+ * no draw makes a call for them.
+ */
+export type AccountFacts = AccountSession & {
   /** `cachedExtraUsageDisabledReason` of the config file; absent when the key is absent. */
   readonly extraUsageDisabledReason?: string | null;
-  /** The data of the shared account file; absent with no file, and when the session shows none. */
+  /**
+   * The data of the shared account file; absent with no file, and for a session that takes no
+   * part in the account data.
+   */
   readonly data?: AccountFileData;
 };
 
@@ -73,20 +82,27 @@ export function markStale(state: AccountFactsState): void {
 }
 
 /**
- * One read of the account facts. It never rejects: each read has its fallback. A person with no
- * login gets no usage credits pill and no account data (DEC-157), so the mod then reads no file.
- * It reads the config file only for the usage credits pill, and the shared file only while the
- * session shows account data. A config file that cannot be read keeps the answer of the read
- * before, so a file that Claude Code writes at that moment does not change the pill.
+ * One read of the account facts. It never rejects: each read has its fallback.
+ * - Variables that cannot be read count as a token variable, and a failed `authorize` counts as
+ *   no login: the session then takes no part in the account data.
+ * - A person with no login gets no usage credits pill and no account data (DEC-157), so the mod
+ *   then reads no file.
+ * - It reads the config file only for the usage credits pill, and the shared file only while the
+ *   session takes part in the account data (`takesPartInAccountData`). A session with a token
+ *   variable takes no part (DEC-188): it keeps its usage credits pill, with no amounts.
+ * - A config file that cannot be read keeps the answer of the read before, so a file that Claude
+ *   Code writes at that moment does not change the pill.
  */
 async function readAccountFacts(
   calls: AccountFactCalls,
   options: OptionValues,
   previous: AccountFacts | undefined,
 ): Promise<AccountFacts> {
+  const tokenVariableSet = await settled(calls.tokenVariableSet, true);
   const hasLogin = await settled(calls.hasLogin, false);
+  const session: AccountSession = { hasLogin, tokenVariableSet };
   if (!hasLogin) {
-    return { hasLogin };
+    return session;
   }
   const [reason, data] = await Promise.all([
     pickValue(options, "statuslineUsageCredits") === "on"
@@ -95,10 +111,10 @@ async function readAccountFacts(
           previous?.extraUsageDisabledReason,
         )
       : undefined,
-    showsAccountData(options, hasLogin) ? settled(calls.accountData, undefined) : undefined,
+    takesPartInAccountData(options, session) ? settled(calls.accountData, undefined) : undefined,
   ]);
   return {
-    hasLogin,
+    ...session,
     ...(reason === undefined ? {} : { extraUsageDisabledReason: reason }),
     ...(data === undefined ? {} : { data }),
   };

@@ -77,20 +77,29 @@ export async function openAccountFile($: EngineInterface): Promise<AccountFile |
 }
 
 /**
+ * Whether `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set: such a session takes no part
+ * in the account data (R6.2, DEC-188). A token variable is read only to know that it is set: its
+ * value goes into `isVariableSet` and nowhere else (R6, "Boundaries"). The round of the account
+ * data and the read of the account facts both ask here.
+ */
+async function isTokenVariableSet($: EngineInterface): Promise<boolean> {
+  return (
+    isVariableSet(await $.env.get("ANTHROPIC_AUTH_TOKEN")) ||
+    isVariableSet(await $.env.get("CLAUDE_CODE_OAUTH_TOKEN"))
+  );
+}
+
+/**
  * The facts of the environment for the gates of R6.1 and R6.2. `$.env.get` takes literal names,
- * so `claude plugin validate` lists them. A token variable is read only to know that it is set:
- * its value goes into `isVariableSet` and nowhere else (R6, "Boundaries").
+ * so `claude plugin validate` lists them.
  */
 async function accountEnvironment($: EngineInterface): Promise<AccountEnvironment> {
   const nonessentialTrafficOff = isVariableSet(
     await $.env.get("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"),
   );
-  const tokenVariableSet =
-    isVariableSet(await $.env.get("ANTHROPIC_AUTH_TOKEN")) ||
-    isVariableSet(await $.env.get("CLAUDE_CODE_OAUTH_TOKEN"));
   return {
     nonessentialTrafficOff,
-    tokenVariableSet,
+    tokenVariableSet: await isTokenVariableSet($),
     configDir: await $.env.get("CLAUDE_CONFIG_DIR"),
     home: await $.env.get("HOME"),
   };
@@ -255,6 +264,8 @@ function drawCalls($: EngineInterface): DrawCalls {
     read: (path) => $.fs.read(path, { length: 1024 }),
     // The pull request read of R7: `git rev-parse` and `git ls-remote`, no shell (DEC-127).
     run: (argv, init) => $.process.run(argv, init),
+    // The read of the account facts makes these calls, one time each minute at most.
+    tokenVariableSet: () => isTokenVariableSet($),
     // The draw gets only the answer of the login rule (DEC-157): the handle is dropped here.
     hasLogin: async () => isLogin(await $.session.authorize()),
     configText: () => configText($),

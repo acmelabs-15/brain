@@ -511,7 +511,11 @@ function modRows(entry: GoldenCase, golden: GoldenFile): GoldenCell[][] {
   const limits = rateLimits(entry);
   // The account data goes through the function that the draw of the mod uses (R6.4, R6.6, R6.7).
   const { account, weeklyPercent } = accountPillInputs({
-    facts: { hasLogin: entry.hasLogin ?? true, data: accountFile(entry) },
+    facts: {
+      hasLogin: entry.hasLogin ?? true,
+      tokenVariableSet: false,
+      data: accountFile(entry),
+    },
     options: {},
     rateLimits: limits,
     modelId: entry.model.id,

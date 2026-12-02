@@ -10,8 +10,8 @@ import {
 import type { AccountFactCalls } from "../account-facts";
 import type { AccountFileData } from "../account-file";
 
-// SPEC-010 R2.6 and R6 (DEC-157): the read of the account facts, with a stand-in for the three
-// mods API calls. `account-pills.test.ts` has the look of the pills for these facts.
+// SPEC-010 R2.6 and R6 (DEC-157, DEC-188): the read of the account facts, with a stand-in for the
+// four mods API calls. `account-pills.test.ts` has the look of the pills for these facts.
 
 const NOW = Date.UTC(2026, 11, 1, 12, 0, 0);
 const ON = { statusline: "on" } as const;
@@ -26,19 +26,28 @@ const data: AccountFileData = {
 
 type StandIn = AccountFactCalls & {
   readonly asked: string[];
+  token: boolean;
   login: boolean;
   config: string;
   file: AccountFileData | undefined;
 };
 
-/** A stand-in for the three calls: a person with a login, a config file with no key, a file. */
+/**
+ * A stand-in for the four calls: no token variable, a person with a login, a config file with no
+ * key, a file.
+ */
 function standIn(change: Partial<AccountFactCalls> = {}): StandIn {
   const asked: string[] = [];
   const calls: StandIn = {
     asked,
+    token: false,
     login: true,
     config: "{}",
     file: data,
+    tokenVariableSet: () => {
+      asked.push("env.get token variables");
+      return Promise.resolve(calls.token);
+    },
     hasLogin: () => {
       asked.push("session.authorize");
       return Promise.resolve(calls.login);
@@ -93,6 +102,7 @@ describe("what one read gives", () => {
     calls.config = CONFIG_OFF;
     expect(await accountFacts(newAccountFactsState(), calls, ON, NOW)).toEqual({
       hasLogin: true,
+      tokenVariableSet: false,
       extraUsageDisabledReason: OFF_REASON,
       data,
     });
@@ -101,13 +111,19 @@ describe("what one read gives", () => {
   test("a person with no login: the mod reads no file", async () => {
     const calls = standIn();
     calls.login = false;
-    expect(await accountFacts(newAccountFactsState(), calls, ON, NOW)).toEqual({ hasLogin: false });
-    expect(calls.asked).toEqual(["session.authorize"]);
+    expect(await accountFacts(newAccountFactsState(), calls, ON, NOW)).toEqual({
+      hasLogin: false,
+      tokenVariableSet: false,
+    });
+    expect(calls.asked).toEqual(["env.get token variables", "session.authorize"]);
   });
 
   test("a failed authorize counts as no login", async () => {
     const calls = standIn({ hasLogin: () => Promise.reject(new Error("no host")) });
-    expect(await accountFacts(newAccountFactsState(), calls, ON, NOW)).toEqual({ hasLogin: false });
+    expect(await accountFacts(newAccountFactsState(), calls, ON, NOW)).toEqual({
+      hasLogin: false,
+      tokenVariableSet: false,
+    });
   });
 
   test("with statuslineAccountData off the mod does not read the shared file", async () => {
@@ -115,8 +131,13 @@ describe("what one read gives", () => {
     const options = { ...ON, statuslineAccountData: "off" };
     expect(await accountFacts(newAccountFactsState(), calls, options, NOW)).toEqual({
       hasLogin: true,
+      tokenVariableSet: false,
     });
-    expect(calls.asked).toEqual(["session.authorize", "fs.read .claude.json"]);
+    expect(calls.asked).toEqual([
+      "env.get token variables",
+      "session.authorize",
+      "fs.read .claude.json",
+    ]);
   });
 
   test("with the usage credits pill off the mod does not read the config file", async () => {
@@ -124,20 +145,48 @@ describe("what one read gives", () => {
     const options = { ...ON, statuslineUsageCredits: "off" };
     expect(await accountFacts(newAccountFactsState(), calls, options, NOW)).toEqual({
       hasLogin: true,
+      tokenVariableSet: false,
       data,
     });
-    expect(calls.asked).toEqual(["session.authorize", "account file"]);
+    expect(calls.asked).toEqual(["env.get token variables", "session.authorize", "account file"]);
+  });
+
+  test("a session with a token variable: the mod reads no shared file (DEC-188)", async () => {
+    const calls = standIn();
+    calls.token = true;
+    expect(await accountFacts(newAccountFactsState(), calls, ON, NOW)).toEqual({
+      hasLogin: true,
+      tokenVariableSet: true,
+    });
+    expect(calls.asked).toEqual([
+      "env.get token variables",
+      "session.authorize",
+      "fs.read .claude.json",
+    ]);
+  });
+
+  test("variables that cannot be read count as a token variable: no shared file", async () => {
+    const calls = standIn({ tokenVariableSet: () => Promise.reject(new Error("no env")) });
+    expect(await accountFacts(newAccountFactsState(), calls, ON, NOW)).toEqual({
+      hasLogin: true,
+      tokenVariableSet: true,
+    });
+    expect(calls.asked).not.toContain("account file");
   });
 
   test("a shared file that cannot be read gives no account data", async () => {
     const calls = standIn({ accountData: () => Promise.reject(new Error("no file")) });
-    expect(await accountFacts(newAccountFactsState(), calls, ON, NOW)).toEqual({ hasLogin: true });
+    expect(await accountFacts(newAccountFactsState(), calls, ON, NOW)).toEqual({
+      hasLogin: true,
+      tokenVariableSet: false,
+    });
   });
 
   test("a config file that cannot be read at the first read counts as an absent key", async () => {
     const calls = standIn({ configText: () => Promise.reject(new Error("no file")) });
     expect(await accountFacts(newAccountFactsState(), calls, ON, NOW)).toEqual({
       hasLogin: true,
+      tokenVariableSet: false,
       data,
     });
   });
@@ -148,7 +197,12 @@ describe("when the mod reads the account facts", () => {
     const calls = standIn();
     const state = newAccountFactsState();
     await accountFacts(state, calls, ON, NOW);
-    expect(calls.asked).toEqual(["session.authorize", "fs.read .claude.json", "account file"]);
+    expect(calls.asked).toEqual([
+      "env.get token variables",
+      "session.authorize",
+      "fs.read .claude.json",
+      "account file",
+    ]);
   });
 
   test("two draws at the start share one read", async () => {
@@ -166,6 +220,15 @@ describe("when the mod reads the account facts", () => {
     expect(calls.asked.filter((name) => name === "session.authorize")).toHaveLength(1);
   });
 
+  test("the draws of one minute read the token variables one time", async () => {
+    const calls = standIn();
+    const state = newAccountFactsState();
+    for (let second = 0; second < 60; second += 1) {
+      await accountFacts(state, calls, ON, NOW + second * 1000);
+    }
+    expect(calls.asked.filter((name) => name === "env.get token variables")).toHaveLength(1);
+  });
+
   test("the read after one minute runs beside the draw, which takes the last answer", async () => {
     const calls = standIn();
     const state = newAccountFactsState();
@@ -173,11 +236,13 @@ describe("when the mod reads the account facts", () => {
     calls.file = undefined;
     expect(await accountFacts(state, calls, ON, NOW + ACCOUNT_READ_MS)).toEqual({
       hasLogin: true,
+      tokenVariableSet: false,
       data,
     });
     await readEnds();
     expect(await accountFacts(state, calls, ON, NOW + ACCOUNT_READ_MS + 1000)).toEqual({
       hasLogin: true,
+      tokenVariableSet: false,
     });
   });
 
@@ -213,6 +278,7 @@ describe("when the mod reads the account facts", () => {
     const state = newAccountFactsState();
     await accountFacts(state, calls, ON, NOW);
     await accountFacts(state, calls, ON, NOW - 1000);
+    await readEnds();
     expect(calls.asked.filter((name) => name === "session.authorize")).toHaveLength(2);
   });
 
