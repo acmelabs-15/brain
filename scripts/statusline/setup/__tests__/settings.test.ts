@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { moveBack, moveOut, readStatusLine } from "../settings";
+import { moveBack, moveOut, readStatusLine, setStatusline } from "../settings";
 import type { SettingsPaths } from "../settings";
 
 // Each test has a throwaway config folder, project folder and managed folder. No test reads or
@@ -139,5 +139,57 @@ describe("a statusLine command from managed settings", () => {
       file: cache,
       statusLine: { type: "command", command: "remote" },
     });
+  });
+});
+
+describe("the statusline switch of the user settings", () => {
+  test("sets only options.statusline of brain@acmelabs and keeps each other key", async () => {
+    const settingsFile = path.join(paths.configDir, "settings.json");
+    await Bun.write(settingsFile, userSettingsText);
+
+    const answer = await setStatusline(paths, "on");
+
+    expect(answer).toEqual({ result: "set", file: settingsFile, value: "on", reformatted: false });
+    const after = JSON.parse(await Bun.file(settingsFile).text());
+    expect(after.pluginConfigs).toEqual({
+      "flightdeck@claude-flightdeck": { options: { motion: "on" } },
+      "brain@acmelabs": { options: { statusline: "on" } },
+    });
+    expect(after.statusLine).toEqual(JSON.parse(userSettingsText).statusLine);
+    expect(after.model).toBe("opus");
+  });
+
+  test("turns off and keeps the other options of brain@acmelabs and the indent", async () => {
+    const settingsFile = path.join(paths.configDir, "settings.json");
+    await Bun.write(
+      settingsFile,
+      '{\n    "pluginConfigs": {\n        "brain@acmelabs": {\n            "options": {\n                "statusline": "on",\n                "statuslineAllOptions": "on"\n            }\n        }\n    }\n}\n',
+    );
+
+    await setStatusline(paths, "off");
+
+    expect(await Bun.file(settingsFile).text()).toBe(
+      '{\n    "pluginConfigs": {\n        "brain@acmelabs": {\n            "options": {\n                "statusline": "off",\n                "statuslineAllOptions": "on"\n            }\n        }\n    }\n}\n',
+    );
+  });
+
+  test("creates the user settings file when there is none", async () => {
+    const answer = await setStatusline(paths, "on");
+
+    expect(answer.result).toBe("set");
+    expect(await Bun.file(path.join(paths.configDir, "settings.json")).text()).toBe(
+      '{\n  "pluginConfigs": {\n    "brain@acmelabs": {\n      "options": {\n        "statusline": "on"\n      }\n    }\n  }\n}\n',
+    );
+  });
+
+  test("writes nothing when the switch already has the value", async () => {
+    const settingsFile = path.join(paths.configDir, "settings.json");
+    const text = '{"pluginConfigs":{"brain@acmelabs":{"options":{"statusline":"off"}}}}';
+    await Bun.write(settingsFile, text);
+
+    const answer = await setStatusline(paths, "off");
+
+    expect(answer.result).toBe("unchanged");
+    expect(await Bun.file(settingsFile).text()).toBe(text);
   });
 });

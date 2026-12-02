@@ -49,7 +49,17 @@ export type MoveResult =
   | { result: "previous-exists"; file: string }
   | { result: "conflict"; file: string };
 
+export type SwitchValue = "on" | "off";
+export type SwitchResult = {
+  result: "set" | "unchanged";
+  file: string;
+  value: SwitchValue;
+  reformatted: boolean;
+};
+
 export const PREVIOUS_FILE = "brain-statusline-previous.json";
+export const PLUGIN_ID = "brain@acmelabs";
+export const SWITCH_OPTION = "statusline";
 
 type JsonObject = Record<string, unknown>;
 type Source = { file: string; value: JsonObject };
@@ -279,4 +289,38 @@ export async function moveBack(paths: SettingsPaths): Promise<MoveResult> {
     reformatted: settings !== null && format(current, settings.text) !== settings.text,
     stillSet: [],
   };
+}
+
+/** The object at `key` of `parent`, made when absent; an error when the key holds something else. */
+function objectAt(parent: JsonObject, key: string, file: string): JsonObject {
+  const value = parent[key] ?? {};
+  if (!isObject(value)) {
+    throw new SettingsError(file, `${key} is not an object`);
+  }
+  parent[key] = value;
+  return value;
+}
+
+/**
+ * Sets only pluginConfigs["brain@acmelabs"].options.statusline in the user settings (DEC-153).
+ * Each other option keeps no stored value, so its default stays live.
+ */
+export async function setStatusline(
+  paths: SettingsPaths,
+  value: SwitchValue,
+): Promise<SwitchResult> {
+  const file = userSettingsFile(paths);
+  const settings = await readSettings(file);
+  const root = settings?.value ?? {};
+  const pluginConfigs = objectAt(root, "pluginConfigs", file);
+  const plugin = objectAt(pluginConfigs, PLUGIN_ID, file);
+  const options = objectAt(plugin, "options", file);
+  if (settings && options[SWITCH_OPTION] === value) {
+    return { result: "unchanged", file, value, reformatted: false };
+  }
+  const reformatted =
+    settings !== null && format(JSON.parse(settings.text), settings.text) !== settings.text;
+  options[SWITCH_OPTION] = value;
+  await writeAtomic(file, format(root, settings?.text ?? null));
+  return { result: "set", file, value, reformatted };
 }
