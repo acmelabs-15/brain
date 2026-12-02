@@ -2,7 +2,7 @@
 // turns the answers of the API into plain inputs for the plain functions. Each call here catches
 // its own error, because one error stops the full mod (DEC-164).
 // Mod code: no `node:`, no `Bun`, no `setTimeout`, static imports with no extension (RES-295).
-import type { EngineInterface, RenderElement, RenderInput, Timer } from "claude-code";
+import type { EngineInterface, RenderElement, RenderInput } from "claude-code";
 
 import { askAccountData, isAccountDataOn, isVariableSet } from "./account";
 import type { AccountCalls, AccountEnvironment } from "./account";
@@ -10,6 +10,8 @@ import type { AccountFile } from "./account-file";
 import { accountFileAt, accountFilePath } from "./account-file";
 import { drawAtSite, newDrawState, noteTurnStep, noteWelcome } from "./draw";
 import type { DrawCalls } from "./draw";
+import { statuslineStarter } from "./start";
+import type { AccountRound } from "./start";
 import type { OptionValues } from "./values";
 import { meetsVersionGate } from "./version-gate";
 
@@ -100,66 +102,52 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
   }
 }
 
-/** The one timer of the account data in this copy of the mod. A reload stops it (R1.4). */
-let accountTimer: Timer | undefined;
-
-/** The count of starts in this copy of the mod: only the last start may set the timer. */
-let accountStarts = 0;
-
-async function startRounds($: EngineInterface, options: OptionValues): Promise<void> {
-  // A start that runs again in the same copy of the mod replaces the timer: one timer (R9.6).
-  accountStarts += 1;
-  const start = accountStarts;
-  accountTimer?.cancel();
-  accountTimer = undefined;
-  // The options are fixed for one copy of the mod: a change reloads the mod and runs the start
-  // again (R9.6). So a switch read here holds for each round of this copy.
+/**
+ * The round of the account data (R6), or `undefined` while a switch is off, below the version gate
+ * and with no data folder. A round asks an address only when the shared file says that it is due.
+ * The options are fixed for one copy of the mod: a change reloads the mod and runs the start
+ * again, which opens the file again (R9.6). So a switch read here holds for each round.
+ */
+async function accountRound($: EngineInterface, options: OptionValues): Promise<AccountRound> {
   if (!isAccountDataOn(options)) {
-    return;
+    return undefined;
   }
   const file = await openAccountFile($);
   if (file === undefined) {
-    return;
+    return undefined;
   }
   const calls = accountCalls($);
   const version = await pluginVersion($);
-  if (start !== accountStarts) {
-    // A later start runs: it sets the timer.
-    return;
-  }
-  let running = false;
-  const round = async (): Promise<void> => {
-    if (running) {
-      return;
-    }
-    running = true;
-    try {
-      await askAccountData({ calls, file, options, version, now: await $.clock.now() });
-    } catch (error) {
-      $.ui.log(`statusline account data: ${String(error)}`, { to: "debug" });
-    } finally {
-      running = false;
-    }
+  return async () => {
+    await askAccountData({ calls, file, options, version, now: await $.clock.now() });
   };
-  // Each minute a session looks in the shared file for an address that is due. A quiet minute
-  // costs 2 file calls; the rates of R6.3 decide when a request goes out.
-  accountTimer = $.clock.every(60_000, () => {
-    void round();
-  });
-  await round();
 }
 
+/** The start function of this copy of the mod: it keeps the one timer (R1.4, R9.6). */
+const starter = statuslineStarter();
+
 /**
- * The start of the account data (R6): with both switches on and the version gate passed, one
- * round now and one each minute. A round asks an address only when the shared file says that it
- * is due. The timer stops at a reload, and a start that runs again opens the file again (R9.6).
- * It never rejects: an error goes to the debug log.
+ * The start of the statusline feature, from the one `session.start` hook: one 1-second timer that
+ * repaints the site and runs the account round each minute (R1.4, R6, R9.6). It never rejects: an
+ * error goes to the debug log.
  */
-export async function startAccountData($: EngineInterface, options: OptionValues): Promise<void> {
+export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
   try {
-    await startRounds($, options);
+    await starter.start(
+      {
+        everySecond: (fn) => $.clock.every(1000, fn),
+        repaint: () => {
+          $.ui.invalidate("ui.render");
+        },
+        log: (text) => {
+          $.ui.log(text, { to: "debug" });
+        },
+      },
+      options,
+      () => accountRound($, options),
+    );
   } catch (error) {
-    $.ui.log(`statusline account data: ${String(error)}`, { to: "debug" });
+    $.ui.log(`statusline start: ${String(error)}`, { to: "debug" });
   }
 }
 

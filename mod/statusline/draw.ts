@@ -132,7 +132,7 @@ async function settled<T>(read: () => Promise<T>, fallback: T): Promise<T> {
 }
 
 /** The option `statusline` is `on`. Its default is `off`, and a value out of its list counts as it. */
-function isStatuslineOn(options: OptionValues): boolean {
+export function isStatuslineOn(options: OptionValues): boolean {
   const option = statuslineOptions.find((row) => row.key === "statusline");
   const value = options.statusline;
   const known =

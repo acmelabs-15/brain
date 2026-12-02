@@ -7,7 +7,7 @@ import {
   drawStatusline,
   noteStatuslineStep,
   noteStatuslineWelcome,
-  startAccountData,
+  startStatusline,
 } from "./statusline/api";
 
 export function register(on: On, options: PluginOptions): void {
@@ -16,11 +16,12 @@ export function register(on: On, options: PluginOptions): void {
   // one error stops the full mod (DEC-164). SPEC-010 "Code Style" shows the form.
   on("session.start", ($, e, next) => {
     try {
-      // The account data asks in the background, so the start of the session does not wait.
-      // The call never rejects; this catch guards a synchronous throw (DEC-164).
-      void startAccountData($, options);
+      // The statusline starts its one timer; the account data asks in the background, so the
+      // start of the session does not wait. The call never rejects; this catch guards a
+      // synchronous throw (DEC-164).
+      void startStatusline($, options);
     } catch (error) {
-      $.ui.log(`statusline account data: ${String(error)}`, { to: "debug" });
+      $.ui.log(`statusline start: ${String(error)}`, { to: "debug" });
     }
     return next(e);
   });
