@@ -4,7 +4,7 @@
 // and turns the pills into rows of cells. Task 15 turns the cells into the `Box` and `Text` tree;
 // the default look check of task 14 compares them with the cells of `~/.claude/statusline.ts`.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import type { Color, Part, Pill, PillColors } from "./pill";
+import type { Color, CutName, Part, Pill, PillColors, PillId, SegmentId } from "./pill";
 
 /**
  * One cell of a row: one character with its colors, as the script prints it (R13). A cell with no
@@ -51,6 +51,40 @@ const BAR_CELLS = 10;
 const SPACER = "\u{2800}";
 // Two cells between two pills, and at least two between the groups (the script's `MIN_GAP`).
 const GAP = 2;
+// A cut name keeps 8 characters at least, and ends with `...` (DEC-141 reading 3, DEC-150).
+const CUT_KEEP = 8;
+const CUT_END = "...";
+
+/**
+ * One entry of the hide order of a row (R4.4): segments of a pill go, a pill goes, or a name is
+ * cut. An entry for a pill or a segment that does not show changes nothing.
+ */
+export type HideEntry =
+  | {
+      readonly kind: "segments";
+      readonly pill: PillId;
+      readonly segments: readonly SegmentId[];
+    }
+  | { readonly kind: "pill"; readonly pill: PillId }
+  | { readonly kind: "cut"; readonly name: CutName };
+
+/** The hide order of the right row (DEC-133 rule 4, DEC-167). */
+export const rightHideOrder: readonly HideEntry[] = [
+  { kind: "segments", pill: "usageCredits", segments: ["reloads", "total"] },
+  { kind: "pill", pill: "usageCredits" },
+  { kind: "segments", pill: "usageSpend", segments: ["reset"] },
+  { kind: "pill", pill: "usageSpend" },
+  { kind: "segments", pill: "usage7d", segments: ["reset"] },
+  { kind: "pill", pill: "usage7d" },
+];
+
+/** The hide order of the left row (DEC-133 rule 4, DEC-150). */
+export const leftHideOrder: readonly HideEntry[] = [
+  { kind: "cut", name: "branch" },
+  { kind: "segments", pill: "repo", segments: ["branch"] },
+  { kind: "cut", name: "directory" },
+  { kind: "segments", pill: "model", segments: ["effort"] },
+];
 
 /** The width steps of R4.2: 0 is the full pill. */
 type Step = 0 | 1 | 2 | 3;
@@ -58,6 +92,18 @@ type Step = 0 | 1 | 2 | 3;
 /** What the layout leaves out of the pills of a row, at one level of its order. */
 type Form = {
   readonly step: Step;
+  readonly hiddenPills: ReadonlySet<PillId>;
+  /** Each hidden segment as `<pill>.<segment>`. */
+  readonly hiddenSegments: ReadonlySet<string>;
+  /** The characters that each cut name keeps before `...`. */
+  readonly cuts: ReadonlyMap<CutName, number>;
+};
+
+const fullForm: Form = {
+  step: 0,
+  hiddenPills: new Set(),
+  hiddenSegments: new Set(),
+  cuts: new Map(),
 };
 
 const char = (code: number): string => String.fromCodePoint(code);
@@ -76,12 +122,29 @@ function partsAt(parts: readonly Part[], form: Form): Part[] {
   );
 }
 
-/** The divisions of a pill that show: the parts, then each segment. An empty division does not show. */
+/**
+ * The divisions of a pill that show: the parts, then each segment that is not hidden. An empty
+ * division does not show; a hidden pill has none.
+ */
 function divisions(pill: Pill, form: Form): Part[][] {
-  const segments = pill.segments.map((segment) =>
-    partsAt(form.step >= 2 ? (segment.short ?? segment.parts) : segment.parts, form),
-  );
+  if (form.hiddenPills.has(pill.id)) {
+    return [];
+  }
+  const segments = pill.segments
+    .filter((segment) => !form.hiddenSegments.has(`${pill.id}.${segment.id}`))
+    .map((segment) =>
+      partsAt(form.step >= 2 ? (segment.short ?? segment.parts) : segment.parts, form),
+    );
   return [partsAt(pill.parts, form), ...segments].filter((parts) => parts.length > 0);
+}
+
+/** A name cut to `keep` characters and `...`. A name that is not longer than that stays whole. */
+function cutText(text: string, keep: number | undefined): string {
+  const letters = [...text];
+  if (keep === undefined || letters.length <= keep + CUT_END.length) {
+    return text;
+  }
+  return `${letters.slice(0, keep).join("")}${CUT_END}`;
 }
 
 /** The step of the progress icon: 0 and the last step show only at 0 % and at 100 %. */
@@ -136,7 +199,7 @@ function textCells(text: string, colors: PillColors): Cell[] {
   return [...text].map((letter) => ({ char: letter, fg: colors.text, bg: colors.fill }));
 }
 
-function partCells(part: Part, colors: PillColors): Cell[] {
+function partCells(part: Part, colors: PillColors, form: Form): Cell[] {
   switch (part.kind) {
     case "icon": {
       const icon = { source: part.source, copy: part.copy };
@@ -147,6 +210,10 @@ function partCells(part: Part, colors: PillColors): Cell[] {
     }
     case "progressBar": {
       return progressBarCells(part.fraction, part.breaks, colors);
+    }
+    case "text": {
+      const keep = part.cut === undefined ? undefined : form.cuts.get(part.cut);
+      return textCells(cutText(part.text, keep), colors);
     }
     default: {
       return textCells(part.text, colors);
@@ -176,7 +243,7 @@ function pillCells(pill: Pill, form: Form): Cell[] {
       if (at > 0 && parts[at - 1]?.kind !== "progressIcon") {
         cells.push(space);
       }
-      cells.push(...partCells(part, colors));
+      cells.push(...partCells(part, colors, form));
     }
   }
   cells.push(space, edge(RIGHT_END));
@@ -217,22 +284,93 @@ function rowCells(row: RowPills, form: Form, columns: number): Cell[] {
   return [...left, ...blank(Math.max(GAP, columns - left.length - right.length)), ...right];
 }
 
-/** The levels of a row in their order: the full pills, then step 1, step 2 and step 3. */
+/** The first levels of a row in their order: the full pills, then step 1, step 2 and step 3. */
 function stepForms(): Form[] {
-  return [{ step: 0 }, { step: 1 }, { step: 2 }, { step: 3 }];
+  return ([0, 1, 2, 3] as const).map((step) => ({ ...fullForm, step }));
+}
+
+function withEntry(form: Form, entry: HideEntry): Form {
+  switch (entry.kind) {
+    case "segments": {
+      const hidden = entry.segments.map((segment) => `${entry.pill}.${segment}`);
+      return { ...form, hiddenSegments: new Set([...form.hiddenSegments, ...hidden]) };
+    }
+    case "pill": {
+      return { ...form, hiddenPills: new Set([...form.hiddenPills, entry.pill]) };
+    }
+    default: {
+      return { ...form, cuts: new Map([...form.cuts, [entry.name, CUT_KEEP]]) };
+    }
+  }
+}
+
+/**
+ * All levels of a row in their order: the steps, each entry of the hide order, then each pill
+ * hidden whole from the right end of the row (R4.5). At the last level no pill shows.
+ */
+function rowForms(row: RowPills, order: readonly HideEntry[]): Form[] {
+  const forms = stepForms();
+  let form = forms.at(-1) ?? fullForm;
+  for (const entry of order) {
+    form = withEntry(form, entry);
+    forms.push(form);
+  }
+  for (const pill of [...row.left, ...row.right].toReversed()) {
+    form = withEntry(form, { kind: "pill", pill: pill.id });
+    forms.push(form);
+  }
+  return forms;
 }
 
 function firstFit(row: RowPills, forms: readonly Form[], columns: number): Form | undefined {
   return forms.find((form) => rowWidth(row, form) <= columns);
 }
 
+/** The length of the cut name in the row, or `undefined` when no pill of the row shows it. */
+function cutNameLength(row: RowPills, form: Form, name: CutName): number | undefined {
+  for (const pill of [...row.left, ...row.right]) {
+    for (const parts of divisions(pill, form)) {
+      const part = parts.find((shown) => shown.kind === "text" && shown.cut === name);
+      if (part?.kind === "text") {
+        return [...part.text].length;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * A cut takes only as much as the row needs (DEC-141 reading 3): each cut name that still shows
+ * gets back the room that the row has at its level, up to its full length.
+ */
+function cutOnlyAsNeeded(row: RowPills, form: Form, columns: number): Form {
+  const cuts = new Map(form.cuts);
+  const result: Form = { ...form, cuts };
+  for (const [name, keep] of [...form.cuts].toReversed()) {
+    const length = cutNameLength(row, result, name);
+    if (length !== undefined) {
+      const room = columns - rowWidth(row, result);
+      if (length <= keep + CUT_END.length + room) {
+        cuts.delete(name);
+      } else {
+        cuts.set(name, keep + room);
+      }
+    }
+  }
+  return result;
+}
+
 /** A row that holds no pill: the spacer of the empty row. */
 const emptyRow = (): Cell[] => [{ char: SPACER }];
 
-/** The cells of a row at the first level that fits, or the empty row. */
-function layoutRow(row: RowPills, columns: number): Cell[] {
-  const form = firstFit(row, stepForms(), columns) ?? { step: 3 };
-  const cells = rowCells(row, form, columns);
+/**
+ * The cells of a row at the first level of its order that fits. When no pill fits, the row is the
+ * empty row (R4.5).
+ */
+function layoutRow(row: RowPills, order: readonly HideEntry[], columns: number): Cell[] {
+  const forms = rowForms(row, order);
+  const form = firstFit(row, forms, columns) ?? forms.at(-1) ?? fullForm;
+  const cells = rowCells(row, cutOnlyAsNeeded(row, form, columns), columns);
   return cells.length > 0 ? cells : emptyRow();
 }
 
@@ -248,12 +386,13 @@ export function statuslineRows(input: LayoutInput): Cell[][] {
     left.length === 0 ||
     right.length === 0
   ) {
-    return [layoutRow(both, columns), emptyRow()];
+    // In one shared row the right list goes first, then the left list (DEC-141 reading 9).
+    return [layoutRow(both, [...rightHideOrder, ...leftHideOrder], columns), emptyRow()];
   }
   return [
-    layoutRow({ left, right: [] }, columns),
+    layoutRow({ left, right: [] }, leftHideOrder, columns),
     emptyRow(),
-    layoutRow({ left: [], right }, columns),
+    layoutRow({ left: [], right }, rightHideOrder, columns),
     emptyRow(),
   ];
 }

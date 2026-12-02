@@ -252,3 +252,155 @@ describe("the move of the right group to a second row (R4.3)", () => {
     expect(typicalRows(125)).toEqual([typicalLeftRow, "~", rightStep3, "~"]);
   });
 });
+
+describe("the hide order of the right row (R4.4, DEC-133 rule 4, DEC-167)", () => {
+  // The typical right group with a spend pill at 20 %, reset in 6d 2h. At step 3 the right row is
+  // 104 cells; the left row is the typical one.
+  const spend = {
+    rateLimits: [
+      { kind: "five_hour", percentUsed: 42, resetsAt: inMinutes(150) },
+      { kind: "seven_day", percentUsed: 63, resetsAt: inMinutes(3 * 1440 + 4 * 60) },
+      { kind: "spend_limit", percentUsed: 20, resetsAt: inMinutes(6 * 1440 + 2 * 60) },
+    ],
+  };
+  const rightRow = (columns: number): string | undefined => typicalRows(columns, spend)[2];
+
+  test("keeps each pill at step 3 while the row fits", () => {
+    expect(rightRow(104)).toBe(
+      "( @@ctx )  ( @@5h ][ 2h 30m )  ( @@7d ][ 3d 4h )  ( @@spend ][ 6d 2h )  ( @@credits ][ $213 ][ reloads )",
+    );
+  });
+
+  test("1: hides the segments reloads and total of the usage credits pill", () => {
+    const row =
+      "( @@ctx )  ( @@5h ][ 2h 30m )  ( @@7d ][ 3d 4h )  ( @@spend ][ 6d 2h )  ( @@credits )";
+    expect(rightRow(103)).toBe(row);
+    expect(rightRow(85)).toBe(row);
+  });
+
+  test("2: hides the usage credits pill", () => {
+    const row = "( @@ctx )  ( @@5h ][ 2h 30m )  ( @@7d ][ 3d 4h )  ( @@spend ][ 6d 2h )";
+    expect(rightRow(84)).toBe(row);
+    expect(rightRow(70)).toBe(row);
+  });
+
+  test("3: hides the reset segment of the spend pill", () => {
+    const row = "( @@ctx )  ( @@5h ][ 2h 30m )  ( @@7d ][ 3d 4h )  ( @@spend )";
+    expect(rightRow(69)).toBe(row);
+    expect(rightRow(61)).toBe(row);
+  });
+
+  test("4: hides the spend pill", () => {
+    const row = "( @@ctx )  ( @@5h ][ 2h 30m )  ( @@7d ][ 3d 4h )";
+    expect(rightRow(60)).toBe(row);
+    expect(rightRow(48)).toBe(row);
+  });
+
+  test("5: hides the reset segment of the usage pill 7d", () => {
+    const row = "( @@ctx )  ( @@5h ][ 2h 30m )  ( @@7d )";
+    expect(rightRow(47)).toBe(row);
+    expect(rightRow(39)).toBe(row);
+  });
+
+  test("6: hides the usage pill 7d", () => {
+    const row = "( @@ctx )  ( @@5h ][ 2h 30m )";
+    expect(rightRow(38)).toBe(row);
+    expect(rightRow(29)).toBe(row);
+  });
+
+  test("then hides each pill whole from the right end, and leaves the row empty (R4.5)", () => {
+    expect(rightRow(28)).toBe("( @@ctx )");
+    expect(rightRow(9)).toBe("( @@ctx )");
+    expect(rightRow(8)).toBe("~");
+  });
+});
+
+describe("the hide order of the left row (R4.4, DEC-150, DEC-141 readings 2 and 3)", () => {
+  // `statusline-playground` (21 characters) and `feat/statusline-responsive-layout` (33): the
+  // left row is 102 cells.
+  const long = {
+    directory: "/Users/peter/Dev/statusline-playground",
+    repo: {
+      root: "/Users/peter/Dev/statusline-playground",
+      branch: "feat/statusline-responsive-layout",
+      defaultBranch: "main",
+      remote: "https://github.com/example/brain.git",
+      markers: [],
+    },
+  };
+  const leftRow = (columns: number, change: Partial<LeftGroupInput> = long): string | undefined =>
+    views(
+      statuslineRows({ left: typicalLeft(change), right: typicalRight(), columns, maxRows: 5 }),
+    )[0];
+
+  test("keeps the full names while the row fits", () => {
+    expect(leftRow(102)).toBe(
+      "( * statusline-playground )  ( * brain ][ feat/statusline-responsive-layout )  ( @@Fable 5.2 ][ high )",
+    );
+  });
+
+  test("1: cuts the branch name only as much as the row needs, to 8 characters and `...` at least", () => {
+    expect(leftRow(90)).toBe(
+      "( * statusline-playground )  ( * brain ][ feat/statusline-re... )  ( @@Fable 5.2 ][ high )",
+    );
+    expect(leftRow(80)).toBe(
+      "( * statusline-playground )  ( * brain ][ feat/sta... )  ( @@Fable 5.2 ][ high )",
+    );
+  });
+
+  test("2: hides the branch segment", () => {
+    const row = "( * statusline-playground )  ( * brain )  ( @@Fable 5.2 ][ high )";
+    expect(leftRow(79)).toBe(row);
+    expect(leftRow(65)).toBe(row);
+  });
+
+  test("3: cuts the directory name only as much as the row needs, to 8 characters and `...` at least", () => {
+    expect(leftRow(60)).toBe("( * statusline-pl... )  ( * brain )  ( @@Fable 5.2 ][ high )");
+    expect(leftRow(55)).toBe("( * statusli... )  ( * brain )  ( @@Fable 5.2 ][ high )");
+  });
+
+  test("4: hides the effort segment, and the directory name takes back the room that it can", () => {
+    expect(leftRow(54)).toBe("( * statusline-play... )  ( * brain )  ( @@Fable 5.2 )");
+    expect(leftRow(50)).toBe("( * statusline-... )  ( * brain )  ( @@Fable 5.2 )");
+    expect(leftRow(47)).toBe("( * statusli... )  ( * brain )  ( @@Fable 5.2 )");
+  });
+
+  test("then hides each pill whole from the right end, and leaves the row empty (R4.5)", () => {
+    expect(leftRow(46)).toBe("( * statusline-playground )  ( * brain )");
+    expect(leftRow(30)).toBe("( * statusli... )  ( * brain )");
+    expect(leftRow(29)).toBe("( * statusline-playground )");
+    expect(leftRow(26)).toBe("( * statusline-playgr... )");
+    expect(leftRow(17)).toBe("( * statusli... )");
+    expect(leftRow(16)).toBe("~");
+  });
+
+  test("does not cut a branch name of 11 characters: the branch segment goes", () => {
+    const eleven = {
+      repo: { ...long.repo, branch: "feature-abc" },
+      directory: "/Users/peter/brain",
+    };
+    expect(leftRow(64, eleven)).toBe(
+      "( * brain )  ( * brain ][ feature-abc )  ( @@Fable 5.2 ][ high )",
+    );
+    expect(leftRow(63, eleven)).toBe("( * brain )  ( * brain )  ( @@Fable 5.2 ][ high )");
+  });
+
+  test("cuts a branch name of 12 characters to 8 characters and `...`", () => {
+    const twelve = {
+      repo: { ...long.repo, branch: "feature-abcd" },
+      directory: "/Users/peter/brain",
+    };
+    expect(leftRow(65, twelve)).toBe(
+      "( * brain )  ( * brain ][ feature-abcd )  ( @@Fable 5.2 ][ high )",
+    );
+    expect(leftRow(64, twelve)).toBe(
+      "( * brain )  ( * brain ][ feature-... )  ( @@Fable 5.2 ][ high )",
+    );
+  });
+
+  test("does not cut a directory name of 11 characters: the effort segment goes", () => {
+    const eleven = { directory: "/Users/peter/playground1", repo: undefined };
+    expect(leftRow(42, eleven)).toBe("( * playground1 )  ( @@Fable 5.2 ][ high )");
+    expect(leftRow(41, eleven)).toBe("( * playground1 )  ( @@Fable 5.2 )");
+  });
+});
