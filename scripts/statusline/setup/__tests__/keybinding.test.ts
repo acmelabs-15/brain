@@ -601,3 +601,136 @@ describe("turn it off: the binding of the setup goes", () => {
 `);
   });
 });
+
+describe("a keybindings file that the setup cannot read stays as it is", () => {
+  const cases: [name: string, text: string, message: RegExp][] = [
+    ["an empty file", "", /keybindings\.json: is empty/u],
+    ["a file with only spaces and line ends", " \n\n", /keybindings\.json: is empty/u],
+    ["a file that stops in the middle", `{ "bindings": [`, /keybindings\.json: not valid JSON/u],
+    [
+      "a file with a line comment",
+      `// my keys\n${personFileWithTheFocusKey}`,
+      /not valid JSON .*no comment/u,
+    ],
+    [
+      "a file with a block comment",
+      `{\n  /* my keys */\n  "bindings": []\n}\n`,
+      /not valid JSON .*no comment/u,
+    ],
+    ["a file with a comma after the last entry", `{\n  "bindings": [],\n}\n`, /not valid JSON/u],
+    ["a file that is a list", `[]\n`, /keybindings\.json: is not a JSON object/u],
+    ["a file whose bindings are not a list", `{ "bindings": {} }\n`, /`bindings` is not a list/u],
+    ["a block that is not an object", `{ "bindings": ["Chat"] }\n`, /`bindings` is not a list/u],
+    [
+      "a block whose bindings are a list",
+      `{ "bindings": [{ "context": "Chat", "bindings": ["ctrl+x s"] }] }\n`,
+      /`bindings` is not a list/u,
+    ],
+  ];
+
+  test.each(cases)("%s", async (_name, text, message) => {
+    await Bun.write(file, text);
+
+    await expect(bindFocusKey(file, { replace: true, now: firstWrite })).rejects.toThrow(message);
+    await expect(unbindFocusKey(file, { now: firstWrite })).rejects.toThrow(message);
+    expect(await Bun.file(file).text()).toBe(text);
+    expect(await readdir(path.dirname(file))).toEqual(["keybindings.json"]);
+  });
+});
+
+describe("the command of the setup", () => {
+  const script = path.join(import.meta.dir, "..", "keybinding.ts");
+
+  type Answer = { result?: string; file?: string; message?: string; other?: unknown[] };
+
+  // The child gets a throwaway home folder, and the throwaway config folder unless `configDir` is
+  // false. It never sees the real home folder.
+  async function run(args: string[], configDir = true): Promise<{ code: number; answer: Answer }> {
+    const env = { PATH: process.env.PATH, HOME: path.join(work, "home") };
+    const child = Bun.spawn([process.execPath, script, ...args], {
+      env: configDir ? { ...env, CLAUDE_CONFIG_DIR: path.dirname(file) } : env,
+    });
+    const text = await new Response(child.stdout).text();
+    return { code: await child.exited, answer: JSON.parse(text) };
+  }
+
+  test("answers in JSON for each step, and turn it off gives back the file of the start", async () => {
+    await Bun.write(file, personFile);
+
+    const plan = await run(["bind", "--dry-run"]);
+    expect([plan.code, plan.answer.result, plan.answer.file]).toEqual([0, "would-write", file]);
+    expect(await Bun.file(file).text()).toBe(personFile);
+
+    const bound = await run(["bind"]);
+    expect([bound.code, bound.answer.result]).toEqual([0, "written"]);
+    expect(await Bun.file(file).text()).toBe(personFileWithTheFocusKey);
+
+    const again = await run(["bind"]);
+    expect([again.code, again.answer.result]).toEqual([0, "unchanged"]);
+    expect(await Bun.file(file).text()).toBe(personFileWithTheFocusKey);
+
+    const offPlan = await run(["unbind", "--dry-run"]);
+    expect([offPlan.code, offPlan.answer.result]).toEqual([0, "would-write"]);
+
+    const off = await run(["unbind"]);
+    expect([off.code, off.answer.result]).toEqual([0, "written"]);
+    expect(await Bun.file(file).text()).toBe(personFile);
+  });
+
+  test("uses .claude of the home folder when CLAUDE_CONFIG_DIR is not set", async () => {
+    const { code, answer } = await run(["bind", "--dry-run"], false);
+
+    expect(code).toBe(0);
+    expect(answer.file).toBe(path.join(work, "home", ".claude", "keybindings.json"));
+  });
+
+  test("exits 1 and writes nothing for a binding to another action, and 0 with --replace", async () => {
+    const stashFile = chatFile(`        "ctrl+x s": "chat:stash"`);
+    await Bun.write(file, stashFile);
+
+    const refused = await run(["bind"]);
+    expect([refused.code, refused.answer.result]).toEqual([1, "bound-to-other"]);
+    expect(refused.answer.other).toEqual([
+      { context: "Chat", keys: "ctrl+x s", action: "chat:stash" },
+    ]);
+    expect(await Bun.file(file).text()).toBe(stashFile);
+
+    const replaced = await run(["bind", "--replace"]);
+    expect([replaced.code, replaced.answer.result]).toEqual([0, "written"]);
+    expect(await Bun.file(file).text()).toBe(
+      chatFile(`        "ctrl+x s": "command:statusline-focus"`),
+    );
+  });
+
+  test("exits 1 with the file name for a keybindings file with a comment", async () => {
+    const commented = `// my keys\n${personFile}`;
+    await Bun.write(file, commented);
+
+    const { code, answer } = await run(["bind"]);
+
+    expect(code).toBe(1);
+    expect(answer.result).toBe("error");
+    expect(answer.file).toBe(file);
+    expect(answer.message).toContain("not valid JSON");
+    expect(await Bun.file(file).text()).toBe(commented);
+  });
+
+  test("exits 2 for an unknown command, an unknown flag, and --replace with unbind", async () => {
+    await Bun.write(file, personFileWithTheFocusKey);
+
+    const results = [
+      await run(["remove"]),
+      await run([]),
+      await run(["bind", "--force"]),
+      await run(["unbind", "--replace"]),
+    ];
+
+    expect(results.map(({ code, answer }) => [code, answer.result])).toEqual([
+      [2, "usage"],
+      [2, "usage"],
+      [2, "usage"],
+      [2, "usage"],
+    ]);
+    expect(await Bun.file(file).text()).toBe(personFileWithTheFocusKey);
+  });
+});
