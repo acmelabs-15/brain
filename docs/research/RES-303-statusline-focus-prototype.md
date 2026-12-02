@@ -335,6 +335,57 @@ Version 4.5 compromises:
 3. The chip's pink is 0.31 px lower at the top and 0.45 px shorter at the bottom than in 4.4, to put its edges on whole pixels.
 4. UNVERIFIED: the plane-16 rule comes from two measures in one screenshot (the chip's corners 1.13 px higher, the outline's side 1.1 px lower). It fits both, and the outline's straight lines that stay inside the range sit exactly where designed.
 
+### Version 4.16: the key hints on one center line
+
+Peter on 4.15 (image 26) gave four points:
+
+1. An empty row after the hint row.
+2. Smaller key text, with the space above and below it the same as the space at its sides.
+3. The hint text the same size as the key text.
+4. The key, the hint text and the mid dot on one center line.
+
+**The measures in image 26.** A row is 32.5 image pixels (the pill row starts at y 12 and the hint row at y 77, two rows lower), so the image is 0.81 of the 2x size.
+
+- The `enter` key's outline spans y 77 to 109 and x 25 to 135.
+- Its letters span x 42 to 118 and y 90 to 99 (x-height).
+- Space at the sides: 15 and 14 image px, about 18 and 17 px at 2x.
+- Space above the letters: 10 image px (12 px). Below them: 8 image px (10 px).
+- The hint text "open" sits at y 94 to 107, and the mid dot at y 91 to 95. So the text and the dot sat lower than the key's letters.
+
+**Points 2 and 3 cannot both hold at today's side space.** A key is 40 px high, as Peter asked in 4.15. Without its two 3 px lines that leaves 34 px. A side space of 16 to 18 px above and below the text would leave 0 to 2 px for the text. So version 4.16 makes the space the same on all four sides at the size Peter asked for (point 3):
+
+- The key text and the hint text share one size, the labels' 73 %. The x-height is 770 units (12.3 px); a capital would be 16.8 px.
+- Space above and below the x-height: 678 units (10.8 px) to each line.
+- Space at the sides: 666 units (10.7 px) from the side line to the ink of an "e". The side line moved into the end cell (outer edge at x 568.5, on a whole pixel).
+- The key outline is unchanged: 40 px high, 3 px lines, radius 8.1 px.
+
+**Point 4.** The center line is the middle of the cell (y 814). The key letters, the hint text (baseline 429) and a new mid dot glyph (U+1012B7) all center on it. The arrow keys are as high as the x-height and center on it too.
+
+**Point 1.** In focus mode the statusline is the pill row, an empty row, the hint row and an empty row: 4 of its at most 5 rows. With fewer rows:
+
+| Rows | What shows |
+|---|---|
+| 3 | The pill row, an empty row, the hints |
+| 2 | The pill row and the hints |
+| 0 | Nothing |
+
+A terminal of 20 rows gives the statusline 3 rows, and one of 18 rows gives it 2.
+
+**Letters closer together: researched, not built.** A terminal draws one character per cell, and a cell is 19 px wide at 2x. A Text `size` is ignored on the terminal. The `StatusLine` site draws only `Box`, `Text` and `Link`, so a picture of the text is not possible there. Ghostty lets a symbol glyph spread to a second cell only when a blank follows it, so it cannot narrow text. The ways that remain:
+
+| Way | Result |
+|---|---|
+| Two letters in one glyph (one per pair of letters) | Two letters fit in 19 px only at half width. At the 73 % height they become condensed letters (68 % of their width); at a uniform 50 % the x-height is 8.4 px. |
+| Three letters in two cells | Each cell holds one and a half letters, so a letter is cut at the cell edge. That can show a seam on partial pixels, and it needs about 3400 glyphs. |
+
+Neither is clean, so the hint text keeps one letter per cell. It reads letter-spaced, as in image 26.
+
+Version 4.16 compromises:
+
+1. The space inside a key is 10.8 px on all sides, not the 16 to 18 px of 4.15's sides. See the reason above.
+2. The font changed (4.16: 406 new glyphs), so the main session must install it again. The test window's config did not change.
+3. The letters of the hint text stay one per cell.
+
 ### Version 4.15: the key hints
 
 Peter gave six points on the key hints under the pills and in the dialogs.
@@ -725,6 +776,13 @@ The version 4.15 sources and checks:
 - `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 11068 glyphs, 405 new; a read back found every code. The key ends U+16D4 and U+16D5 and the key letter `e` (U+2C45) span y −436 to 2064, the whole cell. The 94 small hint letters have a union box of x 170 to 1041 and y −419 to 1304, inside the plane-16 range. Source: row89/font/build-r89.ts, verify-r89.ts and check415.ts output, checked 2026-12-02.
 - Runs h57 (full 210 by 60), h58 (full 160 by 44), h59 (classic 210 by 60) and h60 (classic 160 by 44): no tree was refused, and the prompt took `Y` and `X` after the dialogs. In focus mode each statusline draw had 3 rows of `maxRows` 5. Row 58 of h57 starts at the left with the key `enter` (U+16D4, U+2C45 U+2C4E U+2C54 U+2C45 U+2C52, U+16D5), then small text, then ` · `. Source: row89/log/h57 to h60/r89-events.log (`draw {"maxRows":5,…,"rows":3,"note":""}`) and debug.log, row89/out/h57-01-210x60-focus-model.txt rows 56 to 58, made with row89/harness/run414.zsh, checked 2026-12-02.
 - Low terminals (full, 160 columns): with 18 rows the statusline had `maxRows` 2 and drew the hints with no empty row above (`hints in 3 rows, no empty row above (maxRows 2)`). With 14 rows it had `maxRows` 0 and drew nothing. Source: row89/log/h62r18, h62r24 and h61/r89-events.log, checked 2026-12-02.
+
+The version 4.16 measures, build and checks:
+
+- Image 26 (2000 by 171): the pink pill spans y 12 to 44 at x 120. The key `enter` has bright rows at y 77 to 79 (top line), 90 to 99 (letters) and 108 to 109 (bottom line) at x 70, and bright columns at x 25 to 26 (left line), 42 to 118 (letters) and 133 to 135 (right line) at y 92. The text "open" spans y 94 to 107 and the mid dot y 91 to 95. Source: images/26.png of this session, read with row89/font/measure-416.ts, checked 2026-12-02.
+- Ghostty lets "symbol-like" glyphs "extend to 2 cells wide if there's space, and if the previous glyph wasn't also a symbol". Source: https://raw.githubusercontent.com/ghostty-org/ghostty/v1.4.0/src/renderer/cell.zig lines 264-270, checked 2026-12-02.
+- `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 11069 glyphs, 406 new, and printed `{"HK_BASE":429,"HK_SPACE":678,"HK_E_INK":235,"HK_SIDE":568.5,"sideSpace":666}`. A read back found every code. The key open end U+16D4 spans x 569 to 1263. The small "e" spans y 405 to 1224, and the 94 small letters stay inside the plane-16 range (y 10 to 1733). Source: row89/font/build-r89.ts, verify-r89.ts and check415.ts output, checked 2026-12-02.
+- Runs h63 (full 210 by 60), h64 (full 160 by 44), h65 (classic 210 by 60) and h66 (classic 160 by 44): no tree was refused, and the prompt took `Y` and `X`. In focus mode each statusline draw had 4 rows of `maxRows` 5: the pills, `⠀`, the hints and `⠀`, with Claude Code's "auto mode on" line after them. Low terminals: 20 rows gave `maxRows` 3 and 3 rows, and 18 rows gave `maxRows` 2 and the hints with no empty row above. Source: row89/log/h63 to h66, h67r18 and h67r20/r89-events.log and debug.log, row89/out/h63-01-210x60-focus-model.txt rows 55 to 59, made with row89/harness/run414.zsh, checked 2026-12-02.
 
 ## Follow-ups
 - After Peter's look: do the version 4 shapes meet without a seam or a step in Ghostty, and do the three fit numbers (110, 70, 62 units) need a change? This also decides whether the product's font build takes these shapes.
