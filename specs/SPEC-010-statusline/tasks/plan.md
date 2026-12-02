@@ -85,7 +85,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 17 | `/config` hides the detail rows | task | resolved | 04, 15 | 1fcb2cac (merge of 5dbcd1d0); a stand-in test and `bun run statusline:screen` show 5 rows with the switch off and 79 on, in both renderers; `bun run check` on 02baa307: 1864 tests, 0 fail |
 | 18 | The pull request number | task | resolved | 11, 15 | 945a6325 (merge of 906d00ab); `bun test mod/statusline`: the open rule, the host, a failed read and the switch; `bun run check` on 02baa307: 1864 tests, 0 fail |
 | 19 | The session-end message | task | resolved | 03, 10, 15 | 02baa307 (merge of 156f6a6f, the overlap in `register.ts` resolved); stand-in tests: one note at critical, again after a compaction, never with a switch off, also in screen reader mode, text of DEC-146; `bun run validate` lists `$.session.append`; `bun run check`: 1864 tests, 0 fail |
-| 20 | Checkpoint 1: the pills without the account data | checkpoint | open | 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 | — |
+| 20 | Checkpoint 1: the pills without the account data | checkpoint | resolved | 09, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 | Peter's yes on 2026-12-02: pills "Looks right" in both renderers; model test passed with the note of DEC-177 (RES-300, after RES-298); `bun run check` on df5e4a14: 1895 tests, 0 fail; CI screen test run 46841780279: success |
 | 21 | The shared account file, the rates and the age limits | task | resolved | 03 | a3b0861d (merge of cdb1e69e); `bun test mod/statusline`: 139 pass on the branch; `bun run check`: 1503 tests, 0 fail |
 | 22 | The requests to the two addresses and the model match | task | resolved | 21 | cd2bd362 (merge of 10c1bdb8), then 943ccdff (fixture trimmed); `bun test mod/statusline`: 373 pass; `bun run check`: 1656 tests, 0 fail; `bun run validate` lists `$.session.authorize` and `$.http.fetch` |
 | 23 | The account data in the pills | task | open | 12, 20, 22 | — |
@@ -108,16 +108,15 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 20 (checkpoint) |
-| 2 | 23 |
-| 3 | 25 (checkpoint) |
-| 4 | 30 (checkpoint), 36 |
-| 5 | 33, 35 |
-| 6 | 34 (checkpoint) |
-| 7 | 37 |
-| 8 | 38 (checkpoint) |
+| 1 | 23 |
+| 2 | 25 (checkpoint) |
+| 3 | 30 (checkpoint), 36 |
+| 4 | 33, 35 |
+| 5 | 34 (checkpoint) |
+| 6 | 37 |
+| 7 | 38 (checkpoint) |
 
-Critical path, 8 rows: 20, 23, 25, 30, 33, 34, 37, 38.
+Critical path, 7 rows: 23, 25, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 

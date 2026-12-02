@@ -370,7 +370,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - [x] All tests pass, `bun run check`, `bun run validate` and the CI screen test pass. On df5e4a14: 1895 tests, 0 fail; validate accepted with one approved warning; CI screen test https://github.com/acmelabs-15/brain/actions/runs/46841780279 success.
 - [x] Peter looks at the pills in Ghostty in fullscreen rendering and in the classic renderer, in a test window with the built font and no `statusLine` command (DEC-126, DEC-161). Peter: "Looks right" for both renderers on 2026-12-02, with the launcher in ~/Dev/ACMElabs/brain-statusline-scratch/session-5/checkpoint-20/ (`--dry`).
 - [x] With Peter's approval at that time: the session-end message with a real model (DEC-144). RES-298: the first text (DEC-146) failed, because the note gave no limit. DEC-177 replaced the text (built in e3db1d96). RES-300: with the critical limit at 30,000, the second run passed on 2026-12-02: the note went at 36,855 tokens, request 4 carried it, and the model told the user that it ends the session and why, then gave the start prompt last. Weak point: the notice came after the answer line, not as the first sentence.
-- [ ] Review with Peter before the account data.
+- [x] Review with Peter before the account data.
 
 ## Task 21: The shared account file, the rates and the age limits
 
