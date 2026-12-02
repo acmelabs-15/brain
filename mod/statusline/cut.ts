@@ -12,7 +12,8 @@ export const CUT_MARK = "…";
 type CodeRange = readonly [first: number, last: number];
 
 // The characters that take no cell, by their Unicode class: the ones that the layout removes
-// (control and format characters, the line and paragraph separators) and each combining mark.
+// (control and format characters, the line and paragraph separators) and each combining mark,
+// except the two marks that draw with cells (`EMOJI_SELECTOR` and `KEYCAP_MARK` below).
 const NO_CELL_CLASS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Mn}\p{Me}]/u;
 
 // The middle and the end parts of a Hangul syllable take no cell either: they join the first
@@ -55,9 +56,8 @@ const TWO_CELL_RANGES: readonly CodeRange[] = [
   [0xff_00, 0xff_60],
   // The fullwidth signs.
   [0xff_e0, 0xff_e6],
-  // Ideographic symbols and punctuation.
+  // Ideographic symbols and punctuation: two runs of one block.
   [0x1_6f_e0, 0x1_6f_e4],
-  // Ideographic symbols and punctuation.
   [0x1_6f_f0, 0x1_6f_f6],
   // Tangut, Khitan small script.
   [0x1_70_00, 0x1_8d_ff],
@@ -77,11 +77,16 @@ const PICTURE_EMOJI = /\p{Emoji_Presentation}/u;
 // A regional indicator takes one cell, so that the two of a flag take two.
 const REGIONAL_INDICATORS: CodeRange = [0x1_f1_e6, 0x1_f1_ff];
 
-// The emoji selector U+FE0F makes a text sign before it a picture of two cells. The measure reads
-// one character at a time, so the selector takes the second cell. After a character that is a
-// picture with no selector, the measure is then one cell more than the terminal takes: a row can
-// be one cell shorter, and never wider than the terminal.
+// Two combining marks draw with cells, so each takes one cell here. The measure reads one
+// character at a time, so it cannot ask what comes before a mark.
+// - The emoji selector U+FE0F makes the text sign before it a picture of two cells: the selector
+//   takes the second cell. After a character that is already a picture, the selector adds one
+//   cell that the terminal does not take.
+// - The keycap mark U+20E3 draws a key of two cells around the character before it.
+// The measure is then never less than the terminal takes: a row can be one cell shorter, and
+// never wider than the terminal.
 const EMOJI_SELECTOR = 0xfe_0f;
+const KEYCAP_MARK = 0x20_e3;
 
 // The printable characters of ASCII, from the space to `~`: each takes one cell.
 const ASCII: CodeRange = [0x20, 0x7e];
@@ -107,7 +112,11 @@ function isInOneOf(code: number, ranges: readonly CodeRange[]): boolean {
 function cellsOfCharacter(character: string): number {
   // Most characters of a row are ASCII: the layout measures each cell of each row at each draw.
   const code = character.codePointAt(0) ?? 0;
-  if (isIn(code, ASCII) || code === EMOJI_SELECTOR) {
+  if (isIn(code, ASCII)) {
+    return 1;
+  }
+  // This test comes before the class test: the two marks are in the class of the combining marks.
+  if (code === EMOJI_SELECTOR || code === KEYCAP_MARK) {
     return 1;
   }
   if (NO_CELL_CLASS.test(character) || isInOneOf(code, NO_CELL_RANGES)) {
@@ -132,7 +141,8 @@ export function cellsOf(text: string): number {
  * A name that takes `cells` cells at most. A name that takes more shows its first cells and the
  * mark. The cut does not split a character that takes two cells: that character goes too, and the
  * name and the mark then take one cell less (the agent's choices 26 and 45). The work depends on
- * the length of the name only, so a very large `cells` costs nothing.
+ * the length of the name only, so a very large `cells` costs nothing. Each caller gives 9 cells or
+ * more (`leastCutLength`); below 1 cell the result is the mark alone, which takes 1 cell.
  */
 export function cutToCells(name: string, cells: number): string {
   // Written as "not more", so that a `cells` that is not a number cuts nothing.
@@ -156,7 +166,7 @@ export function cutToCells(name: string, cells: number): string {
 export type FixedCut = {
   /**
    * The cut switch is `on`. It is an input, so that a caller can give the value of one session
-   * in its place: the key `t` of R15.6 does that for the directory name.
+   * in its place: the key `t` of R15.6, a later task, needs that for the directory name.
    */
   readonly on: boolean;
   /** The cut length in cells, by the rules of the agent's choice 25 (`numberValue`). */

@@ -60,10 +60,19 @@ describe("the cells of a text (R4.1)", () => {
   });
 
   test("are never fewer than the terminal takes for an emoji with the selector", () => {
-    // The watch U+231A is a picture with no selector. The selector adds one cell that the
-    // terminal does not take: the measure is then on the safe side.
-    expect(cellsOf("\u{231A}\u{FE0F}")).toBe(3);
-    expect(Bun.stringWidth("\u{231A}\u{FE0F}")).toBe(2);
+    // The watch U+231A is a picture with no selector, and the star U+2B50 too. The selector can
+    // add one cell that the terminal does not take: the measure is then on the safe side.
+    for (const emoji of ["\u{231A}\u{FE0F}", "\u{2B50}\u{FE0F}", "\u{2600}\u{FE0F}"]) {
+      expect(cellsOf(emoji)).toBeGreaterThanOrEqual(Bun.stringWidth(emoji));
+    }
+  });
+
+  test("are never fewer than the terminal takes for a keycap", () => {
+    // The keycap mark U+20E3 is a combining mark that draws with cells: `#` and the mark take 2.
+    expect(cellsOf("#\u{20E3}")).toBe(2);
+    expect(Bun.stringWidth("#\u{20E3}")).toBe(2);
+    const withSelector = "1\u{FE0F}\u{20E3}";
+    expect(cellsOf(withSelector)).toBeGreaterThanOrEqual(Bun.stringWidth(withSelector));
   });
 });
 
