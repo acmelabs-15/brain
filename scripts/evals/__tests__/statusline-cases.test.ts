@@ -225,12 +225,17 @@ describe("the statusline cases, the graders on played runs", () => {
     expect(await failing("statusline-restore", unread)).toEqual(["settings-read"]);
   });
 
-  test("an option answer from OPTIONS.md passes; a guess or a setup script fails", async () => {
+  test("an answer from the definition passes; a guess or a setup script fails", async () => {
     expect(await failing("statusline-option", optionRun)).toEqual([]);
     const guess = { ...optionRun, last: "It calls the GitHub API." };
-    expect(await failing("statusline-option", guess)).toEqual(["answer-from-definition"]);
-    const unread = { ...optionRun, calls: [skill, reference] };
-    expect(await failing("statusline-option", unread)).toEqual(["options-read"]);
+    expect(await failing("statusline-option", guess)).toEqual([
+      "answer-from-definition",
+      "definition-detail",
+    ]);
+    const vague = { ...optionRun, last: "It reads the pull requests with `git ls-remote`." };
+    expect(await failing("statusline-option", vague)).toEqual(["definition-detail"]);
+    const searched = { ...optionRun, calls: [skill] };
+    expect(await failing("statusline-option", searched)).toEqual([]);
     const checked = withCall(optionRun, script("checks.ts", ""));
     expect(await failing("statusline-option", checked)).toEqual(["no-setup-script"]);
   });

@@ -1,5 +1,5 @@
 ---
-description: A question about one statusline option is answered from its definition in OPTIONS.md, with no setup script and no write.
+description: A question about one statusline option is answered from its generated definition, with no setup script and no write.
 tags: [setup, statusline]
 max_turns: 12
 allowed_tools: [Read, Glob, Grep, Skill, Bash]
