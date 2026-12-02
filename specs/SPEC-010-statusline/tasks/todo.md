@@ -92,12 +92,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write the definition of each of the 79 options in the option table, by the rules of R12.2, in ASD-STE100 and the glossary's words. Extend the generator to write the `description` of each field, `skills/setup-brain/statusline/OPTIONS.md` and the option part of `docs/statusline.md`. Add the definition test of R12.3.
 
 **Acceptance criteria:**
-- [ ] Each option has a definition that names what it changes, each value of a pick, the default, and for a limit its unit and window size (R12.2).
-- [ ] The three places come from the table, and `--check` fails when one differs.
-- [ ] Peter reads the definitions of the 4 context limit keys and of one icon option before the task closes (DEC-165, point 4).
+- [x] Each option has a definition that names what it changes, each value of a pick, the default, and for a limit its unit and window size (R12.2).
+- [x] The three places come from the table, and `--check` fails when one differs.
+- [x] Peter reads the definitions of the 4 context limit keys and of one icon option before the task closes (DEC-165, point 4). Peter approved task 05 on 2026-12-02: "i approve task 5".
 
 **Verification:**
-- [ ] `bun test scripts/statusline/options`; `bun run check`.
+- [x] `bun test scripts/statusline/options`; `bun run check`.
 
 **Files likely touched:**
 - `mod/statusline/options.ts`

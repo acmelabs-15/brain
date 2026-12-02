@@ -69,7 +69,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 02 | The screen-test harness runs from the repo and in CI | task | resolved | 01 | 73da4523 (merge of 43fc93ec); CI run https://github.com/acmelabs-15/brain/actions/runs/46821242561: success on Ubuntu; `bun run statusline:screen` on 73da4523: pass in both renderers; `bun run check`: 1190 tests, 0 fail |
 | 03 | Probe the mod calls that the spec needs | task | resolved | 01, 02 | 000a8376 (merge of 47b0c058): RES-295; `brain check`: no finding; `bun run check`: 1309 tests, 0 fail; the probe is gone from `mod/` |
 | 04 | The option table and the generated `userConfig` | task | resolved | 01 | 953b01fe (merge of aa417381); `bun run check`: 1137 tests, 0 fail, "every output matches the option table"; `bun run validate`: accepted with one approved warning |
-| 05 | The definition of each option in the three places | task | open | 04 | — |
+| 05 | The definition of each option in the three places | task | resolved | 04 | 6ecef070 (merge of dc369c7a); `bun run check`: 1325 tests, 0 fail, "every output matches the option table"; `bun run validate`: accepted with one approved warning; Peter's approval on 2026-12-02 |
 | 06 | The name list file and the copy code rule | task | resolved | 01 | 95757ee9 (merge of 72ab181e); `bun test mod/statusline scripts/statusline/font`: 56 pass; `bun run check` on a7682894: 1180 tests, 0 fail |
 | 07 | The font tables and the shapes of the statusline font | task | resolved | — | ac324451 (merge of 80c31db5); `bun test scripts/statusline/font`: 33 pass; `bun run check`: 1120 tests, 0 fail |
 | 08 | The icon copies in the statusline font | task | resolved | 06, 07 | dd866713 (merge of 76316b83); `bun test scripts/statusline/font`: 69 pass; `bun run statusline:font` into a throwaway folder: 10,616 copies in 0.23 s; `bun run check`: 1278 tests, 0 fail |
@@ -107,7 +107,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 05, 11, 12, 21, 26, 31 |
+| 1 | 11, 12, 21, 26, 31 |
 | 2 | 13, 22, 29, 32 |
 | 3 | 14, 15, 24 |
 | 4 | 16, 17, 18, 19 |
