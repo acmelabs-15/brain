@@ -1,0 +1,37 @@
+{
+  "description": "The Brain mod draws nothing while a gate of R1.2 fails: the option statusline at its default off, a statusLine command (whose output shows unchanged, R1.3) and screen reader mode (DEC-161). draw.json is the same session with each gate open.",
+  "cols": 120,
+  "rows": 30,
+  "renderers": ["fullscreen", "classic"],
+  "mods": [],
+  "steps": [
+    { "waitFor": "❯", "timeoutMs": 30000 },
+    { "wait": 3000 },
+    { "snap": "idle", "pills": false }
+  ],
+  "cases": [
+    { "name": "off" },
+    {
+      "name": "command",
+      "settings": {
+        "pluginConfigs": { "brain@inline": { "options": { "statusline": "on" } } },
+        "statusLine": { "type": "command", "command": "echo brain-screen-command" }
+      },
+      "steps": [
+        { "waitFor": "brain-screen-command", "timeoutMs": 30000 },
+        { "wait": 3000 },
+        { "snap": "idle", "pills": false, "holds": ["brain-screen-command"] }
+      ]
+    },
+    {
+      "name": "reader",
+      "settings": { "pluginConfigs": { "brain@inline": { "options": { "statusline": "on" } } } },
+      "env": { "CLAUDE_AX_SCREEN_READER": "1" },
+      "steps": [
+        { "waitFor": "Screen Reader Mode: on", "timeoutMs": 30000 },
+        { "wait": 3000 },
+        { "snap": "idle", "pills": false }
+      ]
+    }
+  ]
+}

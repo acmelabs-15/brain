@@ -8,7 +8,7 @@
     "bun": "~1.4.0"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && bun run mod:types -- --if-stale && tsc --noEmit -p mod/tsconfig.json",
+    "typecheck": "tsc --noEmit && bun run mod:types -- --if-stale && tsc --noEmit -p mod/tsconfig.json && tsc --noEmit -p scripts/statusline/screen/tsconfig.json",
     "lint": "oxlint scripts mod types oxlint.config.ts oxfmt.config.ts",
     "format": "oxfmt scripts mod types oxlint.config.ts oxfmt.config.ts",
     "format:check": "oxfmt --check scripts mod types oxlint.config.ts oxfmt.config.ts",

@@ -1,0 +1,8 @@
+{
+  // The type check of the turn mod of the screen test, against the mods API, as mod/tsconfig.json
+  // checks the mod and the site mod. The root tsconfig.json leaves the test mods out: they run in
+  // Claude Code with no Bun. `bun run typecheck` runs this file.
+  "extends": "../../../mod/tsconfig.json",
+  "include": ["turn-mod/hooks/*.ts"],
+  "exclude": []
+}

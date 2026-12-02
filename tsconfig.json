@@ -12,5 +12,5 @@
     "verbatimModuleSyntax": true
   },
   "include": ["scripts/**/*.ts", "mod/**/__tests__/**/*.ts"],
-  "exclude": ["scripts/statusline/screen/site-mod"]
+  "exclude": ["scripts/statusline/screen/site-mod", "scripts/statusline/screen/turn-mod"]
 }
