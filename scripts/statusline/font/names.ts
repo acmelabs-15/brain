@@ -9,9 +9,9 @@
 // one of RES-291.
 import path from "node:path";
 
-export const NERD_FONTS_RELEASE = "3.5.1";
-export const GLYPHNAMES_URL = `https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v${NERD_FONTS_RELEASE}/glyphnames.json`;
-export const GLYPHNAMES_SHA256 = "d2fa6615a38eb527462cb71ff17aa44b1d6453d437ed263ab8d5b458393669e8";
+const NERD_FONTS_RELEASE = "3.5.1";
+const GLYPHNAMES_URL = `https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v${NERD_FONTS_RELEASE}/glyphnames.json`;
+const GLYPHNAMES_SHA256 = "d2fa6615a38eb527462cb71ff17aa44b1d6453d437ed263ab8d5b458393669e8";
 export const NAME_LIST = path.join(
   import.meta.dir,
   "../../../mod/statusline/data/nerd-font-names.txt",
@@ -19,8 +19,10 @@ export const NAME_LIST = path.join(
 
 const HEADER = `# Nerd Fonts ${NERD_FONTS_RELEASE} glyphnames.json, MIT License: licenses/nerd-fonts.LICENSE. Written by scripts/statusline/font/names.ts.`;
 const CODE = /^[0-9a-f]{4,5}$/u;
+const NAME = /^[a-z0-9_-]+$/u;
+const DOWNLOAD_TIMEOUT_MS = 30_000;
 
-type Glyphnames = Record<string, { code?: unknown; version?: unknown }>;
+type Glyphnames = { METADATA?: { version?: unknown } | null } & Record<string, unknown>;
 
 /** The parsed `glyphnames.json`, when its bytes have the pinned SHA-256. */
 export function checkedGlyphnames(bytes: Uint8Array): unknown {
@@ -42,7 +44,11 @@ export function nameList(glyphnames: unknown): string {
     );
   }
   const lines = [HEADER];
-  for (const [name, { code }] of Object.entries(icons)) {
+  for (const [name, icon] of Object.entries(icons)) {
+    if (!NAME.test(name)) {
+      throw new Error(`the name ${name} has a character other than a-z, 0-9, _ and -`);
+    }
+    const code = (icon as { code?: unknown } | null)?.code;
     if (typeof code !== "string" || !CODE.test(code)) {
       throw new Error(`${name} has the code ${String(code)}, not 4 or 5 hex digits`);
     }
@@ -55,7 +61,7 @@ async function glyphnamesBytes(file: string | undefined): Promise<Uint8Array> {
   if (file !== undefined) {
     return await Bun.file(file).bytes();
   }
-  const answer = await fetch(GLYPHNAMES_URL);
+  const answer = await fetch(GLYPHNAMES_URL, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
   if (!answer.ok) {
     throw new Error(`${GLYPHNAMES_URL} answered ${answer.status}`);
   }
@@ -66,7 +72,9 @@ async function main(args: string[]): Promise<number> {
   try {
     const text = nameList(checkedGlyphnames(await glyphnamesBytes(args[0])));
     await Bun.write(NAME_LIST, text);
-    console.log(`${path.relative(process.cwd(), NAME_LIST)}: ${text.length} bytes`);
+    console.log(
+      `${path.relative(process.cwd(), NAME_LIST)}: ${new TextEncoder().encode(text).length} bytes`,
+    );
     return 0;
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

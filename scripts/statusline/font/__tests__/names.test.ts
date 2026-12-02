@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import path from "node:path";
 
-import { checkedGlyphnames, nameList } from "../names";
+import { checkedGlyphnames, NAME_LIST, nameList } from "../names";
 
-const NAME_LIST = path.join(import.meta.dir, "../../../../mod/statusline/data/nerd-font-names.txt");
+const LICENSE = path.join(import.meta.dir, "../../../../licenses/nerd-fonts.LICENSE");
 
 describe("the name list made from glyphnames.json", () => {
   test("has one `nf-` name and its code on each line, after a line that names the source", () => {
@@ -33,6 +33,18 @@ describe("the name list made from glyphnames.json", () => {
       nameList({ METADATA: { version: "3.5.1" }, "cod-add": { char: "", code: "U+EA60" } }),
     ).toThrow("cod-add has the code U+EA60, not 4 or 5 hex digits");
   });
+
+  test("refuses a name that does not fit on a `name code` line", () => {
+    expect(() =>
+      nameList({ METADATA: { version: "3.5.1" }, "cod add": { char: "", code: "ea60" } }),
+    ).toThrow("the name cod add has a character other than a-z, 0-9, _ and -");
+  });
+
+  test("refuses an entry with no code", () => {
+    expect(() => nameList({ METADATA: { version: "3.5.1" }, "cod-add": null })).toThrow(
+      "cod-add has the code undefined, not 4 or 5 hex digits",
+    );
+  });
 });
 
 describe("the pinned glyphnames.json", () => {
@@ -44,9 +56,10 @@ describe("the pinned glyphnames.json", () => {
   });
 });
 
-describe("the name list that Brain ships", () => {
-  test("has the 10,995 names of Nerd Fonts 3.5.1 for 10,617 codes, in about 280 KB", async () => {
-    const text = await Bun.file(NAME_LIST).text();
+describe("the name list that Brain ships", async () => {
+  const text = await Bun.file(NAME_LIST).text();
+
+  test("has the 10,995 names of Nerd Fonts 3.5.1 for 10,617 codes, in about 280 KB", () => {
     const lines = text.split("\n").filter((line) => line !== "" && !line.startsWith("#"));
     const names = new Set(lines.map((line) => line.split(" ")[0]));
     const codes = new Set(lines.map((line) => line.split(" ")[1]));
@@ -57,11 +70,19 @@ describe("the name list that Brain ships", () => {
     expect(new TextEncoder().encode(text).length).toBeWithin(250_000, 300_000);
   });
 
-  test("holds the names of the icons of today, also second names of one code", async () => {
-    const text = await Bun.file(NAME_LIST).text();
+  test("holds the names of the icons of today, also second names of one code", () => {
     expect(text).toContain("\nnf-dev-git_compare e728\n");
     expect(text).toContain("\nnf-fa-check_circle f058\n");
     expect(text).toContain("\nnf-custom-folder_git e5fb\n");
     expect(text).toContain("\nnf-cod-worktree_small ec7d\n");
+  });
+});
+
+describe("the licence of Nerd Fonts that ships with the list", () => {
+  test("is the LICENSE file of Nerd Fonts 3.5.1, byte for byte", async () => {
+    const bytes = await Bun.file(LICENSE).bytes();
+    expect(new Bun.CryptoHasher("sha256").update(bytes).digest("hex")).toBe(
+      "1f6ad4edae6479aaace3112ede5279a23284ae54b2a34db66357aef5f64df160",
+    );
   });
 });
