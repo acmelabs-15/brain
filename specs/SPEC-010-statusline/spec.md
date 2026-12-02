@@ -693,6 +693,8 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 52 | A golden state keeps the text of the prompt row as one short text, not as cells: it is the only record of the keys that went on to the prompt (task 42 asked) | R15.11 |
 | 53 | The replay holds the site props of the three screens as constants, from the run logs of the prototype, because the golden folder does not have them (task 42) | R15.11 |
 | 54 | The exact conditions for "the account cannot run fast mode": usage credits off by the config file, no credits left, or the monthly limit reached; with no account data the account counts as able (DEC-190 left them to the spec) | R15.7 |
+| 55 | The branch "build again" of the setup also plans the key binding, so a person who set up before this release gets it with the next font build (task 55 asked) | R11.1, R11.8 |
+| 56 | The branch "put the old statusline back" leaves the key binding; only "turn it off" removes it, as R11.8 says. With the switch `off`, Ctrl+X S does nothing | R11.3, R11.8 |
 
 ## Open Questions
 
