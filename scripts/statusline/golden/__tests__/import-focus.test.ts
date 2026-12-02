@@ -1,6 +1,25 @@
 import { describe, expect, test } from "bun:test";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
 
-import { changedSources, focusStateOf } from "../import-focus";
+import {
+  FOCUS_DATA,
+  FOCUS_SOURCES,
+  FOCUS_STATES,
+  encodeFocusRow,
+  focusStateIds,
+  loadFocusState,
+  pictureOf,
+} from "../focus-file";
+import type { FocusRowCell, FocusSite, FocusStateFile } from "../focus-file";
+import { FOCUS_GLYPH_HASHES } from "../focus-glyphs";
+import {
+  FROZEN_GOLDEN,
+  changedSources,
+  focusStateOf,
+  importFocus,
+  staleFiles,
+} from "../import-focus";
 import type { SourceCell, SourceState } from "../import-focus";
 
 // The import of the focus reference (SPEC-010 R15.11): from a capture of the frozen prototype it
@@ -301,3 +320,269 @@ describe("changedSources", () => {
     expect(changedSources(recorded, read)).toEqual([]);
   });
 });
+
+// The data that the import wrote into the repo. These tests read only the repo.
+
+const REPO_ROOT = path.resolve(import.meta.dir, "../../../..");
+const states = focusStateIds().map((id) => loadFocusState(id));
+
+/** Each file of the data, with its path from the repo root. */
+function dataFiles(): string[] {
+  const inFolder = readdirSync(path.join(REPO_ROOT, FOCUS_DATA), { recursive: true })
+    .map((name) => path.join(FOCUS_DATA, String(name)))
+    .filter((file) => statSync(path.join(REPO_ROOT, file)).isFile());
+  return [...inFolder, FOCUS_GLYPH_HASHES].toSorted();
+}
+
+const textOf = (line: readonly FocusRowCell[]): string =>
+  line.map((cell) => cell?.char ?? "").join("");
+
+describe("the focus reference of the repo", () => {
+  test("holds 174 states: 58 at each of the three screens, in four runs", () => {
+    const counts = new Map<string, number>();
+    for (const { run, renderer, screen } of states) {
+      const key = `${run} ${renderer} ${screen.columns}x${screen.rows}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+
+    expect(states).toHaveLength(174);
+    expect(Object.fromEntries(counts)).toEqual({
+      "haiku classic 210x60": 7,
+      "haiku full 160x44": 7,
+      "haiku full 210x60": 7,
+      "longname classic 210x60": 5,
+      "longname full 160x44": 5,
+      "longname full 210x60": 5,
+      "main classic 210x60": 39,
+      "main full 160x44": 39,
+      "main full 210x60": 39,
+      "nofast classic 210x60": 7,
+      "nofast full 160x44": 7,
+      "nofast full 210x60": 7,
+    });
+  });
+
+  test("reads each state back into full rows, and each file holds the runs of its cells", () => {
+    for (const state of states) {
+      const file = JSON.parse(
+        readFileSync(path.join(REPO_ROOT, FOCUS_STATES, `${state.id}.json`), "utf-8"),
+      ) as FocusStateFile;
+      for (const [index, block] of state.blocks.entries()) {
+        expect(block.rows.every((line) => line.length === state.screen.columns)).toBe(true);
+        expect(block.rows.map((line) => encodeFocusRow(line))).toEqual(
+          file.blocks[index]?.rows.map((runs) => [...runs]) ?? [],
+        );
+      }
+    }
+  });
+
+  test("holds the statusline rows of each state, and the rows of at most one dialog", () => {
+    const sites = new Map<string, number>();
+    for (const state of states) {
+      const key = state.blocks.map((block) => block.site).join(" + ");
+      sites.set(key, (sites.get(key) ?? 0) + 1);
+    }
+
+    expect(Object.fromEntries(sites)).toEqual({
+      statusline: 81,
+      "band + statusline": 87,
+      "pane + statusline": 6,
+    });
+  });
+
+  test("names the corner picture of each picture cell: 2 cells for each corner on the screen", () => {
+    const counts = new Map<string, number>();
+    for (const state of states) {
+      for (const cell of state.blocks.flatMap((block) => block.rows.flat())) {
+        const shown = pictureOf(state, cell);
+        if (shown !== undefined) {
+          const key = `${shown.picture} ${shown.column}`;
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+      }
+    }
+
+    // 93 states have a dialog. In the 2 states of the pane of the classic renderer, the pane cuts
+    // the dialog above its bottom row.
+    expect(Object.fromEntries(counts)).toEqual({
+      "top-left 0": 93,
+      "top-left 1": 93,
+      "top-right 0": 93,
+      "top-right 1": 93,
+      "bottom-left 0": 91,
+      "bottom-left 1": 91,
+      "bottom-right 0": 91,
+      "bottom-right 1": 91,
+    });
+  });
+
+  test("holds no row that Claude Code draws itself", () => {
+    // The prompt and its lines, the row under the statusline, the transcript, the frame and the
+    // close mark of a pane, and the mark of the band.
+    const ofClaudeCode = [
+      "\u{276F}",
+      "\u{2500}",
+      "\u{23F5}",
+      "\u{2502}",
+      "\u{256D}",
+      "\u{2570}",
+      "\u{2715}",
+      "[-]",
+      "Claude Code",
+      "auto mode",
+      "API Usage",
+    ];
+    const found = states.flatMap((state) =>
+      state.blocks.flatMap((block) =>
+        block.rows
+          .map((line) => textOf(line))
+          .filter((text) => text === "" || ofClaudeCode.some((part) => text.includes(part)))
+          .map((text) => `${state.id}: ${text}`),
+      ),
+    );
+
+    expect(found).toEqual([]);
+  });
+
+  test("holds no path of a home folder and no name of the scratch folder", () => {
+    const files = dataFiles();
+    const found = files.filter((file) => {
+      const text = readFileSync(path.join(REPO_ROOT, file)).toString("latin1");
+      return ["/Users/", "/home/", "peterkloss", "brain-statusline-scratch"].some((part) =>
+        text.includes(part),
+      );
+    });
+
+    expect(files).toHaveLength(181);
+    expect(found).toEqual([]);
+  });
+
+  test("records the SHA-256 of each source file that the import read", () => {
+    const record = JSON.parse(readFileSync(path.join(REPO_ROOT, FOCUS_SOURCES), "utf-8")) as {
+      files: Record<string, string>;
+    };
+    const names = Object.keys(record.files);
+
+    expect(names.filter((name) => !name.includes("/") && name.endsWith(".json"))).toEqual(
+      states.map((state) => `${state.id}.json`),
+    );
+    expect(names.filter((name) => name.startsWith("font/"))).toHaveLength(29);
+    expect(names.filter((name) => name.startsWith("pictures/"))).toHaveLength(5);
+    expect(names).toHaveLength(174 + 1 + 29 + 5);
+    expect(Object.values(record.files).every((hash) => /^[\da-f]{64}$/u.test(hash))).toBe(true);
+  });
+});
+
+// The repo data against the captures of the frozen prototype. The frozen folder exists on
+// Peter's machine only, so these tests are skipped in each other place.
+
+/** A cell of a capture as the repo must hold it: the test's own reading of the source form. */
+function expectedCell(cell: SourceCell): FocusRowCell {
+  const char = cell.ch
+    .split(" ")
+    .map((code) => String.fromCodePoint(Number.parseInt(code.replace("U+", ""), 16)))
+    .join("");
+  // The log text of the prototype is the one planned difference: the build does not draw it.
+  if (cell.fg === LOG) {
+    return { char: " " };
+  }
+  return {
+    char,
+    ...(cell.fg === "default" ? {} : { fg: cell.fg }),
+    ...(cell.bg === "default" ? {} : { bg: cell.bg }),
+    ...(cell.bold === 1 ? { bold: true } : {}),
+    ...(cell.italic === 1 ? { italic: true } : {}),
+    ...(cell.dim === 1 ? { dim: true } : {}),
+    ...(cell.underline === 1 ? { underline: true } : {}),
+    ...(cell.inverse === 1 ? { inverse: true } : {}),
+  };
+}
+
+type ComparedState = {
+  id: string;
+  blocks: { site: FocusSite; y: number; x: number; width: number; rows: number }[];
+  logCells: number;
+};
+
+/** The four states of the cell compare, with the place of each block as read from the source. */
+const COMPARED_STATES: ComparedState[] = [
+  {
+    id: "main-full-210x60-06-model-dialog",
+    blocks: [
+      { site: "band", y: 33, x: 0, width: 205, rows: 20 },
+      { site: "statusline", y: 57, x: 2, width: 206, rows: 2 },
+    ],
+    logCells: 0,
+  },
+  {
+    id: "main-full-160x44-03-focus-directory-copy",
+    blocks: [{ site: "statusline", y: 39, x: 2, width: 156, rows: 4 }],
+    logCells: 89,
+  },
+  {
+    id: "main-classic-210x60-34-pane-fallback",
+    blocks: [
+      { site: "pane", y: 10, x: 2, width: 206, rows: 24 },
+      { site: "statusline", y: 39, x: 2, width: 206, rows: 2 },
+    ],
+    logCells: 0,
+  },
+  {
+    id: "main-full-210x60-34-pane-fallback",
+    blocks: [
+      { site: "pane", y: 1, x: 121, width: 89, rows: 26 },
+      { site: "statusline", y: 57, x: 2, width: 206, rows: 2 },
+    ],
+    logCells: 0,
+  },
+];
+
+describe.skipIf(!existsSync(FROZEN_GOLDEN))(
+  "the captures of the frozen prototype (skipped without the frozen folder)",
+  () => {
+    test("a second run of the import writes the same files", () => {
+      const files = importFocus(FROZEN_GOLDEN);
+
+      expect(staleFiles(files, REPO_ROOT)).toEqual([]);
+      expect([...files.keys()].toSorted()).toEqual(dataFiles());
+    }, 120_000);
+
+    test.each(COMPARED_STATES)("$id equals its capture cell by cell", (expected) => {
+      const source = JSON.parse(
+        readFileSync(path.join(FROZEN_GOLDEN, `${expected.id}.json`), "utf-8"),
+      ) as SourceState;
+      const state = loadFocusState(expected.id);
+
+      expect(
+        state.blocks.map(({ site, y, x, width, rows }) => ({
+          site,
+          y,
+          x,
+          width,
+          rows: rows.length,
+        })),
+      ).toEqual(expected.blocks);
+      let logCells = 0;
+      for (const block of state.blocks) {
+        for (const [index, line] of block.rows.entries()) {
+          const sourceRow = source.cells[block.y + index] ?? [];
+          // Inside the columns of the mod each cell is compared; outside them, no cell is.
+          expect(line.map((cell) => cell !== null)).toEqual(
+            sourceRow.map((cell) => cell.x >= block.x && cell.x < block.x + block.width),
+          );
+          expect(line.slice(block.x, block.x + block.width)).toEqual(
+            sourceRow.slice(block.x, block.x + block.width).map((cell) => expectedCell(cell)),
+          );
+          expect(sourceRow.every((cell) => cell.w === 1)).toBe(true);
+          logCells += sourceRow.filter((cell) => cell.fg === LOG).length;
+        }
+      }
+      expect(logCells).toBe(expected.logCells);
+      expect([state.keys, state.prompt, state.pictureCommands]).toEqual([
+        [...source.keys],
+        source.prompt,
+        [...source.pictures],
+      ]);
+    });
+  },
+);

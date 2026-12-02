@@ -16,6 +16,10 @@
 // A cell is one character with the marks that follow it (U+0300 to U+036F): a picture cell is
 // U+10EEEE with the marks of its row and its column. In a file, each character that is not ASCII
 // is an escape.
+//
+// `loadFocusState` reads a state of the repo back into full rows of cells.
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
 
 /** The folder of the focus reference, from the repo root: the states, the pictures, the hashes. */
 export const FOCUS_DATA = "mod/statusline/__tests__/golden-focus";
@@ -328,4 +332,96 @@ function printed(value: unknown, indent: string, lead: number, trail: number): s
  */
 export function focusText(value: unknown): string {
   return `${printed(value, "", 0, 0)}\n`;
+}
+
+/** The rows of a block as cells. */
+export type FocusBlockCells = {
+  readonly site: FocusSite;
+  /** The row of the screen of the first row, from 0. */
+  readonly y: number;
+  /** The first column of the cells of the mod, and their number: the same in each row. */
+  readonly x: number;
+  readonly width: number;
+  /** Each row is the full row of the screen: one cell for each column. */
+  readonly rows: readonly (readonly FocusRowCell[])[];
+};
+
+/** A state of the focus reference with each row as cells. */
+export type FocusState = Omit<FocusStateFile, "blocks"> & {
+  readonly blocks: readonly FocusBlockCells[];
+};
+
+function blockCells(block: FocusBlock, file: FocusStateFile): FocusBlockCells {
+  const { columns } = file.screen;
+  const rows = block.rows.map((runs, index) => {
+    const cells = decodeFocusRow(runs);
+    if (cells.length !== columns) {
+      throw new Error(
+        `${file.id}: row ${block.y + index} has ${cells.length} cells, and the screen has ${columns} columns`,
+      );
+    }
+    return cells;
+  });
+  const [first = []] = rows;
+  const x = first.findIndex((cell) => cell !== null);
+  const end = first.findLastIndex((cell) => cell !== null);
+  for (const [index, row] of rows.entries()) {
+    const hasSameColumns = row.every(
+      (cell, column) => (cell !== null) === (column >= x && column <= end),
+    );
+    if (x === -1 || !hasSameColumns) {
+      throw new Error(
+        `${file.id}: row ${block.y + index} does not have the cells of the mod in columns ${x} to ${end}`,
+      );
+    }
+  }
+  return { site: block.site, y: block.y, x, width: end - x + 1, rows };
+}
+
+/** A state file with each row of each block as the full row of the screen. */
+export function focusStateCells(file: FocusStateFile): FocusState {
+  return { ...file, blocks: file.blocks.map((block) => blockCells(block, file)) };
+}
+
+/** The placeholder character of a picture cell (kitty graphics). */
+const PICTURE_CHAR = "\u{10EEEE}";
+/** The marks of the columns of a picture, from column 0 (the kitty placeholder rules). */
+const PICTURE_COLUMN_MARKS = ["\u{305}", "\u{30D}"];
+
+/**
+ * The picture that a cell shows, and the column of the cell in the picture. The color of a
+ * picture cell is the id of its picture in hex, and its second mark is its column. It gives
+ * `undefined` for a cell that is no picture cell.
+ */
+export function pictureOf(
+  state: Pick<FocusStateFile, "pictures">,
+  cell: FocusRowCell,
+): { picture: FocusCorner; column: number } | undefined {
+  const [char, , columnMark = ""] = [...(cell?.char ?? "")];
+  if (char !== PICTURE_CHAR) {
+    return undefined;
+  }
+  const id = Number.parseInt((cell?.fg ?? "").slice(1), 16);
+  const picture = state.pictures.find((entry) => entry.id === id)?.picture;
+  const column = PICTURE_COLUMN_MARKS.indexOf(columnMark);
+  if (picture === undefined || column === -1) {
+    throw new Error(`a picture cell with no picture of its state: ${cell?.fg ?? ""}`);
+  }
+  return { picture, column };
+}
+
+const REPO_ROOT = path.resolve(import.meta.dir, "../../..");
+
+/** The id of each state of the repo, in the order of the names. */
+export function focusStateIds(root: string = REPO_ROOT): string[] {
+  return readdirSync(path.join(root, FOCUS_STATES))
+    .filter((name) => name.endsWith(".json"))
+    .map((name) => name.replace(/\.json$/u, ""))
+    .toSorted();
+}
+
+/** A state of the repo, with each row as cells. */
+export function loadFocusState(id: string, root: string = REPO_ROOT): FocusState {
+  const text = readFileSync(path.join(root, FOCUS_STATES, `${id}.json`), "utf-8");
+  return focusStateCells(JSON.parse(text) as FocusStateFile);
 }

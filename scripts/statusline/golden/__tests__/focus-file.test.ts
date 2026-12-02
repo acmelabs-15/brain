@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
-import { decodeFocusRow, encodeFocusRow, focusText } from "../focus-file";
-import type { FocusCell } from "../focus-file";
+import {
+  decodeFocusRow,
+  encodeFocusRow,
+  focusStateCells,
+  focusText,
+  pictureOf,
+} from "../focus-file";
+import type { FocusCell, FocusStateFile } from "../focus-file";
 
 // The form of a state of the focus reference in the repo (SPEC-010 R15.11): a row is a list of
 // runs, and a run is one text with its colors, a count of equal cells, or a count of cells that
@@ -134,6 +140,97 @@ describe("focusText", () => {
         "}",
         "",
       ].join("\n"),
+    );
+  });
+});
+
+/** A state file with one block of 6 columns: the mod draws columns 1 to 4. */
+function stateFile(rows: string[][]): FocusStateFile {
+  return {
+    id: "main-full-6x9-01-idle",
+    state: "idle",
+    what: "Idle",
+    run: "main",
+    renderer: "full",
+    screen: { columns: 6, rows: 9 },
+    model: "opus",
+    fastRow: true,
+    directory: "proj",
+    keys: ["hello"],
+    prompt: "\u{276F} hello",
+    pictureCommands: [],
+    pictures: [],
+    blocks: [{ site: "statusline", y: 6, rows }],
+  };
+}
+
+describe("focusStateCells", () => {
+  test("reads each row of a block back into the full row of the screen", () => {
+    const file = stateFile([
+      ["||not-compared*1|", "#ffe8ee|#ff6b80||ab", "|||  ", "||not-compared*1|"],
+      ["||not-compared*1|", `|||${SPACER}`, "||*3| ", "||not-compared*1|"],
+    ]);
+
+    const state = focusStateCells(file);
+
+    expect(state.blocks).toEqual([
+      {
+        site: "statusline",
+        y: 6,
+        x: 1,
+        width: 4,
+        rows: [
+          [null, ...cells("ab", { fg: "#ffe8ee", bg: "#ff6b80" }), ...cells("  "), null],
+          [null, ...cells(`${SPACER}   `), null],
+        ],
+      },
+    ]);
+    expect({ ...state, blocks: file.blocks }).toEqual(file);
+  });
+
+  test("stops at a row that does not fill the columns of the screen", () => {
+    const file = stateFile([["||not-compared*1|", "|||abc", "||not-compared*1|"]]);
+
+    expect(() => focusStateCells(file)).toThrow(
+      "main-full-6x9-01-idle: row 6 has 5 cells, and the screen has 6 columns",
+    );
+  });
+
+  test("stops at a row with the cells of the mod in other columns than the first row", () => {
+    const file = stateFile([
+      ["||not-compared*1|", "|||abcd", "||not-compared*1|"],
+      ["||not-compared*2|", "|||abc", "||not-compared*1|"],
+    ]);
+
+    expect(() => focusStateCells(file)).toThrow(
+      "main-full-6x9-01-idle: row 7 does not have the cells of the mod in columns 1 to 4",
+    );
+  });
+});
+
+describe("pictureOf", () => {
+  // The id 15242188 is e893cc in hex: a picture cell has the id of its picture as its color.
+  const state = { pictures: [{ id: 15_242_188, picture: "top-left" as const }] };
+
+  test("names the picture of a picture cell by its color, and the column by its second mark", () => {
+    expect(pictureOf(state, { char: PICTURE_LEFT, fg: "#e893cc" })).toEqual({
+      picture: "top-left",
+      column: 0,
+    });
+    expect(pictureOf(state, { char: PICTURE_RIGHT, fg: "#e893cc" })).toEqual({
+      picture: "top-left",
+      column: 1,
+    });
+  });
+
+  test("gives nothing for a cell that is no picture cell", () => {
+    expect(pictureOf(state, { char: "a", fg: "#e893cc" })).toBeUndefined();
+    expect(pictureOf(state, null)).toBeUndefined();
+  });
+
+  test("stops at a picture cell with an id that the state does not hold", () => {
+    expect(() => pictureOf(state, { char: PICTURE_LEFT, fg: "#e893cd" })).toThrow(
+      "a picture cell with no picture of its state: #e893cd",
     );
   });
 });

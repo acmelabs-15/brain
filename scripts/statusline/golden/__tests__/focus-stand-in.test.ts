@@ -1,0 +1,88 @@
+import { describe, expect, test } from "bun:test";
+
+import { loadFocusState } from "../focus-file";
+import { focusSessionOf, focusStandIn } from "../focus-stand-in";
+
+// The stand-in for the mods API in the replay of the focus reference (SPEC-010 R15.11): it
+// records each call of an action and changes no session, as the prototype only logged its calls.
+
+const SESSION = { model: "opus", fastRow: true, directory: "/work/proj" };
+
+describe("focusStandIn", () => {
+  test("records each call of an action with its arguments, in the order of the calls", async () => {
+    const standIn = focusStandIn(SESSION);
+
+    await standIn.config.set({ key: "model", value: "haiku" });
+    await standIn.command.run({ command: "effort", args: "max" });
+    await standIn.config.set({ key: "fast", value: true });
+    await standIn.process.run(["/usr/bin/open", "/work/proj"]);
+    await standIn.process.run(["/usr/bin/open", "-a", "Cursor", "/work/proj"]);
+    await standIn.ui.copy({ text: "/work/proj" });
+
+    expect(standIn.calls).toEqual([
+      { call: "config.set", args: [{ key: "model", value: "haiku" }] },
+      { call: "command.run", args: [{ command: "effort", args: "max" }] },
+      { call: "config.set", args: [{ key: "fast", value: true }] },
+      { call: "process.run", args: [["/usr/bin/open", "/work/proj"]] },
+      { call: "process.run", args: [["/usr/bin/open", "-a", "Cursor", "/work/proj"]] },
+      { call: "ui.copy", args: [{ text: "/work/proj" }] },
+    ]);
+  });
+
+  test("changes no session: the config rows stay as they were after each call", async () => {
+    const standIn = focusStandIn(SESSION);
+    const before = await standIn.config.list();
+
+    await standIn.config.set({ key: "fast", value: true });
+    await standIn.config.set({ key: "model", value: "haiku" });
+    await standIn.command.run({ command: "effort", args: "low" });
+
+    expect(before).toEqual([{ key: "fast", value: false }]);
+    expect(await standIn.config.list()).toEqual(before);
+    expect(standIn.session).toEqual(SESSION);
+  });
+
+  test("has no fast row for a session with none", async () => {
+    const standIn = focusStandIn({ ...SESSION, fastRow: false });
+
+    expect(await standIn.config.list()).toEqual([]);
+  });
+
+  test("answers each call as a call that worked", async () => {
+    const standIn = focusStandIn(SESSION);
+
+    expect(await standIn.process.run(["/usr/bin/open", "/work/proj"])).toEqual({
+      exitCode: 0,
+      stdout: "",
+      stderr: "",
+    });
+    expect(await standIn.ui.copy({ text: "/work/proj" })).toEqual({ isCopied: true });
+  });
+
+  test("keeps a recorded call as it was when the caller changes its argument later", async () => {
+    const standIn = focusStandIn(SESSION);
+    const argv = ["/usr/bin/open", "/work/proj"];
+
+    await standIn.process.run(argv);
+    argv.push("more");
+
+    expect(standIn.calls).toEqual([
+      { call: "process.run", args: [["/usr/bin/open", "/work/proj"]] },
+    ]);
+  });
+});
+
+describe("focusSessionOf", () => {
+  test("gives the session of a state of the reference, with its directory below a given root", () => {
+    const state = loadFocusState("haiku-full-210x60-01-idle");
+
+    expect(focusSessionOf(state, "/work")).toEqual({
+      model: "haiku",
+      fastRow: true,
+      directory: "/work/proj",
+    });
+    expect(focusSessionOf(loadFocusState("nofast-full-210x60-01-idle"), "/work").fastRow).toBe(
+      false,
+    );
+  });
+});
