@@ -11,11 +11,18 @@ import type {
   SessionCompactResult,
 } from "claude-code";
 
-import { askAccountData, isAccountDataOn, isVariableSet } from "./account";
+import { askAccountData, configFilePath, isAccountDataOn, isVariableSet } from "./account";
 import type { AccountCalls, AccountEnvironment } from "./account";
-import type { AccountFile } from "./account-file";
-import { accountFileAt, accountFilePath } from "./account-file";
-import { drawAtSite, forgetSlowFacts, newDrawState, noteTurnStep, noteWelcome } from "./draw";
+import type { AccountFile, AccountFileData } from "./account-file";
+import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
+import {
+  drawAtSite,
+  forgetSlowFacts,
+  newDrawState,
+  noteAccountRound,
+  noteTurnStep,
+  noteWelcome,
+} from "./draw";
 import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
 import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
@@ -114,11 +121,15 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
   }
 }
 
+/** What the draw keeps between two draws in this copy of the mod: the effort sources, the reads. */
+const drawState = newDrawState();
+
 /**
  * The round of the account data (R6), or `undefined` while a switch is off, below the version gate
  * and with no data folder. A round asks an address only when the shared file says that it is due.
  * The options are fixed for one copy of the mod: a change reloads the mod and runs the start
  * again, which opens the file again (R9.6). So a switch read here holds for each round.
+ * After each round the draw reads the shared file again, so a new answer shows at once.
  */
 async function accountRound($: EngineInterface, options: OptionValues): Promise<AccountRound> {
   if (!isAccountDataOn(options)) {
@@ -132,6 +143,7 @@ async function accountRound($: EngineInterface, options: OptionValues): Promise<
   const version = await pluginVersion($);
   return async () => {
     await askAccountData({ calls, file, options, version, now: await $.clock.now() });
+    noteAccountRound(drawState);
   };
 }
 
@@ -168,8 +180,39 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
   }
 }
 
-/** What the draw keeps between two draws in this copy of the mod: the effort sources, the reads. */
-const drawState = newDrawState();
+/**
+ * The text of the config file of Claude Code, `.claude.json` in `CLAUDE_CONFIG_DIR`, else in
+ * `HOME` (R6.2), for the key `cachedExtraUsageDisabledReason` (R2.6). It rejects with no config
+ * folder, with no file and for a file above 4 MiB; the draw takes each as an absent key.
+ */
+async function configText($: EngineInterface): Promise<string> {
+  const path = configFilePath({
+    configDir: await $.env.get("CLAUDE_CONFIG_DIR"),
+    home: await $.env.get("HOME"),
+  });
+  if (path === undefined) {
+    throw new Error("no config folder of Claude Code");
+  }
+  return $.fs.read(path);
+}
+
+/** The shared account file for the draws of this copy of the mod, opened at the first read. */
+let drawAccountFile: Promise<AccountFile | undefined> | undefined;
+
+/**
+ * The data of the shared account file for the pills (R6.5), or `undefined` with no file: below
+ * the version gate and with no data folder, where the next read looks again. The draw applies the
+ * age limits of R6.6.
+ */
+async function sharedAccountData($: EngineInterface): Promise<AccountFileData | undefined> {
+  drawAccountFile ??= openAccountFile($);
+  const file = await drawAccountFile;
+  if (file === undefined) {
+    drawAccountFile = undefined;
+    return undefined;
+  }
+  return readAccountData(file);
+}
 
 /** The text of a file, or `undefined` when the file does not exist. */
 async function readIfThere($: EngineInterface, path: string): Promise<string | undefined> {
@@ -219,6 +262,13 @@ function drawCalls($: EngineInterface): DrawCalls {
     read: (path) => $.fs.read(path, { length: 1024 }),
     // The pull request read of R7: `git rev-parse` and `git ls-remote`, no shell (DEC-127).
     run: (argv, init) => $.process.run(argv, init),
+    // A handle of the kind `bearer` is a login (DEC-157). The draw keeps the kind, not the handle.
+    hasLogin: async () => {
+      const authorization = await $.session.authorize();
+      return authorization?.kind === "bearer";
+    },
+    configText: () => configText($),
+    accountData: () => sharedAccountData($),
     now: () => $.clock.now(),
     log: (text) => {
       $.ui.log(text, { to: "debug" });

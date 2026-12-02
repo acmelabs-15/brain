@@ -3,6 +3,8 @@
 // a stand-in. When a gate fails, the draw gives what `next(e)` gives, so a person's own command
 // shows unchanged (R1.3).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { accountFacts, accountPillInputs, newAccountFactsState } from "./account-pills";
+import type { AccountFactCalls, AccountFactsState } from "./account-pills";
 import { readRepo } from "./git";
 import type { GitCalls } from "./git";
 import { parseFontRecord, parseNameList } from "./icons";
@@ -41,8 +43,8 @@ export type UsageReading = {
   readonly rateLimits: readonly RateLimit[];
 };
 
-/** The calls of the reads beside a draw: the git facts and the pull request number. */
-type ReadCalls = GitCalls & PullRequestCalls;
+/** The calls of the reads beside a draw: the git facts, the pull request number, the account. */
+type ReadCalls = GitCalls & PullRequestCalls & AccountFactCalls;
 
 /** The mods API calls of a draw, each as `api.ts` spells it. */
 export type DrawCalls = ReadCalls & {
@@ -97,6 +99,8 @@ export type DrawState = {
   slow?: SlowRead;
   /** The pull request number of the branch and its read (R7). */
   pullRequest?: PullRequestState;
+  /** The login, the config file key and the shared account file, and their read (R2.6, R6). */
+  account?: AccountFactsState;
 };
 
 /** The slow facts of one directory and one model: the last answer and a read that runs. */
@@ -141,6 +145,17 @@ export function noteWelcome(state: DrawState, props: WelcomeProps): void {
  */
 export function forgetSlowFacts(state: DrawState): void {
   state.slow = undefined;
+}
+
+/**
+ * A round of the account data ended (R6.3): the shared account file can hold a new answer, so the
+ * next draw starts a new read of the account facts beside it. Before the first draw there is
+ * nothing to read again.
+ */
+export function noteAccountRound(state: DrawState): void {
+  if (state.account !== undefined) {
+    state.account.stale = true;
+  }
 }
 
 /** The answer of a call, or `fallback` when it fails. */
@@ -286,19 +301,28 @@ async function drawRows(
   if (slow.commandSet || slow.isScreenReader || !meetsVersionGate(slow.version)) {
     return undefined;
   }
-  const [usage, fast, icon] = await Promise.all([
+  // The account facts come after the gates, so a draw that gives `next(e)` starts no read of them.
+  state.account ??= newAccountFactsState();
+  const [usage, fast, icon, account] = await Promise.all([
     settled(calls.usage, NO_USAGE),
     settled(calls.fastMode, false),
     icons(state, calls),
+    accountFacts(state.account, calls, options, now),
   ]);
   const rateLimits = usage.rateLimits.map(({ kind, percentUsed, resetsAt }) => ({
     kind,
     percentUsed,
     ...(resetsAt === undefined ? {} : { resetsAt }),
   }));
-  // With no account data the progress icon shows the `seven_day` limit (R6.4); task 23 adds the
-  // account data.
-  const weeklyPercent = rateLimits.find((limit) => limit.kind === "seven_day")?.percentUsed;
+  // The age limits of R6.6 hold at each draw: the facts are a minute old at most, the clock is new.
+  const { account: figures, weeklyPercent } = accountPillInputs({
+    ...(account.data === undefined ? {} : { data: account.data }),
+    options,
+    hasLogin: account.hasLogin,
+    rateLimits,
+    ...(modelId === undefined ? {} : { modelId }),
+    now,
+  });
   const repo = withPullRequest(state, calls, { repo: slow.repo, options, now });
   const left = leftPills({
     directory,
@@ -317,11 +341,14 @@ async function drawRows(
     options,
     ...icon,
   });
-  // No account data and no login yet: task 23 fills both (R6.7, DEC-157).
   const right = rightPills({
     context: usage.context,
     rateLimits,
-    hasLogin: false,
+    ...(figures === undefined ? {} : { account: figures }),
+    ...(account.extraUsageDisabledReason === undefined
+      ? {}
+      : { extraUsageDisabledReason: account.extraUsageDisabledReason }),
+    hasLogin: account.hasLogin,
     now,
     options,
     ...icon,

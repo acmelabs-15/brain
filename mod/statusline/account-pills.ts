@@ -40,6 +40,128 @@ export function showsAccountData(options: OptionValues, hasLogin: boolean): bool
   return hasLogin && pickValue(options, "statuslineAccountData") === "on";
 }
 
+/** The mods API calls of the account facts, each as `api.ts` spells it. */
+export type AccountFactCalls = {
+  /** `$.session.authorize()` gives a handle of the kind `bearer`: the person has a login (DEC-157). */
+  readonly hasLogin: () => Promise<boolean>;
+  /** The text of the config file of Claude Code, `.claude.json` (R2.6). */
+  readonly configText: () => Promise<string>;
+  /** The data of the shared account file (R6.5), or `undefined` with no file. */
+  readonly accountData: () => Promise<AccountFileData | undefined>;
+};
+
+/** The facts of the account that the pills need, as the last read gave them. */
+export type AccountFacts = {
+  /** The person has a login (DEC-157). A failed read counts as no login. */
+  readonly hasLogin: boolean;
+  /** `cachedExtraUsageDisabledReason` of the config file; absent when the key is absent. */
+  readonly extraUsageDisabledReason?: string | null;
+  /** The data of the shared account file; absent with no file, and when the session shows none. */
+  readonly data?: AccountFileData;
+};
+
+/** What the draw keeps between two draws: the last answer and a read that runs. */
+export type AccountFactsState = {
+  /** The time the last read started. */
+  readAt?: number;
+  latest?: AccountFacts;
+  reading?: Promise<AccountFacts>;
+  /** A round of the account data ended after the last read started: the file can be newer. */
+  stale?: boolean;
+};
+
+// The login, the config file and the shared file change slowly: a round of the account data runs
+// each minute, and an address answers at most each 5 minutes (R6.3). The config file can be near
+// 1 MB, so the mod does not read it more often.
+export const ACCOUNT_READ_MS = 60_000;
+
+export function newAccountFactsState(): AccountFactsState {
+  return {};
+}
+
+/** The answer of a call, or `undefined` when it fails. */
+async function settled<T>(read: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await read();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * One read of the account facts. It never rejects: each read has its fallback. A person with no
+ * login gets no usage credits pill and no account data (DEC-157), so the mod then reads no file;
+ * it reads the config file only for the usage credits pill, and the shared file only while the
+ * session shows account data.
+ */
+async function readAccountFacts(
+  calls: AccountFactCalls,
+  options: OptionValues,
+): Promise<AccountFacts> {
+  const hasLogin = (await settled(calls.hasLogin)) === true;
+  if (!hasLogin) {
+    return { hasLogin };
+  }
+  const [configText, data] = await Promise.all([
+    pickValue(options, "statuslineUsageCredits") === "on" ? settled(calls.configText) : undefined,
+    showsAccountData(options, hasLogin) ? settled(calls.accountData) : undefined,
+  ]);
+  const reason = extraUsageDisabledReasonOf(configText);
+  return {
+    hasLogin,
+    ...(reason === undefined ? {} : { extraUsageDisabledReason: reason }),
+    ...(data === undefined ? {} : { data }),
+  };
+}
+
+/** One read; its answer is the last answer from then on. It never rejects. */
+async function readInto(
+  state: AccountFactsState,
+  calls: AccountFactCalls,
+  options: OptionValues,
+): Promise<AccountFacts> {
+  const facts = await readAccountFacts(calls, options);
+  state.latest = facts;
+  state.reading = undefined;
+  return facts;
+}
+
+/** Starts a read. A round that ends while it runs marks the facts as stale again. */
+function startRead(
+  state: AccountFactsState,
+  calls: AccountFactCalls,
+  options: OptionValues,
+  now: number,
+): Promise<AccountFacts> {
+  state.readAt = now;
+  state.stale = false;
+  const reading = readInto(state, calls, options);
+  state.reading = reading;
+  return reading;
+}
+
+/**
+ * The account facts for a draw. The first draw waits for the first read. After that, a read each
+ * minute and after each round of the account data (`stale`) runs beside the draws, and each draw
+ * takes the last answer, so no draw waits for a file.
+ */
+export async function accountFacts(
+  state: AccountFactsState,
+  calls: AccountFactCalls,
+  options: OptionValues,
+  now: number,
+): Promise<AccountFacts> {
+  if (state.latest === undefined) {
+    return await (state.reading ?? startRead(state, calls, options, now));
+  }
+  const age = now - (state.readAt ?? now);
+  const due = state.stale === true || age >= ACCOUNT_READ_MS || age < 0;
+  if (due && state.reading === undefined) {
+    void startRead(state, calls, options, now);
+  }
+  return state.latest;
+}
+
 /** What the pills get from the account data at one draw. */
 export type AccountPillInputs = {
   /** `account` of the right group; absent with no account data. */
