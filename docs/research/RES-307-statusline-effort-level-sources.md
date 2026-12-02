@@ -28,7 +28,7 @@ Two additions of the same day check the claims of two texts from a web search, a
 
 A third addition gives facts on `$.state`, `$.store` and atoms, for Peter's third text. It is the part "State values, atoms and the store", after "Options", with 5 more dry sessions. It has no recommendation.
 
-A fourth addition gives facts on native events, for the direction that Peter decided: no `classic.*` hook. It is the part "Native events for git and the session", with 9 more dry sessions. It has no recommendation.
+A fourth addition gives facts on native events, for the direction that Peter decided: native events for each thing, and the classic file watch only for git. It is the part "Native events for git and the session", with 10 more dry sessions. It has no recommendation.
 
 The short answer:
 
@@ -307,6 +307,11 @@ The part on native events (NV = P/market/nv/hooks/mod.tsx, the fourth probe; TT 
 - Run h1, the starts with `--continue` and with `--resume <id>`: `register`, then `state.set` from the engine for the kept value, then `session.start`. The session id was that of the last session, and the id given. Source: P/out/h1-timeline.txt, checked 2026-12-02.
 - Run h1, the classic events that the star probe heard: `classic.SessionStart` at each start, at `/compact`, `/clear`, `/resume` and `/branch`; none at the reload. Source: P/out/h1-timeline.txt, checked 2026-12-02.
 - Run w3 (`rewind`): `command.run` for `rewind` started and ended in 17 ms when the picker opened. After the pick of the second prompt and "Restore conversation": `session.load` `{ id, messages: 2 }` at 39491 ms, resolved at 39510 ms with the same id. No `session.end` and no `state.set` came; the kept value stayed `W2`. Source: P/out/w3-timeline.txt, P/out/w3-A-04-160x40-rewind-enter-1.txt, checked 2026-12-02.
+- Method of run f1: the harness `watch.ts` with the probe `fw`, one session in the throwaway repo, no prompt and no stand-in. The probe's `classic.SessionStart` hook returns `watchPaths` with `.git/HEAD` and sets a flag as a module variable and as a `$.state` value. The harness runs `git checkout -B <name>` in the repo from outside the session. Source: P/harness/watch.ts, P/market/fw/hooks/mod.tsx, checked 2026-12-02.
+- Run f1, before the reload: `classic.SessionStart` `{ source: "startup" }` at 9812 ms, with `$.state.set` answering `{ isSet: true, version: 1 }`; an outside checkout at 21664 ms; `classic.FileChanged` `{ event: "change" }` for `HEAD` at 22271 ms, with both flags `true`. Source: P/out/f1-timeline.txt, checked 2026-12-02.
+- Run f1, the reload: the option write at 24666 ms; `register` at 24725 ms and `session.start` at 24732 ms in the new copy, with the module flag `false` and the state flag `true` at version 1; no `classic.SessionStart`. Outside checkouts at 30194 and 33219 ms raised `classic.FileChanged` in the new copy at 30799 and 33827 ms. Source: P/out/f1-timeline.txt, checked 2026-12-02.
+- Run f1, `/clear`: `session.load` at 36885 ms with the state flag at version 0; `classic.SessionStart` `{ source: "clear" }` in the same millisecond, which set the flag again at version 2; an outside checkout at 42355 ms raised `classic.FileChanged` at 43010 ms. Source: P/out/f1-timeline.txt, checked 2026-12-02.
+- The docs name two ways to let the classic hooks of a mod run under the guard: "Run the mod as your organization's" and "Remove the guard". Both are changes of the managed settings. Source: https://code.claude.com/docs/en/plugins/mods/admin.md#know-which-hooks-of-a-users-mod-dont-run, checked 2026-12-02.
 - The mod hooks `classic.SessionStart` and `classic.FileChanged` for git, and no other classic event. The watch paths are `HEAD` and the marker files of the git folder. The 5-second read is `SLOW_READ_MS = 5000`. Source: R4/mod/register.ts:132-133, R4/mod/statusline/git.ts:136-146, R4/mod/statusline/draw.ts:142, R4/specs/SPEC-010-statusline/spec.md:49, checked 2026-12-02.
 Side effects of the runs:
 
@@ -317,7 +322,7 @@ Side effects of the runs:
 - The addition read public data with Peter's `gh` login: two issues, a repo search and two repo lists. It cloned the two public repos into P/sources and ran no file of them. Source: P/sources/effort-cycle, P/sources/effortless, checked 2026-12-02.
 - The second addition made 2 more runs (v1, l1) with 5 more requests to the stand-in. A third run, v2, made 2 more requests. The made-up credentials file is in the throwaway home of the probe folder and holds no credentials. Run l1 opened the login dialog of a session with a throwaway config folder and closed it with Esc; it made no login. Source: P/home/.claude/.credentials.json, P/out/l1-timeline.txt, checked 2026-12-02.
 - The third addition made 2 more runs (s1 with four sessions, s2 with one) and 6 more requests to the stand-in, 100 in all. It wrote only in the probe folder. No run used the built mod. Source: P/log/stub-log.txt, P/out/s1-timeline.txt, checked 2026-12-02.
-- The fourth addition made 7 more runs (g1 to g5, h1, w3) with 9 sessions and 47 more requests to the stand-in, 147 in all. The Bash tool of these sessions ran `git checkout -B <name>` and `git status` in the throwaway repo `gitproj` of the probe folder, and no other command. It used no `gh` call. Source: P/log/stub-log.txt, P/gitproj, checked 2026-12-02.
+- The fourth addition made 8 more runs (g1 to g5, h1, w3, f1) with 10 sessions and 47 more requests to the stand-in, 147 in all. Run f1 also ran `git checkout -B <name>` in the throwaway repo from the harness. The Bash tool of these sessions ran `git checkout -B <name>` and `git status` in the throwaway repo `gitproj` of the probe folder, and no other command. It used no `gh` call. Source: P/log/stub-log.txt, P/gitproj, checked 2026-12-02.
 
 ## The claims of two texts about other mods
 
@@ -552,51 +557,50 @@ The mod uses two `$.state` values, no `$.store` and no atom. Each other value is
 
 ## Native events for git and the session
 
-Peter decided that the statusline uses only native mods events, with no `classic.*` hook, and that each value gets a named list of the events that update it. This part gives the facts for that: which native events tell a mod of a git change and of a change of the session. It does not design the mod. The evidence is the type file of Claude Code 2.1.334, the code of the mod at `a7b1b2fd`, and 9 more dry sessions with a fourth throwaway probe mod, `nv`, in a throwaway git repo (runs g1 to g5, h1 and w3). The probe `nv` hooks no `classic.*` event. The star probe beside it lists each event name, the classic ones too, for the compare.
+Peter decided that the statusline uses native mods events, and that each value gets a named list of the events that update it. One thing stays classic: the file watch for the git changes, with `classic.SessionStart` and `classic.FileChanged`. This part gives the facts for that: what the watch does after a reload, which native events tell a mod of a git change where the classic hooks do not reach it, and which native events tell of a change of the session. It does not design the mod. The evidence is the type file of Claude Code 2.1.334, the code of the mod at `a7b1b2fd`, and 10 more dry sessions with two more throwaway probe mods, `nv` and `fw`, in a throwaway git repo (runs g1 to g5, h1, w3 and f1). The probe `nv` hooks no `classic.*` event. The star probe beside it lists each event name, the classic ones too, for the compare.
 
-### Git without the classic hooks
+### Git: the classic watch, and `tool.call` where it does not reach the mod
 
-Today the `classic.SessionStart` hook gives Claude Code the watch paths (`HEAD` and the marker files of the git folder), and the `classic.FileChanged` hook makes the next draw read git again. The spec says that the mod also reads git each 5 seconds (R2.1).
+Today the `classic.SessionStart` hook gives Claude Code the watch paths (`HEAD` and the marker files of the git folder), and the `classic.FileChanged` hook makes the next draw read git again. The mod also reads git each 5 seconds (R2.1). Peter keeps this watch.
 
-**A `tool.call` hook for the tool `Bash`** (runs g2, g4 and g5; the stand-in answered a prompt with one Bash call):
+**The watch after a reload of the mod** (run f1; the probe `fw` does what the mod does, with the watch path `.git/HEAD` of the throwaway repo):
 
-| Question | Result |
+| Step | What came |
 |---|---|
-| Does it fire for a Bash call of the main conversation? | Yes, with the matcher `{ tool: "Bash" }` and with no matcher |
-| Does it fire for a Bash call of a sub-agent? | Yes, with `e.agentId`. Before it came `tool.call` for the tool `Agent`, and `agent.spawn`. |
-| What does `e` hold? | `tool`, `tool_use_id`, `command`, `description`, and `agentId` in a sub-agent. `next.origin` was `{ plugin: "engine", tier: "core" }`. |
-| What does `await next(e)` give? | `{ ref, result, text }`. `result` was `{ stdout, stderr, interrupted, isImage, noOutputExpected }`. `text` was the output, such as "Switched to a new branch 'probe-a'". A read-only command (`git status`) had `isReadOnly: true`; the result of a refused call had the key `isError`. |
-| How long did the Bash call take? | 41 to 125 ms for `git checkout -B <name>` |
-| When does the code after `next(e)` run? | At once when the tool has its result, before the next model request. With no read, the next request went 16 to 25 ms after the end of the call. |
-| A git read that the hook waits for | `$.process.run(["git", "-C", cwd, "rev-parse", "--abbrev-ref", "HEAD"])` took 14 to 36 ms and gave the new branch. The next request then went 43 to 56 ms after the end of the call: about 30 ms later than with no read. |
-| A git read that the hook starts and does not wait for | The next request went 22 ms after the end of the call, as with no read. The read ended 21 to 38 ms after the end of the call, with the new branch. |
+| The session starts | `classic.SessionStart` with `source: "startup"`; the hook returned `watchPaths` |
+| A `git checkout` from outside the session | `classic.FileChanged` for `HEAD`, 0.6 s later |
+| A reload (a change of a plugin option) | `register` and `session.start` in the new copy. **No `classic.SessionStart`.** |
+| Two more `git checkout` from outside | **`classic.FileChanged` in the new copy each time**, 0.6 s later |
+| `/clear` | `session.load`, then `classic.SessionStart` with `source: "clear"` |
+| One more `git checkout` from outside | `classic.FileChanged`, 0.65 s later |
 
-- The type file says of a hook "that may match a tool, even one that only passes `next(e)` on": it "turns off for that tool a web fetch's or web search's move to the background, a served call's live output and Code Mode's wait for a stopped result". A matcher `{ tool: "Bash" }` keeps this to the tool `Bash`. Not tested: what "a served call's live output" means for a Bash call.
+- **Claude Code keeps the watch list through a reload.** The events still reach the new copy of the mod, for the paths that the first copy named.
+- **The flag of the mod does not stay.** The probe kept the flag two ways. The module variable, as the mod has it in `watchesGit`, was `false` in the new copy. The same flag as a `$.state` value with no `lasts` was still `true`, at the same version.
+- So after a reload today, each `classic.FileChanged` reaches the mod, and `noteStatuslineFileChanged` does nothing with it, because `watchesGit` is `false`.
+- **The least change that the probe showed:** the flag as a `$.state` value, which the `classic.SessionStart` hook sets. `$.state.set` worked inside that hook. `/clear` removes the state value, and `classic.SessionStart` runs again at `/clear` and sets it again.
+- Not tested: the mod with no flag at all, which then reads git again at a change of a file that another plugin watches.
 
-**A command that the person types with `!`** (runs g2 and g5):
+**What a `tool.call` hook for the tool `Bash` gives** (runs g2, g4 and g5). It is the candidate for a session where the classic hooks do not reach the mod:
 
-- No `tool.call`, no `command.run` and no `prompt.submit` came.
-- The native events were `session.state` with `busy`, then three `session.append` rows with the door `command`, then `session.state` with `idle`. The rows were a caveat text, `<bash-input>git checkout -B probe-bang</bash-input>`, and `<bash-stdout>Switched to a new branch 'probe-bang'</bash-stdout><bash-stderr></bash-stderr>`.
-- The row with the input came 42 to 44 ms after `busy`, and the row with the output 4 to 8 ms after it.
+- It fired for a Bash call of the main conversation and of a sub-agent (`e.agentId`), with the matcher `{ tool: "Bash" }` and with no matcher.
+- `e` holds `tool`, `tool_use_id`, `command` and `description`. `await next(e)` gives `{ ref, result, text }`, with `stdout` and `stderr` in `result`.
+- The code after `next(e)` runs at once when the tool has its result. With no read, the next model request went 16 to 25 ms later.
+- A git read with `$.process.run` took 14 to 36 ms and gave the new branch. When the hook waited for it, the next request went about 30 ms later. When the hook did not wait for it, the request was not later, and the read ended 21 to 38 ms after the Bash call.
+- The type file says that a hook that may match a tool "turns off for that tool ... a served call's live output". Not tested: what that means for a Bash call.
 
-**Which other tools can change the branch or the files:**
+**What it misses:**
 
-- The tools type file of 2.1.334 names these: `Bash`, `Edit`, `Write`, `NotebookEdit`, `EnterWorktree`, `ExitWorktree`, `Agent` (its sub-agent makes its own calls, and can run in a worktree), `Workflow` and `Monitor`. An MCP tool has the name `mcp__<server>__<tool>`.
-- A `tool.call` hook with no matcher heard each call by its name: `Bash` and `Agent` in the runs. Not tested: a call of `Edit`, `Write`, `EnterWorktree` or an MCP tool. The dry session offered 13 tools to the model, with no worktree tool among them.
-- No `tool.call` comes for a change from outside the conversation: another terminal, an editor, another session, the command of a settings hook. Not tested: a Bash call in the background, which can go on after its call ended.
+- A command that the person types with `!`: no `tool.call` came. The native event is a `session.append` row with the door `command` and the text `<bash-input>...</bash-input>`, 42 to 44 ms after the command starts.
+- The other tools that can change files: `Edit`, `Write`, `NotebookEdit`, `EnterWorktree`, `ExitWorktree`, `Agent`, `Workflow`, `Monitor`, and each `mcp__<server>__<tool>`. A hook with no matcher hears each by its name; only `Agent` was in a run.
+- A change from outside the conversation: another terminal, an editor, another session. No native event covers it.
+- Not tested: a Bash call in the background, which can go on after its call ended.
 
-**A native event for a file change, a change of the directory, or a change of the branch:**
+**No native event tells of a change of a file or of the branch.** This is confirmed in the type file and in the runs:
 
-| Change | Native event | Fact |
-|---|---|---|
-| A file changes | **None.** Confirmed. | The type file has no event for it. The `fs.*` events are the calls of mods; the star probe heard none for the Bash tool or for a `!` command. A watch exists only as `watchPaths` of the classic hooks. |
-| The branch changes | **None** | A `git checkout` raised no event of its own: only the events of the tool call or of the `!` command. |
-| The directory changes with `/cd` | `command.run` with `command: "cd"` and the folder in `args`; then a new `Welcome` draw | The `Welcome` hook ran with the new `props.cwd` 49 to 88 ms after the command started. A `$.session.cwd()` in the same `command.run` hook, after `next(e)`, still gave the old folder; a read 3 s later gave the new one. |
-| The directory changes by a tool | None found | The classic event `CwdChanged` is for it. Not tested. |
-
-- **The `vcs.*` events** are six: `vcs.detect`, `vcs.diff`, `vcs.isolate`, `vcs.list`, `vcs.status` and `vcs.release`. Each is marked "Experimental: may change". They are for a mod that gives Claude Code another version control system: the engine asks, and the mod answers in the place of Git.
-- A reader can hook `vcs.detect` and pass `next(e)` on; the probe did. It then hears when the engine asks: "for a conversation's first request, after a compaction and when the loop's own folder changes". In run g2 it came 4 times: one time at the session start, asked by the built-in mod `cc-plugin-diff`; two times at the first request; one time at the start of the sub-agent. The answer had `root` and `branch`.
-- It did not come at a `git checkout`, at a `!` command or at `/cd`. So it is no event for a change.
+- The event table has no event for a file change. A watch exists only as `watchPaths` of the classic hooks.
+- A `git checkout` raised no event of its own.
+- `/cd` raised `command.run` with `command: "cd"`, and a new `Welcome` draw with the new `props.cwd` 49 to 88 ms later. A `$.session.cwd()` in that same hook call still gave the old folder. Not tested: a `cd` of a tool call, for which the classic event `CwdChanged` exists.
+- The six `vcs.*` events are marked "Experimental: may change". They are for a mod that gives Claude Code another version control system. A reader can hook `vcs.detect`, but the engine asks it only "for a conversation's first request, after a compaction and when the loop's own folder changes". In run g2 it came at the start, at the first request and at the start of a sub-agent, and not at a `git checkout` or at `/cd`.
 
 ### The session events
 
@@ -623,22 +627,23 @@ Each row is from run h1 or w3. "Kept value" is a state value of the probe with `
 - The times: `/clear` took 30 ms from the start of the command to its end. The reload: `register` came 68 ms after the option write, and `session.start` 33 ms after it. `/compact` took 1.3 s, with 0.6 s for the answer of the stand-in.
 - In the rewind, the kept value was written before the second prompt, and the rewind went back to before that prompt. The value did not change. The type file says that "a rewind puts back what stood there". Not examined further.
 
-### What the mod loses without the two classic hooks
+### The classic hooks under the built-in guard
 
-- **The watch of the git files.** Only a classic hook can give `watchPaths`, and only `classic.FileChanged` tells of a change of a watched file. No native event does this.
-- **The delay for a change that Claude makes with the Bash tool:** today the `classic.FileChanged` event comes 0.6 to 0.7 s after the file changed (12 events in runs v1 and v2; RES-272 measured about 1.5 s). A `tool.call` hook can start a git read at the end of the call, and the read ends 21 to 38 ms later. So this update gets faster.
-- **The delay for a `!` command of the person:** today 0.6 to 0.7 s. The `session.append` row with `<bash-input>` is a native event for it, 42 to 44 ms after the command starts.
-- **The delay for a change from outside the conversation** (another terminal, an editor, a git program, another session): today 0.6 to 0.7 s. With no classic hook it is the read of each 5 seconds: at most 5 s, and 2.5 s in the mean. No native event covers it.
-- **Where the built-in guard loads, the mod has only the 5-second read today.** The docs say that a hook of a user's mod on `classic.<Event>` "never runs" there. The guard loads on a machine with managed settings and on a Team or Enterprise login. R2.1 names this as the reason for the 5-second read.
-- **After a reload the watch is lost today.** `classic.SessionStart` does not run at a reload, so the new copy of the mod ignores `classic.FileChanged` (the part on state values). The native `session.start` does run at a reload.
-- `classic.SessionStart` came at each of these: a start, `/clear`, `/resume`, `/branch` and `/compact`. The native events for the same moments are `session.start` and `session.load`, and `session.compact` for the compaction.
-- The session-end message of the mod does not use a classic hook. It uses `turn.step`, `session.measure` and `session.compact`.
+- **What the docs say:** where the built-in guard loads, "a hook that a user's mod registers on one of these events never runs", and the first event of that list is "`classic.<Event>`, such as `classic.Stop`". `/plugin` tells the person so in a note.
+- **When the guard loads:** on a machine with managed settings or a `managed-mcp.json` file, and in a session on `/login` credentials of a Team or Enterprise plan. A session with an API key gets the guard only on a machine with managed settings.
+- **The way out that the docs name:** an administrator installs the mod so that it counts as the organization's, or removes the guard. A person cannot do this alone.
+- **What the mod still has there:** the read of each 5 seconds (`SLOW_READ_MS`). R2.1 names the guard as the reason for that read. A change of the branch then shows after at most 5 s, and after 2.5 s in the mean. With the watch it shows 0.6 to 0.7 s after the change.
+- **What a `tool.call` hook would add there:** the changes that Claude makes with the Bash tool, 21 to 38 ms after the call. The list of the docs does not name `tool.call`. Not tested: a session with the guard loaded.
+- **The same list names `session.compact`**, which the mod hooks for its session-end message, and `settings.read`. It does not name `session.start`, `session.load`, `session.end`, `session.state`, `tool.call`, `command.run`, `turn.step` or `ui.render`.
+- No run had the guard: the debug logs of runs i2, n1, h1 and f1 said "cc-plugin-sec-default@builtin not seated". Not verified: if the guard loads on Peter's login.
 
 ## Follow-ups
 - For Peter, with option A: should the mod also read `CLAUDE_CODE_EFFORT_LEVEL` before the first turn?
 - For Peter, with option A: after a turn with `ultrathink`, should the model pill go back to the effort level of the session at the end of the turn?
 - Task 51, question 1: with option A the model pill follows Claude Code, so the model pill does not need the effort level that the Model dialog keeps. Which value does the dialog open with while its call waits for the end of a turn: the asked effort level, or the one that the session still holds?
 - A watch on issue 101797 of Claude Code: when a call gives the effort level of the session, the effort chain can take it in the place of the `Welcome` text.
+- A defect row for the mod: after a reload, `watchesGit` is `false` and the mod ignores each `classic.FileChanged`, though Claude Code keeps the watch (run f1). The flag as a `$.state` value stayed through the reload in the probe.
+- A check with the guard loaded: the docs list `session.compact` among the hooks of a user's mod that never run there, and the session-end message of the mod uses that hook.
 - A test on a login, with Peter's approval: what a mod hears after a finished `/login`, and if the `Welcome` site draws again with the new account.
 - A check on Peter's login, with his approval: does the built-in guard load? It stops the hooks on `classic.*`, which the git watch of the statusline uses (`classic.SessionStart`, `classic.FileChanged`).
 
