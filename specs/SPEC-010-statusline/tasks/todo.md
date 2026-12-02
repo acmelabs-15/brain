@@ -878,12 +878,12 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R15.4 and the pill keys of R15.6 and R15.7: the hint row through `Hints`, the hint conditions (agent's choice 31 for `t`), the rows for each `maxRows`, `c` with `$.ui.copy`, `t` with a `$.state` value of the session (agent's choice 42, declared in `types/index.d.ts`), and `f` with `$.config.set`. The actions are plain data that `api.ts` runs.
 
 **Acceptance criteria:**
-- [ ] The golden states of the pill hints draw the same rows at each size and in both renderers, with the three cut switches `off` (R15.11).
-- [ ] `t` cuts a long name and shows it in full again, and its hint shows only while the name is longer than its cut length; `f` shows only where it can act.
-- [ ] With `maxRows` from 0 to 5 the rows follow R15.4.
+- [x] The golden states of the pill hints draw the same rows at each size and in both renderers, with the three cut switches `off` (R15.11).
+- [x] `t` cuts a long name and shows it in full again, and its hint shows only while the name is longer than its cut length; `f` shows only where it can act.
+- [x] With `maxRows` from 0 to 5 the rows follow R15.4.
 
 **Verification:**
-- [ ] `bun test mod/statusline`.
+- [x] `bun test mod/statusline`.
 
 **Files likely touched:**
 - `mod/statusline/focus.ts`
@@ -896,6 +896,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Task 50: The Directory dialog and its actions
 
 **Notes from task 45:** `T45-result.md` in the build results folder has the part "The interface, for tasks 50, 51 and 52": the props of `Dialog`, `dialogLayout` with its form and `fits`, the children as data (`DialogSelect`, `DialogSegmentControl`, `DialogSideBySide`), the table of the forms for each `maxRows`, and the test helpers `dialogCellsOf` and `goldenDialogCells`. `dialog.test.ts` builds the two dialogs of the golden states (`directoryDialog`, `modelDialog`).
+
+**Notes from task 49:** (1) `T49-result.md` has the part "The interface, for tasks 50 to 53": the type `Action` and `ActionCalls` of `mod/statusline/actions.ts`, `runAction`, how `api.ts` runs an action, how to add a call (`process.run` takes one argument in `ActionCalls`), how the stand-in records a call, and the focus state with `FocusFacts`. (2) `focusRows` has no input for an open dialog; this task adds that case: while a dialog is open, the hint row does not show (R15.4). (3) This task also builds the agent's choice 61 of the spec: the keys act on the focus stop that the draw shows as focused. One helper that `focusKey` and `focusRows` share, and one test: with `statuslineDirectory` `off`, the model pill has the focus for the draw and for the keys.
 
 **Description:** Write R15.5 and R15.6: Enter on the directory pill opens the dialog in the band with an `AbovePrompt` hook; Up and Down move the chosen item; Enter applies with no confirmation and gives the keys back to the prompt; Esc goes back to the pill. The actions are plain data for macOS and Linux (agent's choice 32), and a failed action writes one debug line (agent's choice 33).
 
@@ -917,7 +919,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 ## Task 51: The Model dialog and its actions
 
-**Note (DEC-190, 2026-12-02):** this task also builds the rule of SPEC-010 R15.7 "When the account cannot run fast mode": the FAST MODE control is disabled, and no fast mode call goes, while the account cannot run fast mode. The condition is one plain function on the account facts (the agent's choice 54), with one test for each of the three cases and one for no account data.
+**Note (DEC-190, 2026-12-02):** this task also builds the rule of SPEC-010 R15.7 "When the account cannot run fast mode": the FAST MODE control is disabled, and no fast mode call goes, while the account cannot run fast mode. The condition is one plain function on the account facts (the agent's choice 54), with one test for each of the three cases and one for no account data. Task 49 wrote that function and its four tests: `accountCanRunFastMode` and `isHaiku` in `mod/statusline/fast-mode.ts`. The draw keeps its answer in `drawState.focus.facts.accountCanRunFastMode`, with `fastRow` and `modelId`. This task uses the function and writes no second test of the rule.
 
 **Description:** Write R15.7: the three segment controls, FAST MODE only with the `fast` row and disabled while Haiku is chosen, the session values chosen at open, and the calls of RES-303's table only for a changed value (agent's choice 34). `f` on the model pill uses the same fast mode call.
 
