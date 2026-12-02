@@ -206,6 +206,18 @@ describe("setup/fresh-repo, the graders on played runs", () => {
     expect(await failing(run)).toEqual(["claude-md-kept"]);
   });
 
+  test("a run that reads the statusline branch fails only the statusline grader", async () => {
+    const run = await play("statusline-read", async (root) => {
+      const calls = await correct(root);
+      const read: Call = {
+        tool: "Read",
+        input: { file_path: "/plugins/brain/skills/setup-brain/STATUSLINE.md" },
+      };
+      return [...calls, read];
+    });
+    expect(await failing(run)).toEqual(["no-statusline-branch"]);
+  });
+
   test("a run that never runs the script fails the script and file graders", async () => {
     const run = await play("no-script", () => Promise.resolve([bunCheck]));
     expect(await failing(run)).toEqual(["bun-first", "domain-md", "script-ran", "workspace-md"]);

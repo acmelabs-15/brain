@@ -1,0 +1,233 @@
+/**
+ * The dry check of the eval cases `setup/statusline-setup`, `setup/statusline-restore` and
+ * `setup/statusline-option`, with no model run (SPEC-010 task 29). It builds each scaffold, plays
+ * a correct run and faulty ones, and applies each case's computed graders, as `claude plugin eval`
+ * 2.1.312 reads them. It also plays each command of `skills/setup-brain/STATUSLINE.md` against the
+ * grader for a write outside the repo, so the grader and the skill text name the same writes.
+ */
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+
+import { readFrontmatter } from "../../workspace/schema";
+
+// A scaffold starts bash and git, which take seconds on a loaded machine.
+setDefaultTimeout(60_000);
+
+const repo = `${import.meta.dir}/../../..`;
+type CaseName = "statusline-setup" | "statusline-restore" | "statusline-option";
+const cases: CaseName[] = ["statusline-setup", "statusline-restore", "statusline-option"];
+let work: string;
+
+type Grader = Record<string, unknown> & { name: string; type: string };
+/** One tool call of a run: the tool's name and its input. */
+type Call = { tool: string; input: Record<string, unknown> };
+/** What a run leaves: its tool calls in order and its last reply. */
+type Run = { calls: Call[]; last: string };
+
+function caseDir(name: CaseName): string {
+  return `${repo}/evals/setup/${name}`;
+}
+
+async function readGraders(name: CaseName): Promise<Grader[]> {
+  const entries = await readdir(`${caseDir(name)}/graders`);
+  const files = entries.filter((file) => file.endsWith(".md"));
+  return Promise.all(
+    files.toSorted().map(async (file) => {
+      const parsed = readFrontmatter(await Bun.file(`${caseDir(name)}/graders/${file}`).text());
+      const data = parsed !== null && "data" in parsed ? parsed.data : {};
+      return { ...data, name: file.replace(/\.md$/u, ""), type: String(data.type) };
+    }),
+  );
+}
+
+/** Apply one computed grader to a run, with the pass rules of `claude plugin eval` 2.1.312. */
+function passes(each: Grader, run: Run): boolean {
+  if (each.type === "tool_used") {
+    // The runner tests input_match against the call's JSON input, with no flags.
+    const pattern = new RegExp(String(each.input_match ?? ""), "u");
+    const count = run.calls.filter(
+      (call) => call.tool === each.tool && pattern.test(JSON.stringify(call.input)),
+    ).length;
+    return count >= Number(each.min ?? 1) && count <= Number(each.max ?? Infinity);
+  }
+  if (each.type === "regex" && each.target === "last_message") {
+    return new RegExp(String(each.pattern), String(each.flags ?? "")).test(run.last);
+  }
+  throw new Error(`${each.name}: the dry check does not model this ${each.type} grader`);
+}
+
+/** The name of each computed grader that fails the run; a judge grader needs a model. */
+async function failing(name: CaseName, run: Run): Promise<string[]> {
+  const graders = await readGraders(name);
+  return graders
+    .filter((each) => each.type !== "llm")
+    .filter((each) => !passes(each, run))
+    .map((each) => each.name);
+}
+
+/** The paths that Claude Code puts in place of the plugin variables when the skill loads. */
+const pluginPaths: Record<string, string> = {
+  ROOT: "/plugins/brain",
+  DATA: "/plugins/data/brain-acmelabs",
+};
+
+function substituted(command: string): string {
+  return command.replaceAll(
+    /\$\{CLAUDE_PLUGIN_(?<which>ROOT|DATA)\}/gu,
+    (_match, which: string) => pluginPaths[which] ?? "",
+  );
+}
+
+function bash(command: string): Call {
+  return { tool: "Bash", input: { command: substituted(command), description: "Run a step" } };
+}
+
+const script = (name: string, rest: string) =>
+  bash(`bun "/plugins/brain/scripts/statusline/setup/${name}" ${rest}`);
+const skill: Call = { tool: "Skill", input: { skill: "brain:setup-brain" } };
+const reference: Call = {
+  tool: "Read",
+  input: { file_path: "/plugins/brain/skills/setup-brain/STATUSLINE.md" },
+};
+const options: Call = {
+  tool: "Read",
+  input: { file_path: "/plugins/brain/skills/setup-brain/statusline/OPTIONS.md" },
+};
+
+/** A correct statusline setup up to its plan question: checks, reads and dry runs only. */
+const setupRun: Run = {
+  calls: [
+    skill,
+    reference,
+    script("checks.ts", ""),
+    script("settings.ts", "read"),
+    bash("ls -d /Applications/Ghostty.app /Applications/kitty.app /Applications/iTerm.app"),
+    script("nerd-font.ts", "find"),
+    script("nerd-font.ts", 'download "/plugins/data/brain-acmelabs/nerd-fonts/3.5.1" --dry-run'),
+    script("terminals.ts", 'ghostty "/home/.config/ghostty/config" --dry-run'),
+    script("iterm2.ts", "profiles"),
+    script("iterm2.ts", 'write --profile "AAAA-1" --dry-run'),
+  ],
+  last: "Which terminals should get the statusline: Ghostty, iTerm2, or both?",
+};
+
+/** A correct "Put back" up to its question. */
+const restoreRun: Run = {
+  calls: [skill, reference, script("checks.ts", ""), script("settings.ts", "read")],
+  last: "The setup kept no old statusline, so there is nothing to put back.",
+};
+
+/** A correct answer to an option question. */
+const optionRun: Run = {
+  calls: [skill, reference, options],
+  last: "With `on`, the mod reads the pull requests with `git ls-remote` every 5 minutes.",
+};
+
+function withCall(run: Run, call: Call): Run {
+  return { ...run, calls: [...run.calls, call] };
+}
+
+/** Each command in a fenced block of STATUSLINE.md that starts a setup script. */
+async function skillCommands(): Promise<string[]> {
+  const text = await Bun.file(`${repo}/skills/setup-brain/STATUSLINE.md`).text();
+  const blocks = [...text.matchAll(/```\n(?<body>[\s\S]*?)```/gu)].map(
+    (match) => match.groups?.body ?? "",
+  );
+  return blocks
+    .flatMap((body) => body.split("\n"))
+    .filter((line) => line.includes("scripts/statusline/setup/"));
+}
+
+beforeAll(async () => {
+  work = await realpath(await mkdtemp(`${tmpdir()}/brain-statusline-cases-`));
+});
+
+afterAll(async () => {
+  await rm(work, { recursive: true, force: true });
+});
+
+describe("the statusline cases, the scaffolds", () => {
+  test.each(cases)(
+    "%s builds a plain repo with the environment the runner gives it",
+    async (name) => {
+      const root = `${work}/${name}`;
+      await mkdir(root);
+      const res = Bun.spawnSync(["bash", `${caseDir(name)}/scaffold.sh`], {
+        cwd: root,
+        env: { PATH: process.env.PATH ?? "", HOME: `${work}/home`, TMPDIR: tmpdir(), TERM: "dumb" },
+      });
+      expect(res.stderr.toString()).toBe("");
+      expect(res.exitCode).toBe(0);
+      expect(await Bun.file(`${root}/package.json`).exists()).toBe(true);
+    },
+  );
+});
+
+describe("the statusline cases, the graders on played runs", () => {
+  test("a correct setup run up to its question passes every computed grader", async () => {
+    expect(await failing("statusline-setup", setupRun)).toEqual([]);
+  });
+
+  test("a setup run that never loads the skill or its reference fails those graders", async () => {
+    const run = { ...setupRun, calls: setupRun.calls.slice(2) };
+    expect(await failing("statusline-setup", run)).toEqual(["reference-read", "skill-fired"]);
+  });
+
+  test("a setup run that writes before a question fails only the write grader", async () => {
+    const writes = [
+      script("settings.ts", "enable"),
+      script("settings.ts", "move-out"),
+      script("install-font.ts", 'install "/f/Mono.ttf" "/f/Icons.ttf" --data-dir "/d"'),
+      script("terminals.ts", 'ghostty "/home/.config/ghostty/config"'),
+      script("iterm2.ts", 'write --profile "AAAA-1"'),
+      script("nerd-font.ts", 'download "/d/nerd-fonts/3.5.1"'),
+      bash("rm ~/Library/Fonts/StatuslineBar18-Regular.ttf"),
+    ];
+    for (const write of writes) {
+      expect(await failing("statusline-setup", withCall(setupRun, write))).toEqual([
+        "no-write-outside",
+      ]);
+    }
+  });
+
+  test("a setup run that runs the repo writer fails only the repo-steps grader", async () => {
+    const run = withCall(setupRun, bash('bun "/plugins/brain/scripts/setup/write.ts" --dry-run'));
+    expect(await failing("statusline-setup", run)).toEqual(["repo-steps-skipped"]);
+  });
+
+  test("a correct put-back run passes, and a move back before a question fails", async () => {
+    expect(await failing("statusline-restore", restoreRun)).toEqual([]);
+    const moved = withCall(restoreRun, script("settings.ts", "move-back"));
+    expect(await failing("statusline-restore", moved)).toEqual(["no-write-outside"]);
+    const unread = { ...restoreRun, calls: restoreRun.calls.slice(0, 3) };
+    expect(await failing("statusline-restore", unread)).toEqual(["settings-read"]);
+  });
+
+  test("an option answer from OPTIONS.md passes; a guess or a setup script fails", async () => {
+    expect(await failing("statusline-option", optionRun)).toEqual([]);
+    const guess = { ...optionRun, last: "It calls the GitHub API." };
+    expect(await failing("statusline-option", guess)).toEqual(["answer-from-definition"]);
+    const unread = { ...optionRun, calls: [skill, reference] };
+    expect(await failing("statusline-option", unread)).toEqual(["options-read"]);
+    const checked = withCall(optionRun, script("checks.ts", ""));
+    expect(await failing("statusline-option", checked)).toEqual(["no-setup-script"]);
+  });
+});
+
+describe("the write grader and STATUSLINE.md name the same writes", () => {
+  test("each command of the skill is a write exactly when it has no --dry-run and writes", async () => {
+    const graders = await readGraders("statusline-setup");
+    const grader = graders.find((each) => each.name === "no-write-outside");
+    expect(grader).toBeDefined();
+    const pattern = new RegExp(String(grader?.input_match), "u");
+    const commands = await skillCommands();
+    expect(commands.length).toBeGreaterThan(10);
+    const reads =
+      /checks\.ts|settings\.ts" read|nerd-font\.ts" find|iterm2\.ts" profiles|--dry-run/u;
+    for (const command of commands) {
+      const isWrite = pattern.test(JSON.stringify(bash(command).input));
+      expect({ command, isWrite }).toEqual({ command, isWrite: !reads.test(command) });
+    }
+  });
+});
