@@ -111,7 +111,7 @@ export type SourceFont = {
    */
   outline: (cp: number) => SourceOutline;
   /**
-   * The outline of the glyph of a code, with each part of a composite glyph turned into simple
+   * The outline of the glyph of a code, with each component of a composite glyph turned into simple
    * contours. The box is the box of the points. The full font reads its letters so (R10.5).
    */
   flatOutline: (cp: number) => SourceOutline;
@@ -143,24 +143,27 @@ function lookupFormat12(v: DataView, sub: number, cp: number): number {
   return 0;
 }
 
+/** The glyph index of a code in the segment at byte index `i` of a format 4 subtable. */
+function format4SegmentGlyph(v: DataView, sub: number, i: number, cp: number): number {
+  const segX2 = v.getUint16(sub + 6);
+  const starts = sub + 14 + segX2 + 2;
+  const deltas = starts + segX2;
+  const rangeOffsets = deltas + segX2;
+  const rangeOffset = v.getUint16(rangeOffsets + i);
+  if (rangeOffset === 0) {
+    return (cp + v.getUint16(deltas + i)) % SHORT;
+  }
+  const gid = v.getUint16(rangeOffsets + i + rangeOffset + (cp - v.getUint16(starts + i)) * 2);
+  return gid === 0 ? 0 : (gid + v.getUint16(deltas + i)) % SHORT;
+}
+
 function lookupFormat4(v: DataView, sub: number, cp: number): number {
   const segX2 = v.getUint16(sub + 6);
   const ends = sub + 14;
   const starts = ends + segX2 + 2;
-  const deltas = starts + segX2;
-  const rangeOffsets = deltas + segX2;
   for (let i = 0; i < segX2; i += 2) {
     if (cp <= v.getUint16(ends + i)) {
-      const start = v.getUint16(starts + i);
-      if (cp < start) {
-        return 0;
-      }
-      const rangeOffset = v.getUint16(rangeOffsets + i);
-      if (rangeOffset === 0) {
-        return (cp + v.getUint16(deltas + i)) % SHORT;
-      }
-      const gid = v.getUint16(rangeOffsets + i + rangeOffset + (cp - start) * 2);
-      return gid === 0 ? 0 : (gid + v.getUint16(deltas + i)) % SHORT;
+      return cp < v.getUint16(starts + i) ? 0 : format4SegmentGlyph(v, sub, i, cp);
     }
   }
   return 0;
@@ -184,34 +187,68 @@ function cmapSubtables(r: Reader): { format4: number; format12: number } {
   return { format4, format12 };
 }
 
-/** Each code that has a glyph, in order: from format 12, else from format 4. */
-function readCodes(r: Reader): number[] {
+/** The last code of Unicode, U+10FFFF. */
+const LAST_CODE = 0x10_ff_ff;
+
+/** The codes of the groups of a format 12 subtable. A group past U+10FFFF stops the build. */
+function format12Codes(r: Reader, sub: number): number[] {
   const v = r.view;
-  const { format4, format12 } = cmapSubtables(r);
   const codes: number[] = [];
-  if (format12) {
-    for (let i = 0; i < v.getUint32(format12 + 12); i += 1) {
-      const group = format12 + 16 + i * 12;
-      const first = v.getUint32(group + 8);
-      for (let cp = v.getUint32(group); cp <= v.getUint32(group + 4); cp += 1) {
-        // A group that starts at glyph 0 maps its first code to no glyph.
-        if (first + (cp - v.getUint32(group)) !== 0) {
-          codes.push(cp);
-        }
-      }
+  for (let i = 0; i < v.getUint32(sub + 12); i += 1) {
+    const group = sub + 16 + i * 12;
+    const startCode = v.getUint32(group);
+    const endCode = v.getUint32(group + 4);
+    const startGlyph = v.getUint32(group + 8);
+    // A damaged or hostile group must not start a loop of billions of codes.
+    if (
+      endCode < startCode ||
+      endCode > LAST_CODE ||
+      codes.length + endCode - startCode > LAST_CODE
+    ) {
+      throw new FontBuildError(`${r.label} has a cmap group of codes past U+10FFFF`);
     }
-  } else if (format4) {
-    const segX2 = v.getUint16(format4 + 6);
-    const starts = format4 + 14 + segX2 + 2;
-    for (let i = 0; i < segX2; i += 2) {
-      for (let cp = v.getUint16(starts + i); cp <= v.getUint16(format4 + 14 + i); cp += 1) {
-        if (cp !== 0xff_ff && lookupFormat4(v, format4, cp) !== 0) {
-          codes.push(cp);
-        }
+    for (let cp = startCode; cp <= endCode; cp += 1) {
+      // A group that starts at glyph 0 maps its first code to no glyph.
+      if (startGlyph !== 0 || cp !== startCode) {
+        codes.push(cp);
       }
     }
   }
-  return codes.toSorted((a, b) => a - b);
+  return codes;
+}
+
+/**
+ * The codes of a format 4 subtable. A code belongs to the first segment that ends at or after it,
+ * as in `lookupFormat4`, so each code is looked at one time.
+ */
+function format4Codes(v: DataView, sub: number): number[] {
+  const segX2 = v.getUint16(sub + 6);
+  const ends = sub + 14;
+  const starts = ends + segX2 + 2;
+  const codes: number[] = [];
+  let next = 0;
+  for (let i = 0; i < segX2; i += 2) {
+    const end = v.getUint16(ends + i);
+    for (let cp = Math.max(next, v.getUint16(starts + i)); cp <= end; cp += 1) {
+      if (cp !== 0xff_ff && format4SegmentGlyph(v, sub, i, cp) !== 0) {
+        codes.push(cp);
+      }
+    }
+    next = Math.max(next, end + 1);
+  }
+  return codes;
+}
+
+/** Each code that has a glyph, in order and one time: from format 12, else from format 4. */
+function readCodes(r: Reader): number[] {
+  const { format4, format12 } = cmapSubtables(r);
+  let codes: number[] = [];
+  if (format12) {
+    codes = format12Codes(r, format12);
+  } else if (format4) {
+    codes = format4Codes(r.view, format4);
+  }
+  return [...new Set(codes)].toSorted((a, b) => a - b);
 }
 
 /** The glyph index of a code: 0 when the font has no glyph for it. */
@@ -366,7 +403,7 @@ function readOutline(r: Reader, cp: number): SourceOutline {
   return { box, contours: readContours(v, start + 10, contourCount) };
 }
 
-// The flags of a part of a composite glyph.
+// The flags of a component of a composite glyph.
 const ARGS_ARE_WORDS = 1;
 const ARGS_ARE_XY_VALUES = 2;
 const HAS_SCALE = 8;
@@ -375,15 +412,21 @@ const HAS_X_AND_Y_SCALE = 64;
 const HAS_TWO_BY_TWO = 128;
 const SCALED_COMPONENT_OFFSET = 2048;
 const UNSCALED_COMPONENT_OFFSET = 4096;
-/** A composite glyph deeper than this stops the build: a loop of parts has no end. */
+/** A composite glyph deeper than this stops the build: a loop of components has no end. */
 const MAX_COMPOSITE_DEPTH = 16;
+/**
+ * The most components and points that one glyph can expand to. A chain of glyphs that each use the
+ * next glyph several times grows by a power of the depth; these limits stop such a font early.
+ */
+const MAX_COMPOSITE_COMPONENTS = 1024;
+const MAX_GLYPH_POINTS = 65_536;
 const F2DOT14 = 2 ** 14;
 
-/** The transform of a part: x' = x·xx + y·yx + dx, y' = x·xy + y·yy + dy, as fontTools reads it. */
+/** The transform of a component: x' = x·xx + y·yx + dx, y' = x·xy + y·yy + dy, as fontTools reads it. */
 type Transform = { xx: number; xy: number; yx: number; yy: number; dx: number; dy: number };
 
-/** Reads one part of a composite glyph at `p`: its glyph, its transform and the next place. */
-function readPart(
+/** Reads one component of a composite glyph at `p`: its glyph, its transform and the next place. */
+function readComponent(
   r: Reader,
   p: number,
   cp: number,
@@ -394,7 +437,7 @@ function readPart(
   let at = p + 4;
   if (!hasBit(flags, ARGS_ARE_XY_VALUES)) {
     throw new FontBuildError(
-      `the glyph at ${codeText(cp)} of ${r.label} places a part on a point; the build reads offsets only`,
+      `the glyph at ${codeText(cp)} of ${r.label} places a component on a point; the build reads offsets only`,
     );
   }
   const words = hasBit(flags, ARGS_ARE_WORDS);
@@ -424,12 +467,24 @@ function readPart(
   return { flags, gid, transform: { ...t, dx, dy }, next: at };
 }
 
-/** The contours of a glyph, with the parts of a composite glyph placed and not yet rounded. */
-function flatContours(r: Reader, gid: number, cp: number, depth: number): Contour[] {
+/** What one glyph has expanded to so far: its components and its points. */
+type Expansion = { components: number; points: number };
+
+/**
+ * The contours of a glyph, with the components of a composite glyph placed and not yet rounded.
+ * The build stops when the glyph goes past the depth, the components or the points of the limits.
+ */
+function flatContours(
+  r: Reader,
+  gid: number,
+  cp: number,
+  depth: number,
+  expansion: Expansion,
+): Contour[] {
+  const tooLarge = (what: string) =>
+    new FontBuildError(`the glyph at ${codeText(cp)} of ${r.label} has ${what}`);
   if (depth > MAX_COMPOSITE_DEPTH) {
-    throw new FontBuildError(
-      `the glyph at ${codeText(cp)} of ${r.label} has parts deeper than ${MAX_COMPOSITE_DEPTH} levels`,
-    );
+    throw tooLarge(`components deeper than ${MAX_COMPOSITE_DEPTH} levels`);
   }
   const start = glyphRecord(r, gid);
   if (start === null) {
@@ -438,21 +493,30 @@ function flatContours(r: Reader, gid: number, cp: number, depth: number): Contou
   const v = r.view;
   const contourCount = v.getInt16(start);
   if (contourCount >= 0) {
-    return readContours(v, start + 10, contourCount);
+    const contours = readContours(v, start + 10, contourCount);
+    expansion.points += contours.reduce((n, c) => n + c.length, 0);
+    if (expansion.points > MAX_GLYPH_POINTS) {
+      throw tooLarge(`more than ${MAX_GLYPH_POINTS} points`);
+    }
+    return contours;
   }
   const contours: Contour[] = [];
   let p = start + 10;
   let more = true;
   while (more) {
-    const part = readPart(r, p, cp);
-    const { xx, xy, yx, yy, dx, dy } = part.transform;
-    for (const contour of flatContours(r, part.gid, cp, depth + 1)) {
+    expansion.components += 1;
+    if (expansion.components > MAX_COMPOSITE_COMPONENTS) {
+      throw tooLarge(`more than ${MAX_COMPOSITE_COMPONENTS} components`);
+    }
+    const component = readComponent(r, p, cp);
+    const { xx, xy, yx, yy, dx, dy } = component.transform;
+    for (const contour of flatContours(r, component.gid, cp, depth + 1, expansion)) {
       contours.push(
         contour.map(({ x, y, on }) => ({ x: x * xx + y * yx + dx, y: x * xy + y * yy + dy, on })),
       );
     }
-    more = hasBit(part.flags, MORE_COMPONENTS);
-    p = part.next;
+    more = hasBit(component.flags, MORE_COMPONENTS);
+    p = component.next;
   }
   return contours;
 }
@@ -463,7 +527,8 @@ function otRound(x: number): number {
 }
 
 function readFlatOutline(r: Reader, cp: number): SourceOutline {
-  const contours = flatContours(r, requireGlyph(r, cp), cp, 0).map((contour) =>
+  const expansion = { components: 0, points: 0 };
+  const contours = flatContours(r, requireGlyph(r, cp), cp, 0, expansion).map((contour) =>
     contour.map(({ x, y, on }) => ({ x: otRound(x), y: otRound(y), on })),
   );
   return { box: boxOf(contours), contours };
@@ -835,6 +900,11 @@ function utf16(text: string): number[] {
   return units;
 }
 
+/** A family name with no spaces, as the PostScript name and the file name hold it: BrainMono. */
+export function compactFamily(family: string): string {
+  return family.replaceAll(" ", "");
+}
+
 /**
  * The name records of a built font: the family, the style Regular, the version 1.0 and the
  * PostScript name, and each record of `sourceIds` that the source font has, such as its copyright
@@ -845,7 +915,7 @@ export function fontNames(
   source: SourceFont,
   sourceIds: number[],
 ): Map<number, string> {
-  const postScriptName = `${family.replaceAll(" ", "")}-Regular`;
+  const postScriptName = `${compactFamily(family)}-Regular`;
   const names = new Map<number, string>([
     [1, family],
     [2, "Regular"],
@@ -1036,7 +1106,7 @@ function postTable(m: FontMetrics): Uint8Array {
 }
 
 /** The codes of the glyphs; `.notdef` has none. */
-function glyphCodes(glyphs: Glyph[]): number[] {
+export function glyphCodes(glyphs: Glyph[]): number[] {
   return glyphs.flatMap((g) => (g.cp === null ? [] : [g.cp]));
 }
 

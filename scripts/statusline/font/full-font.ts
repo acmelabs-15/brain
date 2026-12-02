@@ -6,8 +6,15 @@
 // metrics, as the test font of RES-296 did. Apple Terminal draws that font correctly with the line
 // spacing 0.8333 at size 16 (RES-296, test D); the setup sets that spacing (task 33).
 
-import { cellOf, DIVIDER_CODE, dividerGlyphs } from "./shapes";
-import { codeText, fontNames, FontBuildError, unicodeRangeBits, writeFont } from "./tables";
+import { cellOf, dividerGlyphs } from "./shapes";
+import {
+  codeText,
+  fontNames,
+  FontBuildError,
+  glyphCodes,
+  unicodeRangeBits,
+  writeFont,
+} from "./tables";
 import type { Glyph, SourceFont } from "./tables";
 
 /** The family name of the full font (DEC-169). */
@@ -65,9 +72,6 @@ export function buildFullFont({ terminal, statusline }: FullFontSources): Uint8A
       own.set(glyph.cp, glyph);
     }
   }
-  if (!(own.has(DIVIDER_CODE) && own.has(DIVIDER_CODE + 1))) {
-    throw new FontBuildError("the statusline glyphs of the full font have no dividers");
-  }
   const letters: Glyph[] = terminal
     .codes()
     .filter((cp) => !own.has(cp))
@@ -82,8 +86,9 @@ export function buildFullFont({ terminal, statusline }: FullFontSources): Uint8A
     ...own.values(),
   ];
   const source = terminal.os2();
-  const codes = glyphs.flatMap((g) => (g.cp === null ? [] : [g.cp]));
-  const unicodeRanges = [...new Set([...source.unicodeRanges, ...unicodeRangeBits(codes)])];
+  const unicodeRanges = [
+    ...new Set([...source.unicodeRanges, ...unicodeRangeBits(glyphCodes(glyphs))]),
+  ];
   return writeFont(glyphs, terminal.metrics(), fontNames(FULL_FAMILY, terminal, SOURCE_NAME_IDS), {
     ...source,
     unicodeRanges: unicodeRanges.toSorted((a, b) => a - b),

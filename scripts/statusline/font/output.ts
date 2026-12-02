@@ -7,7 +7,7 @@
 import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { readSourceFont } from "./tables";
+import { compactFamily, readSourceFont } from "./tables";
 
 /** The file that the mod reads in the data folder of the plugin (R5.4, R10.6). */
 export const FONT_INFO = "statusline-font.json";
@@ -145,7 +145,7 @@ export async function saveFontFile({
   fontFolder: string;
   family: string;
 }): Promise<{ file: string; removed: string[] }> {
-  const file = path.join(fontFolder, `${family.replaceAll(" ", "")}.ttf`);
+  const file = path.join(fontFolder, `${compactFamily(family)}.ttf`);
   await replaceFile(file, bytes);
   return { file, removed: await removeOlderFonts(fontFolder, family, file) };
 }

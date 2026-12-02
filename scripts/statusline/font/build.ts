@@ -15,7 +15,15 @@ import type { SkippedIcon } from "./icons";
 import { NAME_LIST, nameListCodes } from "./names";
 import { saveFontFile, saveStatuslineFont } from "./output";
 import { cellOf, statuslineShapes } from "./shapes";
-import { codeText, fontNames, FontBuildError, readSourceFont, writeFont } from "./tables";
+import {
+  codeText,
+  fontNames,
+  FontBuildError,
+  glyphCodes,
+  readSourceFont,
+  statuslineOs2,
+  writeFont,
+} from "./tables";
 import type { Glyph, SourceFont } from "./tables";
 
 /** The fixed family name of the statusline font (DEC-158). */
@@ -66,7 +74,13 @@ export function statuslineGlyphs({ terminal, icons, copies }: BuildSources): Gly
 
 /** The bytes of the statusline font `Brain` with the given glyphs of `statuslineGlyphs`. */
 function writeStatuslineFont(terminal: SourceFont, glyphs: Glyph[]): Uint8Array {
-  return writeFont(glyphs, terminal.metrics(), fontNames(FAMILY, terminal, SOURCE_NAME_IDS));
+  const metrics = terminal.metrics();
+  return writeFont(
+    glyphs,
+    metrics,
+    fontNames(FAMILY, terminal, SOURCE_NAME_IDS),
+    statuslineOs2(metrics, glyphCodes(glyphs)),
+  );
 }
 
 /** The bytes of the statusline font `Brain`: the shapes of R10.3 and the given copies. */

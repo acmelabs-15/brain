@@ -333,3 +333,130 @@ describe("unicodeRangeBits", () => {
     expect(unicodeRangeBits([0x41])).toEqual([]);
   });
 });
+
+/** A glyph that leaves room for a composite record of up to 70 bytes in its place. */
+const ROOM = [Array.from({ length: 20 }, (_, i) => ({ x: i, y: i, on: true }))];
+
+/**
+ * A font with the square at glyph 1 (U+0041) and `count` glyphs with room after it, at U+00C5 and
+ * up. `records` writes a composite record in place of a glyph with room, as 16-bit words.
+ */
+function fontWithRecords(count: number, records: Map<number, number[]>): Uint8Array {
+  const glyphs: Glyph[] = [
+    { cp: null, contours: [], advance: 1200 },
+    { cp: 0x41, contours: SQUARE, advance: 1200 },
+  ];
+  for (let i = 0; i < count; i += 1) {
+    glyphs.push({ cp: 0xc5 + i, contours: ROOM, advance: 1200 });
+  }
+  const bytes = writeFont(glyphs, METRICS, new Map());
+  const glyf = directory(bytes).find((entry) => entry.tag === "glyf");
+  const loca = directory(bytes).find((entry) => entry.tag === "loca");
+  if (!(glyf && loca)) {
+    throw new Error("the font has no glyf or loca table");
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (const [gid, words] of records) {
+    const at = glyf.offset + view.getUint32(loca.offset + gid * 4);
+    for (const [k, word] of words.entries()) {
+      view.setInt16(at + k * 2, word);
+    }
+  }
+  return bytes;
+}
+
+// Flags of a component: offsets as words (1) and offsets are x and y (2); more components (32).
+const WORDS_XY = 3;
+const MORE = 32;
+
+describe("flatOutline of composite glyphs", () => {
+  test("applies a 2×2 transform, and to the offset when the offset is scaled", () => {
+    // Flags: a 2×2 transform (128) and a scaled offset (2048). A turn of 90 degrees: xx 0, xy 1,
+    // yx -1, yy 0 (F2Dot14: 16384 is 1); the offset (100, 0) turns to (0, 100).
+    const record = [-1, 0, 0, 0, 0, WORDS_XY + 128 + 2048, 1, 100, 0, 0, 16_384, -16_384, 0];
+    const font = readSourceFont(fontWithRecords(1, new Map([[2, record]])), "turn");
+    expect(font.flatOutline(0xc5).contours).toEqual([
+      [
+        { x: 0, y: 200, on: true },
+        { x: -1432, y: 200, on: true },
+        { x: -1432, y: 1200, on: true },
+        { x: 0, y: 1200, on: true },
+      ],
+    ]);
+  });
+
+  test("stops with a message for a composite glyph that uses itself", () => {
+    const record = [-1, 0, 0, 0, 0, WORDS_XY, 2, 0, 0];
+    const font = readSourceFont(fontWithRecords(1, new Map([[2, record]])), "loop");
+    expect(() => font.flatOutline(0xc5)).toThrow(
+      "the glyph at U+00C5 of loop has components deeper than 16 levels",
+    );
+  });
+
+  test("stops with a message for a chain that grows past 1024 components", () => {
+    // Glyphs 2 to 6 each use the next glyph 4 times; glyph 7 uses the square 4 times.
+    const records = new Map<number, number[]>();
+    for (let gid = 2; gid <= 7; gid += 1) {
+      const next = gid === 7 ? 1 : gid + 1;
+      const component = (more: boolean) => [WORDS_XY + (more ? MORE : 0), next, 0, 0];
+      records.set(gid, [
+        // The contour count -1 and a box.
+        -1,
+        0,
+        0,
+        0,
+        0,
+        ...component(true),
+        ...component(true),
+        ...component(true),
+        ...component(false),
+      ]);
+    }
+    const font = readSourceFont(fontWithRecords(6, records), "chain");
+    expect(() => font.flatOutline(0xc5)).toThrow(
+      "the glyph at U+00C5 of chain has more than 1024 components",
+    );
+  });
+});
+
+/** The place of the cmap subtable of a format in the font, from its encoding records. */
+function subtableOf(bytes: Uint8Array, format: number): number {
+  const cmap = directory(bytes).find((entry) => entry.tag === "cmap")?.offset ?? 0;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let i = 0; i < view.getUint16(cmap + 2); i += 1) {
+    const sub = cmap + view.getUint32(cmap + 4 + i * 8 + 4);
+    if (view.getUint16(sub) === format) {
+      return sub;
+    }
+  }
+  throw new Error(`no cmap subtable of format ${format}`);
+}
+
+describe("codes", () => {
+  test("lists the codes of a font with only a format 4 subtable", () => {
+    const bytes = writeFont(
+      [
+        { cp: null, contours: [], advance: 1200 },
+        { cp: 0x41, contours: SQUARE, advance: 1200 },
+        { cp: 0x42, contours: SQUARE, advance: 1200 },
+        { cp: 0xe0_b6, contours: CURVE, advance: 1200 },
+      ],
+      METRICS,
+      new Map(),
+    );
+    // Format 99 is no format that the reader knows, so only format 4 stays.
+    new DataView(bytes.buffer).setUint16(subtableOf(bytes, 12), 99);
+    const font = readSourceFont(bytes, "basic");
+    expect(font.codes()).toEqual([0x41, 0x42, 0xe0_b6]);
+    expect(font.outline(0xe0_b6).contours).toEqual(CURVE);
+  });
+
+  test("stops with a message for a format 12 group of codes past U+10FFFF", () => {
+    const bytes = smallFont();
+    // The end code of the first group.
+    new DataView(bytes.buffer).setUint32(subtableOf(bytes, 12) + 16 + 4, 0xff_ff_ff_ff);
+    expect(() => readSourceFont(bytes, "hostile").codes()).toThrow(
+      "hostile has a cmap group of codes past U+10FFFF",
+    );
+  });
+});
