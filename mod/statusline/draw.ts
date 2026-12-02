@@ -41,36 +41,38 @@ export type UsageReading = {
   readonly rateLimits: readonly RateLimit[];
 };
 
+/** The calls of the reads beside a draw: the git facts and the pull request number. */
+type ReadCalls = GitCalls & PullRequestCalls;
+
 /** The mods API calls of a draw, each as `api.ts` spells it. */
-export type DrawCalls = GitCalls &
-  PullRequestCalls & {
-    /** `$.settings.read({ key: "statusLine" })`: no value with no command (RES-295). */
-    readonly statusLineSetting: () => Promise<unknown>;
-    /** `isScreenReader` of `$.session.info()`; absent reads as false. */
-    readonly isScreenReader: () => Promise<boolean>;
-    /** The version of Claude Code from `$.session.version()`. */
-    readonly version: () => Promise<string | undefined>;
-    /** `$.session.cwd()`. */
-    readonly cwd: () => Promise<string>;
-    /** `$.session.model()`. */
-    readonly model: () => Promise<string>;
-    /** `$.session.usage()`, which costs nothing. */
-    readonly usage: () => Promise<UsageReading>;
-    /** `modelLabel` of `$.session.usage({ breakdown: "summary" })`. */
-    readonly modelLabel: () => Promise<string | undefined>;
-    /** The `fast` row of `$.config.list()` is on. */
-    readonly fastMode: () => Promise<boolean>;
-    /** `$.settings.read({ key: "modelSettings" })`. */
-    readonly savedSettings: () => Promise<unknown>;
-    /** The text of the name list of the plugin (R5.5). */
-    readonly nameListText: () => Promise<string>;
-    /** The text of `statusline-font.json` of the font build (R10.6), or `undefined` with none. */
-    readonly fontRecordText: () => Promise<string | undefined>;
-    /** `$.clock.now()`. */
-    readonly now: () => Promise<number>;
-    /** `$.ui.log(text, { to: "debug" })`. */
-    readonly log: (text: string) => void;
-  };
+export type DrawCalls = ReadCalls & {
+  /** `$.settings.read({ key: "statusLine" })`: no value with no command (RES-295). */
+  readonly statusLineSetting: () => Promise<unknown>;
+  /** `isScreenReader` of `$.session.info()`; absent reads as false. */
+  readonly isScreenReader: () => Promise<boolean>;
+  /** The version of Claude Code from `$.session.version()`. */
+  readonly version: () => Promise<string | undefined>;
+  /** `$.session.cwd()`. */
+  readonly cwd: () => Promise<string>;
+  /** `$.session.model()`. */
+  readonly model: () => Promise<string>;
+  /** `$.session.usage()`, which costs nothing. */
+  readonly usage: () => Promise<UsageReading>;
+  /** `modelLabel` of `$.session.usage({ breakdown: "summary" })`. */
+  readonly modelLabel: () => Promise<string | undefined>;
+  /** The `fast` row of `$.config.list()` is on. */
+  readonly fastMode: () => Promise<boolean>;
+  /** `$.settings.read({ key: "modelSettings" })`. */
+  readonly savedSettings: () => Promise<unknown>;
+  /** The text of the name list of the plugin (R5.5). */
+  readonly nameListText: () => Promise<string>;
+  /** The text of `statusline-font.json` of the font build (R10.6), or `undefined` with none. */
+  readonly fontRecordText: () => Promise<string | undefined>;
+  /** `$.clock.now()`. */
+  readonly now: () => Promise<number>;
+  /** `$.ui.log(text, { to: "debug" })`. */
+  readonly log: (text: string) => void;
+};
 
 /** The facts that change slowly: read at the first draw, at a change of directory and each 5 s. */
 type SlowFacts = {

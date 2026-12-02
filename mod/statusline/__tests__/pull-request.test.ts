@@ -119,8 +119,15 @@ describe("one read of the pull request number (R7.1)", () => {
     ]);
     for (const call of calls.ran) {
       expect(call.init.cwd).toBe(ROOT);
-      // No prompt for a login: the read fails instead (no login, R7.4).
-      expect(call.init.env.GIT_TERMINAL_PROMPT).toBe("0");
+      // No prompt and no dialog for a login or a passphrase: the read fails instead (R7.4).
+      expect(call.init.env).toEqual({
+        GIT_TERMINAL_PROMPT: "0",
+        GIT_ASKPASS: "true",
+        SSH_ASKPASS_REQUIRE: "never",
+        GCM_INTERACTIVE: "never",
+        GIT_SSH_COMMAND: "ssh -o BatchMode=yes",
+      });
+      expect(call.init.stdin).toBe("");
       expect(call.init.timeoutMs).toBeGreaterThan(0);
     }
   });
@@ -137,7 +144,7 @@ describe("one read of the pull request number (R7.1)", () => {
     expect(calls.ran).toHaveLength(1);
   });
 
-  test("a failed ls-remote gives no number: an exit code, or a call that rejects", async () => {
+  test("a failed git command gives no number: an exit code, or a call that rejects", async () => {
     const exit = standIn({ lsRemote: { exitCode: 128, stdout: LS_REMOTE } });
     expect(await readPullRequest(exit, { root: ROOT, branch: BRANCH })).toBeUndefined();
     const rejects = standIn({ lsRemote: new Error("timeout") });

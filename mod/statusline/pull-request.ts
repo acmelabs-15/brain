@@ -15,6 +15,8 @@ export type PullRequestRun = (
   init: {
     readonly cwd: string;
     readonly env: Readonly<Record<string, string>>;
+    /** Empty: git gets no input, so nothing waits for a key. */
+    readonly stdin: string;
     readonly timeoutMs: number;
   },
 ) => Promise<{ readonly exitCode: number; readonly stdout: string }>;
@@ -31,6 +33,7 @@ export type PullRequestState = {
   key?: string;
   /** The time the last read started; absent until a read of `key` starts. */
   readAt?: number;
+  /** The number that the last read of `key` gave; absent with no open pull request. */
   number?: number;
   /** The read that runs. One read at a time, so one git process at a time. */
   reading?: Promise<void>;
@@ -43,12 +46,20 @@ export const PULL_REQUEST_READ_MS = 5 * 60_000;
 // A read that takes longer stops: the network is slow or git waits for something.
 const RUN_TIMEOUT_MS = 15_000;
 
-// Git asks for no login on the terminal: with no saved login the read fails (R7.4).
-const RUN_ENV = { GIT_TERMINAL_PROMPT: "0" } as const;
+// The read asks the person nothing: no login or passphrase prompt on the terminal, and no login
+// dialog. A saved login and an ssh agent still work; with neither, the read fails and shows no
+// number (R7.4). `BatchMode` replaces a `core.sshCommand` of the person for this read only.
+const RUN_ENV = {
+  GIT_TERMINAL_PROMPT: "0",
+  GIT_ASKPASS: "true",
+  SSH_ASKPASS_REQUIRE: "never",
+  GCM_INTERACTIVE: "never",
+  GIT_SSH_COMMAND: "ssh -o BatchMode=yes",
+} as const;
 
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
 const PULL_REF =
-  /^(?<commit>[0-9a-f]{40}|[0-9a-f]{64})\trefs\/pull\/(?<number>[1-9]\d{0,9})\/(?<kind>head|merge)$/u;
+  /^(?<commit>[0-9a-f]{40}|[0-9a-f]{64})\trefs\/pull\/(?<number>[1-9]\d{0,9})\/(?<kind>head|merge)\r?$/u;
 
 // A branch name that git allows and that names no revision form: no space or control character,
 // none of `~ ^ : ? * [ \`, no `..` and no `@{`. The name comes from the git dir, which the mod
@@ -68,8 +79,9 @@ export function openPullRequest(lsRemote: string, commit: string): number | unde
   const wanted = commit.trim().toLowerCase();
   const heads = new Set<number>();
   const merges = new Set<number>();
-  for (const line of lsRemote.split("\n")) {
-    const groups = PULL_REF.exec(line.replace(/\r$/u, "").toLowerCase())?.groups;
+  // One pass over the text: the answer can be 4 MiB on a repo with many pull requests.
+  for (const line of lsRemote.toLowerCase().split("\n")) {
+    const groups = PULL_REF.exec(line)?.groups;
     if (groups?.commit === undefined || groups.number === undefined) {
       continue;
     }
@@ -94,6 +106,7 @@ async function gitOutput(
     const { exitCode, stdout } = await calls.run(["git", ...args], {
       cwd: root,
       env: RUN_ENV,
+      stdin: "",
       timeoutMs: RUN_TIMEOUT_MS,
     });
     return exitCode === 0 ? stdout : undefined;
@@ -150,12 +163,15 @@ async function keepPullRequest(
   target: PullRequestTarget,
   key: string,
 ): Promise<void> {
-  const number = await readPullRequest(calls, target);
-  // A change of the branch during the read: its answer belongs to the old branch.
-  if (state.key === key) {
-    state.number = number;
+  try {
+    const number = await readPullRequest(calls, target);
+    // A change of the branch during the read: its answer belongs to the old branch.
+    if (state.key === key) {
+      state.number = number;
+    }
+  } finally {
+    state.reading = undefined;
   }
-  state.reading = undefined;
 }
 
 /**
@@ -182,6 +198,7 @@ export function pullRequestOf(
     state.readAt = undefined;
     state.number = undefined;
   }
+  // A clock that moves back also starts a read.
   const age = state.readAt === undefined ? Infinity : input.now - state.readAt;
   if (state.reading === undefined && (age >= PULL_REQUEST_READ_MS || age < 0)) {
     state.readAt = input.now;
