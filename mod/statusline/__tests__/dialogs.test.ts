@@ -18,7 +18,7 @@ import { dialogKey, dialogProps, dialogTree } from "../dialogs";
 import type { DialogSite } from "../dialogs";
 import { newDrawState, noteTurnStep } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
-import { focusKey, noteActionDone, toggleFocus } from "../focus";
+import { focusKey, noteActionDone, noteBand, toggleFocus } from "../focus";
 import { NOW, draw, standIn, working } from "./draw-stand-in";
 import type { Node } from "./draw-stand-in";
 
@@ -120,9 +120,15 @@ const SCREENS: Readonly<Record<string, { statusline: SiteProps; band: DialogSite
   },
 };
 
-/** A step of a person at the prompt: the command of the focus, or a key as `ui.key` names it. */
+/**
+ * A step at the prompt: the command of the focus, or a key as `ui.key` names it. Two steps are
+ * for Claude Code, and the mod gets no key for them: `band-toggle` is Ctrl+X Ctrl+A, which
+ * collapses or expands the band, and `survey` is a survey of Claude Code that takes the band.
+ */
 type Step =
   | "statusline-focus"
+  | "band-toggle"
+  | "survey"
   | "return"
   | "escape"
   | "up"
@@ -133,14 +139,16 @@ type Step =
   | "c"
   | "f"
   | "g"
-  | "Y";
+  | "Y"
+  | "X";
 
 /** The keys of the reference that `ui.key` names in another way. */
 const KEY_NAMES: Readonly<Record<string, Step>> = { enter: "return", esc: "escape" };
 
 /**
  * The steps of a state of the reference: each key from the start of its run. The first key is
- * the text `hello` in the prompt, before the focus. Ctrl+X S is the command of the focus (R15.1).
+ * the text `hello` in the prompt, before the focus. Ctrl+X S is the command of the focus (R15.1),
+ * and Ctrl+X Ctrl+A is the key of Claude Code for the band (R15.5).
  */
 function stepsOf(id: string): Step[] {
   const keys = loadFocusState(id).keys.slice(1);
@@ -148,7 +156,7 @@ function stepsOf(id: string): Step[] {
   for (let at = 0; at < keys.length; at += 1) {
     const key = keys[at] ?? "";
     if (key === "ctrl+x") {
-      steps.push("statusline-focus");
+      steps.push(keys[at + 1] === "ctrl+a" ? "band-toggle" : "statusline-focus");
       at += 1;
     } else {
       steps.push(KEY_NAMES[key] ?? (key as Step));
@@ -189,19 +197,43 @@ function statuslineRowsOf(tree: Node, columns: number): FocusCell[][] {
 }
 
 /**
+ * The band above the prompt in a test: its site, and what the props of the site tell the mod at
+ * each draw of the band (`isCollapsed` and `hasSurvey` of `AbovePrompt`).
+ */
+type Band = { readonly site: DialogSite; isCollapsed: boolean; hasSurvey: boolean };
+
+/** The band of a screen of the reference at the start of a session: not collapsed, no survey. */
+function bandAt(screen: string): Band {
+  const { band } = SCREENS[screen] as (typeof SCREENS)[string];
+  return { site: band, isCollapsed: false, hasSurvey: false };
+}
+
+/**
  * The steps of a person on a session that drew. Each action of a key runs as `api.ts` runs it:
- * with the calls of `recorder`, and the focus hears each action whose call worked. It gives
- * whether the mod took the last key, so that it did not go on to the prompt.
+ * with the calls of `recorder`, and the focus hears each action whose call worked. After each
+ * step Claude Code draws the band again, so the mod hears of a collapse and of a survey as
+ * `drawStatuslineBand` of `api.ts` does. It gives whether the mod took the last key, so that it
+ * did not go on to the prompt.
  */
 async function take(
   state: DrawState,
   steps: readonly Step[],
   recorder: ActionCalls,
+  band: Band = bandAt("full-210x60"),
 ): Promise<boolean | undefined> {
   let lastKeyTaken: boolean | undefined;
   for (const step of steps) {
     if (step === "statusline-focus") {
       toggleFocus(state.focus);
+    } else if (step === "band-toggle") {
+      // Ctrl+X Ctrl+A acts only while a mod draws a tree in the band (RES-303, the toggle of
+      // Claude Code 2.1.334). So the key collapses a band with a dialog, and it does not expand
+      // a band whose dialog closed: in the reference the band stays collapsed from state 33 on.
+      if (dialogTree(state.focus, band.site, uiElements) !== undefined) {
+        band.isCollapsed = !band.isCollapsed;
+      }
+    } else if (step === "survey") {
+      band.hasSurvey = true;
     } else {
       const { taken, actions = [] } = focusKey(state.focus, step);
       lastKeyTaken = taken;
@@ -211,6 +243,7 @@ async function take(
         }
       }
     }
+    noteBand(state.focus, band);
   }
   return lastKeyTaken;
 }
@@ -231,7 +264,7 @@ async function drawnAfter(screen: string, steps: readonly Step[], change: Sessio
   });
   const state = newDrawState();
   await draw(calls, REFERENCE_OPTIONS, statusline, state);
-  const lastKeyTaken = await take(state, steps, recorder);
+  const lastKeyTaken = await take(state, steps, recorder, bandAt(screen));
   const tree = dialogTree(state.focus, band, uiElements);
   const { dialog, facts } = state.focus;
   const drawn: Drawn = {
@@ -451,6 +484,24 @@ function chosenValues(dialog: DialogProps | undefined): Record<string, string | 
     segmentControls(dialog).map((control) => [control.label, control.values[control.chosen]]),
   );
 }
+
+describe("the collapse of the band in the focus reference (R15.5, R15.11, DEC-183)", () => {
+  for (const screen of Object.keys(SCREENS)) {
+    test(`at ${screen}, main 33-band-collapsed: a collapse of the band closes the dialog as Esc does, so the model pill has the focus and its hint row shows`, async () => {
+      const id = `main-${screen}-33-band-collapsed`;
+      const { band, statusline } = await drawnAfter(screen, stepsOf(id));
+
+      expect({ band, statusline }).toEqual(reference(id));
+    });
+  }
+
+  test("a survey that holds the band acts as a collapse: the dialog closes as Esc does (agent's choice 62)", async () => {
+    const { band, statusline } = await drawnAfter("full-210x60", [...OPEN_MODEL, "survey"]);
+
+    // The rows of the collapse: no dialog in the band, and the hint row of the model pill.
+    expect({ band, statusline }).toEqual(reference("main-full-210x60-33-band-collapsed"));
+  });
+});
 
 describe("the values that the Model dialog opens with (R15.7)", () => {
   test("the model, the effort level and fast mode of the session are chosen", async () => {

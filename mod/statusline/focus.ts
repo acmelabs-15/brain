@@ -110,6 +110,33 @@ export function noteActionDone(state: FocusState, action: Action): void {
 }
 
 /**
+ * What the `AbovePrompt` site tells the mod of the band at a draw (R15.5): `isCollapsed` and
+ * `hasSurvey` of its props.
+ */
+export type BandFacts = {
+  /** The person collapsed the band, with its `[-]` mark or with Ctrl+X Ctrl+A. */
+  readonly isCollapsed: boolean;
+  /** A survey of Claude Code holds the band. */
+  readonly hasSurvey: boolean;
+};
+
+/**
+ * A draw of the band (R15.5, DEC-183). While the person has collapsed the band, a tree of the
+ * mod is not on the screen. A survey that holds the band acts as a collapse (agent's choice 62).
+ * So a dialog in the band closes then, as Esc does: the pill that owns it has the focus again,
+ * and no dialog that does not show takes the keys. It gives true when the dialog closed, so that
+ * the site draws again.
+ */
+export function noteBand(state: FocusState, band: BandFacts): boolean {
+  if (!(band.isCollapsed || band.hasSurvey) || state.dialog === undefined) {
+    return false;
+  }
+  state.stop = state.dialog.pill;
+  state.dialog = undefined;
+  return true;
+}
+
+/**
  * The command `statusline-focus` (R15.1): it starts the focus on the directory pill, and a second
  * run ends the focus. While the mod does not draw it does nothing (agent's choice 41). It gives
  * true when the focus changed, so that the site draws again.

@@ -28,7 +28,7 @@ import {
   noteWelcome,
 } from "./draw";
 import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
-import { focusKey, noteActionDone, toggleFocus } from "./focus";
+import { focusKey, noteActionDone, noteBand, toggleFocus } from "./focus";
 import type { focusCommand } from "./focus";
 import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
@@ -374,12 +374,22 @@ export function drawStatusline(
  * (DEC-164). The statusline has one dialog state, in the focus state of this copy of the mod.
  * Only the terminal has `Image`, which draws the corners of the panel (R15.13), and only there a
  * key opens a dialog: on each other surface the hook gives `next(e)`.
+ * Each draw of the band tells the focus of a collapse and of a survey (`isCollapsed` and
+ * `hasSurvey` of the site). The dialog closes then, and the hook gives `next(e)`.
  */
 export function drawStatuslineBand(
   $: EngineInterface,
   e: RenderInput<"AbovePrompt">,
   next: () => Promise<RenderElement>,
 ): RenderElement | Promise<RenderElement> {
+  try {
+    if (noteBand(drawState.focus, e.props)) {
+      // The statusline draws again: the pill has the focus, and its hint row shows.
+      repaint($);
+    }
+  } catch (error) {
+    $.ui.log(`statusline band: ${String(error)}`, { to: "debug" });
+  }
   if (drawState.focus.dialog === undefined || e.surface !== "terminal") {
     return next();
   }
