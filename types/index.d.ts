@@ -2,6 +2,6 @@
 // Each key starts with the name of its feature, such as `statuslineTick` (DEC-164).
 declare module "claude-code" {
   interface PluginState {
-    brain: {};
+    brain: Record<never, never>;
   }
 }

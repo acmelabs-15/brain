@@ -14,6 +14,9 @@ jobs:
         with:
           bun-version: "1.4.0"
       - run: bun install --frozen-lockfile
+      # The type check of the mod reads the mods API types, which a Claude Code session writes.
+      - name: Install Claude Code for the mod types and the plugin validator
+        run: bun add -g @anthropic-ai/claude-code
       - run: bun run typecheck
       - run: bun run lint
       - run: bun run format:check
@@ -22,6 +25,4 @@ jobs:
       - run: bun run plain-talk:render -- --check
       - run: bun run lifecycle:check
       - run: bun run version:sync -- --check
-      - name: Install Claude Code for the plugin validator
-        run: bun add -g @anthropic-ai/claude-code
       - run: bun run validate
