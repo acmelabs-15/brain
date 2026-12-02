@@ -306,6 +306,27 @@ describe("the key f on the model pill (R15.4, R15.7, DEC-190)", () => {
   });
 });
 
+describe("the focus stop that the draw shows as focused (R15.2, R15.3, agent's choice 61)", () => {
+  test("with statuslineDirectory off, the model pill has the focus for the draw and for the keys", async () => {
+    const state = newDrawState();
+    const tree = await drawAfter(
+      session(),
+      ["statusline-focus"],
+      { options: { ...ON, statuslineDirectory: "off" } },
+      state,
+    );
+
+    expect(hintRowText(tree)).toBe(hintText(["open", "fastMode", "close", "toggle"]));
+    expect(focusKey(state.focus, "f")).toEqual({
+      taken: true,
+      changed: false,
+      action: { call: "config.set", key: "fast", value: true },
+    });
+    // `c` is a hint key of the directory pill, which does not show: it is a key as each other.
+    expect(focusKey(state.focus, "c")).toEqual({ taken: false, changed: true });
+  });
+});
+
 describe("the rows with the focus for each maxRows (R15.4)", () => {
   test("with one pill row: 4 rows, then the last empty row goes, then the hint row takes the place of the empty row, then only the pill row shows", async () => {
     const kinds: Record<number, string[]> = {};

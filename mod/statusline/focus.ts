@@ -148,14 +148,29 @@ function hintKeyAction(stop: FocusStop, key: string, facts: FocusFacts): Action 
 }
 
 /**
+ * The focus stop that a draw shows as focused (R15.2, agent's choice 61): the focus stop of the
+ * state, or, while the rows do not show its pill, the first focus stop that they show. The draw
+ * and the keys both read it, so a key acts on the pill that shows the focus. `undefined` while
+ * the focus is off, and while the rows show no focus stop.
+ */
+function shownStop(state: Readonly<FocusState>): FocusStop | undefined {
+  if (state.stop === undefined) {
+    return undefined;
+  }
+  return state.shown.includes(state.stop) ? state.stop : state.shown[0];
+}
+
+/**
  * A key at the prompt, as `ui.key` names it (R15.3). While the focus is on, Left and Right move
  * the focus between the focus stops (R15.2), and Esc ends the focus. The mod also takes Enter and
  * the hint keys of the focused pill, so the prompt does not get them; a hint key gives its
- * action. Each other key ends the focus and goes on to the prompt. The prototype reads a key in
- * lower case and does not read the modifier keys, so this function gets none.
+ * action. Each other key ends the focus and goes on to the prompt. The focused pill is the one
+ * that the draw shows as focused (agent's choice 61). The prototype reads a key in lower case
+ * and does not read the modifier keys, so this function gets none.
  */
 export function focusKey(state: FocusState, key: string): KeyResult {
-  const { stop } = state;
+  // While the rows show no focus stop, the keys read the focus stop of the state.
+  const stop = shownStop(state) ?? state.stop;
   if (stop === undefined) {
     return { taken: false, changed: false };
   }
@@ -291,9 +306,8 @@ export type FocusSite = { readonly maxRows: number; readonly columns: number };
  * The prototype's `drawFocus` and `focusRows` hold each case.
  */
 export function focusRows(state: Readonly<FocusState>, rows: Cell[][], site: FocusSite): Cell[][] {
-  const focus =
-    state.stop !== undefined && state.shown.includes(state.stop) ? state.stop : state.shown[0];
-  if (state.stop === undefined || focus === undefined) {
+  const focus = shownStop(state);
+  if (focus === undefined) {
     return rows;
   }
   const dim = rows.map((row) => row.map((cell) => (cell.pill === focus ? cell : dimCell(cell))));
