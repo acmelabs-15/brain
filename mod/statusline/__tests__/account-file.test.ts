@@ -99,6 +99,22 @@ describe("the rates (R6.3, DEC-156)", () => {
     expect(isAskDue(data, "usage", T0)).toBe(true);
   });
 
+  test("an ask a little ahead of the clock is real: another session wrote it a moment later", () => {
+    const data = withAsked(empty, "usage", T0 + 5);
+    expect(isAskDue(data, "usage", T0)).toBe(false);
+    expect(isAskDue(data, "usage", T0 + 5 - 30 * MINUTE)).toBe(false);
+  });
+
+  test("an ask more than one interval ahead of the clock is not real", () => {
+    const data = withAsked(empty, "credits", T0 + 5 * MINUTE + 1);
+    expect(isAskDue(data, "credits", T0)).toBe(true);
+  });
+
+  test("a wait counts up to 1 hour ahead of the clock, not more", () => {
+    expect(isAskDue({ usage: { waitUntil: T0 + HOUR }, credits: {} }, "usage", T0)).toBe(false);
+    expect(isAskDue({ usage: { waitUntil: T0 + HOUR + 1 }, credits: {} }, "usage", T0)).toBe(true);
+  });
+
   test("a time ahead of the clock does not stop the asks, so a clock set back cannot block them", () => {
     const ahead = { usage: { askedAt: T0 + 2 * HOUR, waitUntil: T0 + 3 * HOUR }, credits: {} };
     expect(isAskDue(ahead, "usage", T0)).toBe(true);
@@ -115,10 +131,10 @@ describe("the rates (R6.3, DEC-156)", () => {
     expect(withOutcome(asked, "usage", { kind: "failed" }, T0 + 1)).toEqual(asked);
   });
 
-  test("an older answer does not replace a newer one", () => {
-    const newer = withOutcome(empty, "usage", { kind: "answered", figures: { a: 2 } }, T0 + 10);
-    const older = withOutcome(newer, "usage", { kind: "answered", figures: { a: 1 } }, T0);
-    expect(older.usage.figures).toEqual({ a: 2 });
+  test("an answer time ahead of the clock does not block a new answer", () => {
+    const ahead = { usage: { answeredAt: T0 + 1000 * HOUR, figures: { a: 2 } }, credits: {} };
+    const answered = withOutcome(ahead, "usage", { kind: "answered", figures: { a: 1 } }, T0);
+    expect(freshFigures(answered, "usage", T0)).toEqual({ a: 1 });
   });
 });
 
@@ -144,8 +160,13 @@ describe("the age limits (R6.6, DEC-157)", () => {
     expect(freshFigures(empty, "usage", T0)).toBeUndefined();
   });
 
-  test("an answer time ahead of the clock gives no figures, because its age is not known", () => {
-    expect(freshFigures(answered, "usage", T0 - 1)).toBeUndefined();
+  test("an answer a little ahead of the clock is new: another session wrote it a moment later", () => {
+    expect(freshFigures(answered, "usage", T0 - 1)).toEqual({ u: 1 });
+  });
+
+  test("an answer more than one interval ahead of the clock gives no figures", () => {
+    expect(freshFigures(answered, "credits", T0 - 5 * MINUTE - 1)).toBeUndefined();
+    expect(freshFigures(answered, "usage", T0 - 30 * MINUTE - 1)).toBeUndefined();
   });
 
   test("a refusal keeps the saved figures until their age limit", () => {
@@ -272,6 +293,12 @@ describe("4 sessions of one config folder share the rates (R6.3, R6.5)", () => {
     expect(file.writes).toBe(1);
   });
 
+  test("a session whose clock is a moment behind the claim of another session does not ask", async () => {
+    const file = new StandInFile();
+    expect(await claimAsk(accountFileAt(file, PATH), "usage", T0 + 5)).toBe(true);
+    expect(await claimAsk(accountFileAt(file, PATH), "usage", T0)).toBe(false);
+  });
+
   test("an outcome keeps what another session wrote after the claim", async () => {
     const file = new StandInFile();
     const first = accountFileAt(file, PATH);
@@ -327,6 +354,11 @@ describe("the file calls (R6.5)", () => {
     expect(await accountFileAt(file, PATH).read()).toEqual({ data: empty, version: 0 });
     expect(await claimAsk(accountFileAt(file, PATH), "usage", T0)).toBe(true);
     expect(parseAccountFile(file.text).usage.askedAt).toBe(T0);
+  });
+
+  test("a file that is there but cannot be stated gives no ask: the write at 0 misses", async () => {
+    const calls = callsWith({ stat: () => Promise.reject(new Error("EIO")) });
+    expect(await claimAsk(accountFileAt(calls, PATH), "credits", T0)).toBe(false);
   });
 
   test("an unreadable file reads as empty at its version, so a write replaces it", async () => {

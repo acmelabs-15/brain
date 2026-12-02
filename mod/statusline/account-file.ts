@@ -125,20 +125,30 @@ function withRecord(
   address: AccountAddress,
   record: AddressRecord,
 ): AccountFileData {
-  return address === "usage" ? { ...data, usage: record } : { ...data, credits: record };
+  return { ...data, [address]: record };
 }
 
 /**
- * Whether a session may ask the address now (R6.3). A time ahead of the clock counts only when it
- * can be real: an ask is never in the future, and a wait is never longer than 1 hour. So a clock
- * that was set back cannot stop the asks for long.
+ * Whether a time in the file is ahead of the clock by more than `tolerance`. A session takes its
+ * clock before its file calls, so a time a little ahead is real: another session wrote it a
+ * moment later. A time far ahead comes from a clock that was set back, and counts as absent.
+ */
+function isFarAhead(time: number, now: number, tolerance: number): boolean {
+  return time - now > tolerance;
+}
+
+/**
+ * Whether a session may ask the address now (R6.3). A wait is never longer than 1 hour, and an ask
+ * ahead of the clock by more than one interval is not real. So a clock that was set back delays
+ * the asks by at most one more interval or one more hour.
  */
 export function isAskDue(data: AccountFileData, address: AccountAddress, now: number): boolean {
   const { askedAt, waitUntil } = data[address];
-  if (waitUntil !== undefined && now < waitUntil && waitUntil <= now + REFUSAL_WAIT) {
+  if (waitUntil !== undefined && now < waitUntil && !isFarAhead(waitUntil, now, REFUSAL_WAIT)) {
     return false;
   }
-  return askedAt === undefined || askedAt > now || now - askedAt >= ASK_INTERVAL[address];
+  const interval = ASK_INTERVAL[address];
+  return askedAt === undefined || now - askedAt >= interval || isFarAhead(askedAt, now, interval);
 }
 
 /** The data with the turn to ask taken now: what a session writes before it asks. */
@@ -158,19 +168,19 @@ export function withOutcome(
   now: number,
 ): AccountFileData {
   const record = data[address];
+  if (outcome.kind === "answered") {
+    return withRecord(data, address, { ...record, answeredAt: now, figures: outcome.figures });
+  }
   if (outcome.kind === "refused") {
     return withRecord(data, address, { ...record, waitUntil: now + REFUSAL_WAIT });
-  }
-  const isNewer = record.answeredAt === undefined || record.answeredAt <= now;
-  if (outcome.kind === "answered" && isNewer) {
-    return withRecord(data, address, { ...record, answeredAt: now, figures: outcome.figures });
   }
   return data;
 }
 
 /**
  * The saved figures of the address while they are younger than the age limit (R6.6), else
- * `undefined`: the pills then act as with no account data (DEC-157).
+ * `undefined`: the pills then act as with no account data (DEC-157). An answer a little ahead of
+ * the clock is new; one ahead by more than the interval of its address is not real.
  */
 export function freshFigures(
   data: AccountFileData,
@@ -178,7 +188,11 @@ export function freshFigures(
   now: number,
 ): AccountFigures | undefined {
   const { answeredAt, figures } = data[address];
-  if (answeredAt === undefined || answeredAt > now || now - answeredAt >= AGE_LIMIT[address]) {
+  if (
+    answeredAt === undefined ||
+    isFarAhead(answeredAt, now, ASK_INTERVAL[address]) ||
+    now - answeredAt >= AGE_LIMIT[address]
+  ) {
     return undefined;
   }
   return figures;
