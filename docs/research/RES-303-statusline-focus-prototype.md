@@ -154,6 +154,15 @@ The prototype font "Brain R89" is the font `Brain`, glyph for glyph, plus these 
 | U+16D6, U+16D7, U+16DC, U+16DD | Box edges with the outline: top, bottom, left, right |
 | U+101021 to U+10107E | A printable ASCII key in its outline: U+101000 plus the ASCII code |
 | U+101080 to U+101085 | A key symbol in its outline: return, Esc, Ctrl, Space, up-down, left-right (the md icons of Nerd Fonts) |
+| U+101090 to U+101097 | 4.2: the outline of a segment control round the chip: corners top-left, top-right, bottom-left, bottom-right; top line; bottom line; left line; right line |
+| U+101098 to U+10109F | 4.3: the other cells of the outline's corners: the side cell in the chip's top or bottom row (top-left, top-right, bottom-left, bottom-right), then the next cell of the outline row (the same order) |
+| U+1010A0 to U+1010A3 | The dialog panel's corners: top-left, top-right, bottom-left, bottom-right (4.3: one cell; 4.4: the side cell of a corner that crosses two cells) |
+| U+1010A4 to U+1010A7 | 4.4: the chip's corners, second cell: top-left, top-right, bottom-left, bottom-right (the first cells stay U+16BD, U+16BE, U+16A0, U+16BF) |
+| U+1010A8 to U+1010AB | 4.4: the panel's corners, second cell: top-left, top-right, bottom-left, bottom-right (not used since 4.5) |
+| U+1010AC, U+1010AD | 4.5: the chip's top-row middle (pink) and bottom-row middle (the color under the chip, on a pink background) |
+| U+1010AE, U+1010AF, U+1010B0, U+1010B1 | 4.5: the chip's first cells: top-left, top-right, bottom-left, bottom-right (the chip's corners are all plane 16 since 4.5; U+1010A4 to U+1010A7 are the second cells) |
+| U+1010B2, U+1010B3 | 4.5: the panel's top corners as the fill inside the round corner, first cells (looks 2 and 3) |
+| U+16DE, U+16DF, U+16BD, U+16BE, U+16A0, U+16BF | 4.5: the chip's old Runic codes, now the panel's corner fills that must reach the top or bottom of their cell: top second cells (TL, TR), bottom first cells (BL, BR), bottom second cells (BL, BR) |
 
 Since 4.1 no code is free in U+16A0 to U+16DF.
 
@@ -214,6 +223,196 @@ Version 4.1 compromises, beside those of version 4:
 3. A key is 0.92 of the text size, and a key with an ascender (t, f) is smaller still. The cell bottom limits the room inside the outline, because the key glyphs move down with the text.
 4. A segment control now has 5 rows (the outline rows and the chip's three rows), so the model dialog has 18 rows, not 14. At 160 by 44 it drops its gaps and blank rows (15 of 15).
 5. The one-row forms of a short band now use the segment ends U+E0D7 and U+E0D6 of the font `Brain`, because version 4.1 took their old codes for the chip.
+
+### Version 4.2: the container of a segment control, and a solid outline
+
+Peter on version 4.1: "this is better", and the chosen value is "perfect", so the chip stays as it is. He asked for the space between the pink chip and the container outline to be the same on top, bottom, left and right, as in his target screenshot. He also saw small breaks, like dashes, along the white outline.
+
+The two screenshots (2026-12-02 04:01 and 04:02):
+
+- The first is 1126 by 252 pixels at 144 dpi, so it is 2x: a cell is 19 by 40 pixels and one pixel is 62.5 units. The pink chip runs from x 576 to 803 and y 74 to 176. The white outline runs from x 24 to 1089 and y 25 to 226.
+- The second is 80 by 21 pixels at 72 dpi, so it is 1x: one pixel is 125 units. It shows a 2-pixel gray line at y 4 and 5, 9 pixels of background, and the top of a pink chip from y 15. So the space Peter wants is 9 pixels at 1x: 1125 units, 18 pixels at 2x.
+
+The space round the chip:
+
+| Side | Version 4.1 (measured, 2x) | Target | Version 4.2 |
+|---|---|---|---|
+| Top | 45.5 px, about 2840 units (the outline row, then the top of the chip's top row) | 18 px, 1125 units | 16.7 px, 1043 units |
+| Bottom | 47.8 px, about 2990 units | 18 px, 1125 units | 16.6 px, 1034.5 units |
+| Left and right | about 35.7 px, 2231 units (the outline column and one blank column) | 18 px, 1125 units | 16.0 px, 1000 units |
+
+How version 4.2 does it: the chip keeps its cells and colors. The outline no longer has rows and columns of its own: its lines sit inside the row above the chip, the row below and the column at each side, on the panel color. The top line is at y 64 to 251.5 of the row above, the bottom line at y 1314 to 1501.5 of the row below, and the side lines at x 6 to 193.5 (left) and 1006 to 1193.5 (right) of their columns. The corners have a radius of 600 and each fits in one cell. These are the eight plane-16 codes U+101090 to U+101097; a blank cell next to them is U+2800, not a space.
+
+The cause of the dashes: in version 4.1 an outline was 150 units thick and ran 70 units past the cell, so it covered 3.5 pixels at 2x. Each side of the line had a part pixel: on the left line the outer pixel is `0x5c` on the panel `0x30` and the inner pixel `0x75` on the fill `0x39`; on the top line the inner pixel row is `0x9b`. The pieces of two cells overlap by about 2 pixels (110 units to the right, 70 units down), so at each seam the part pixels are drawn twice and show brighter: `0x9b` becomes `0xcc` along the top line every 19 pixels, and `0x75` becomes `0x9e` along the left line every 40 pixels. The fix, from the same measure: a cell spans x 6 to 1193.5 and y -436 to 2064 in glyph units. Each line of a box piece is now three whole pixels (187.5 units) between pixel edges of the cell, and a piece runs one whole pixel past its cell only along the line, where it lies over full pixels of its neighbour. This applies to the panel, the option boxes, the version 4.1 container and the new segment outline.
+
+Rows: a segment control is still 5 rows (the outline row, the chip's three rows, the outline row), and the model dialog is still 18 rows.
+
+Version 4.2 compromises:
+
+1. The space between the outline and the chip is the panel color: the container has no fill of its own. A row would need four colors (outside, line, fill, pink) or three colors (outside, line, fill) in one cell to keep a fill there. The version 4.1 container with its fill stays as look 2.
+2. The space is 16.0 to 16.7 pixels at 2x, not 18. A side line must stay inside its column, as a plane-16 glyph that Ghostty does not shrink, so the side space is the column minus the line (1000 units); the top and bottom spaces are the whole-pixel steps nearest to it.
+3. The pixel values fit Peter's setup only: 2x, 16 pt, `adjust-font-baseline = -1`. At another scale or size a line can fall on part pixels again. UNVERIFIED for other setups; a product build needs the cell rounding rules of each terminal.
+4. UNVERIFIED: that Ghostty keeps each plane-16 outline glyph to one cell when the cell after it is U+2800. The key glyphs at the same plane draw as one cell.
+
+### Version 4.3: larger corner radii
+
+Peter on version 4.2: "that's perfect". He asked for one change: "can we increase the border radius of the dialog overlay container corners, the segment control container border radius corners and the selected value of the segment control border radius". Everything else stays as in 4.2: the spaces, the 3-pixel lines, no container fill.
+
+| Corner | Version 4.2 | Version 4.3 | How |
+|---|---|---|---|
+| Dialog panel | 760 units (12.2 px at 2x) | 1150 units (18.4 px) | New plane-16 corners U+1010A0 to U+1010A3, one cell each |
+| Segment control outline | 600 units (9.6 px) | 2087.5 units (33.4 px) | Each corner crosses three cells (codes U+101090 to U+101093 and U+101098 to U+10109F) |
+| Chosen value (chip) | 600 units (9.6 px) | 900 units (14.4 px) | The same codes U+16BD, U+16BE, U+16A0, U+16BF |
+
+How the radii were chosen and where the limit is:
+
+- One cell is 1187.5 units wide at 2x. A corner of radius up to about 1180 fits one glyph; the panel's 1150 does.
+- A larger corner does not fit one cell. Version 4.3 draws such a corner once, as one band in a frame of two rows and two columns, and cuts it along the cell edges into one glyph for each cell it crosses. The cuts lie on pixel edges, so no part pixel comes back at a seam, and the straight lines stay three whole pixels.
+- The outline's radius is the chip's radius plus the side space (1000) plus the line (187.5), so the two corners share their middle when the first or last value is chosen. The space between the chip and the outline then stays the same round the corner too. Its corner crosses three cells: the side cell of the outline row, the side cell of the chip's top or bottom row, and the next cell of the outline row.
+- The panel has corners of its own, so the option boxes and the version 4.1 container keep the corners of 4.2 (760). The panel is one cell narrower, and each panel row ends with U+2800, so the cell after the plane-16 corner is not a space.
+
+Version 4.3 compromises:
+
+1. The larger panel corner makes the part outside the round line larger; that part shows the panel fill, not the outside color (compromise 2 of version 4).
+2. The panel corner stays in one cell, so its radius cannot pass about 1180 units without the cut into several cells that the outline uses.
+3. The dialog panel is one column narrower than the band.
+
+### Version 4.4: one radius for the outline, the chip and the panel
+
+Peter on version 4.3: "the border radius value of the segment control container is what should be used for the border radius of the selected segment control value and the overlay dialog container border radius". Everything else of 4.3 stays.
+
+| Corner | Version 4.3 | Version 4.4 | Cells of one corner |
+|---|---|---|---|
+| Segment control outline | 2087.5 units (33.4 px at 2x) | 2087.5 (unchanged) | Three: side cell of the outline row, side cell of the chip's top or bottom row, next cell of the outline row |
+| Chosen value (chip) | 900 (14.4 px) | 2087.5 (33.4 px) | Two: the chip's first and second cell of its top or bottom row |
+| Dialog panel | 1150 (18.4 px) | 2087.5 (33.4 px) | Two: the side cell and the next cell of the panel's top or bottom row |
+
+The limits:
+
+- One cell is 1187.5 units wide, so each 2087.5 corner reaches into the next cell, and it gets the same cut along the cell edges as the outline of 4.3. The cuts lie on pixel edges, and the straight lines stay three whole pixels.
+- The chip is about 6485 units high (its three rows) and at least 7 cells (8312.5 units) wide, so 2087.5 is less than half its height and half its width; the full radius fits.
+- The chip's corner reaches 130.5 units (top) and 59.5 units (bottom) into the text row. There the part outside the corner is at most 4 units wide, less than a tenth of a pixel, so the text row keeps its plain pink cells.
+- The panel's corner stays in its top or bottom row: its round part ends at y -23.5, above the row bottom at -436.
+
+The space at the corner: the outline and the chip now have the same radius, so they no longer curve round one point. When the first or the last value is chosen, the space between them is 1000 units (16.0 px) at the side and 1043 units (16.7 px) at the top, as in 4.2 and 4.3, and it grows round the corner to about 1522 units (24.4 px) at the middle of the curve. When a value in the middle is chosen, the chip's corners do not face the outline's corners, and the straight spaces are as before.
+
+Version 4.4 compromises:
+
+1. The space round a chosen first or last value is larger at the corner (up to 24.4 px) than at the straight sides (16.0 to 16.7 px).
+2. The larger panel corner makes the part outside its round line larger again: that part shows the panel fill, not the outside color (compromise 2 of version 4). At this radius it is about 865 units (13.8 px) deep at the middle of the corner. The fill `#2f3239` is near the outside `#23252a`, but it can show.
+
+### Version 4.5: the panel's corners, and a solid chip
+
+Peter on version 4.4: "not quite right", with two screenshots (2026-12-02 04:21, 458 by 838 pixels, and 04:23, 210 by 28 pixels, both 144 dpi, so 2x):
+
+1. "the overlay dialog container's background color overflows the border radius corners and renders both the border radius corner outline and the sharp corner background color."
+2. "I don't think the selected segment control value border radius is exactly the same as its segment control container - and there is a dip you can see in the screenshot on the top and bottom."
+
+**The panel's corners.** The cause: each corner cell had the panel fill as its background. A cell holds two colors, and a corner with an outline needs three: the outside, the line and the fill. So the part outside the round line showed the fill as a square corner. In the screenshot the terminal is `#22252b` (x 0 to 7), the panel fill `#30323a` starts at x 8 on y 66, and the line `#41454e` runs inside it. No two-color glyph can give the look Peter wants, so version 4.5 has three ways, each a look:
+
+| Look | The corner | What it looks like |
+|---|---|---|
+| 1 (default): pictures | Each corner is an `Image` of its two cells, 38 by 40 pixels at 2x, drawn by the mod: outside `#21252b`, the 3-pixel line, the fill, radius 33.4 pixels | Exactly the round corner with the line, and only the terminal color outside it. Needs kitty graphics: Ghostty, kitty, iTerm2 in fullscreen; elsewhere the alt text, a blank |
+| 2: the line stops at the corners | The corner cells hold the fill inside the round corner as the glyph, on the terminal color; no line there | A round fill with no square part, but the panel's line ends where each corner starts |
+| 3: no outline | The same corner fills, and no line on the panel at all | A round fill with no outline |
+
+The pictures' lines lie on the same pixels as the panel's edge glyphs: the top three pixel rows and the left three pixel columns of a cell.
+
+**The dips and the chip's corner.** The cause, from the pixels: in the screenshot the chip's top edge is a part pixel (`0x45` in the green channel on the pink `0x6b`, coverage 0.33) at y 273 over its middle cells, with brighter spots (`0x4f`, `0x51`) every 19 pixels, while over its corner cells the same row is full pink. The chip mixed two kinds of glyphs: Runic middle cells and plane-16 corner cells. They are placed differently. Ghostty draws a plane-16 glyph whose box lies in y -509.5 to 1994.5 where it is designed, but moves one whose box passes that range back inside it. The chip's corner cells of 4.4 reached down to -580, so they were drawn 70.6 units (1.13 px) higher than the Runic middle cells: the corners stood one pixel above the middle (the dips), and the curve had a kink where its Runic first cell met its plane-16 second cell. The same rule left a 1-pixel gap in the segment outline at y 265, where its first row meets the next (the outline's side pieces reached the cell top, 2064, so Ghostty moved them 1.1 px down). The range is the line of the font, moved down one pixel by `adjust-font-baseline = -1`.
+
+The fix:
+
+- Every piece of the chip's top and bottom rows is now plane 16 and stays inside y -506 to 1994, so all of them, and the outline round them, are placed the same way. The chip's corner and the outline's corner then have the same radius on screen, 33.4 pixels.
+- A plane-16 glyph never reaches the top 70 units of its cell. So the chip's bottom row has the pink as its background, and its glyphs draw the color under the chip below and beside it. The pink then meets the text row with no gap.
+- The chip's straight edges lie on pixel edges: top at 1501.5 (4.4: 1521), bottom at 64 (4.4: 36). The middle cells no longer run past their cell, so no part pixel is drawn twice.
+- The outline's pieces that go on downward run 70 units into the cell below, and none reaches the top 70 units of a cell, so the gap at the row seam is closed.
+- The chip's old Runic codes now hold the panel's corner fills for looks 2 and 3, the pieces that must reach the top of their cell.
+
+Version 4.5 compromises:
+
+1. The pictures need kitty graphics. In another terminal the panel's corners show as blank cells. The mod draws the pictures for a 2x display with 19 by 40 pixel cells; Ghostty scales them to another cell size.
+2. Each redraw of the dialog sends the four pictures again (6080 bytes each before base64).
+3. The chip's pink is 0.31 px lower at the top and 0.45 px shorter at the bottom than in 4.4, to put its edges on whole pixels.
+4. UNVERIFIED: the plane-16 rule comes from two measures in one screenshot (the chip's corners 1.13 px higher, the outline's side 1.1 px lower). It fits both, and the outline's straight lines that stay inside the range sit exactly where designed.
+
+### Version 4.12: the directory dialog did not open in a wide window
+
+Peter on version 4.11, in Ghostty: Enter on the selected project pill (the directory pill) no longer opened its dialog.
+
+**The cause.** Claude Code refuses a whole tree that has more than 2097152 bytes of `Image` source. When it refuses the tree, the mod draws nothing, so no dialog shows. In version 4.11, an option box with an outline had its top and bottom rows as pictures as wide as the box. Each row was 3040 bytes per cell (19 by 40 pixels, 4 bytes each). Peter's window has 210 columns, so a box is 203 cells wide. One outlined box was 2 × 203 × 3040 = 1234240 bytes. "Open the folder" has two outlined boxes (the two options that are not chosen), so the tree had 2468480 bytes, plus 24320 for the panel's corners. At 160 columns (the harness size of 4.11) the tree had 1824000 bytes and passed. The limit is passed at about 180 columns.
+
+**The evidence.**
+
+- Peter's run log has the refusal at the moment of the key: `ui.render (AbovePrompt): a hook returned a tree that does not validate (more than 2097152 bytes of Image source in one tree)`. The events log shows `"columns":210`.
+- The harness shows the same failure at 210 by 60 with 4.11 (run h41): the refusal 11 times, and no "Open the folder" on screen after Enter. With 4.12 the same steps show the dialog (run h42).
+
+**The fix.**
+
+- An option box that is not selected has its outline and no fill, as the segment control's outline has. Each cell then has two colors (the panel and the line), so the box is all font glyphs. The corners keep the chip's radius, 22.4 px. The box edge stays 20 px into its edge rows, so the spaces of 4.11 do not change.
+- Ten new plane-16 glyphs, U+1010C4 to U+1010CD, draw this outline. The side lines between them are the segment outline's side glyphs (U+101096, U+101097). These run 70 units into the row below, so the side line has no gap.
+- Only one box still uses pictures: the chosen box with the cursor in "Show in the directory pill". It has a pink fill and a white line, so it has three colors. Its pictures are drawn only if they take 1500000 bytes or less: a box up to 246 cells wide, in a window of up to about 253 columns. In a wider window, that box is pink glyphs with the white line on its sides only.
+
+Version 4.12 compromises:
+
+1. The boxes that are not selected lose the dim fill `#393d46` of 4.10 and 4.11. They now show the panel color inside their outline.
+2. In a window wider than about 250 columns, the chosen box with the cursor has no white line at its top and bottom.
+
+
+Peter on version 4.10, with two images: the model dialog (image 23) and the directory dialog "Open the folder" (image 24). He sees the title and the description as one group. He likes the space between that group and the first segment control, and between the last segment control and the key hints (space A). The directory dialog must use space A in the same places. The space between the group and the first option of the directory dialog (space B) must go between the two segment controls and between the options. The option boxes must get the chip's corner radius.
+
+The images are at half the 2x size: a row is 20 image pixels, 40 pixels at 2x. Measured at 2x:
+
+| Space | Where | Before | Rows |
+|---|---|---|---|
+| A, top | Model dialog: description row to the first outline | 69 px (a blank row and 29 px of the outline's row) | 1.7 |
+| A, bottom | Model dialog: last outline to the key hint row | 68 px (28 px of the outline's row and a blank row) | 1.7 |
+| B | Directory dialog: description row to the first option box | 40 px (a blank row) | 1.0 |
+| Between controls | Model dialog | 97 px (28 px, a blank row, 29 px) | 2.4 |
+| Between options | Directory dialog | 0 px (the boxes touch) | 0 |
+
+What version 4.11 draws (look 1, and looks 2, 3 and 5 to 14; look 4 keeps the 4.1 boxes):
+
+- An option box is drawn as the chip is. Its top row is the panel color above y 814 units (20 px below the row top) and the fill below it. Its bottom row is the fill above y 814 and the panel color below it. The middle rows are the title and the description. The box is 120 px high (4.10: 160 px).
+- The corners have the chip's radius, 1400 units (22.4 px), and use two cells each side. All pieces are plane 16 inside y -506 to 1994, and the straight edges lie on pixel edges.
+- The selected box without the cursor (pink fill, no outline) is ten new font glyphs, U+1010BA to U+1010C3. A box with an outline has three colors in a corner cell: the panel, the line and the fill. So the top and bottom rows of an unselected box (dim line `#464a54` on `#393d46`) and of the box with the cursor (white line on its fill) are pictures, as the panel corners are. Their 3-pixel lines lie on the pixels of the side glyphs.
+- No blank row goes between two segment controls or between two options. A blank row stays after the description and before the key hints.
+
+The spaces now:
+
+| Space | Model dialog | Directory dialog | Target |
+|---|---|---|---|
+| Group to first item | 69 px (kept) | 60 px (a blank row and 20 px) | A: 69 px |
+| Last item to key hints | 68 px (kept) | 60 px (20 px and a blank row) | A: 68 px |
+| Between two items | 57 px (28 px and 29 px; 4.10: 97 px) | 40 px (20 px and 20 px) | B: 40 px |
+
+Rows: the model dialog has 17 rows (4.10: 18). The directory dialogs ("Open the folder" and "Show in the directory pill") have 19 rows (4.10 in the harness: 21, with a blank row between the options). In a 160 by 44 window the dialogs keep 15 and 8 rows.
+
+Version 4.11 compromises:
+
+1. The cells are 40 px high. A space can only be whole rows plus the free part of an item's own edge rows. Between two segment controls the space is 57 px, not 40 px: 40 px needs the control's outline to move 17 px in its row, and that changes the chip's even spacing inside the control. The directory dialog's ends are 60 px, not 69 px: 69 px at the top with 40 px between the boxes leaves 51 px at the bottom, or makes the first box 9 px shorter.
+2. The option box is 40 px lower than in 4.10, because its edge rows are half free space.
+3. The outlined boxes need kitty graphics. In another terminal their top and bottom rows are blank. Each redraw sends the pictures again: at 160 columns a box sends 900 KB (two rows of 1900 by 40 and 912 by 40 pixels) before base64. UNVERIFIED: that this is fast enough in Ghostty. In the harness a slow picture first let the Space key reach the prompt; a faster drawing fixed it.
+4. The headless terminal counts three of kitty's column marks (U+0487, U+0616, U+0617) as their own cells, so its text shows the picture rows two cells too wide. The cells round them are correct. Ghostty is not checked.
+
+### Version 4.10: the chip's radius four more pixels smaller
+
+Peter on version 4.9: four pixels smaller again. The chip's corner radius is now 1400 units (22.4 px at 2x), down from 1650 (26.4 px); the outline and the panel keep 2087.5. Everything else of 4.5 stays. The radius is still wider than one cell (1187.5), so each corner still uses the chip's first and second cells, and it stays inside the chip's top and bottom rows. Source: `bun font/build-r89.ts` output (CHIP_RADIUS 1400; U+1010AE from y -506 to 1485), row89/font/check43.ts output, and run h32 (`R89_FONT=1 bun looks.ts h32 full 160 60`: 18 and 21 of 23 rows, no tree refused, the prompt kept `hello` until X), checked 2026-12-02.
+
+### Version 4.9: the chip's radius four more pixels smaller (replaced by 4.10)
+
+Peter on version 4.8: four pixels smaller again. The chip's corner radius is now 1650 units (26.4 px at 2x), down from 1900 (30.4 px); the outline and the panel keep 2087.5. Everything else of 4.5 stays, and the round corner stays inside the chip's top and bottom rows. Source: `bun font/build-r89.ts` output (CHIP_RADIUS 1650; U+1010AE from y -506 to 1435), row89/font/check43.ts output, and run h31 (`R89_FONT=1 bun looks.ts h31 full 160 60`: 18 and 21 of 23 rows, no tree refused, the prompt kept `hello` until X), checked 2026-12-02.
+
+### Version 4.8: the chip's radius two more pixels smaller (replaced by 4.9)
+
+Peter on version 4.7: two pixels smaller again. The chip's corner radius is now 1900 units (30.4 px at 2x), down from 2025 (32.4 px); the outline and the panel keep 2087.5. Everything else of 4.5 stays. The round corner now stays inside the chip's top and bottom rows (its middle is at y -398.5 in the top row and y 1964 in the bottom row, both inside y -506 to 1994). Source: `bun font/build-r89.ts` output (CHIP_RADIUS 1900; U+1010AE from y -506 to 1363), row89/font/check43.ts output, and run h30 (`R89_FONT=1 bun looks.ts h30 full 160 60`: 18 and 21 of 23 rows, no tree refused, the prompt kept `hello` until X), checked 2026-12-02.
+
+### Version 4.7: the chip's radius two pixels smaller (replaced by 4.8)
+
+Peter corrected 4.6: he meant a smaller radius. The chip's corner radius is now 2025 units (32.4 px at 2x), down from 2150 (34.4 px) in 4.6; the outline and the panel keep 2087.5. Everything else of 4.5 stays. The round corner reaches 17.5 units past the chip's top row and 95 units past its bottom row; the part outside the corner there is at most 2.2 units wide. Source: `bun font/build-r89.ts` output (CHIP_RADIUS 2025; U+1010AE from y -506 to 1320), row89/font/check43.ts output, and run h29 (`R89_FONT=1 bun looks.ts h29 full 160 60`: 18 and 21 of 23 rows, no tree refused, the prompt kept `hello` until X), checked 2026-12-02.
+
+### Version 4.6: the chip's radius one pixel larger (replaced by 4.7)
+
+Peter on version 4.5: "increase the border radius of the selected segment control option by 1", read as one pixel at 2x. The chip's corner radius is now 2150 units (34.4 px), up from 2087.5 (33.4 px); the outline and the panel keep 2087.5. Everything else of 4.5 stays: the chip's edges at 1501.5 and 64, and every plane-16 piece inside y -506 to 1994. The round corner now reaches 142.5 units past the chip's top row and 220 units past its bottom row; there the part outside the corner is at most 11 units wide (0.18 px), so the text row and the clipped strip stay as they were. Source: `bun font/build-r89.ts` output (CHIP_RADIUS 2150; U+1010AE from y -506 to 1274, U+1010B0 from y -506 to 1994), row89/font/check43.ts output, and run h28 (`R89_FONT=1 bun looks.ts h28 full 160 60`: 18 and 21 of 23 rows, no tree refused, the prompt kept `hello` until X), checked 2026-12-02.
 
 ## Findings
 
@@ -319,6 +518,53 @@ The version 4.1 build and its checks:
 - `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 10783 glyphs, 120 new, and printed RADIUS 760, LINE 150, CHIP_PAD 2530, CHIP_TOP 0.811, CHIP_BOTTOM 0.782, CHIP_RADIUS 600, KEY_LINE 150, KEY_RADIUS 380, KEY_SCALE 0.92, KEY_GAP 382, keyTop 1540, keyBot -490. A read back found the family "Brain R89", every new code and no code of `Brain` lost. Source: row89/font/build-r89.ts, row89/font/verify-r89.ts output, row89/font/BrainR89-shapes.txt, checked 2026-12-02.
 - Run h12 (`R89_FONT=1 bun looks.ts h12 full 160 60`): the chosen value "Opus 5.5" is three rows at x 32 to 43: U+16BD, ten U+16DE and U+16BE above; two pink cells, the text and two pink cells (`#ff6b80`); U+16A0, ten U+16DF and U+16BF below, each piece in `#ff6b80` on `#393d46`. The key hints show U+101066 (f) and U+101076 (v). Source: row89/out/h12-02-160x60-model-look1.cells.json rows 40-42 and 51, row89/out/h12-02-160x60-model-look1.txt rows 51 and 58, checked 2026-12-02.
 - Rows: 18 of 23 (model) and 21 of 23 (show) in h12; 18 and 21 of 40 in classic (h14); 15 of 15 and 8 of 15 at 160 by 44 (h13). No tree was refused in h12 to h14, and the prompt kept `hello` until X. Source: row89/log/h12 to h14/r89-events.log and debug.log, row89/out/h12 to h14-actions.txt, checked 2026-12-02.
+
+The version 4.2 build and its checks:
+
+- Peter's screenshot of 04:01 is 1126 by 252 pixels at 144 dpi. The white outline spans x 24 to 1089 and y 25 to 226, the pink chip x 576 to 803 and y 74 to 176. The top line is full white at y 25 to 27 with `0x9b` at y 28, and `0xcc` or `0xc6` at y 28 at x 63, 64, 83 and every 19 pixels. The left line is `0x5c` at x 23, full white at x 24 to 26 and `0x75` at x 27, with `0x81` and `0x9e` at the row seams y 65, 66, 105, 106. The bottom line is `0x69` at y 223, full white at y 224 to 226 and `0x6a` at y 227. Source: /Users/peterkloss/Screenshots/CleanShot 2026-12-02 at 4.01.35 AM.png, read with `sips`, row89/font/measure-container.ts and row89/font/measure-edges.ts, checked 2026-12-02.
+- Peter's screenshot of 04:02 is 80 by 21 pixels at 72 dpi: background `#21252b`, a `#888888` line at y 4 and 5, and pink `#ff6a80` from y 15. Source: /Users/peterkloss/Screenshots/CleanShot 2026-12-02 at 4.02.30 AM.png, read with `sips` and row89/font/dump-target.ts, checked 2026-12-02.
+- `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 10791 glyphs, 128 new; a read back found every new code and no code of `Brain` lost; the corner U+16B5 now spans x 6 to 1256 and y -498 to 2064. Source: row89/font/build-r89.ts, row89/font/verify-r89.ts output, row89/font/BrainR89-shapes.txt, checked 2026-12-02.
+- Run h18 (`R89_FONT=1 bun looks.ts h18 full 160 60`): the focused segment control is U+101090, U+101094 and U+101091 in `#ffffff` on `#2f3239` above; U+101096, the chip of 4.1 unchanged (U+16BD, U+16DE, U+16BE; the pink text row; U+16A0, U+16DF, U+16BF) and U+101097 in the three middle rows; U+101092, U+101095 and U+101093 below. No tree was refused. Source: row89/out/h18-02-160x60-model-look1.txt rows 39-43, row89/log/h18/debug.log, checked 2026-12-02.
+- Rows: 18 and 21 of 23 band rows (h15, full 160 by 60), 15 and 8 of 15 (h16, full 160 by 44), 18 and 21 of 40 (h17, classic 160 by 40), for look 1 and look 2 alike; the prompt kept `hello` until X in each run. Source: row89/log/h15 to h17/r89-events.log, row89/out/h15 to h18-actions.txt, checked 2026-12-02.
+
+The version 4.3 build and its checks:
+
+- `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 10803 glyphs, 140 new, and printed RADIUS 760, PANEL_RADIUS 1150, SEG_RADIUS 2087.5, CHIP_RADIUS 900. A read back found every new code and no code of `Brain` lost. Each plane-16 outline glyph U+101090 to U+1010A3 stays inside x 0 to 1200 and is at most 2500 units high (the line of the font is 2504). Source: row89/font/build-r89.ts, row89/font/verify-r89.ts and row89/font/check43.ts output, row89/font/BrainR89-shapes.txt, checked 2026-12-02.
+- Run h19 (`R89_FONT=1 bun looks.ts h19 full 160 60`): the focused control is U+101090, U+10109C, U+101094 …, U+10109D, U+101091 in the outline row above; U+101098 and U+101099 at the sides of the chip's top row; U+101096 and U+101097 beside the text row; U+10109A and U+10109B beside the chip's bottom row; U+101092, U+10109E, U+101095 …, U+10109F, U+101093 in the outline row below; each followed by U+2800. The panel's bottom row is U+1010A2, U+16D7 …, U+1010A3, then U+2800. Source: row89/out/h19-02-160x60-model-look1.cells.json rows 39, 40, 43 and 52, row89/out/h19-02-160x60-model-look1.txt rows 39-49, checked 2026-12-02.
+- Rows: 18 and 21 of 23 (h19), 15 and 8 of 15 (h20, full 160 by 44), 18 and 21 of 40 (h21, classic 160 by 40); no tree was refused and the prompt kept `hello` until X in each run. Source: row89/log/h19 to h21/r89-events.log and debug.log, row89/out/h19 to h21-actions.txt, checked 2026-12-02.
+
+The version 4.4 build and its checks:
+
+- `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 10811 glyphs, 148 new, and printed PANEL_RADIUS 2087.5, SEG_RADIUS 2087.5, CHIP_RADIUS 2087.5; the option boxes keep RADIUS 760. A read back found every new code and no code of `Brain` lost. Each plane-16 glyph U+1010A0 to U+1010AB stays inside x 0 to 1200 and is at most 2296 units high. Source: row89/font/build-r89.ts, row89/font/verify-r89.ts and row89/font/check43.ts output, row89/font/BrainR89-shapes.txt, checked 2026-12-02.
+- Run h22 (`R89_FONT=1 bun looks.ts h22 full 160 60`): the panel's top row starts U+1010A0, U+1010A8, U+16D6 and ends U+1010A9, U+1010A1, U+2800; its bottom row starts U+1010A2, U+1010AA and ends U+1010AB, U+1010A3. The chosen value "Opus 5.5" has U+16BD, U+1010A4, U+16DE …, U+1010A5, U+16BE in its top row and U+16A0, U+1010A6, U+16DF …, U+1010A7, U+16BF in its bottom row, in `#ff6b80` on `#2f3239`. Source: row89/out/h22-02-160x60-model-look1.cells.json rows 35, 40, 42 and 52, checked 2026-12-02.
+- Rows: 18 and 21 of 23 (h22), 15 and 8 of 15 (h23, full 160 by 44), 18 and 21 of 40 (h24, classic 160 by 40); no tree was refused and the prompt kept `hello` until X in each run. Source: row89/log/h22 to h24/r89-events.log and debug.log, row89/out/h22 to h24-actions.txt, checked 2026-12-02.
+
+The version 4.5 measures, build and checks:
+
+- In the screenshot of 04:21 the terminal at (0, 60) is `#22252b`, the panel fill at (30, 120) `#30323a` and its line at (9, 100) `#41454e`. Along the panel's top-left corner the fill starts at x 8 on y 66 while the line turns inside it at x 26 to 40 on y 66 to 70. Source: /Users/peterkloss/Screenshots/CleanShot 2026-12-02 at 4.21.00 AM.png, read with row89/font/measure-44.ts and measure-44b.ts, checked 2026-12-02.
+- The chip "Haiku 5.5" spans x 84 to 330 and y 273 to 377. Its top edge row y 273 is full pink (`0x6b` green) over x 108 to 121 and `0x45` from x 123, with `0x4f` and `0x51` every 19 pixels; y 272 is `0x4c` over x 116 to 121 (the corner) and `0x35` from x 122. Its bottom row y 377 is `0x4b` with `0x57` and `0x58` every 19 pixels. Source: the same screenshot, measure-44b.ts, checked 2026-12-02.
+- The outline's straight lines (plane 16): the top line is white on y 254 to 256 with part pixels `0x36` at y 253 and `0xfa` at y 256, the bottom line on y 394 to 396, the left line on x 65 to 67; designed with the cell top at 2064, they sit where designed. The outline's left edge has no white pixel at y 265, the seam between its first and second row. Source: the same screenshot, measure-44.ts and measure-44c.ts, checked 2026-12-02.
+- The screenshot of 04:23 is the chip's bottom row: pink `0x6b` over y 0 to 15, and at y 17 `0x4b` with `0x57` and `0x58` every 19 pixels. Source: /Users/peterkloss/Screenshots/CleanShot 2026-12-02 at 4.23.50 AM.png, measure-44b.ts, checked 2026-12-02.
+- `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 10819 glyphs, 156 new; a read back found every code and no code of `Brain` lost; every plane-16 chip piece lies inside y -506 to 1994 (U+1010AC: -506 to 1502, U+1010B0: -506 to 1994). Source: row89/font/build-r89.ts, verify-r89.ts, check43.ts and dump-glyph.ts output, checked 2026-12-02.
+- Run h25 (`R89_FONT=1 R89_IMAGES=1 bun looks.ts h25 full 160 60`, with images forced on): the dialog sent four pictures `\e_Ga=T,…,s=38,v=40,…,c=2,r=1` and drew their placeholder cells U+10EEEE at x 0, 1, 152 and 153 of the panel's top and bottom rows; the chip's top row is U+1010AE, U+1010A4, U+1010AC …, U+1010A5, U+1010AF in `#ff6b80` on `#2f3239`, and its bottom row U+1010B0, U+1010A6, U+1010AD …, U+1010A7, U+1010B1 in `#2f3239` on `#ff6b80`. Look 2 drew the corners U+1010B2, U+16DE … U+16DF, U+1010B3 and U+16BD, U+16A0 … U+16BF, U+16BE in `#2f3239` on the terminal color. Source: row89/out/h25-all.raw.txt, h25-02-160x60-model-look1.cells.json rows 35, 40, 42, 52, h25-03-160x60-model-look2.cells.json rows 35, 52, checked 2026-12-02.
+- Rows: 18 and 21 of 23 (h25), 15 and 8 of 15 (h26, full 160 by 44), 18 and 21 of 40 (h27, classic 160 by 40), for looks 1 to 3; no tree was refused and the prompt kept `hello` until X in each run. Source: row89/log/h25 to h27/r89-events.log and debug.log, row89/out/h25 to h27-actions.txt, checked 2026-12-02.
+
+The version 4.11 measures, build and checks:
+
+- Image 23 (model dialog, 2000 by 384 pixels): the description's last text row is y 73, the first outline's top line is at y 108, its bottom line at y 178, the second outline's top line at y 228 to 229, and the key hints' first text row is y 338. Image 24 (directory dialog, 2000 by 397 pixels): the description's last text row is y 69, the first option box starts at y 89 to 90, and the boxes span y 90 to 169, 171 to 249 and 251 to 329 (80 image pixels, four rows each). Source: images 23.png and 24.png of this session, read with row89/font/measure-411.ts, checked 2026-12-02.
+- The scale: a segment control is 70 image pixels from line to line, and its design is 143 px at 2x (11 px, three rows and 12 px). An option box of four rows is 80 image pixels. So a row is 20 image pixels. Source: the same measures and row89/font/build-r89.ts (SEG_TOP_OUT 251.5, SEG_BOT_OUT 1314), checked 2026-12-02.
+- `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 10829 glyphs, 166 new; a read back found every code. U+1010BA (top-left, first cell) spans y -506 to 798 and U+1010BF (bottom-left, first cell) y -506 to 1994; the middle pieces end at y 814. Source: row89/font/build-r89.ts, verify-r89.ts and check43.ts output, checked 2026-12-02.
+- Run h38 (`R89_FONT=1 R89_IMAGES=1 bun looks.ts h38 full 160 60`): the selected option's top row is U+1010BA, U+1010BC, U+1010BE … U+1010BD, U+1010BB in `#ff6b80` on `#2f3239`, its bottom row U+1010BF, U+1010C1, U+1010C3 … U+1010C2, U+1010C0 in `#2f3239` on `#ff6b80`. The outlined boxes sent pictures `s=1900,v=40,c=100` and `s=912,v=40,c=48`; decoded, their top rows are the panel color on y 0 to 19, the line on y 20 to 22 and the fill below, with a round corner of 22.4 px. The model dialog has no blank row between its controls. Source: row89/out/h38-21-160x60-show-look1.cells.json rows 38 and 41, h38-all.raw.txt read with row89/font/decode-411.ts, h38-02-160x60-model-look1.txt, checked 2026-12-02.
+- Rows: 17 and 19 of 23 (h38, with the new steps `show-unmark`, `open-look1` and `open-down`), 17 and 19 of 40 (h39, classic 160 by 40), 15 and 8 of 15 (h40, full 160 by 44); no tree was refused and the prompt kept `hello` until X in each run. Run h33, with the slow pictures, let the Space key reach the prompt (`hello X`); run h37 had one tree refused, two pictures with one key; both are fixed. Source: row89/log/h33 and h37 to h40/r89-events.log and debug.log, row89/out/h33 and h37 to h40-actions.txt, checked 2026-12-02.
+
+The version 4.12 cause, build and checks:
+
+- Peter's window refused the dialog's tree when he pressed Enter: `[WARN] ui.render (AbovePrompt): a hook returned a tree that does not validate (more than 2097152 bytes of Image source in one tree)`, then `ui.render hook skipped`. Its events log has `"columns":210`. Source: row89/runs/20261202-050719-fullscreen-band/debug.log line 8391 and r89-events.log, checked 2026-12-02.
+- Claude Code 2.1.334 counts the `Image` source bytes of a tree, and refuses the tree when the sum is more than 2097152. It also limits a tree to 262144 `Raster` cells. Source: the text `var mcs=2097152;var hcs=262144;` and `more than ${mcs} bytes of Image source in one tree` in ~/.local/share/claude/versions/2.1.334, read with `strings`, checked 2026-12-02.
+- Run h41 (4.11, `R89_FONT=1 R89_IMAGES=1 bun looks.ts h41 full 210 60`): the same refusal 11 times; after Enter, the screen of step `open-look1` has no "Open the folder". Source: row89/log/h41/debug.log and row89/out/h41-23-210x60-open-look1.txt, checked 2026-12-02.
+- `bun font/build-r89.ts` wrote `font/BrainR89.ttf` with 10839 glyphs, 176 new; a read back found every code. U+1010C4 (top-left, first cell) spans y -506 to 798 and U+1010C9 (bottom-left, first cell) y 830 to 1994; the middle line U+1010C8 spans y 627 to 814 and U+1010CD y 814 to 1002. Source: row89/font/build-r89.ts, verify-r89.ts and check43.ts output, checked 2026-12-02.
+- Run h42 (4.12, 210 by 60): "Open the folder" shows after Enter, and no tree is refused. Its unchosen boxes are glyphs: the top row is U+1010C4, U+1010C6, U+1010C8 …, the middle rows start with U+101096, and the bottom row is U+1010C9, U+1010CB, U+1010CD …, all in `#464a54` on `#2f3239`. The only option pictures are those of the chosen box with the cursor (`s=1900` and `s=1862`, `v=40`). Source: row89/out/h42-23-210x60-open-look1.txt and .cells.json rows 42 to 45, h42-all.raw.txt, checked 2026-12-02.
+- Rows and refusals: 17 and 19 of 23 (h42, full 210 by 60; h43, full 400 by 60), 17 and 19 of 40 (h44, classic 210 by 40), 15 and 8 of 15 (h45, full 160 by 44). No tree was refused, and the prompt kept `hello` until X in each run. Run h43 sent no option picture: the box with the cursor used the glyphs. Source: row89/log/h42 to h45/debug.log and r89-events.log, row89/out/h42 to h45-actions.txt and h43-all.raw.txt, made with row89/harness/run412.zsh, checked 2026-12-02.
 
 ## Follow-ups
 - After Peter's look: do the version 4 shapes meet without a seam or a step in Ghostty, and do the three fit numbers (110, 70, 62 units) need a change? This also decides whether the product's font build takes these shapes.
