@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { lstat, mkdir, mkdtemp, readdir, realpath, rm, symlink } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, readdir, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -770,6 +770,37 @@ describe("a keybindings file that the setup cannot read stays as it is", () => {
     expect(Buffer.from(await Bun.file(file).arrayBuffer())).toEqual(bytes);
     expect(await readdir(path.dirname(file))).toEqual(["keybindings.json"]);
   });
+
+  // A user with each permission, such as root in a container, can read the folder of this test.
+  test.skipIf(process.getuid?.() === 0)(
+    "a file that is there, in a folder that the setup cannot read, does not count as absent",
+    async () => {
+      const folder = path.dirname(file);
+      await Bun.write(file, personFileWithTheFocusKey);
+      // With no permission on the folder, the system refuses each read of the file in it.
+      await chmod(folder, 0o000);
+
+      let answers: PromiseSettledResult<{ result: string }>[];
+      try {
+        answers = await Promise.allSettled([
+          bindFocusKey(file, { dryRun: true }),
+          unbindFocusKey(file, { dryRun: true }),
+        ]);
+      } finally {
+        await chmod(folder, 0o700);
+      }
+
+      // Absent would answer "would-write" for the bind and "unchanged" for the unbind.
+      expect(
+        answers.map((answer) => (answer.status === "rejected" ? String(answer.reason) : answer)),
+      ).toEqual([
+        expect.stringMatching(/^KeybindingsError: .*keybindings\.json: cannot be read \(EACCES\)/u),
+        expect.stringMatching(/^KeybindingsError: .*keybindings\.json: cannot be read \(EACCES\)/u),
+      ]);
+      expect(await Bun.file(file).text()).toBe(personFileWithTheFocusKey);
+      expect(await readdir(folder)).toEqual(["keybindings.json"]);
+    },
+  );
 });
 
 describe("the command of the setup", () => {
