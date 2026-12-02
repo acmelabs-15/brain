@@ -293,6 +293,10 @@ function drawCalls($: EngineInterface): DrawCalls {
       const info = await $.session.info();
       return info.isScreenReader === true;
     },
+    platform: async () => {
+      const info = await $.session.info();
+      return info.platform;
+    },
     version: () => claudeCodeVersion($),
     cwd: () => $.session.cwd(),
     model: () => $.session.model(),

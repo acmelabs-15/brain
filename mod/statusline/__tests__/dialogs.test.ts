@@ -32,7 +32,7 @@ const ROOT = "/work";
  * A session as the runs of the focus reference have it: a git repo with no remote, Opus 5.5 with
  * no effort level from a source, the `fast` row, an empty context of 1M tokens and no login.
  */
-function session(directory: string, branch: string): DrawCalls {
+function session(directory: string, branch: string, change: Partial<DrawCalls> = {}): DrawCalls {
   const project = `${ROOT}/${directory}`;
   return standIn({
     cwd: () => Promise.resolve(project),
@@ -43,6 +43,7 @@ function session(directory: string, branch: string): DrawCalls {
     detect: () =>
       Promise.resolve({ ...working, root: project, mainRoot: project, branch, remote: null }),
     kind: (file) => Promise.resolve(file === `${project}/.git` ? "dir" : undefined),
+    ...change,
   });
 }
 
@@ -53,6 +54,13 @@ const RUNS = {
 } as const;
 
 type Run = keyof typeof RUNS;
+
+/** What a test changes in the session of the run `main`. */
+type Session = {
+  readonly run?: Run;
+  /** The calls of the draw that answer in another way than in the reference. */
+  readonly calls?: Partial<DrawCalls>;
+};
 
 // The pill rows of the reference have no fixed cut, so the three cut switches are `off`
 // (R15.11, agent's choice 35).
@@ -115,10 +123,10 @@ function statuslineRowsOf(tree: Node, columns: number): FocusCell[][] {
  * What the mod draws at a screen after the steps, from the first draw of a session. Each action
  * of a key runs with the stand-in of the focus reference, which records its call.
  */
-async function drawnAfter(screen: string, steps: readonly Step[], run: Run = "main") {
+async function drawnAfter(screen: string, steps: readonly Step[], change: Session = {}) {
   const { statusline, band } = SCREENS[screen] as (typeof SCREENS)[string];
-  const { directory, branch } = RUNS[run];
-  const calls = session(directory, branch);
+  const { directory, branch } = RUNS[change.run ?? "main"];
+  const calls = session(directory, branch, change.calls);
   const recorder = focusStandIn({
     model: "opus",
     fastRow: true,
@@ -158,6 +166,13 @@ function reference(id: string): Omit<Drawn, "calls"> {
   };
 }
 
+/** The text of the rows of the dialog in the band, with a space for each cell of a picture. */
+function bandText(drawn: Drawn): string {
+  return (drawn.band ?? [])
+    .map((row) => row.map((cell) => ("char" in cell ? cell.char : " ")).join(""))
+    .join("\n");
+}
+
 /** The steps that open the Directory dialog: the focus starts on the directory pill. */
 const OPEN: readonly Step[] = ["statusline-focus", "return"];
 
@@ -173,7 +188,7 @@ describe("the Directory dialog in the focus reference (R15.5, R15.6, R15.11, DEC
     });
 
     test(`at ${screen}: the description names the directory, also with a long name`, async () => {
-      const { band, statusline } = await drawnAfter(screen, OPEN, "longname");
+      const { band, statusline } = await drawnAfter(screen, OPEN, { run: "longname" });
 
       expect({ band, statusline }).toEqual(
         reference(`longname-${screen}-04-directory-dialog-longname`),
@@ -223,6 +238,31 @@ describe("the Directory dialog in the focus reference (R15.5, R15.6, R15.11, DEC
       expect(closed.calls).toEqual(again.calls);
     });
   }
+});
+
+describe("the Directory dialog on Linux (R15.6, agent's choice 32)", () => {
+  /** A session on a stand-in Linux platform, as `$.session.info()` names it. */
+  const LINUX: Session = { calls: { platform: () => Promise.resolve("linux") } };
+
+  test("each item records the Linux call: xdg-open, cursor and the copy of the path", async () => {
+    const fileManager = await drawnAfter("full-210x60", [...OPEN, "return"], LINUX);
+    const cursor = await drawnAfter("full-210x60", [...OPEN, "down", "return"], LINUX);
+    const copy = await drawnAfter("full-210x60", [...OPEN, "down", "down", "return"], LINUX);
+
+    expect(fileManager.calls).toEqual([
+      { call: "process.run", args: [["xdg-open", "/work/proj"]] },
+    ]);
+    expect(cursor.calls).toEqual([{ call: "process.run", args: [["cursor", "/work/proj"]] }]);
+    expect(copy.calls).toEqual([{ call: "ui.copy", args: [{ text: "/work/proj" }] }]);
+  });
+
+  test("the first item names the file manager, not Finder", async () => {
+    const text = bandText(await drawnAfter("full-210x60", OPEN, LINUX));
+
+    expect(text).toContain(" Open in file manager ");
+    expect(text).toContain(" Shows the directory in the file manager. ");
+    expect(text).not.toContain("Finder");
+  });
 });
 
 describe("the description of the Directory dialog (R15.6)", () => {

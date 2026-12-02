@@ -116,6 +116,8 @@ export function standIn(
     facts,
     statusLineSetting: answer("settings.read statusLine", () => null),
     isScreenReader: answer("session.info", () => false),
+    // The focus reference ran on macOS. A test of the Linux items gives its own answer.
+    platform: () => Promise.resolve("macos"),
     version: answer("session.version", () => "2.1.334"),
     cwd: answer("session.cwd", () => ROOT),
     model: answer("session.model", () => "claude-fable-5-2"),

@@ -40,22 +40,37 @@ export function dialogOf(pill: FocusStop): DialogState | undefined {
 /** One item of the Directory dialog: its texts, and the action that Enter runs for it. */
 type DirectoryItem = SelectItem & { readonly action: Action };
 
+/** The platforms where the Directory dialog has its Linux items; `wsl` is Linux under Windows. */
+const LINUX_PLATFORMS: ReadonlySet<string | undefined> = new Set(["linux", "wsl"]);
+
 /**
  * The items of the Directory dialog with their actions (R15.6; RES-303, "Select" and "The calls
  * each action makes"). No shell runs: each program gets the path of the directory as one argument.
+ * On Linux the first item names the file manager and runs `xdg-open`, and Open in Cursor runs
+ * `cursor` (agent's choice 32). Each other platform gets the items of macOS, the reference.
  */
 function directoryItems(facts: FocusFacts): readonly DirectoryItem[] {
-  const { directory } = facts;
+  const { directory, platform } = facts;
+  const isLinux = LINUX_PLATFORMS.has(platform);
   return [
-    {
-      title: "Open in Finder",
-      description: "Shows the directory in a new Finder window.",
-      action: { call: "process.run", argv: ["/usr/bin/open", directory] },
-    },
+    isLinux
+      ? {
+          title: "Open in file manager",
+          description: "Shows the directory in the file manager.",
+          action: { call: "process.run", argv: ["xdg-open", directory] },
+        }
+      : {
+          title: "Open in Finder",
+          description: "Shows the directory in a new Finder window.",
+          action: { call: "process.run", argv: ["/usr/bin/open", directory] },
+        },
     {
       title: "Open in Cursor",
       description: "Opens the directory as a project in Cursor.",
-      action: { call: "process.run", argv: ["/usr/bin/open", "-a", "Cursor", directory] },
+      action: {
+        call: "process.run",
+        argv: isLinux ? ["cursor", directory] : ["/usr/bin/open", "-a", "Cursor", directory],
+      },
     },
     {
       title: "Copy path",

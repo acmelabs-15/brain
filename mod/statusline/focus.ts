@@ -43,6 +43,11 @@ export type FocusFacts = {
    * sets, else the option `statuslineDirectoryCut` (R15.6).
    */
   readonly directoryCutOn: boolean;
+  /**
+   * `platform` of `$.session.info()`. The items of the Directory dialog and their calls differ
+   * between macOS and Linux (R15.6, agent's choice 32).
+   */
+  readonly platform?: string;
   /** The value of the `fast` row of `$.config.list()`: fast mode is on. Absent with no row. */
   readonly fastRow?: boolean;
   /** `$.session.model()`. */
