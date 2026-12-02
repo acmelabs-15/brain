@@ -2,6 +2,134 @@
 
 The statusline is the row of pills that the Brain mod draws under the prompt box of Claude Code. It is off until the statusline setup of setup-brain builds the statusline font and turns it on.
 
+## The keyboard focus
+
+The statusline can take the keyboard focus. While it has the focus, the keys act on the statusline. The prompt keeps its text and its cursor. Enter does not submit the prompt, and Esc does not interrupt the turn. The focus does not stop, pause or delay a running turn.
+
+### The focus key
+
+Ctrl+X S starts the focus on the directory pill. A second Ctrl+X S ends the focus. The key does nothing while the mod draws no statusline.
+
+A mod cannot bind a key, so the statusline setup asks, then writes one binding into `keybindings.json` in the config folder of Claude Code:
+
+```json
+{ "context": "Chat", "bindings": { "ctrl+x s": "command:statusline-focus" } }
+```
+
+- Before each write, the setup keeps a copy of the old file: `keybindings.json.before-brain-<time>`.
+- When `ctrl+x s` already starts another action, the setup names that binding. It changes the binding only after a yes.
+- The setup names two bindings that it does not change. A binding of `ctrl+x` alone stops working while the chord Ctrl+X S exists. A binding of `ctrl+x s` in another context stays as it is.
+- A `keybindings.json` that is empty, that is not plain JSON, or that has another form than the [keybindings docs](https://code.claude.com/docs/en/keybindings) give stops this step with a message. A comment or a comma after the last entry is not plain JSON. The file stays as it is, and the rest of the setup goes on.
+- "Turn the statusline off" removes the binding of the setup and no other line. When the setup made the `Chat` block or the file for the binding, they go too. So a start with no file ends with no file.
+
+To bind the key by hand, add the block above to the `bindings` list of `keybindings.json`.
+
+### The focus stops and their keys
+
+The directory pill and the model pill are the two focus stops, in that order. The pill with the focus keeps its colors, and each other pill goes dim.
+
+| Key | What it does |
+|---|---|
+| Left, Right | Moves the focus to the other focus stop. |
+| Enter | Opens the dialog of the pill with the focus. |
+| Esc | Ends the focus. |
+| Ctrl+X S | Ends the focus. |
+| Each other key | Ends the focus and goes on to the prompt. |
+
+A hint row under the pills shows the keys of the pill with the focus. Each hint shows only while its action can act.
+
+| Pill | Hints |
+|---|---|
+| Directory pill | `enter` open, `c` copy, `t` truncate, `esc` close, `ctrl+x s` toggle |
+| Model pill | `enter` open, `f` fast mode, `esc` close, `ctrl+x s` toggle |
+
+- `c` copies the path of the directory.
+- `t` turns the fixed cut of the directory name on or off, for this session only. `settings.json` does not change. The hint shows while the directory name takes more cells than its cut length.
+- `f` turns fast mode on or off. The hint shows while fast mode is available and the model of the session is not Haiku.
+
+### The dialogs
+
+Enter on a pill with the focus opens the one dialog of that pill. The dialog has a title, a description, its controls and a hint row. The keys in a dialog:
+
+- Up and Down move between the items or the controls.
+- Enter applies the dialog with no confirmation. It then closes the dialog, ends the focus and gives the keys back to the prompt.
+- Esc closes the dialog. The focus stays on its pill.
+
+The dialog shows in the band above the prompt, in the first form that fits the band. Claude Code draws its `[-]` mark beside the band. A click on `[-]`, or Ctrl+X Ctrl+A, collapses the band and closes the dialog, as Esc does. While the band stays collapsed, Enter opens the dialog in a pane, and the ✕ mark of the pane closes it.
+
+The **Directory dialog** has one select with three items. Up and Down stop at the first and the last item.
+
+| Item | What it does |
+|---|---|
+| Open in Finder | Shows the directory in Finder. On Linux the item is "Open in file manager" and runs `xdg-open`. |
+| Open in Cursor | Opens the directory in Cursor. On Linux it runs `cursor`, which is not verified. |
+| Copy path | Copies the path of the directory, as `c` does. |
+
+An action that fails shows nothing on the screen and writes one line to the debug log of Claude Code.
+
+The **Model dialog** has three segment controls. Left and Right change the value of a control and go round from the last value to the first.
+
+| Control | Values |
+|---|---|
+| MODEL | Haiku 5.5, Sonnet 5.5, Opus 5.5, Fable 5.2 |
+| EFFORT | low, medium, high, xhigh, max |
+| FAST MODE | on, off |
+
+- The dialog opens with the model, the effort level and fast mode of the session. A model that is none of the four opens with Opus 5.5.
+- FAST MODE shows only while fast mode is available. It is disabled while Haiku 5.5 is chosen, and Up and Down skip it.
+- Enter changes only a value that differs from the session's value, in this order: the model, the effort level, fast mode.
+- A new model is also the default model for new sessions.
+- A new effort level applies when the session is idle. It adds one line to the transcript and becomes the default effort level of that model, except `max`.
+- Enter changes no fast mode while Haiku 5.5 is chosen.
+
+## Name cuts
+
+Two cuts keep a long name short. Each cut shows the first cells of the name and the mark `…`.
+
+- **The fixed cut** applies to the directory name, the repo name and the branch name. Each name has a switch and a length in cells, by default `on` and 20. The options are `statuslineDirectoryCut`, `statuslineRepoCut` and `statuslineRepoBranchCut`, each with its `CutLength` option, in [Options](#options).
+- **The width cut** applies when a row is too wide after the other steps of the layout. It cuts the branch name, and then the directory name, to 8 cells and `…`. A name of 9 cells or fewer stays as it is. The repo name has no width cut.
+
+## Account data
+
+With `statuslineAccountData` set to `on`, the mod gets the usage and credits figures of the account with the login of Claude Code. It asks these two addresses:
+
+```text
+https://api.anthropic.com/api/oauth/usage
+https://api.anthropic.com/api/oauth/organizations/<org>/prepaid/credits
+```
+
+- The mod asks the usage address one time each 30 minutes and the credits address one time each 5 minutes. After an answer with status 429, it waits 1 hour before it asks that address again.
+- All sessions of one config folder share one file, `statusline-account.json` in the data folder of the plugin. So they share these rates.
+- The mod never sees the token of the login. Claude Code adds it to the request.
+- A session with no login gets no account data. While `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set, the mod asks no address.
+- A session with `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` set shows no account data, because the token can belong to another account. Such a session asks no address, and it reads and writes no shared file. It has no usage pills in fast mode, and the progress icon of its model pill shows the 7-day limit of Claude Code, not the weekly limit of the model.
+- To stop the requests, set `statuslineAccountData` to `off`.
+
+## Statusline shapes in other scripts
+
+The statusline font holds its shapes at the codes of some real scripts, and the terminal config maps these codes to the font. So in a terminal that is set up, real text in these scripts shows statusline shapes:
+
+- Canadian Aboriginal Syllabics, U+1400 to U+167F: text in Inuktitut, Cree or Ojibwe syllabics.
+- Glagolitic, U+2C00 to U+2C5F.
+- The first three Coptic letters, capital and small, U+2C80 to U+2C85.
+- Early Cyrillic letters of Cyrillic Extended-B, U+A640 to U+A666.
+- Runic, U+16A0 to U+16DF.
+
+The setup says so before it writes a terminal config. The full font `Brain Mono` holds the same shapes.
+
+## Known limits of the focus and the dialogs
+
+- Claude Code draws the `[-]` mark of the band beside each dialog, and a collapse closes the dialog. The mark goes when Claude Code gives a way to hide it.
+- The corners of a dialog are pictures. They need a terminal with kitty graphics: Ghostty, kitty or iTerm2. In another terminal, such as Apple Terminal, the corners are blank cells.
+- Claude Code refuses a tree with more than 2 MiB (2,097,152 bytes) of picture data. The four corners take 24,320 bytes. The only other picture is the chosen item with the cursor of a multi select, at most 1,500,000 bytes. In a window wider than about 250 columns, that item has its white line on its two sides only.
+- The fit of each line to the pixels is tuned for a 2x display, a 16 pt font and `adjust-font-baseline = -1` in Ghostty. At another scale or size, a line can fall on part of a pixel. This is not verified.
+- The shapes follow the rules of Ghostty for the place of a glyph. kitty, iTerm2 and Apple Terminal can place them in another way.
+- Keys that arrive in one write, such as a paste, do not reach the statusline and act in the prompt. In Apple Terminal, Esc and a key less than 50 ms after it join as one key. The question dialog of Claude Code hides the statusline and takes the keys.
+- In a small band, such as 15 rows at 160 by 44, the dialog has no blank rows, no spaces between its parts and no large title.
+- A dialog title other than "Model" and "Directory" shows as plain bold text.
+- The model list holds four fixed names. With another provider, a name can start another model.
+- A person has not yet checked the look of the focus and the dialogs in each terminal.
+
 <!-- brain:statusline-options:start -->
 ## Options
 
