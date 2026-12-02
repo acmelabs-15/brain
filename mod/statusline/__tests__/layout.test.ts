@@ -667,6 +667,38 @@ describe("the text that the layout draws", () => {
     expect(view(row)).toBe("( * brain )  ( * brain ][ feat/statusline )  ( @@Fable 5.2 ][ high )");
   });
 
+  test("loses the control characters of a name that its fixed cut cuts", () => {
+    // The fixed cut runs before the layout removes these characters. Each name takes more than
+    // the 20 cells of its cut, and a removed character takes no cell: each name shows 19 cells
+    // and the mark. The directory name has an escape sequence in its first cells, the repo name
+    // a zero-width space, and the branch name a bell (U+0007) and a C1 control (U+009B).
+    const left = typicalLeft({
+      directory: "/Users/peter/Dev/sample\u001B[31m-project-with-a-long-name",
+      repo: {
+        root: "/Users/peter/Dev/brain",
+        branch: "feat/\u0007statusline-\u009Bresponsive-layout",
+        remote: "https://github.com/example/sample-\u200Bproject-with-a-long-name.git",
+        markers: [],
+      },
+    });
+    const [row = []] = statuslineRows({ left, right: [], columns: 200, maxRows: 1 });
+    expect(view(row)).toBe(
+      "( * sample[31m-project-… )  ( * sample-project-with… ][ feat/statusline-res… )  ( @@Fable 5.2 ][ high )",
+    );
+  });
+
+  test("loses a control character that is the last character before the mark", () => {
+    // 19 cells, then the escape character, then 3 cells: the cut keeps the escape character with
+    // the 19 cells, and the layout removes it.
+    const left = typicalLeft({
+      directory: "/Users/peter/Dev/abcdefghijklmnopqrs\u001Btuv",
+      repo: undefined,
+    });
+    const [row = []] = statuslineRows({ left, right: [], columns: 200, maxRows: 1 });
+    expect(view(row)).toBe("( * abcdefghijklmnopqrs… )  ( @@Fable 5.2 ][ high )");
+    expect(row.some((cell) => cell.char === "\u001B")).toBe(false);
+  });
+
   test("leaves out a text that is only control characters", () => {
     const left = typicalLeft({ directory: "/Users/peter/\u001B", repo: undefined });
     const [row = []] = statuslineRows({ left, right: [], columns: 200, maxRows: 1 });
