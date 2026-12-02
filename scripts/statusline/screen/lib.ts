@@ -154,6 +154,25 @@ export function compareCells(a: Cell[], b: Cell[]): string[] {
   return differences;
 }
 
+/**
+ * The rows of a menu on the screen: each row that holds `text`, plus the count of each `↓ N more`
+ * or `↑ N more` row. A menu that is taller than its place names its other rows that way: the
+ * classic renderer shows 21 rows of `/config` and `↓ 58 more` under them. The count is right only
+ * when the menu lists only the rows to count, as `/config` does after a search.
+ */
+export function countRows(lines: string[], text: string): number {
+  let count = 0;
+  for (const line of lines) {
+    const more = line.match(/^\s*[↑↓] (?<n>\d+) more\s*$/u)?.groups?.n;
+    if (more !== undefined) {
+      count += Number(more);
+    } else if (line.includes(text)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 /** The requests that went to the model API. A screen test sends none. */
 export function modelRequests(requests: Request[]): Request[] {
   return requests.filter((r) => r.path.startsWith("/v1/messages"));

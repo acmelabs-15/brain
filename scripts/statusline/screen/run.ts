@@ -11,9 +11,13 @@
  *
  * A plan:
  *   { cols, rows, renderers: ["fullscreen", "classic"], mods: ["site-mod"], site: {...},
- *     steps: [ {waitFor: "text", timeoutMs} | {wait: ms} | {keys: "text"} | {snap: "name", checkSite?: true} ] }
+ *     steps: [ {waitFor: "text", timeoutMs} | {wait: ms} | {keys: "text"}
+ *            | {snap: "name", checkSite?: true, countRows?: {text, expect}} ] }
  *
- * It fails when a check of the site fails, when the pill cells differ between the renderers, when
+ * `site` is needed only by a snap with `checkSite`. `countRows` counts the rows of a menu that hold
+ * `text`, such as the rows of the Brain plugin in `/config` (see `countRows` in lib.ts).
+ *
+ * It fails when a check of the site fails, when a count of rows differs, when the pill cells differ between the renderers, when
  * the Brain mod did not load, or when a request went to the model API.
  */
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
@@ -26,6 +30,7 @@ import {
   checkSite,
   compareCells,
   copyMod,
+  countRows,
   isBlank,
   makeWork,
   modelRequests,
@@ -38,7 +43,7 @@ type Step =
   | { waitFor: string; timeoutMs?: number }
   | { wait: number }
   | { keys: string }
-  | { snap: string; checkSite?: boolean };
+  | { snap: string; checkSite?: boolean; countRows?: { text: string; expect: number } };
 
 type Plan = {
   description: string;
@@ -46,7 +51,7 @@ type Plan = {
   rows: number;
   renderers: Renderer[];
   mods: string[];
-  site: SiteExpectation;
+  site?: SiteExpectation;
   steps: Step[];
 };
 
@@ -140,7 +145,19 @@ async function runSession(
         const screen = await session.screen();
         await save(out, `${label}-${step.snap}`, screen);
         console.log(`--- ${label}-${step.snap}\n${printable(screen)}`);
+        if (step.countRows !== undefined) {
+          const { text, expect } = step.countRows;
+          const count = countRows(screen.lines, text);
+          if (count === expect) {
+            pass(`${label}-${step.snap}: ${count} rows hold "${text}"`);
+          } else {
+            fail(`${label}-${step.snap}: ${count} rows hold "${text}", not ${expect}`);
+          }
+        }
         if (step.checkSite === true) {
+          if (plan.site === undefined) {
+            throw new Error(`${name}: a snap with checkSite needs the site of the plan`);
+          }
           const result = checkSite(screen, plan.site, renderer === "fullscreen");
           for (const failure of result.failures) {
             fail(`${label}-${step.snap}: ${failure}`);
