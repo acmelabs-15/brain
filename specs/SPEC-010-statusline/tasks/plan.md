@@ -65,7 +65,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 
 | # | Task | Type | Status | Blocked by | Result |
 |---|---|---|---|---|---|
-| 01 | Prefactor: an empty Brain mod loads, and the checks cover `mod/` | task | open | — | — |
+| 01 | Prefactor: an empty Brain mod loads, and the checks cover `mod/` | task | resolved | — | 1772738d (merge of 1e1bbb84); `bun run check`: 1087 tests, 0 fail; `bun run validate`: accepted with one approved warning |
 | 02 | The screen-test harness runs from the repo and in CI | task | open | 01 | — |
 | 03 | Probe the mod calls that the spec needs | task | open | 01, 02 | — |
 | 04 | The option table and the generated `userConfig` | task | open | 01 | — |
@@ -107,38 +107,37 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 01, 07, 31 |
-| 2 | 02, 04, 06, 28 |
-| 3 | 03, 05, 08, 10, 27 |
-| 4 | 09 (checkpoint), 11, 12, 21 |
-| 5 | 13, 22, 26, 32 |
-| 6 | 14, 15, 24, 29 |
-| 7 | 16, 17, 18, 19 |
-| 8 | 20 (checkpoint) |
-| 9 | 23 |
-| 10 | 25 (checkpoint) |
-| 11 | 30 (checkpoint), 36 |
-| 12 | 33, 35 |
-| 13 | 34 (checkpoint) |
-| 14 | 37 |
-| 15 | 38 (checkpoint) |
+| 1 | 02, 04, 06, 07, 28, 31 |
+| 2 | 03, 05, 08, 10, 27 |
+| 3 | 09 (checkpoint), 11, 12, 21 |
+| 4 | 13, 22, 26, 32 |
+| 5 | 14, 15, 24, 29 |
+| 6 | 16, 17, 18, 19 |
+| 7 | 20 (checkpoint) |
+| 8 | 23 |
+| 9 | 25 (checkpoint) |
+| 10 | 30 (checkpoint), 36 |
+| 11 | 33, 35 |
+| 12 | 34 (checkpoint) |
+| 13 | 37 |
+| 14 | 38 (checkpoint) |
 
-Critical path, 15 rows: 01, 04, 10, 11, 13, 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
+Critical path, 14 rows: 04, 10, 11, 13, 15, 16, 20, 23, 25, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
-- Wave 2: `package.json` (02, 04)
-- Wave 7: `mod/register.ts` (17, 19)
+- Wave 1: `package.json` (02, 04)
+- Wave 6: `mod/register.ts` (17, 19)
 
 Phases that share a wave, each named by its checkpoint row:
-- 09 and 20: wave 3
-- 09 and 30: wave 3
+- 09 and 20: wave 2
+- 09 and 30: waves 1, 2
 - 09 and 34: wave 1
-- 20 and 25: waves 4, 5, 6
-- 20 and 30: waves 3, 5, 6
-- 20 and 34: wave 5
-- 25 and 30: waves 5, 6
-- 25 and 34: wave 5
-- 30 and 34: wave 5
+- 20 and 25: waves 3, 4, 5
+- 20 and 30: waves 2, 4, 5
+- 20 and 34: wave 4
+- 25 and 30: waves 4, 5
+- 25 and 34: wave 4
+- 30 and 34: waves 1, 4
 
 ## Risks
 | Risk | Impact | Mitigation |

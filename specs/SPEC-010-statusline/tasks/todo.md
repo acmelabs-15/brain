@@ -12,13 +12,13 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Make the change easy before the feature. Add the one entry file of the mod with the one `session.start` hook that calls each feature's start function in its own `try` (DEC-164, RES-288). Declare it with a `modules` key in `scripts/hooks/claude-code.json`. Add `types/index.d.ts` with the `brain` state key and `mod/tsconfig.json` with no Bun types. Extend the typecheck, lint and format commands to `mod/`.
 
 **Acceptance criteria:**
-- [ ] `claude plugin validate` lists the hook `session.start` of the Brain mod, and `bun run validate` passes with only its one approved warning.
-- [ ] `bun run typecheck`, `bun run lint` and `bun run format:check` cover `mod/` and pass.
-- [ ] A session with `--plugin-dir` and a throwaway config folder loads the mod with no error line.
+- [x] `claude plugin validate` lists the hook `session.start` of the Brain mod, and `bun run validate` passes with only its one approved warning.
+- [x] `bun run typecheck`, `bun run lint` and `bun run format:check` cover `mod/` and pass.
+- [x] A session with `--plugin-dir` and a throwaway config folder loads the mod with no error line.
 
 **Verification:**
-- [ ] `bun run check` and `bun run validate` pass.
-- [ ] `claude plugin validate .` output names `session.start`.
+- [x] `bun run check` and `bun run validate` pass.
+- [x] `claude plugin validate .` output names `session.start`.
 
 **Files likely touched:**
 - `mod/register.ts`
