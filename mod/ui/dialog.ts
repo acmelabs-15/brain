@@ -474,7 +474,10 @@ function withMarks(
     if (index === 0 && marks.above) {
       return marked(row, MARKS.above);
     }
-    return index === rows.length - 1 && marks.below ? marked(row, MARKS.below) : row;
+    if (index === rows.length - 1 && marks.below) {
+      return marked(row, MARKS.below);
+    }
+    return row;
   });
 }
 
