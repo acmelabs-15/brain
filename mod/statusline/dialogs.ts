@@ -14,7 +14,7 @@
 import type { Elements } from "../ui/cells";
 import { Dialog, dialogLayout } from "../ui/dialog";
 import type { DialogProps, DialogSegmentControl } from "../ui/dialog";
-import { bodyRowAfterKey } from "../ui/dialog-body";
+import { bodyRowAfterKey, bodyRowAfterWheel } from "../ui/dialog-body";
 import { valueAfter } from "../ui/segment-control";
 import { itemAfter, toggled } from "../ui/select";
 import type { SelectItem } from "../ui/select";
@@ -583,6 +583,27 @@ function scrolledToKey(
   const { body } = dialogLayout(dialogProps(dialog, facts, site));
   const target = bodyRowAfterKey(body, dialog.bodyRow ?? 0);
   return movedToward(dialog, target, facts.reducedMotion ? Number.POSITIVE_INFINITY : 1);
+}
+
+/**
+ * A dialog with its body after a wheel tick at a site (R15.5, DEC-209): 2 rows up or down by the
+ * sign of `by`, inside the rows that the body can show. A move ends: the dialog holds no target
+ * row. The focus, the chosen item and the cursor stay. It gives the same object when nothing
+ * changes, and `undefined` at a site where the wheel does not move the body: a dialog that shows
+ * whole, a dialog at its exact minimum height, and a dialog that is taller than the band.
+ */
+export function scrolledByWheel(
+  dialog: DialogState,
+  by: number,
+  facts: FocusFacts,
+  site: DialogSite,
+): DialogState | undefined {
+  const { body, wheel } = dialogLayout(dialogProps(dialog, facts, site));
+  if (!wheel) {
+    return undefined;
+  }
+  const bodyRow = bodyRowAfterWheel(body, dialog.bodyRow ?? 0, by);
+  return movedToward(dialog, bodyRow, Number.POSITIVE_INFINITY);
 }
 
 /**

@@ -17,6 +17,7 @@ import {
   noteStatuslineSessionState,
   noteStatuslineStep,
   noteStatuslineWelcome,
+  scrollStatuslineBand,
   startStatusline,
   takeStatuslineKey,
   toggleStatuslineFocus,
@@ -84,6 +85,20 @@ export function register(on: On, options: PluginOptions): void {
     on("ui.render", { component: "AbovePrompt" }, ($, e, next) =>
       drawStatuslineBand($, e, () => next(e)),
     );
+    // The wheel over a dialog in the band moves the body of the dialog (SPEC-010 R15.5, DEC-209).
+    // `{}` takes the event, so Claude Code does not scroll the band. The hook passes each other
+    // event on: of a pane, of a band with no such dialog, and of a dialog that is taller than the
+    // band. It waits for one read and one write of the focus value before it answers (R16.8).
+    on("ui.scroll", async ($, e, next) => {
+      try {
+        if (await scrollStatuslineBand($, e)) {
+          return {};
+        }
+      } catch (error) {
+        $.ui.log(`statusline scroll: ${String(error)}`, { to: "debug" });
+      }
+      return next(e);
+    });
     // While the band is collapsed, or a survey holds it, the dialog opens in a pane, and this
     // hook draws it there. `claude plugin validate` reads the id only as a literal; `satisfies`
     // holds it to `dialogs.ts`.

@@ -18,8 +18,8 @@ function hookedEvents(options: Record<string, unknown>): string[] {
   return events;
 }
 
-describe("the hooks of the events of the session (R16.14)", () => {
-  test.each(["session.state", "config.set", "session.load"])(
+describe("the hooks of the events of the session and of the wheel (R16.14)", () => {
+  test.each(["session.state", "config.set", "session.load", "ui.scroll"])(
     "%s has a hook only while the option statusline is on",
     (event) => {
       expect(hookedEvents({ statusline: "on" })).toContain(event);

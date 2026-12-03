@@ -4,7 +4,7 @@ import { dialogCellsOf, rowsOf, elements as uiElements } from "../../ui/__tests_
 import { readAccount } from "../account-facts";
 import { focusAtom } from "../atoms";
 import { dialogTree } from "../dialogs";
-import { drawBand, runFocusCommand, startFocus, takeKey } from "../focus-hooks";
+import { drawBand, runFocusCommand, scrollBand, startFocus, takeKey } from "../focus-hooks";
 import type { BandDraw } from "../focus-hooks";
 import { atTurnStep } from "../session-events";
 import { readGates, readSession } from "../session-read";
@@ -18,6 +18,7 @@ import {
   reference,
   startedMod,
   take,
+  wheel,
 } from "./focus-reference";
 import type { Mod, Session, Step } from "./focus-reference";
 
@@ -421,6 +422,81 @@ describe("the move of the body of a dialog (R15.5, R16.11, DEC-209)", () => {
     // The frame of the key and the frames of the 5 ticks.
     expect(callsOfEachDraw).toEqual(Array.from({ length: 6 }, () => ["state.get statuslineFocus"]));
   });
+});
+
+describe("the wheel over a dialog in the band (R15.5, R16.14, DEC-209)", () => {
+  test("a ui.scroll event of the band moves the body 2 rows by the sign of by, inside its range, with one read and one write of the focus value; the focus stays, and the mod takes the event", async () => {
+    const mod = await modWithModelDialog();
+    const { dialog: asItOpened } = await focusNow(mod);
+    const { version } = await mod.calls.readFocus();
+    const asked: string[] = [];
+
+    const event = { component: "AbovePrompt", by: 1 };
+    const firstTaken = await scrollBand(mod.host.memory, countedCalls(mod, asked), event);
+    const ticks = [{ taken: firstTaken, ...(await bodyNow(mod)) }];
+    // Claude Code can sum more ticks into one event: only the sign of `by` counts. The body of
+    // 6 rows shows the 12 rows of the controls, so its last first row is 6.
+    for (const by of [3, 1, 1, -1]) {
+      const taken = await wheel(mod, by);
+      ticks.push({ taken, ...(await bodyNow(mod)) });
+    }
+
+    expect(asked).toEqual([`get, version ${version}`, `set, ifVersion ${version}: set`]);
+    expect(ticks).toEqual(
+      [2, 4, 6, 6, 4].map((bodyRow) => ({ taken: true, bodyRow, bodyTarget: undefined })),
+    );
+    // The focus and each chosen value are as the dialog opened.
+    const { dialog } = await focusNow(mod);
+    expect(dialog).toEqual({ ...asItOpened, bodyRow: 4 } as typeof dialog);
+  });
+
+  test("a wheel tick ends a move: the body moves 2 rows from its row, the target row goes, and the next tick of the timer writes nothing and stops the timer", async () => {
+    const mod = await modWithModelDialog();
+    await press(mod, "down");
+    const inTheMove = await bodyNow(mod);
+
+    const taken = await wheel(mod, 1);
+    const afterTheWheel = await bodyNow(mod);
+    const writesBefore = focusWrites(mod);
+    const ticked = await mod.host.tick();
+
+    expect({ inTheMove, taken, afterTheWheel }).toEqual({
+      inTheMove: { bodyRow: 1, bodyTarget: 6 },
+      taken: true,
+      afterTheWheel: { bodyRow: 3, bodyTarget: undefined },
+    });
+    expect({
+      ticked,
+      writes: focusWrites(mod) - writesBefore,
+      tickedAgain: await mod.host.tick(),
+    }).toEqual({ ticked: true, writes: 0, tickedAgain: false });
+  });
+
+  test.each([
+    // Claude Code scrolls a pane by itself (RES-310).
+    ["of a pane", "full-160x44", 15, "Pane"],
+    // At 210 by 60 the Model dialog fits its band of 23 rows: its body does not scroll.
+    ["of a band whose dialog shows whole", "full-210x60", 23, "AbovePrompt"],
+    // A low window: a band of 8 rows, and the Model dialog keeps its minimum height of 14 rows.
+    ["of a band whose dialog is taller than the band", "full-160x44", 8, "AbovePrompt"],
+  ])(
+    "the mod passes a ui.scroll event %s on, and writes nothing",
+    async (_case, screen, maxRows, component) => {
+      const mod = await startedMod(screen);
+      mod.band.site = { ...mod.band.site, maxRows };
+      await take(mod, OPEN_MODEL);
+      const before = await focusNow(mod);
+      const writesBefore = focusWrites(mod);
+
+      const taken = await wheel(mod, 1, component);
+
+      expect({
+        taken,
+        writes: focusWrites(mod) - writesBefore,
+        focus: await focusNow(mod),
+      }).toEqual({ taken: false, writes: 0, focus: before });
+    },
+  );
 });
 
 describe("a draw and the focus value (R16.4)", () => {

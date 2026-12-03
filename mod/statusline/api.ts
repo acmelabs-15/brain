@@ -17,6 +17,7 @@ import type {
   SessionMeasureInput,
   SessionState,
   UiKeyInput,
+  UiScrollInput,
 } from "claude-code";
 
 import { askAccountData, configFilePath, isLogin, isVariableSet } from "./account";
@@ -43,6 +44,7 @@ import {
   drawPane,
   paneClosed,
   runFocusCommand,
+  scrollBand,
   startFocus,
   takeKey,
 } from "./focus-hooks";
@@ -601,6 +603,16 @@ export function toggleStatuslineFocus($: EngineInterface): void {
 export function noteStatuslinePaneClosed($: EngineInterface, e: PaneCloseInput): void {
   // The note never rejects.
   void paneClosed(drawState, focusCalls($), e);
+}
+
+/**
+ * A move of the window of a site (`ui.scroll`, R15.5, R16.14): true when the mod takes the event,
+ * so that Claude Code does not scroll the band (`scrollBand`). The wheel over a dialog in the
+ * band moves the body of the dialog. The hook makes one read and one write of the focus value
+ * before it answers (R16.8).
+ */
+export function scrollStatuslineBand($: EngineInterface, e: UiScrollInput): Promise<boolean> {
+  return scrollBand(drawState, focusCalls($), e);
 }
 
 /**
