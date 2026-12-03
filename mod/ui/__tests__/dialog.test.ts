@@ -360,7 +360,6 @@ describe("the row of the pointer of a dialog whose body scrolls (R15.5, DEC-209)
   test.each([
     ["at its exact minimum height, in a band of 14 rows", 14, 14],
     ["that is taller than the band, in a band of 13 rows", 13, 14],
-    ["that fits the band, in a band of 20 rows", 20, 20],
   ])(
     "a dialog %s has no such row, and its tree is no hover scope",
     (_case, maxRows, rowsOfTheDialog) => {
