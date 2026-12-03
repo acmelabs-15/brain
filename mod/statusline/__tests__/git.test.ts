@@ -4,7 +4,7 @@ import { repoAtom } from "../atoms";
 import { newDrawState } from "../draw";
 import { gitWatchPaths, readGit, readRepo } from "../git";
 import type { GitCalls, GitWorkingCopy } from "../git";
-import { ROOT as SESSION_ROOT, standIn, working as sessionCopy } from "./draw-stand-in";
+import { ON, ROOT as SESSION_ROOT, standIn, working as sessionCopy } from "./draw-stand-in";
 
 // SPEC-010 R2 and R2.1, RES-272 rows 2 and 3: `$.vcs.detect` gives the branch, a linked worktree
 // and a detached HEAD; `$.fs.exists` of the markers in the git dir gives an unfinished operation;
@@ -226,7 +226,7 @@ describe("the git read (R16.10)", () => {
   test("writes the git facts of the directory of the session as the state value statuslineRepo", async () => {
     const stand = standIn();
 
-    await readGit(newDrawState(), stand);
+    await readGit(newDrawState(), stand, ON);
 
     expect(stand.asked).toContain(`vcs.detect ${SESSION_ROOT}`);
     expect(await stand.host.state.get(repoAtom.ref)).toEqual({
@@ -246,7 +246,7 @@ describe("the git read (R16.10)", () => {
   test("outside a git working copy the value is null", async () => {
     const stand = standIn({ detect: () => Promise.resolve(null) });
 
-    await readGit(newDrawState(), stand);
+    await readGit(newDrawState(), stand, ON);
 
     expect(await stand.host.state.get(repoAtom.ref)).toEqual({ value: null, version: 1 });
   });
@@ -255,8 +255,8 @@ describe("the git read (R16.10)", () => {
     const stand = standIn();
     const memory = newDrawState();
 
-    await readGit(memory, stand);
-    await readGit(memory, stand);
+    await readGit(memory, stand, ON);
+    await readGit(memory, stand, ON);
 
     expect(stand.asked.filter((name) => name.startsWith("vcs.detect"))).toHaveLength(2);
     expect(stand.asked.filter((name) => name === "state.set statuslineRepo")).toHaveLength(1);
@@ -277,9 +277,9 @@ describe("the git read (R16.10)", () => {
     // A new copy of the mod, as after a reload: nothing but its new memory.
     const memory = newDrawState();
 
-    const running = readGit(memory, stand);
-    void readGit(memory, stand);
-    void readGit(memory, stand);
+    const running = readGit(memory, stand, ON);
+    void readGit(memory, stand, ON);
+    void readGit(memory, stand, ON);
     firstAnswer.resolve(sessionCopy);
     await running;
 
