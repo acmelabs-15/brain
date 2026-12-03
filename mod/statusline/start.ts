@@ -5,6 +5,11 @@
 // option reloads the mod and runs the start again, so a start that runs again stops the timer of
 // the start before it. `api.ts` gives the mods API calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { writeAccountRule } from "./account-facts";
+import { clockTexts } from "./account-pills";
+import type { DrawState } from "./draw";
+import type { FocusCalls } from "./focus-hooks";
+import { settled } from "./settled";
 import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
 
@@ -137,4 +142,44 @@ export function statuslineStarter(): { readonly start: Start } {
   };
 
   return { start };
+}
+
+/** The mods API calls of the check of the clock, each as `api.ts` spells it. */
+export type ClockCalls = FocusCalls & {
+  /** `$.clock.now()`. */
+  readonly now: () => Promise<number>;
+  /** `$.ui.invalidate("ui.render")`: the hook does not run on a clock (RES-285). */
+  readonly repaint: () => void;
+};
+
+/**
+ * The check of the clock at a tick of the timer (R16.11). The clock is no state value: no pill
+ * shows a second. The check works out what the pills show that follows the clock (`clockTexts`),
+ * from the session value and the account value of the writer's copy and its own clock time, and
+ * it asks for a draw only when that differs from the last draw: the time to a reset shows
+ * another minute, or an age limit of R6.6 passed. Its one mods API call is the clock. While the
+ * mod draws no rows, it asks for no draw.
+ * The rule for fast mode follows the age limits too: at a change of its answer, the facts of the
+ * focus value are written again while the focus is on (R16.8, `writeAccountRule`).
+ * It never rejects: an error goes to the debug log.
+ */
+export async function checkClock(
+  state: DrawState,
+  calls: ClockCalls,
+  options: OptionValues,
+): Promise<void> {
+  try {
+    const now = await settled(calls.now, Date.now());
+    await writeAccountRule(state, calls, now);
+    const { statuslineSession: session, statuslineAccount: account } = state.writer.copy;
+    if (state.clockTexts === undefined || session === undefined || account === undefined) {
+      return;
+    }
+    const texts = clockTexts({ account, rateLimits: session.usageLimits, now }, options);
+    if (texts !== state.clockTexts) {
+      calls.repaint();
+    }
+  } catch (error) {
+    calls.log(`statusline clock: ${String(error)}`);
+  }
 }

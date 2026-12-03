@@ -1,7 +1,22 @@
 import { describe, expect, test } from "bun:test";
 
-import { statuslineStarter } from "../start";
+import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
+import type { AccountFileData } from "../account-file";
+import { newDrawState } from "../draw";
+import { checkClock, statuslineStarter } from "../start";
 import type { AccountRound, StartCalls } from "../start";
+import {
+  draw,
+  ENGINE,
+  NOW,
+  ON,
+  PROPS,
+  readValues,
+  standIn,
+  textOf,
+  typicalFacts,
+} from "./draw-stand-in";
+import type { SessionFacts } from "./draw-stand-in";
 
 // SPEC-010 R1.4 and R9.6: the start function of the feature starts one 1-second timer, which
 // repaints the site, starts the reads of R16.3 and runs the account round of R6 each minute. A
@@ -76,8 +91,6 @@ function standInClock(): Clock {
     },
   };
 }
-
-const ON = { statusline: "on" };
 
 /** A made-up account round that counts its runs. */
 function countedRound(): { readonly round: () => Promise<void>; readonly runs: () => number } {
@@ -270,5 +283,104 @@ describe("the start function of the statusline (R1.4, R9.6)", () => {
     const clock = standInClock();
     await statuslineStarter().start(clock, ON, () => Promise.resolve(refusedRound));
     expect(clock.logs).toEqual(["statusline account data: Error: refused"]);
+  });
+});
+
+// SPEC-010 R16.11: the clock is no state value. At each tick the timer works out the texts that
+// follow the clock from the writer's copy, and it asks for a draw only when one differs from the
+// last draw. These tests are at seam 2: the reads and the draw run on the stand-in for the mods
+// API.
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+/**
+ * A session with a login and the shared account file: the usage answer is 2 minutes old, and the
+ * credits answer passes its age limit of 2 hours (R6.6) 15 seconds after `NOW`.
+ */
+const withOldCredits: SessionFacts = {
+  ...typicalFacts,
+  hasLogin: true,
+  data: {
+    usage: {
+      answeredAt: NOW - 2 * MINUTE,
+      figures: {
+        models: [],
+        extraUsage: { enabled: true, usedUsd: 30, monthlyLimitUsd: 100 },
+        creditsLeftUsd: 170,
+      },
+    },
+    credits: { answeredAt: NOW + 15_000 - 2 * HOUR, figures: { leftUsd: 170 } },
+  } satisfies AccountFileData,
+};
+
+/**
+ * A session after its start: each read wrote its state value, and the statusline drew one time,
+ * 10 seconds after `NOW`. Each reset time of the stand-in is a count of full minutes after `NOW`,
+ * so the time to a reset shows another minute at each full minute after `NOW`.
+ */
+async function drawnSession(facts: SessionFacts = typicalFacts) {
+  const host = standInHost({ memory: newDrawState });
+  const calls = standIn({}, facts, host);
+  calls.time = NOW + 10_000;
+  const site = host.site(() => draw(calls, ON, PROPS, host.memory));
+  await readValues(calls, host.memory);
+  await site.draw();
+  await host.settle();
+  let repaints = 0;
+  const clockCalls = {
+    ...calls,
+    repaint: () => {
+      repaints += 1;
+    },
+  };
+  /**
+   * The check of the clock at a tick, `later` milliseconds after the check before. A draw that
+   * the check asked for runs, as `$.ui.invalidate` runs it in a session.
+   */
+  async function tick(later: number): Promise<{ repaints: number; stateWrites: string[] }> {
+    calls.time += later;
+    const before = { repaints, asked: calls.asked.length };
+    await checkClock(host.memory, clockCalls, ON);
+    if (repaints > before.repaints) {
+      await site.draw();
+    }
+    await host.settle();
+    const stateWrites = calls.asked
+      .slice(before.asked)
+      .filter((name) => name.startsWith("state.set"));
+    return { repaints: repaints - before.repaints, stateWrites };
+  }
+  /** The text of the last draw of the site. */
+  const shown = (): string => textOf(site.trees.at(-1) ?? ENGINE);
+  return { shown, tick };
+}
+
+describe("the texts that follow the clock, at a tick of the timer (R16.11)", () => {
+  test("a tick with no changed clock text asks for no draw and writes no state value", async () => {
+    const { tick } = await drawnSession();
+
+    expect(await tick(5000)).toEqual({ repaints: 0, stateWrites: [] });
+  });
+
+  test("a tick at which the time to a reset shows another minute asks for one draw", async () => {
+    const { shown, tick } = await drawnSession();
+    expect(shown()).toContain("2h 29m");
+
+    // 65 seconds after `NOW`: one full minute passed.
+    expect(await tick(55_000)).toEqual({ repaints: 1, stateWrites: [] });
+    expect(shown()).toContain("2h 28m");
+    // The draw took the new text, so the next tick asks for none.
+    expect(await tick(5000)).toEqual({ repaints: 0, stateWrites: [] });
+  });
+
+  test("a tick after an age limit of R6.6 passed asks for one draw", async () => {
+    const { shown, tick } = await drawnSession(withOldCredits);
+    expect(shown()).toContain("total $170");
+
+    // 20 seconds after `NOW`: the credits answer is 2 hours old, and no full minute passed.
+    expect(await tick(10_000)).toEqual({ repaints: 1, stateWrites: [] });
+    expect(shown()).not.toContain("total $170");
+    expect(await tick(5000)).toEqual({ repaints: 0, stateWrites: [] });
   });
 });

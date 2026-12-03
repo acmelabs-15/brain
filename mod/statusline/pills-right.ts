@@ -256,25 +256,50 @@ function dataSegment<Id extends Segment["id"]>(
   };
 }
 
+/** What the figure and the reset time of a usage pill come from. */
+type UsageInput = Pick<RightGroupInput, "rateLimits" | "account" | "now" | "options">;
+
 /**
- * A usage pill (R2, R3.3): the share of its limit, from `rateLimits`, else for `5h` and `7d` from
- * the account data, as the script does. The pill has warning from its warning limit and no level
- * critical; the progress bar breaks at the warning limit.
+ * The figure of a usage pill: from `rateLimits`, else for `5h` and `7d` from the account data, as
+ * the script does. `undefined` when the pill does not show: its switch is off, or no source has
+ * a share that is a number.
+ */
+function usageFigure(input: UsageInput, id: UsagePillId): AccountUsage | undefined {
+  const source = usageSources[id];
+  if (pickValue(input.options, `statusline${source.word}`) === "off") {
+    return undefined;
+  }
+  const figure =
+    input.rateLimits.find((limit) => limit.kind === source.kind) ??
+    (source.account === undefined ? undefined : input.account?.[source.account]);
+  return figure !== undefined && Number.isFinite(figure.percentUsed) ? figure : undefined;
+}
+
+/**
+ * The time to a reset that the reset segment of each usage pill shows at `now`, in the order of
+ * the pills; `undefined` where the segment does not show. These are the texts of the right group
+ * that follow the clock (R16.11): the timer compares them with those of the last draw.
+ */
+export function usageResetTexts(input: UsageInput): (string | undefined)[] {
+  return (["usage5h", "usage7d", "usageSpend"] as const).map((id) => {
+    const figure = usageFigure(input, id);
+    const isOff = pickValue(input.options, `statusline${usageSources[id].word}Reset`) === "off";
+    return figure === undefined || isOff ? undefined : resetText(figure.resetsAt, input.now);
+  });
+}
+
+/**
+ * A usage pill (R2, R3.3): the share of its limit (`usageFigure`). The pill has warning from its
+ * warning limit and no level critical; the progress bar breaks at the warning limit.
  */
 export function usagePill<Id extends UsagePillId>(
   input: RightGroupInput,
   id: Id,
 ): PillOf<Id> | undefined {
   const { options } = input;
-  const source = usageSources[id];
-  const key = `statusline${source.word}`;
-  if (pickValue(options, key) === "off") {
-    return undefined;
-  }
-  const figure =
-    input.rateLimits.find((limit) => limit.kind === source.kind) ??
-    (source.account === undefined ? undefined : input.account?.[source.account]);
-  if (figure === undefined || !Number.isFinite(figure.percentUsed)) {
+  const key = `statusline${usageSources[id].word}`;
+  const figure = usageFigure(input, id);
+  if (figure === undefined) {
     return undefined;
   }
   const percent = figure.percentUsed;
