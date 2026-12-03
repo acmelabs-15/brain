@@ -1,7 +1,8 @@
 // What each hook of the keyboard focus does with the focus state (SPEC-010 R15.1, R15.3, R15.5 to
 // R15.7, R16.8; "Code Style"): the run of the actions, a key, the command of the focus, the start
 // of a copy of the mod, a draw of the band, a draw of the pane, a close of the pane, and the write
-// of the facts that a read of the session made.
+// of the facts that a read of the session made. It also holds the cut that the key `t` turned
+// off and that the timer puts back (R15.6, DEC-206).
 // The focus state is the state value `statuslineFocus` (DEC-195). A key, the command, a close of
 // the pane and a write of the facts read the value, change it and write it with `ifVersion`. A
 // draw reads the value and writes nothing in the draw: what it learned goes through the writer
@@ -14,8 +15,8 @@ import { columnTree } from "../ui/cells";
 import type { Elements } from "../ui/cells";
 import { BLANK } from "../ui/glyphs";
 import { runAction } from "./actions";
-import type { Action, ActionCalls } from "./actions";
-import { isSameValue, writeStateAfterDraw } from "./atoms";
+import type { Action, ActionCalls, CutSwitch } from "./actions";
+import { isSameValue, writeState, writeStateAfterDraw } from "./atoms";
 import type { StateRead, StateWriter, WriterCalls } from "./atoms";
 import { DIALOG_PANE, dialogTree } from "./dialogs";
 import type { DialogSite } from "./dialogs";
@@ -31,6 +32,9 @@ import {
   toggleFocus,
 } from "./focus";
 import type { BandFacts, FocusMemory, FocusState, Modifiers, ValueFacts } from "./focus";
+import { settled } from "./settled";
+import { fixedCutOf } from "./values";
+import type { OptionValues } from "./values";
 
 /**
  * What follows the actions of the mod, as `api.ts` gives it. It does not throw. No action and no
@@ -122,6 +126,54 @@ async function closeDialogNotDrawn(
 }
 
 /**
+ * The mods API calls of a key: the calls of its actions and of the focus value, and the clock.
+ */
+export type KeyCalls = ActionCalls &
+  FocusCalls & {
+    /** `$.clock.now()`: the moment at which the key `t` turned the fixed cut off (DEC-206). */
+    readonly now: () => Promise<number>;
+  };
+
+/**
+ * The time for which the key `t` turns the fixed cut of the directory name off (DEC-206). The
+ * timer puts the cut back at its first tick after this time, so 15 to 20 seconds after the key.
+ */
+const CUT_OFF_MS = 15_000;
+
+/**
+ * The key `t` set the fixed cut of the directory name (R15.6). A cut that it turned off comes
+ * back by itself (DEC-206), so the memory keeps the moment of the key, by the clock of Claude
+ * Code. A cut that it turned on has no such moment: a second `t` puts the cut back at once, and
+ * no tick of the timer changes it again.
+ */
+async function noteCutSet(memory: ModMemory, calls: KeyCalls, value: CutSwitch): Promise<void> {
+  memory.focus.cutOffAt = value === "off" ? await settled(calls.now, Date.now()) : undefined;
+}
+
+/**
+ * A tick of the timer, at the clock time `now` (R16.11): when the key `t` turned the fixed cut of
+ * the directory name off 15 seconds ago or more, the cut comes back (R15.6, DEC-206). The value
+ * of the session is `on` again, and that write draws the statusline. The focus can be on or off.
+ * With the option `statuslineDirectoryCut` off there is no cut to put back: the value `off` is
+ * then what the option says, and it stays. It never rejects.
+ */
+export async function putCutBackWhenDue(
+  memory: ModMemory,
+  calls: WriterCalls,
+  options: OptionValues,
+  now: number,
+): Promise<void> {
+  const { cutOffAt } = memory.focus;
+  if (cutOffAt === undefined || now - cutOffAt < CUT_OFF_MS) {
+    return;
+  }
+  memory.focus.cutOffAt = undefined;
+  if (fixedCutOf(options, "statuslineDirectoryCut").on) {
+    await writeState(memory.writer, calls, "statuslineSessionDirectoryCut", "on");
+  }
+}
+
+/**
  * Runs the actions of a key or of a dialog in their order (R15.6, R15.7): each call ends before
  * the next one starts (DEC-189). A failed action draws nothing and writes one line to the debug
  * log (agent's choice 33), and the next action runs. The first call starts before this function
@@ -131,10 +183,12 @@ async function closeDialogNotDrawn(
  * mod shows the new value only after Claude Code gave it (R16.1). The mod keeps no effort level
  * of an effort call: the model pill and the Model dialog show the new one when a note of Claude
  * Code gives it (R16.9).
+ * When the key `t` set the fixed cut of the directory name, the memory notes it for the timer
+ * (`noteCutSet`).
  */
 export async function runActions(
   memory: ModMemory,
-  calls: ActionCalls & FocusCalls,
+  calls: KeyCalls,
   after: AfterAction,
   actions: readonly Action[],
 ): Promise<void> {
@@ -143,6 +197,8 @@ export async function runActions(
       const isDone = await runAction(calls, action);
       if (isDone && action.call === "config.set") {
         after.readSession();
+      } else if (isDone && action.call === "state.set") {
+        await noteCutSet(memory, calls, action.value);
       } else if (!isDone && action.call === "ui.open") {
         await closeDialogNotDrawn(memory, calls);
       }
@@ -172,7 +228,7 @@ export type KeyTaken = {
  */
 export async function takeKey(
   memory: ModMemory,
-  calls: ActionCalls & FocusCalls,
+  calls: KeyCalls,
   after: AfterAction,
   key: string,
   modifiers?: Modifiers,

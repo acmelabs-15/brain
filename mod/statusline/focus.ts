@@ -194,6 +194,12 @@ export type FocusMemory = {
    * does not draw.
    */
   drawFacts?: DrawFacts;
+  /**
+   * The clock time, in milliseconds, at which the key `t` turned the fixed cut of the directory
+   * name off (R15.6, DEC-206): the timer puts the cut back 15 seconds after it. Absent while no
+   * such cut waits for the timer.
+   */
+  cutOffAt?: number;
 };
 
 /**

@@ -46,7 +46,7 @@ import {
   startFocus,
   takeKey,
 } from "./focus-hooks";
-import type { FocusCalls } from "./focus-hooks";
+import type { FocusCalls, KeyCalls } from "./focus-hooks";
 import { atFileChanged, readGit, sessionWatchPaths } from "./git";
 import type { GitReadCalls, RepoGetCalls } from "./git";
 import { readRepoPullRequest } from "./pull-request";
@@ -507,9 +507,12 @@ function actionCalls($: EngineInterface): ActionCalls {
 // the hook does. The statusline has one focus state with one dialog state, in the state value
 // `statuslineFocus` (R16.8).
 
-/** The calls of a hook that changes the focus and runs the actions of the change. */
-function focusHookCalls($: EngineInterface): ActionCalls & FocusCalls {
-  return { ...actionCalls($), ...focusCalls($) };
+/**
+ * The calls of a hook that changes the focus and runs the actions of the change. The clock gives
+ * the moment at which the key `t` turned the fixed cut off (R15.6, DEC-206).
+ */
+function focusHookCalls($: EngineInterface): KeyCalls {
+  return { ...actionCalls($), ...focusCalls($), now: () => $.clock.now() };
 }
 
 /**

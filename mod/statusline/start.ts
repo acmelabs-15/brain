@@ -10,6 +10,7 @@
 import { writeAccountRule } from "./account-facts";
 import { clockTexts } from "./account-pills";
 import type { DrawState } from "./draw";
+import { putCutBackWhenDue } from "./focus-hooks";
 import type { FocusCalls } from "./focus-hooks";
 import { settled } from "./settled";
 import { isStatuslineOn } from "./values";
@@ -112,6 +113,8 @@ export type ClockCalls = FocusCalls & {
  * mod draws no rows, it asks for no draw.
  * The rule for fast mode follows the age limits too: at a change of its answer, the facts of the
  * focus value are written again while the focus is on (R16.8, `writeAccountRule`).
+ * A cut of the directory name that the key `t` turned off follows the clock too: 15 seconds after
+ * the key, the check puts the cut back (R15.6, DEC-206, `putCutBackWhenDue`).
  * It never rejects: an error goes to the debug log.
  */
 export async function checkClock(
@@ -122,6 +125,7 @@ export async function checkClock(
   try {
     const now = await settled(calls.now, Date.now());
     await writeAccountRule(state, calls, now);
+    await putCutBackWhenDue(state, calls, options, now);
     const { statuslineSession: session, statuslineAccount: account } = state.writer.copy;
     if (state.clockTexts === undefined || session === undefined || account === undefined) {
       return;

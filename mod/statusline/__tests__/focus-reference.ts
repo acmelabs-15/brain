@@ -26,7 +26,7 @@ import type { DrawState, SiteProps } from "../draw";
 import { focusStateOf } from "../focus";
 import type { FocusState } from "../focus";
 import { drawBand, drawPane, paneClosed, runFocusCommand, takeKey } from "../focus-hooks";
-import type { AfterAction, FocusCalls } from "../focus-hooks";
+import type { AfterAction, KeyCalls } from "../focus-hooks";
 import { readSession } from "../session-read";
 import { draw, readValues, standIn, typicalFacts, working } from "./draw-stand-in";
 import type { Node, StandIn, StandInCalls } from "./draw-stand-in";
@@ -244,7 +244,7 @@ export type Mod = {
   /** The calls of the actions. It records each one. */
   readonly recorder: FocusStandIn;
   /** The calls of a hook that changes the focus and runs actions: `calls` with `recorder`. */
-  readonly hooks: ActionCalls & FocusCalls;
+  readonly hooks: KeyCalls;
   /** The band of the terminal: a test changes what its site tells the mod. */
   readonly band: Band;
   /** The props of the `StatusLine` site at its next draw: a test changes them to close a gate. */

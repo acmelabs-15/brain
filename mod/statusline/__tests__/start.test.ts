@@ -1,9 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
+import { focusStandIn } from "../../../scripts/statusline/golden/focus-stand-in";
 import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import { readAccount } from "../account-facts";
 import type { AccountFileData } from "../account-file";
+import type { CutSwitch } from "../actions";
+import { writeState } from "../atoms";
 import { newDrawState } from "../draw";
+import { runFocusCommand, takeKey } from "../focus-hooks";
 import { readGit } from "../git";
 import { readRepoPullRequest } from "../pull-request";
 import { readGates, readSession } from "../session-read";
@@ -20,7 +24,7 @@ import {
   textOf,
   typicalFacts,
 } from "./draw-stand-in";
-import type { SessionFacts } from "./draw-stand-in";
+import type { SessionFacts, StandInCalls } from "./draw-stand-in";
 import { focusNow, REFERENCE_OPTIONS, startedMod, take } from "./focus-reference";
 
 // SPEC-010 R1.4, R16.11 and R9.6: the start function of the feature starts one timer of 5
@@ -185,12 +189,19 @@ const withOldCredits: SessionFacts = {
  * after `NOW`, and the timer runs. Each reset time of the stand-in is a count of full minutes
  * after `NOW`, so the time to a reset shows another minute at each full minute after `NOW`.
  */
-async function drawnSession(facts: SessionFacts = typicalFacts) {
+async function drawnSession(
+  facts: SessionFacts = typicalFacts,
+  session: {
+    readonly options?: Record<string, unknown>;
+    readonly calls?: Partial<StandInCalls>;
+  } = {},
+) {
+  const { options = ON } = session;
   const host = standInHost({ memory: newDrawState });
-  const calls = standIn({}, facts, host);
+  const calls = standIn(session.calls, facts, host);
   calls.time = NOW + 10_000;
-  const site = host.site(() => draw(calls, ON, PROPS, host.memory));
-  await readValues(calls, host.memory);
+  const site = host.site(() => draw(calls, options, PROPS, host.memory));
+  await readValues(calls, host.memory, options);
   await site.draw();
   await host.settle();
   let repaints = 0;
@@ -212,14 +223,14 @@ async function drawnSession(facts: SessionFacts = typicalFacts) {
         runTick = fn;
         return { cancel: () => {} };
       },
-      checkClock: start(() => checkClock(host.memory, clockCalls, ON)),
-      readSession: start(() => readSession(host.memory, calls, ON)),
-      readGates: start(() => readGates(host.memory, calls, ON)),
-      readGit: start(() => readGit(host.memory, calls, ON)),
-      readPullRequest: start(() => readRepoPullRequest(host.memory, calls, ON)),
-      readAccount: start(() => readAccount(host.memory, calls, ON)),
+      checkClock: start(() => checkClock(host.memory, clockCalls, options)),
+      readSession: start(() => readSession(host.memory, calls, options)),
+      readGates: start(() => readGates(host.memory, calls, options)),
+      readGit: start(() => readGit(host.memory, calls, options)),
+      readPullRequest: start(() => readRepoPullRequest(host.memory, calls, options)),
+      readAccount: start(() => readAccount(host.memory, calls, options)),
     },
-    ON,
+    options,
   );
   /**
    * One tick of the timer, `later` milliseconds after the tick before: how many draws it asked
@@ -243,7 +254,7 @@ async function drawnSession(facts: SessionFacts = typicalFacts) {
   }
   /** The text of the last draw of the site. */
   const shown = (): string => textOf(site.trees.at(-1) ?? ENGINE);
-  return { shown, tick };
+  return { host, calls, shown, tick };
 }
 
 describe("the texts that follow the clock, at a tick of the timer (R16.11)", () => {
@@ -292,5 +303,101 @@ describe("the texts that follow the clock, at a tick of the timer (R16.11)", () 
       false,
       true,
     ]);
+  });
+});
+
+// SPEC-010 R15.6 and DEC-206: the key `t` turns the fixed cut of the directory name off for a
+// short time only. The timer puts the cut back at its first tick that is 15 seconds or more after
+// the key.
+
+/** Each state value that the four ticks of the next 20 seconds wrote. */
+async function writesOfFourTicks(
+  tick: (later: number) => Promise<{ stateWrites: string[] }>,
+): Promise<string[]> {
+  const ticks = [await tick(5000), await tick(5000), await tick(5000), await tick(5000)];
+  return ticks.flatMap((one) => one.stateWrites);
+}
+
+describe("a cut that the key t turned off, at a tick of the timer (R15.6, DEC-206)", () => {
+  // The name takes 28 cells, and the default length of the fixed cut is 20 cells.
+  const LONG_NAME = "a-directory-with-a-long-name";
+  const FULL = ` ${LONG_NAME} `;
+  const CUT = " a-directory-with-a-… ";
+
+  /**
+   * A drawn session in a directory with a long name, with the focus on the directory pill. `key`
+   * is a key at the prompt: its action runs, and then the draw that follows the write of the
+   * action, with the write after that draw.
+   */
+  async function focusedSession(options: Record<string, unknown> = ON) {
+    const directory = `/work/${LONG_NAME}`;
+    const session = await drawnSession(typicalFacts, {
+      options,
+      calls: { cwd: () => Promise.resolve(directory) },
+    });
+    const { host, calls } = session;
+    const hooks = {
+      ...calls,
+      ...focusStandIn({ model: "opus", fastRow: true, directory }, host),
+      // As `api.ts` gives it: the write goes through the writer of the state values.
+      setSessionDirectoryCut: (value: CutSwitch) =>
+        writeState(host.memory.writer, calls, "statuslineSessionDirectoryCut", value),
+    };
+    async function key(name: string): Promise<void> {
+      const { done } = await takeKey(host.memory, hooks, { readSession: () => {} }, name);
+      await done;
+      await host.settle();
+    }
+    await runFocusCommand(host.memory, hooks);
+    await host.settle();
+    return { ...session, key };
+  }
+
+  test("comes back at the first tick that is 15 seconds or more after the key, also after the focus ended", async () => {
+    const { shown, tick, key } = await focusedSession();
+    expect(shown()).toContain(CUT);
+
+    await key("t");
+    expect(shown()).toContain(FULL);
+    // A key that is no key of the pill ends the focus.
+    await key("x");
+    // The ticks at 4, 9 and 14 seconds after the key `t` change nothing.
+    const early = [await tick(4000), await tick(5000), await tick(5000)];
+    expect(early.flatMap((one) => one.stateWrites)).toEqual([]);
+    expect(shown()).toContain(FULL);
+
+    // The tick at 19 seconds after the key.
+    expect(await tick(5000)).toEqual({
+      repaints: 0,
+      stateWrites: ["state.set statuslineSessionDirectoryCut"],
+    });
+    expect(shown()).toContain(CUT);
+  });
+
+  test("a second t before that tick puts the cut back at once, and no later tick changes it again", async () => {
+    const { shown, tick, key } = await focusedSession();
+    await key("t");
+    await tick(4000);
+
+    await key("t");
+    expect(shown()).toContain(CUT);
+    expect(await writesOfFourTicks(tick)).toEqual([]);
+    expect(shown()).toContain(CUT);
+  });
+
+  test("with the option for the fixed cut off, t turns the cut on and it stays; a second t shows the full name, and that stays too", async () => {
+    const { shown, tick, key } = await focusedSession({ ...ON, statuslineDirectoryCut: "off" });
+    expect(shown()).toContain(FULL);
+
+    await key("t");
+    expect(shown()).toContain(CUT);
+    expect(await writesOfFourTicks(tick)).toEqual([]);
+    expect(shown()).toContain(CUT);
+
+    // The value `off` of the session is what the option says: no tick puts a cut back.
+    await key("t");
+    expect(shown()).toContain(FULL);
+    expect(await writesOfFourTicks(tick)).toEqual([]);
+    expect(shown()).toContain(FULL);
   });
 });
