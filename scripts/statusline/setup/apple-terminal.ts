@@ -81,7 +81,8 @@ async function macosVersion(): Promise<string | null> {
 }
 
 /** The machine of the person. */
-export async function thisSystem(home: string = homedir()): Promise<System> {
+async function thisSystem(): Promise<System> {
+  const home = homedir();
   return {
     macos: await macosVersion(),
     prefs: path.join(home, "Library", "Preferences", "com.apple.Terminal.plist"),
@@ -492,8 +493,8 @@ export async function answerOf(argv: string[], system: System): Promise<Answer> 
 }
 
 /** Runs one command, prints its JSON answer and gives the exit code. */
-export async function main(argv: string[], system?: System): Promise<number> {
-  const { code, answer } = await answerOf(argv, system ?? (await thisSystem()));
+export async function main(argv: string[]): Promise<number> {
+  const { code, answer } = await answerOf(argv, await thisSystem());
   console.log(JSON.stringify(answer, null, 2));
   return code;
 }
