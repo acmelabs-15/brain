@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -144,5 +145,14 @@ describe.skipIf(process.platform !== "darwin")("the statusline profile (R11.7)",
     expect(await Bun.file(file).text()).toBe(text);
     // The script reads the settings file and never writes it.
     expect(await Bun.file(prefs).text()).toBe(SETTINGS);
+  });
+
+  test("a profile with the East Asian setting on stops the setup, and no file is written", async () => {
+    const { code, answer } = await write("--profile", "Wide");
+
+    expect(code).toBe(1);
+    expect(answer).toMatchObject({ result: "stop", parent: "Wide" });
+    expect(answer.message).toContain("Unicode East Asian Ambiguous characters are wide");
+    expect(existsSync(path.join(work, "data"))).toBe(false);
   });
 });

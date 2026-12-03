@@ -325,6 +325,18 @@ async function run(command: string, flags: Flags, system: System): Promise<Answe
       `no profile ${flags.profile ?? "marked as the default"} of the person in ${flags.prefs}`,
     );
   }
+  if (parent.eastAsianAmbiguousWide) {
+    // Unicode gives each private-use code the width "Ambiguous", so with this setting each pill
+    // cap, divider and icon of the statusline is two cells wide (RES-287 part 3).
+    return {
+      code: 1,
+      answer: {
+        result: "stop",
+        parent: parent.name,
+        message: `The profile ${parent.name} of Apple Terminal has the setting "Unicode East Asian Ambiguous characters are wide" on. With it, each round end, divider and icon of the statusline is two cells wide, so the setup does not use this profile. Turn the setting off in Terminal > Settings > Profiles > Advanced, or name another profile. Then start the setup again.`,
+      },
+    };
+  }
   if (!flags.dataFolder) {
     throw new AppleTerminalError("write needs --data-dir or CLAUDE_PLUGIN_DATA");
   }
