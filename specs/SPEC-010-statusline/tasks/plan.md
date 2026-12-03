@@ -178,7 +178,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 71 | The keys of a focused pill: no key with Ctrl or Meta, and a cut that comes back | task | resolved | 49, 53, 64 | f1ff4720 (merge of 3b3def19, which holds the merges of the head with task 69 and the docs); `bun run check` on 3b3def19: 2603 tests pass, 0 fail, 4 skip; the head after it adds one decision record, and the workspace check passes; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: pass, 166 PASS lines, 0 FAIL lines; the replay passes its 174 states with two named exceptions for DEC-207 (9 golden states press `t` with the cut off in the options), and no golden file changed; DEC-205, DEC-206 and DEC-207 are built; the code simplification step ran (1 commit; nothing to change two times); the agent's choices 103 to 108; two agents built it, because the session started again; `T71-result.md` |
 | 72 | The setup case of the evaluation does not depend on the machine | task | superseded by 74 | 29, 30 | Dropped by DEC-210. Its branch `build/T72` (25004a5a) is not merged and is deleted; row 74 deletes the evaluation workflow |
 | 73 | The new dialog: the change of the spec and its plan rows (DEC-209) | task | resolved | 52, 56, 69 | 2ff0f46a (merge of 0d75fcc1, the change of the spec); Peter's look at the last prototype is DEC-213 ("It is right"); he approved the change of the spec ("Approve") and the rows 75 to 79 with their size, order and boundaries ("Approve") in the question dialog; 29 golden states change and become one named exception of the replay (R15.11); `bun run workspace:check`: no finding |
-| 74 | The cut of DEC-210: the cut code goes, and the setup asks which terminal it configures | task | in-progress | 29 | — |
+| 74 | The cut of DEC-210: the cut code goes, and the setup asks which terminal it configures | task | resolved | 29 | 9e46622c (merge of dd49b4b3; 62 files, 263 lines in, 2,683 out); `bun run check` on dd49b4b3, the same tree: 2,558 tests pass, 0 fail, 1 skip; `bun run validate`: accepted with one approved warning; the CI on Ubuntu, on a temporary branch: run 47126208729 failed in one older test that compared the order of a folder listing, 088be6cc sorts it, and run 47127473203 passes; no evaluation run with a real model (DEC-210), so the new setup text is not compared by the evaluation loop of `docs/maintainers/changes.md` step 6; the two graders `binding-asked` and `binding-planned` are deleted, because a new run ends at the terminal question; the agent's choices 132 to 143 |
 | 75 | The full form of `Dialog`, with a header, a body and a footer (DEC-209) | task | in-progress | 73 | — |
 | 76 | The new dialog in the band: the full form at each window height, and Up and Down scroll the body | task | open | 73, 75 | — |
 | 77 | The move of the body: row by row, reduced motion, and the measure of its cost | task | open | 73, 76 | — |
@@ -188,7 +188,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 74, 75 |
+| 1 | 75 |
 | 2 | 76 |
 | 3 | 77 |
 | 4 | 78 |

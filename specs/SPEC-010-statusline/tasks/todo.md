@@ -1532,19 +1532,19 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Build DEC-210, DEC-211 and DEC-212 in one task, in five slices. The inventory `session-8/CUT-inventory-result.md` of the scratch folder names each place with its line. (1) The evaluation workflow goes: `.github/workflows/evals.yml`, its README lines, its lines in `docs/evals/` and the tests that read it; an evaluation runs on the person's machine. (2) Apple Terminal and the full font `Brain Mono` go: the script, its test, the three cases, `full-font.ts` with its tests, and the second output of the font build. (3) kitty goes from the config writer. (4) The Linux setup code goes: the Linux branches of the four setup scripts, their tests and the workflow `.github/workflows/statusline-setup.yml`; the setup stops on each platform that is not macOS. (5) The setup text, SPEC-010 R11 and R14 with the other places that the inventory names, the docs for people and the evaluation cases get the flow of DEC-212 and name only Ghostty and iTerm2 on macOS.
 
 **Acceptance criteria:**
-- [ ] The two workflows are gone, and no test, script, README or doc for people names them as there. The README and `docs/evals/` say that an evaluation runs on the person's machine.
-- [ ] `apple-terminal.ts`, its test, the three cases `evals/setup/statusline-apple-terminal*`, `full-font.ts` and its tests are gone. `bun run statusline:font` writes one font, `Brain`, and the font golden test passes with no change of test data.
-- [ ] `terminals.ts` knows only `ghostty`. On a platform that is not macOS the setup check stops with a message that names macOS as the only supported platform, and no Linux branch stays in `checks.ts`, `install-font.ts`, `nerd-font.ts` and `settings.ts`.
-- [ ] `skills/setup-brain/STATUSLINE.md` has the flow of DEC-212: one question for Ghostty, iTerm2, the two or none; a check of each picked app only; a question before an install; the Homebrew command for each app, and with no Homebrew the download page and a stop for that terminal; then the font and the two config writers. With no terminal picked, or a no to the install of the only picked terminal, the setup does not enable the statusline. The plan question names each install. The text has no search, no count rule and no cut item; the part for a person's own `statusLine` command does not change.
-- [ ] SPEC-010 R11, R14 and each other place of the spec that the inventory names say the new rules with the marks (DEC-210, DEC-211, DEC-212). An agent's choice that the cut removes keeps its number and says that it is gone. The docs for people name Ghostty and iTerm2 on macOS only. Each line on "kitty graphics" stays.
-- [ ] The evaluation cases and graders name no cut item, and the tests of `scripts/evals` pass with the new commands of the setup text. One played run covers the terminal question, and one covers the install question.
-- [ ] No file below `mod/` changes but a comment. The replay of the 174 golden states and the default look check pass with no change of test data.
+- [x] The two workflows are gone, and no test, script, README or doc for people names them as there. The README and `docs/evals/` say that an evaluation runs on the person's machine.
+- [x] `apple-terminal.ts`, its test, the three cases `evals/setup/statusline-apple-terminal*`, `full-font.ts` and its tests are gone. `bun run statusline:font` writes one font, `Brain`, and the font golden test passes with no change of test data.
+- [x] `terminals.ts` knows only `ghostty`. On a platform that is not macOS the setup check stops with a message that names macOS as the only supported platform, and no Linux branch stays in `checks.ts`, `install-font.ts`, `nerd-font.ts` and `settings.ts`.
+- [x] `skills/setup-brain/STATUSLINE.md` has the flow of DEC-212: one question for Ghostty, iTerm2, the two or none; a check of each picked app only; a question before an install; the Homebrew command for each app, and with no Homebrew the download page and a stop for that terminal; then the font and the two config writers. With no terminal picked, or a no to the install of the only picked terminal, the setup does not enable the statusline. The plan question names each install. The text has no search, no count rule and no cut item; the part for a person's own `statusLine` command does not change.
+- [x] SPEC-010 R11, R14 and each other place of the spec that the inventory names say the new rules with the marks (DEC-210, DEC-211, DEC-212). An agent's choice that the cut removes keeps its number and says that it is gone. The docs for people name Ghostty and iTerm2 on macOS only. Each line on "kitty graphics" stays.
+- [x] The evaluation cases and graders name no cut item, and the tests of `scripts/evals` pass with the new commands of the setup text. One played run covers the terminal question, and one covers the install question.
+- [x] No file below `mod/` changes but a comment. The replay of the 174 golden states and the default look check pass with no change of test data.
 
 **Verification:**
-- [ ] `bun test scripts/statusline scripts/evals`; `bun run typecheck`.
-- [ ] At the end, one time each: `bun run check` and `bun run validate`.
-- [ ] By the main session: one run of the CI on a temporary branch shows that the tests pass on Ubuntu.
-- [ ] No evaluation run with a real model (DEC-210). The result file names that limit against `docs/maintainers/changes.md`, step 6.
+- [x] `bun test scripts/statusline scripts/evals`; `bun run typecheck`.
+- [x] At the end, one time each: `bun run check` and `bun run validate`.
+- [x] By the main session: one run of the CI on a temporary branch shows that the tests pass on Ubuntu.
+- [x] No evaluation run with a real model (DEC-210). The result file names that limit against `docs/maintainers/changes.md`, step 6.
 
 **Files likely touched:**
 - `.github/workflows/evals.yml`, `.github/workflows/statusline-setup.yml`, `README.md`, `docs/evals/first-run.md`
