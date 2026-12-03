@@ -48,7 +48,6 @@ describe("eval suite", () => {
         "setup/second-run",
         "setup/statusline-off",
         "setup/statusline-option",
-        "setup/statusline-restore",
         "setup/statusline-setup",
         "wait-what/confused-by-reply",
         "wait-what/error-not-confusion",

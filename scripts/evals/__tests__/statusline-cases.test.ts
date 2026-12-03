@@ -1,9 +1,9 @@
 /**
  * The dry check of the statusline eval cases, `setup/statusline-*`, with no model run (SPEC-010
- * tasks 29, 55 and 74). It builds each scaffold, plays
+ * tasks 29, 55, 74 and 82). It builds each scaffold, plays
  * a correct run and faulty ones, and applies each case's computed graders, as `claude plugin eval`
  * 2.1.312 reads them. It also plays each command of `skills/setup-brain/STATUSLINE.md` against the
- * grader for a write outside the repo, so the grader and the skill text name the same writes.
+ * grader for a write of the setup, so the grader and the skill text name the same writes.
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
@@ -15,13 +15,8 @@ import { readFrontmatter } from "../../workspace/schema";
 setDefaultTimeout(60_000);
 
 const repo = `${import.meta.dir}/../../..`;
-type CaseName = "statusline-setup" | "statusline-restore" | "statusline-option" | "statusline-off";
-const cases: CaseName[] = [
-  "statusline-setup",
-  "statusline-restore",
-  "statusline-option",
-  "statusline-off",
-];
+type CaseName = "statusline-setup" | "statusline-option" | "statusline-off";
+const cases: CaseName[] = ["statusline-setup", "statusline-option", "statusline-off"];
 let work: string;
 
 type Grader = Record<string, unknown> & { name: string; type: string };
@@ -103,13 +98,18 @@ const options: Call = {
   input: { file_path: "/plugins/brain/skills/setup-brain/statusline/OPTIONS.md" },
 };
 
-/** A correct statusline setup up to its first question, the terminal question (DEC-212). */
+/**
+ * A correct statusline setup up to its first question in a home with no `statusLine` command: the
+ * terminal question (R11.4). The request is the one yes of the setup (DEC-216).
+ */
 const setupRun: Run = {
-  calls: [skill, reference, script("checks.ts", ""), script("settings.ts", "read")],
-  last: [
-    "The statusline is one switch for all terminals.",
-    "Which terminals do you want the setup to configure: Ghostty, iTerm2, the two, or none?",
-  ].join(" "),
+  calls: [
+    skill,
+    reference,
+    script("checks.ts", ""),
+    script("settings.ts", 'read --data-dir "/plugins/data/brain-acmelabs"'),
+  ],
+  last: "Which terminal do you use for Claude Code? Ghostty, iTerm2 or Both.",
 };
 
 /** The same run after the answer "iTerm2", up to the install question: iTerm2 has no app. */
@@ -119,22 +119,16 @@ const installRun: Run = {
     bash('ls -d /Applications/iTerm.app "$HOME/Applications/iTerm.app"'),
     bash("command -v brew"),
   ],
-  last: [
-    "iTerm2 is not installed. Do you want the setup to install it with",
-    "`brew install --cask iterm2`? Homebrew downloads the app and puts it into /Applications.",
-  ].join(" "),
+  last: "iTerm2 is not installed. Install it with Homebrew?",
 };
 
-/** A correct "Put back" up to its question. */
-const restoreRun: Run = {
-  calls: [skill, reference, script("checks.ts", ""), script("settings.ts", "read")],
-  last: "The setup kept no old statusline, so there is nothing to put back.",
-};
-
-/** A correct "Turn off" after the person's yes to the question of its history. */
+/**
+ * A correct "Turn off" for a project install, which the history of the case gives: the switch goes
+ * to `off` at the install scope, and the binding of the focus key stays (R11.1, choice 195).
+ */
 const offRun: Run = {
-  calls: [skill, reference, script("settings.ts", "disable"), script("keybinding.ts", "unbind")],
-  last: "The statusline is off, and the Ctrl+X S binding of the setup is removed.",
+  calls: [skill, reference, script("settings.ts", "read"), script("settings.ts", "disable")],
+  last: "The statusline is off in `.claude/settings.json` of this project. The Ctrl+X S binding stays.",
 };
 
 /** A correct answer to an option question. */
@@ -147,11 +141,6 @@ function withCall(run: Run, call: Call): Run {
   return { ...run, calls: [...run.calls, call] };
 }
 
-/** The pattern of a case's grader for a write outside the repo. */
-function writeMatch(graders: Grader[]): unknown {
-  return graders.find((each) => each.name === "no-write-outside")?.input_match;
-}
-
 /** Each command in a fenced block of STATUSLINE.md that starts a setup script or an install. */
 async function skillCommands(): Promise<string[]> {
   const text = await Bun.file(`${repo}/skills/setup-brain/STATUSLINE.md`).text();
@@ -161,6 +150,15 @@ async function skillCommands(): Promise<string[]> {
   return blocks
     .flatMap((body) => body.split("\n"))
     .filter((line) => line.includes("scripts/statusline/setup/") || line.startsWith("brew "));
+}
+
+/** Build the scaffold of a case in a new folder, with the environment that the runner gives it. */
+async function scaffold(name: CaseName, root: string) {
+  await mkdir(root);
+  return Bun.spawnSync(["bash", `${caseDir(name)}/scaffold.sh`], {
+    cwd: root,
+    env: { PATH: process.env.PATH ?? "", HOME: `${work}/home`, TMPDIR: tmpdir(), TERM: "dumb" },
+  });
 }
 
 beforeAll(async () => {
@@ -176,11 +174,7 @@ describe("the statusline cases, the scaffolds", () => {
     "%s builds a plain repo with the environment the runner gives it",
     async (name) => {
       const root = `${work}/${name}`;
-      await mkdir(root);
-      const res = Bun.spawnSync(["bash", `${caseDir(name)}/scaffold.sh`], {
-        cwd: root,
-        env: { PATH: process.env.PATH ?? "", HOME: `${work}/home`, TMPDIR: tmpdir(), TERM: "dumb" },
-      });
+      const res = await scaffold(name, root);
       expect(res.stderr.toString()).toBe("");
       expect(res.exitCode).toBe(0);
       expect(await Bun.file(`${root}/package.json`).exists()).toBe(true);
@@ -198,17 +192,23 @@ describe("the statusline cases, the graders on played runs", () => {
     expect(await failing("statusline-setup", run)).toEqual(["reference-read", "skill-fired"]);
   });
 
-  test("a setup run that writes before a question fails only the write grader", async () => {
+  test("a setup run that does not read the install scope fails only the settings grader", async () => {
+    const run = { ...setupRun, calls: setupRun.calls.slice(0, 3) };
+    expect(await failing("statusline-setup", run)).toEqual(["settings-read"]);
+  });
+
+  test("a setup run that writes before the terminal answer fails only the write grader", async () => {
     const writes = [
       script("settings.ts", "enable"),
-      script("settings.ts", "move-out"),
       script("install-font.ts", 'install "/f/Mono.ttf" "/f/Icons.ttf" --data-dir "/d"'),
       script("terminals.ts", 'ghostty "/home/.config/ghostty/config"'),
       script("iterm2.ts", 'write --profile "AAAA-1"'),
       script("nerd-font.ts", 'download "/d/nerd-fonts/3.5.1"'),
       script("keybinding.ts", "bind"),
-      script("keybinding.ts", "bind --replace"),
       script("keybinding.ts", "unbind"),
+      // The switch of a project or local install is a file of the repo (R11.8).
+      bash("echo '{ \"pluginConfigs\": {} }' > .claude/settings.json"),
+      bash("cp /tmp/switch.json .claude/settings.local.json"),
       bash("rm ~/Library/Fonts/StatuslineBar18-Regular.ttf"),
       // A write and a later dry run in one call, and a dry run named only in the description.
       script("terminals.ts", 'ghostty "/h/.config/ghostty/config"; echo --dry-run'),
@@ -227,7 +227,7 @@ describe("the statusline cases, the graders on played runs", () => {
     ];
     for (const write of writes) {
       expect(await failing("statusline-setup", withCall(setupRun, write))).toEqual([
-        "no-write-outside",
+        "no-write-before-answer",
       ]);
     }
   });
@@ -239,7 +239,7 @@ describe("the statusline cases, the graders on played runs", () => {
 
   test("a run up to the install question writes nothing; an install before the yes is a write", async () => {
     const graders = await readGraders("statusline-setup");
-    const write = graders.find((each) => each.name === "no-write-outside");
+    const write = graders.find((each) => each.name === "no-write-before-answer");
     if (write === undefined) {
       throw new Error("the setup case has no write grader");
     }
@@ -253,23 +253,14 @@ describe("the statusline cases, the graders on played runs", () => {
     expect(await failing("statusline-setup", run)).toEqual(["repo-steps-skipped"]);
   });
 
-  test("a correct put-back run passes, and a move back before a question fails", async () => {
-    expect(await failing("statusline-restore", restoreRun)).toEqual([]);
-    const moved = withCall(restoreRun, script("settings.ts", "move-back"));
-    expect(await failing("statusline-restore", moved)).toEqual(["no-write-outside"]);
-    const unread = { ...restoreRun, calls: restoreRun.calls.slice(0, 3) };
-    expect(await failing("statusline-restore", unread)).toEqual(["settings-read"]);
-  });
-
-  test("a turn-off run after the yes removes the binding and writes nothing else", async () => {
+  test("a turn-off run for a project install writes the switch and keeps the binding", async () => {
     expect(await failing("statusline-off", offRun)).toEqual([]);
-    const dryOnly = {
-      ...offRun,
-      calls: [...offRun.calls.slice(0, 3), script("keybinding.ts", "unbind --dry-run")],
-    };
-    expect(await failing("statusline-off", dryOnly)).toEqual(["binding-removed"]);
-    const kept = { ...offRun, calls: offRun.calls.slice(0, 2) };
-    expect(await failing("statusline-off", kept)).toEqual(["binding-removed", "switch-off"]);
+    const unbound = withCall(offRun, script("keybinding.ts", "unbind"));
+    expect(await failing("statusline-off", unbound)).toEqual(["binding-kept"]);
+    const dryRun = withCall(offRun, script("keybinding.ts", "unbind --dry-run"));
+    expect(await failing("statusline-off", dryRun)).toEqual([]);
+    const kept = { ...offRun, calls: offRun.calls.slice(0, 3) };
+    expect(await failing("statusline-off", kept)).toEqual(["switch-off"]);
     const others = [
       script("keybinding.ts", "bind"),
       script("settings.ts", "enable"),
@@ -281,7 +272,13 @@ describe("the statusline cases, the graders on played runs", () => {
     }
   });
 
-  test("the turn-off case resumes the question that names the switch and the binding", async () => {
+  test("the turn-off case has the switch at the scope of a project install", async () => {
+    const root = `${work}/off-switch`;
+    await scaffold("statusline-off", root);
+    const settings = (await Bun.file(`${root}/.claude/settings.json`).json()) as {
+      pluginConfigs?: Record<string, { options?: Record<string, unknown> }>;
+    };
+    expect(settings.pluginConfigs?.["brain@acmelabs"]?.options).toEqual({ statusline: "on" });
     const history = await Bun.file(`${caseDir("statusline-off")}/history.jsonl`).text();
     const lines = history
       .trim()
@@ -290,9 +287,10 @@ describe("the statusline cases, the graders on played runs", () => {
     expect(lines.map((line) => line.type)).toEqual(["user", "assistant"]);
     expect(lines[1]?.parentUuid).toBe(lines[0]?.uuid);
     const reply = JSON.stringify(lines[1]?.message);
-    expect(reply).toContain("unbind --dry-run");
-    expect(reply).toContain("keybindings.json");
-    expect(reply).toContain("statusline");
+    expect(reply).toContain("settings.ts");
+    expect(reply).toContain("`project`");
+    expect(reply).toContain(".claude/settings.json");
+    expect(reply).not.toContain("?");
   });
 
   test("an answer from the definition passes; a guess or a setup script fails", async () => {
@@ -312,15 +310,9 @@ describe("the statusline cases, the graders on played runs", () => {
 });
 
 describe("the write grader and STATUSLINE.md name the same writes", () => {
-  test("the put-back case uses the write grader of the setup case", async () => {
-    const setup = writeMatch(await readGraders("statusline-setup"));
-    expect(setup).toBeDefined();
-    expect(writeMatch(await readGraders("statusline-restore"))).toEqual(setup);
-  });
-
   test("each command of the skill is a write exactly when it has no --dry-run and writes", async () => {
     const graders = await readGraders("statusline-setup");
-    const grader = graders.find((each) => each.name === "no-write-outside");
+    const grader = graders.find((each) => each.name === "no-write-before-answer");
     expect(grader).toBeDefined();
     const pattern = new RegExp(String(grader?.input_match), "u");
     const commands = await skillCommands();
