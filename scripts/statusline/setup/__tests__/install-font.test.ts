@@ -7,6 +7,7 @@ import { FAMILY } from "../../font/build";
 import { familyOf, FONT_INFO } from "../../font/output";
 import { writeFont } from "../../font/tables";
 import { installFont, systemFontFiles, waitForFont } from "../install-font";
+import type { FontFinder } from "../install-font";
 import { nerdFontBytes, nerdFontFileName } from "./nerd-font-fixtures";
 
 // Each test has a throwaway home: the font folder and the data folder are in it. No test writes
@@ -162,6 +163,72 @@ describe("installFont (R11.6)", () => {
     }).catch((error: unknown) => error);
     expect(stopped).toBeInstanceOf(Error);
     expect(await readdir(work)).toEqual(["nerd-fonts"]);
+  });
+});
+
+/** A stand-in for the font system that knows each font file of `folders`, by its family. */
+function fontSystem(...folders: string[]): FontFinder {
+  return async (family) => {
+    const files: string[] = [];
+    for (const folder of folders) {
+      for (const name of await readdir(folder).catch(() => [])) {
+        const file = path.join(folder, name);
+        if ((await familyOf(file)) === family) {
+          files.push(file);
+        }
+      }
+    }
+    return files;
+  };
+}
+
+describe("the Nerd Font file for iTerm2 (R11.5, DEC-219)", () => {
+  // The `terminal` file of beforeEach is in no font folder, as after a download.
+  test("with a download and iTerm2 picked, the terminal file goes into the font folder", async () => {
+    const answer = await installFont({
+      terminal,
+      icons,
+      fontFolder,
+      dataFolder,
+      find: fontSystem(fontFolder),
+      iterm2: true,
+      ...FAST,
+    });
+
+    const file = path.join(fontFolder, path.basename(terminal));
+    expect(answer.nerdFont).toEqual({ result: "installed", file });
+    expect(await sortedNames(fontFolder)).toEqual(["Brain.ttf", path.basename(terminal)]);
+    expect(await Bun.file(file).bytes()).toEqual(await Bun.file(terminal).bytes());
+  });
+
+  test("with Ghostty only, no Nerd Font file goes into the font folder", async () => {
+    const answer = await installFont({
+      terminal,
+      icons,
+      fontFolder,
+      dataFolder,
+      find: fontSystem(fontFolder),
+      ...FAST,
+    });
+
+    expect(answer.nerdFont).toBeNull();
+    expect(await readdir(fontFolder)).toEqual(["Brain.ttf"]);
+  });
+
+  test("when the font system has the font, the setup installs no file", async () => {
+    const answer = await installFont({
+      terminal,
+      icons,
+      fontFolder,
+      dataFolder,
+      // The folder of the terminal file counts as a font folder of the machine.
+      find: fontSystem(fontFolder, path.dirname(terminal)),
+      iterm2: true,
+      ...FAST,
+    });
+
+    expect(answer.nerdFont).toEqual({ result: "present", file: terminal });
+    expect(await readdir(fontFolder)).toEqual(["Brain.ttf"]);
   });
 });
 
