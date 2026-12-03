@@ -711,6 +711,7 @@ mod/
     __tests__/golden-focus/    the focus reference of R15.11: the states, the corner pictures
   ui/                          the shared components of DEC-184 (R15.8)
     dialog.ts, hints.ts, segment-control.ts, select.ts, label.ts
+    dialog-body.ts             the first body row of a dialog after a key and after a wheel tick, as plain functions (R15.5)
     glyphs.ts                  the glyph codes of R15.9, compared with the font build's tables
     picture.ts                 the panel corner pictures
     __tests__/                 bun:test files at seam 2
