@@ -12,6 +12,7 @@ import { statuslineRows } from "../layout";
 import { leftPills } from "../pills-left";
 import { rightPills } from "../pills-right";
 import type { AccountFigures, RateLimit } from "../pills-right";
+import { startValues } from "../session-read";
 import { statuslineTree } from "../tree";
 import {
   ACCOUNT_CALLS,
@@ -552,6 +553,25 @@ describe("the account value at the site (R16.1, R16.7)", () => {
     await host.settle();
 
     expect(site.trees.map((tree) => textOf(tree).includes("$30/$100"))).toEqual([false, true]);
+  });
+
+  test("a new session shows the figures of the store at once, inside the age limits of R6.6 (R16.6)", async () => {
+    // An earlier session of the config folder saved the answers: usage 1 hour ago, credits 3
+    // hours ago.
+    const earlier = standInHost();
+    await earlier.store.set("statuslineAccount", fileData(HOUR, 3 * HOUR));
+    const host = standInHost({ memory: newDrawState, store: earlier.store });
+    const calls = standIn(fastSession, {}, host);
+
+    // `session.start` of the new session: no round of the account data ran in it.
+    await startValues(host.memory, calls, ON);
+    const tree = await drawOnly(calls, ON, WIDE, host.memory);
+
+    // The usage figures are younger than 9 hours and show. The credits amounts are older than 2
+    // hours and do not show.
+    expect(tree).toEqual(
+      treeOf({ fast: true, rateLimits: [], weeklyPercent: 63, account: accountUsage }),
+    );
   });
 
   test("a failed authorize draws the pills of a person with no login", async () => {

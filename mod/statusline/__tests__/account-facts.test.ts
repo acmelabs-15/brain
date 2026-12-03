@@ -64,7 +64,7 @@ function standIn(change: Partial<AccountFactCalls> = {}): StandIn {
       return Promise.resolve(calls.config);
     },
     accountData: () => {
-      asked.push("account file");
+      asked.push("store.get statuslineAccount");
       return Promise.resolve(calls.file);
     },
     ...change,
@@ -172,7 +172,11 @@ describe("what one read gives", () => {
       tokenVariableSet: false,
       data,
     });
-    expect(calls.asked).toEqual(["env.get token variables", "session.authorize", "account file"]);
+    expect(calls.asked).toEqual([
+      "env.get token variables",
+      "session.authorize",
+      "store.get statuslineAccount",
+    ]);
   });
 
   test("a session with a token variable: the mod reads no shared file (DEC-188)", async () => {
@@ -195,7 +199,7 @@ describe("what one read gives", () => {
       hasLogin: true,
       tokenVariableSet: true,
     });
-    expect(calls.asked).not.toContain("account file");
+    expect(calls.asked).not.toContain("store.get statuslineAccount");
   });
 
   test("a shared file that cannot be read gives no account data", async () => {
@@ -378,7 +382,7 @@ describe("the account read and the state value statuslineAccount (R16.3, R16.7)"
     await readSession(memory, calls, ON);
 
     expect(await modelWeeklyPercent()).toBe(63);
-    expect(calls.asked.filter((name) => name === "account file")).toHaveLength(1);
+    expect(calls.asked.filter((name) => name === "store.get statuslineAccount")).toHaveLength(1);
   });
 
   test("a reload of the mod: the new copy takes the value into its writer's copy, then writes only what differs", async () => {
