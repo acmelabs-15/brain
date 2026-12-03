@@ -1,11 +1,22 @@
 import { describe, expect, test } from "bun:test";
 
 import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
-import { hostAtom, sessionAtom } from "../atoms";
+import { readAccount } from "../account-facts";
+import { accountAtom, hostAtom, repoAtom, sessionAtom } from "../atoms";
 import type { HostValue } from "../atoms";
 import { newDrawState } from "../draw";
+import { readGit } from "../git";
+import { readRepoPullRequest } from "../pull-request";
 import { readGates, readSession, startValues } from "../session-read";
-import { ON, RESET_5H, RESET_7D, ROOT, standIn, typicalFacts } from "./draw-stand-in";
+import {
+  ACCOUNT_CALLS,
+  ON,
+  RESET_5H,
+  RESET_7D,
+  ROOT,
+  standIn,
+  typicalFacts,
+} from "./draw-stand-in";
 
 // SPEC-010 R16.1 and R16.3: the session read and the gate read give the state values
 // `statuslineSession` and `statuslineHost`, at seam 2: the stand-in for the mods API has the
@@ -141,9 +152,11 @@ describe("the start of the two values at session.start (R16.5)", () => {
 
     await startValues(newDrawState(), calls, ON);
 
-    expect(await calls.host.state.get(sessionAtom.ref)).toMatchObject({ version: 1 });
-    expect(await calls.host.state.get(hostAtom.ref)).toMatchObject({ version: 1 });
-    expect(calls.asked.filter((name) => name === "session.cwd")).toHaveLength(1);
+    // The gate read found the gates open: the session read, the git read and the account read ran.
+    for (const atom of [sessionAtom, hostAtom, repoAtom, accountAtom]) {
+      expect(await calls.host.state.get(atom.ref)).toMatchObject({ version: 1 });
+    }
+    expect(calls.asked.filter((name) => name === "session.model")).toHaveLength(1);
     expect(calls.asked.filter((name) => name === "settings.read statusLine")).toHaveLength(1);
   });
 
@@ -165,5 +178,78 @@ describe("the start of the two values at session.start (R16.5)", () => {
     // The host value is as it was: the new copy has it in its writer's copy and writes nothing.
     expect(await host.state.get(hostAtom.ref)).toEqual({ value: hostValue, version: 1 });
     expect(host.memory.writer.copy.statuslineHost).toEqual(hostValue);
+  });
+});
+
+/**
+ * A session with a `statusLine` command, after `session.start`. `setCommand` changes the setting,
+ * and `started` tells which reads made a call.
+ */
+async function sessionWithCommand() {
+  let command: unknown = { type: "command", command: "my-statusline" };
+  let gitCommands = 0;
+  const calls = standIn({
+    statusLineSetting: () => Promise.resolve(command),
+    run: () => {
+      gitCommands += 1;
+      return Promise.reject(new Error("no git in the stand-in"));
+    },
+  });
+  const memory = newDrawState();
+  await startValues(memory, calls, ON);
+  return {
+    calls,
+    memory,
+    setCommand: (value: unknown) => {
+      command = value;
+    },
+    started: () => ({
+      sessionRead: calls.asked.includes("session.model"),
+      gitRead: calls.asked.some((name) => name.startsWith("vcs.detect")),
+      pullRequestRead: gitCommands > 0,
+      accountRead: calls.asked.some((name) => ACCOUNT_CALLS.includes(name)),
+    }),
+  };
+}
+
+/** No read but the gate read made a call. */
+const NONE = { sessionRead: false, gitRead: false, pullRequestRead: false, accountRead: false };
+
+describe("the reads and the gates of R1.2 (R16.11, agent's choice 94)", () => {
+  test("while a gate is closed, only the gate read runs: no start of the timer or of an event starts another read", async () => {
+    const { calls, memory, started } = await sessionWithCommand();
+
+    // The timer and the events of the session start each read.
+    await Promise.all([
+      readGates(memory, calls, ON),
+      readSession(memory, calls, ON),
+      readGit(memory, calls, ON),
+      readRepoPullRequest(memory, calls, ON),
+      readAccount(memory, calls, ON),
+    ]);
+
+    expect(started()).toEqual(NONE);
+    expect(await calls.host.state.get(hostAtom.ref)).toMatchObject({
+      value: { commandSet: true },
+      version: 1,
+    });
+  });
+
+  test("when the gate read finds the gates open, each read starts at once", async () => {
+    const { calls, memory, setCommand, started } = await sessionWithCommand();
+    expect(started()).toEqual(NONE);
+
+    // The person removes the command: the next gate read of the timer finds no closed gate.
+    setCommand(null);
+    await readGates(memory, calls, ON);
+    // The gate read does not wait for the reads that it starts.
+    await Bun.sleep(1);
+
+    expect(started()).toEqual({
+      sessionRead: true,
+      gitRead: true,
+      pullRequestRead: true,
+      accountRead: true,
+    });
   });
 });

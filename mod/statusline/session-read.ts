@@ -8,8 +8,8 @@
 // `turn.step`, and a draw of the `Welcome` site. `api.ts` gives the mods API calls; a test gives
 // a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { writeAccountValue } from "./account-facts";
-import type { AccountReadMemory } from "./account-facts";
+import { startAccount, writeAccountValue } from "./account-facts";
+import type { AccountGetCalls, AccountReadCalls, AccountReadMemory } from "./account-facts";
 import type { CutSwitch } from "./actions";
 import { writeState, writeStateAgain } from "./atoms";
 import type { HostValue, SessionValue, StateRead, WriterCalls } from "./atoms";
@@ -17,12 +17,13 @@ import { effortLevel, savedEffort } from "./effort";
 import type { ValueFacts } from "./focus";
 import { writeFocusFacts } from "./focus-hooks";
 import type { FocusCalls } from "./focus-hooks";
-import { readGit } from "./git";
-import type { GitReadCalls, RepoReadMemory } from "./git";
+import { readGit, startRepo } from "./git";
+import type { GitReadCalls, RepoGetCalls, RepoReadMemory } from "./git";
 import { isDirectoryNameLong } from "./pills-left";
 import type { RateLimit } from "./pills-right";
 import { settled } from "./settled";
 import type { OptionValues } from "./values";
+import { isGateClosed } from "./version-gate";
 
 /** The figures of `$.session.usage()` that the pills use. */
 export type UsageReading = {
@@ -99,6 +100,11 @@ export type ReadMemory = {
   readonly running: Partial<Record<ReadKey, Promise<void>>>;
   /** The state values whose read was started again while it ran: one more read follows it. */
   readonly startedAgain: Set<ReadKey>;
+  /**
+   * The last gate read found a closed gate of R1.2, so each other read waits (R16.11). The gate
+   * read that finds the gates open again starts them.
+   */
+  readsWait: boolean;
   /** The model name, with the model id that it was read for (R16.1). */
   modelName?: { readonly id: string | undefined; readonly name: string };
   /** The facts of the process, read one time for each copy of the mod (R16.3). */
@@ -121,7 +127,7 @@ export type ValuesMemory = AccountReadMemory & {
 };
 
 export function newReadMemory(): ReadMemory {
-  return { running: {}, startedAgain: new Set() };
+  return { running: {}, startedAgain: new Set(), readsWait: false };
 }
 
 const NO_USAGE: UsageReading = { context: { window: 0 }, rateLimits: [] };
@@ -393,7 +399,8 @@ async function sessionValueAtDirectory(
  * The session read, which writes the state value `statuslineSession` (R16.1). A hook starts it
  * and does not wait for it (`startRead`). The read owns each field but the notes of the effort
  * level: it keeps those as the writer's copy has them at the time of the write, so a note that a
- * hook wrote while the read ran stays (R16.9).
+ * hook wrote while the read ran stays (R16.9). While a gate of R1.2 is closed, no read starts
+ * (R16.11).
  */
 export function readSession(
   memory: ValuesMemory,
@@ -401,6 +408,9 @@ export function readSession(
   options: OptionValues,
 ): Promise<void> {
   const { writer } = memory;
+  if (isGateClosed(writer.copy.statuslineHost)) {
+    return Promise.resolve();
+  }
   return startRead(memory, calls, options, "statuslineSession", async () => {
     const reading = await sessionValueAtDirectory(memory, calls, options);
     const notes = writer.copy.statuslineSession ?? {};
@@ -408,16 +418,54 @@ export function readSession(
   });
 }
 
-/** The gate read, which writes the state value `statuslineHost` (R16.3, `startRead`). */
-export function readGates(
+/**
+ * The mods API calls of the gate read with those of each read that waits for it (R16.11): the
+ * session read, the git read with the pull request read, and the account read, each with the
+ * read of its state value.
+ */
+export type GateCalls = GateReadCalls &
+  SessionReadCalls &
+  RepoGetCalls &
+  AccountReadCalls &
+  AccountGetCalls;
+
+/**
+ * Starts each read but the gate read: the session read, the git read and then the pull request
+ * read (`startRepo`), and the account read (`startAccount`). No read rejects.
+ */
+async function startReads(
   memory: ValuesMemory,
-  calls: GateReadCalls & FocusCalls,
+  calls: GateCalls,
+  options: OptionValues,
+): Promise<void> {
+  await Promise.all([
+    readSession(memory, calls, options),
+    startRepo(memory, calls, options),
+    startAccount(memory, calls, options),
+  ]);
+}
+
+/**
+ * The gate read, which writes the state value `statuslineHost` (R16.3, `startRead`). While a gate
+ * of R1.2 is closed, only this read runs (R16.11, agent's choice 94): each other read asks
+ * `isGateClosed` at its start, so it runs for no statusline that does not draw. When this read
+ * finds the gates open after a closed gate, each of those reads starts at once, and the gate
+ * read does not wait for them.
+ */
+export async function readGates(
+  memory: ValuesMemory,
+  calls: GateCalls,
   options: OptionValues,
 ): Promise<void> {
   const { writer, reads } = memory;
-  return startRead(memory, calls, options, "statuslineHost", async () => {
+  await startRead(memory, calls, options, "statuslineHost", async () => {
     await writeState(writer, calls, "statuslineHost", await hostValue(reads, calls));
   });
+  const waited = reads.readsWait;
+  reads.readsWait = isGateClosed(writer.copy.statuslineHost);
+  if (waited && !reads.readsWait) {
+    void startReads(memory, calls, options);
+  }
 }
 
 /**
@@ -465,14 +513,17 @@ async function takeCutIntoCopy(
 }
 
 /**
- * The start of the two values in a copy of the mod (`session.start`, R16.5). A reload of the mod
+ * The start of the values in a copy of the mod (`session.start`, R16.5). A reload of the mod
  * keeps each state value: the new copy first reads each one into its writer's copy, so each read
  * then writes only what differs. It takes the cut of the key `t` into the copy too. In a new
- * session each value is absent, and each read writes its value. It never rejects.
+ * session each value is absent, and each read writes its value.
+ * The gate read runs first. Each other read starts when it found the gates of R1.2 open; with a
+ * closed gate each one waits for the gate read that finds them open (R16.11, `readGates`). It
+ * never rejects.
  */
 export async function startValues(
   memory: ValuesMemory,
-  calls: ValueCalls,
+  calls: ValueCalls & GateCalls,
   options: OptionValues,
 ): Promise<void> {
   await Promise.all([
@@ -480,7 +531,10 @@ export async function startValues(
     takeIntoCopy(memory, calls, "statuslineHost"),
     takeCutIntoCopy(memory, calls),
   ]);
-  await Promise.all([readSession(memory, calls, options), readGates(memory, calls, options)]);
+  await readGates(memory, calls, options);
+  if (!memory.reads.readsWait) {
+    await startReads(memory, calls, options);
+  }
 }
 
 // The events of the session (R16.3, R16.5). Each function is what a hook of `api.ts` does with

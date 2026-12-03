@@ -21,7 +21,7 @@ import type {
 
 import { askAccountData, configFilePath, isAccountDataOn, isLogin, isVariableSet } from "./account";
 import type { AccountCalls, AccountEnvironment } from "./account";
-import { readAccount, startAccount } from "./account-facts";
+import { readAccount } from "./account-facts";
 import type { AccountGetCalls, AccountReadCalls } from "./account-facts";
 import type { AccountFile, AccountFileData } from "./account-file";
 import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
@@ -49,7 +49,7 @@ import {
   takeKey,
 } from "./focus-hooks";
 import type { FocusCalls } from "./focus-hooks";
-import { atFileChanged, readGit, sessionWatchPaths, startRepo } from "./git";
+import { atFileChanged, readGit, sessionWatchPaths } from "./git";
 import type { GitReadCalls, RepoGetCalls } from "./git";
 import { readRepoPullRequest } from "./pull-request";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
@@ -68,13 +68,14 @@ import {
 } from "./session-read";
 import type {
   CutReadCalls,
+  GateCalls,
   StateGetCalls,
   TurnStep,
   ValueCalls,
   WelcomeProps,
 } from "./session-read";
-import { statuslineStarter } from "./start";
-import type { AccountRound } from "./start";
+import { checkClock, statuslineStarter } from "./start";
+import type { AccountRound, ClockCalls } from "./start";
 import type { TreeElements } from "./tree";
 import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
@@ -220,19 +221,6 @@ async function accountRound($: EngineInterface, options: OptionValues): Promise<
 
 /** The start function of this copy of the mod: it keeps the one timer (R1.4, R9.6). */
 const starter = statuslineStarter();
-
-/**
- * The site draws again now, for the timer. No key, no action and no change of the keyboard focus
- * calls it: a write of a state value draws each site that read it (R16.1). The timer runs outside
- * each hook, so an error here goes to the debug log (DEC-164).
- */
-function repaint($: EngineInterface): void {
-  try {
-    $.ui.invalidate("ui.render");
-  } catch (error) {
-    $.ui.log(`statusline repaint: ${String(error)}`, { to: "debug" });
-  }
-}
 
 /**
  * The command of the keyboard focus (R15.1): `immediate`, so it also runs while a turn runs
@@ -468,6 +456,16 @@ function valueCalls($: EngineInterface): ValueCalls {
 }
 
 /**
+ * The mods API calls of the gate read, with those of each read that waits for it (R16.11): the
+ * session read, the git read with the pull request read, and the account read. While a gate of
+ * R1.2 is closed, only the gate read runs; when it finds the gates open, it starts the others.
+ * `session.start` and the timer start the gate read.
+ */
+function gateCalls($: EngineInterface): ValueCalls & GateCalls {
+  return { ...valueCalls($), ...accountReadCalls($), ...stateGetCalls($) };
+}
+
+/**
  * The mods API calls of a draw (R2, R5.5, R16.1). Each call is spelled at its call site. For
  * the session, for the account, for the gates of R1.2 and for git a draw has only the reads of
  * their state values.
@@ -507,6 +505,24 @@ export function drawStatusline(
   }
   // `drawAtSite` catches the errors of the draw itself and then gives `next(e)`.
   return drawAtSite({ state: drawState, calls, options, props: e.props, elements, pass: next });
+}
+
+/**
+ * The mods API calls of the check of the clock, which the timer starts at each tick (R16.11): the
+ * clock, and the calls of the focus value for the rule for fast mode (R16.8). `repaint` is the
+ * one `$.ui.invalidate` of the mod, for a text that follows the clock. No key, no action and no
+ * change of the keyboard focus asks for a draw: a write of a state value draws each site that
+ * read it (R16.1). The check catches an error of the call and writes it to the debug log
+ * (DEC-164).
+ */
+function clockCalls($: EngineInterface): ClockCalls {
+  return {
+    ...focusCalls($),
+    now: () => $.clock.now(),
+    repaint: () => {
+      $.ui.invalidate("ui.render");
+    },
+  };
 }
 
 /** The mods API calls of the actions (R15.5 to R15.7). Each call is spelled at its call site. */
@@ -639,10 +655,10 @@ export async function takeStatuslineKey(
  * The start of the statusline feature, from the one `session.start` hook: the command of the
  * keyboard focus (R15.1), the start of the focus value (R16.8), the session read, the gate read,
  * the git read and the account read with the write of their state values (R16.5), the pull
- * request read (R7.3), and one 1-second timer. The timer repaints the site, starts the session
- * read each second, the gate read and the git read each 5 seconds and the pull request read each
- * 5 minutes, and each minute it runs the account round and then starts the account read (R1.4,
- * R6, R9.6). It never rejects: an error goes to the debug log.
+ * request read (R7.3), and one timer of 5 seconds. Each tick of the timer checks the texts that
+ * follow the clock and starts the session read, the gate read and the git read; each minute it
+ * runs the account round and then starts the account read; each 5 minutes it starts the pull
+ * request read (R1.4, R6, R9.6, R16.11). It never rejects: an error goes to the debug log.
  */
 export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
   // The register call never rejects, and the timer does not wait for it.
@@ -650,25 +666,23 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
   if (isStatuslineOn(options)) {
     // After a reload the focus value stays: a dialog in the pane closes (R16.8). It never rejects.
     void startFocus(drawState, focusHookCalls($));
-    // Each read runs one time and writes its state value (R16.5). It never rejects.
-    void startValues(drawState, valueCalls($), options);
-    // The git read, and then the pull request read (R7.3, R16.10). It never rejects.
-    void startRepo(drawState, repoCalls($), options);
-    void startAccount(drawState, accountReadCalls($), options);
+    // The gate read runs first. With the gates of R1.2 open, each other read then runs one time
+    // and writes its state value (R16.5, R16.11). It never rejects.
+    void startValues(drawState, gateCalls($), options);
   }
   try {
     await starter.start(
       {
-        everySecond: (fn) => $.clock.every(1000, fn),
-        repaint: () => {
-          repaint($);
+        everyFiveSeconds: (fn) => $.clock.every(5000, fn),
+        // The check and each read never reject, and the timer does not wait for one.
+        checkClock: () => {
+          void checkClock(drawState, clockCalls($), options);
         },
-        // No read rejects, and the timer does not wait for one.
         readSession: () => {
           void readSession(drawState, valueCalls($), options);
         },
         readGates: () => {
-          void readGates(drawState, valueCalls($), options);
+          void readGates(drawState, gateCalls($), options);
         },
         readGit: () => {
           void readGit(drawState, repoCalls($), options);

@@ -7,7 +7,7 @@
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { newAccountMemory } from "./account-facts";
 import type { AccountGetCalls, AccountMemory } from "./account-facts";
-import { accountPillInputs } from "./account-pills";
+import { accountPillInputs, clockTexts } from "./account-pills";
 import { newStateWriter, writeStateAfterDraw } from "./atoms";
 import type { StateRead, StateWriter } from "./atoms";
 import { effortLevel } from "./effort";
@@ -29,7 +29,7 @@ import { statuslineTree } from "./tree";
 import type { TreeElements } from "./tree";
 import { fixedCutOf, isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
-import { meetsVersionGate } from "./version-gate";
+import { isGateClosed } from "./version-gate";
 
 /** The props of the `StatusLine` site that the draw reads (RES-270, RES-279). */
 export type SiteProps = {
@@ -83,6 +83,11 @@ export type DrawState = {
    * first draw of this copy of the mod, and after a draw that gave `next(e)` for a gate.
    */
   lastRows?: Cell[][];
+  /**
+   * What the last draw showed that follows the clock (`clockTexts`, R16.11): the timer asks for a
+   * draw when the text of its clock time differs. Absent with no rows of the mod, as `lastRows`.
+   */
+  clockTexts?: string;
 };
 
 export function newDrawState(): DrawState {
@@ -124,8 +129,11 @@ async function icons(state: DrawState, calls: DrawCalls): Promise<Icons> {
   return loaded;
 }
 
-/** The rows of a draw, and the facts that the draw learned for the keyboard focus (R15.4). */
-type Drawn = { readonly rows: Cell[][]; readonly facts: DrawFacts };
+/**
+ * The rows of a draw, the facts that the draw learned for the keyboard focus (R15.4), and what
+ * the rows show that follows the clock (R16.11).
+ */
+type Drawn = { readonly rows: Cell[][]; readonly facts: DrawFacts; readonly clock: string };
 
 /**
  * A draw that has no rows of the mod: a gate of R1.2 fails, or a state value that the draw needs
@@ -152,7 +160,7 @@ async function drawRows(
   if (session === undefined || host === undefined || repo === undefined || account === undefined) {
     return "absent";
   }
-  if (host.commandSet || host.isScreenReader || !meetsVersionGate(host.version)) {
+  if (isGateClosed(host)) {
     return "gate";
   }
   const { directory, modelId } = session;
@@ -194,6 +202,7 @@ async function drawRows(
     ...icon,
   });
   return {
+    clock: clockTexts({ account, rateLimits, now }, options),
     rows: statuslineRows({ left, right, columns: props.columns, maxRows: props.maxRows }),
     facts: { directoryCutOn: fixedCutOf(leftOptions, "statuslineDirectoryCut").on },
   };
@@ -265,11 +274,13 @@ export async function drawAtSite<Tree>(input: {
       noteNoDraw(focus);
       state.focus.drawFacts = undefined;
       state.lastRows = undefined;
+      state.clockTexts = undefined;
     } else {
       noteDraw(focus, drawn.rows);
       state.focus.drawFacts = drawn.facts;
       noteFacts(focus, state.focus);
       state.lastRows = focusRows(focus, drawn.rows, props);
+      state.clockTexts = drawn.clock;
     }
     writeStateAfterDraw(state.writer, calls, "statuslineFocus", focusValueOf(focus), read);
   }

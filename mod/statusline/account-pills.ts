@@ -10,6 +10,7 @@ import type { AccountFacts } from "./account-facts";
 import { isAnswerFresh } from "./account-file";
 import type { AccountAddress, AccountFileData } from "./account-file";
 import type { AccountValue } from "./atoms";
+import { usageResetTexts } from "./pills-right";
 import type { AccountCredits, AccountFigures, RateLimit } from "./pills-right";
 import { pickValue } from "./values";
 import type { OptionValues } from "./values";
@@ -182,4 +183,18 @@ export function accountPillInputs(input: AccountPillFacts): AccountPillInputs {
     ...(Object.keys(account).length === 0 ? {} : { account }),
     ...(weeklyPercent === undefined ? {} : { weeklyPercent }),
   };
+}
+
+/**
+ * What the pills show that follows the clock (R16.11), as one text to compare: what the age
+ * limits of R6.6 leave of the account data (`accountPillInputs`), and the time to a reset in each
+ * reset segment (`usageResetTexts`). No pill shows a second, so the text changes one time each
+ * minute at most. A draw keeps the text of its clock time, and the timer asks for a draw when the
+ * text of its own clock time differs.
+ */
+export function clockTexts(facts: AccountPillFacts, options: OptionValues): string {
+  const inputs = accountPillInputs(facts);
+  const { rateLimits, now } = facts;
+  const resets = usageResetTexts({ rateLimits, account: inputs.account, now, options });
+  return JSON.stringify([inputs, resets]);
 }
