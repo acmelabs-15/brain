@@ -42,7 +42,7 @@ import type { FocusCalls } from "./focus-hooks";
 import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
-import { startValues } from "./session-read";
+import { readGates, readSession, startValues } from "./session-read";
 import type { ValueCalls } from "./session-read";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
@@ -537,9 +537,10 @@ export async function takeStatuslineKey($: EngineInterface, e: UiKeyInput): Prom
 
 /**
  * The start of the statusline feature, from the one `session.start` hook: the command of the
- * keyboard focus (R15.1), the start of the focus value (R16.8), and one 1-second timer that
- * repaints the site and runs the account round each minute (R1.4, R6, R9.6). It never rejects: an
- * error goes to the debug log.
+ * keyboard focus (R15.1), the start of the focus value (R16.8), the session read and the gate
+ * read with the write of their state values (R16.5), and one 1-second timer. The timer repaints
+ * the site, starts the session read each second and the gate read each 5 seconds, and runs the
+ * account round each minute (R1.4, R6, R9.6). It never rejects: an error goes to the debug log.
  */
 export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
   // The register call never rejects, and the timer does not wait for it.
@@ -556,6 +557,13 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
         everySecond: (fn) => $.clock.every(1000, fn),
         repaint: () => {
           repaint($);
+        },
+        // Neither read rejects, and the timer does not wait for one.
+        readSession: () => {
+          void readSession(drawState, valueCalls($));
+        },
+        readGates: () => {
+          void readGates(drawState, valueCalls($));
         },
         log: (text) => {
           $.ui.log(text, { to: "debug" });

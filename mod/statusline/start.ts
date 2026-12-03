@@ -1,7 +1,8 @@
 // The start function of the statusline feature (SPEC-010 R1.4, R9.6): one 1-second timer, which
-// repaints the `StatusLine` site and runs the round of the account data (R6) each minute. A change
-// of an option reloads the mod and runs the start again, so a start that runs again stops the
-// timer of the start before it. `api.ts` gives the mods API calls; a test gives a stand-in.
+// repaints the `StatusLine` site, starts the session read each second and the gate read each 5
+// seconds (R16.3), and runs the round of the account data (R6) each minute. A change of an option
+// reloads the mod and runs the start again, so a start that runs again stops the timer of the
+// start before it. `api.ts` gives the mods API calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
@@ -12,6 +13,13 @@ export type StartCalls = {
   readonly everySecond: (fn: () => void) => { readonly cancel: () => void };
   /** `$.ui.invalidate("ui.render")`: the hook does not run on a clock (RES-285). */
   readonly repaint: () => void;
+  /**
+   * Starts the session read, which writes the state value `statuslineSession` at a change
+   * (R16.1). The timer does not wait for the read.
+   */
+  readonly readSession: () => void;
+  /** Starts the gate read, which writes the state value `statuslineHost` at a change (R16.3). */
+  readonly readGates: () => void;
   /** `$.ui.log(text, { to: "debug" })`. */
   readonly log: (text: string) => void;
 };
@@ -23,6 +31,9 @@ export type AccountRound = (() => Promise<void>) | undefined;
 // request goes out.
 const TICKS_PER_ACCOUNT_ROUND = 60;
 
+// The two gates of R1.2 that the mod reads are read each 5 seconds (R16.3).
+const TICKS_PER_GATE_READ = 5;
+
 /** The start function: the calls, the options, and the preparation of the account round. */
 type Start = (
   calls: StartCalls,
@@ -32,9 +43,10 @@ type Start = (
 
 /**
  * The start function of one copy of the mod. It keeps one timer: each start stops the timer of the
- * start before it. With the option `statusline` off it starts no timer. The account round runs at
- * the start and each 60 ticks, never twice at one time; with no `prepareAccount` there is none. It
- * never rejects: an error of the account data goes to the debug log, and the repaint goes on.
+ * start before it. With the option `statusline` off it starts no timer. Each tick starts the
+ * session read, and each 5th tick the gate read. The account round runs at the start and each 60
+ * ticks, never twice at one time; with no `prepareAccount` there is none. It never rejects: an
+ * error of the account data goes to the debug log, and the repaint goes on.
  */
 export function statuslineStarter(): { readonly start: Start } {
   let timer: { readonly cancel: () => void } | undefined;
@@ -67,6 +79,10 @@ export function statuslineStarter(): { readonly start: Start } {
     timer = calls.everySecond(() => {
       calls.repaint();
       ticks += 1;
+      calls.readSession();
+      if (ticks % TICKS_PER_GATE_READ === 0) {
+        calls.readGates();
+      }
       if (ticks % TICKS_PER_ACCOUNT_ROUND === 0) {
         void runRound();
       }
