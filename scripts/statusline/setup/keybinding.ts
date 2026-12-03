@@ -246,36 +246,19 @@ function findBindings(blocks: Block[]): Found {
 }
 
 /**
- * The blocks with the binding of the setup and with no binding of the keys to another action in
- * the Chat context. The binding goes to the place of the first such binding. With none, it goes
- * to the end of the first Chat block, or into a new Chat block at the end of the list.
+ * The blocks with the binding of the setup: at the end of the first Chat block, or in a new Chat
+ * block at the end of the list. The caller gives blocks whose Chat context does not bind the keys.
  */
 function withFocusKey(blocks: Block[]): Block[] {
-  let placed = false;
-  const next = blocks.map((block) => {
-    if (block.context !== CONTEXT) {
-      return block;
-    }
-    const kept: [string, Action][] = [];
-    for (const [keys, action] of Object.entries(block.bindings)) {
-      if (!isFocusKeys(keys)) {
-        kept.push([keys, action]);
-      } else if (!placed) {
-        kept.push([FOCUS_KEYS, FOCUS_ACTION]);
-        placed = true;
-      }
-    }
-    return { ...block, bindings: Object.fromEntries(kept) };
-  });
-  if (placed) {
-    return next;
-  }
-  const index = next.findIndex((block) => block.context === CONTEXT);
-  const chat = next[index];
+  const index = blocks.findIndex((block) => block.context === CONTEXT);
+  const chat = blocks[index];
   if (!chat) {
-    return [...next, { context: CONTEXT, bindings: { [FOCUS_KEYS]: FOCUS_ACTION } }];
+    return [...blocks, { context: CONTEXT, bindings: { [FOCUS_KEYS]: FOCUS_ACTION } }];
   }
-  return next.with(index, { ...chat, bindings: { ...chat.bindings, [FOCUS_KEYS]: FOCUS_ACTION } });
+  return blocks.with(index, {
+    ...chat,
+    bindings: { ...chat.bindings, [FOCUS_KEYS]: FOCUS_ACTION },
+  });
 }
 
 /**
