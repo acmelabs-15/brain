@@ -205,9 +205,15 @@ async function sessionReading(reads: ReadMemory, calls: SessionReadCalls): Promi
     reads.effortVariable,
   ]);
   const modelName = await modelNameOf(reads, calls, modelId);
-  const effortSaved = savedEffort(savedSettings, modelId);
-  const reading = { directory, modelId, modelName, effortVariable, effortSaved, fast };
-  return { ...reading, ...usageFields(usage) };
+  return {
+    directory,
+    modelId,
+    modelName,
+    effortVariable,
+    effortSaved: savedEffort(savedSettings, modelId),
+    fast,
+    ...usageFields(usage),
+  };
 }
 
 /** The version of Claude Code, the platform and the switch of the test dialog. */
