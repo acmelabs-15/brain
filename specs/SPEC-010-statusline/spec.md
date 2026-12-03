@@ -968,6 +968,12 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 100 | The `write` command of the Apple Terminal setup takes the index of a profile, from 1, in the order of the `profiles` answer, and never its name. The profile file is `statusline-profile-<12 digits of the SHA-256 of the profile name>.terminal`: one file for each profile, with no free text in its name. A profile name is free text, often from an imported theme, and a name with `$(...)` in a shell argument runs a command. The other way, single quotes around the name, keeps free text of a person in two commands (the review of R16 asked) | R11.4 |
 | 101 | A failed pull request read writes no store entry, and it takes the number away in its own session only. Only exit 1 of `rev-parse --verify --quiet` is the answer "not pushed"; an exit 0 with no commit id is a failed read. After a failed read, the session shows a store entry only when the entry is newer than that read (the review of R16 asked) | R7.4, R16.6 |
 | 102 | For the count of the found terminals (DEC-201), Apple Terminal is not a found terminal when its check answers `not-offered` or `error`. An Apple Terminal that never ran has no settings file and answers `error`. The rule of DEC-201 needs a clear count, and the text before did not say it; each of the four kept evaluation runs read it this way (task 33b built it) | R11.4 |
+| 103 | With the fixed cut off in the options the directory pill shows the full name, also when the session value of the key `t` says `on`. Only the session value `off` changes the draw. Before, a person who used `t` and then turned the option off kept the cut to the end of the process (DEC-207 says that the pill then always shows the full name; task 71 found it) | R15.6 |
+| 104 | A key with Shift acts as the plain key: Shift+F is `f`. DEC-205 names only Ctrl and Meta | R15.3 |
+| 105 | The moment of the key `t` is in the memory of the mod, not in a state value. After a reload the new copy has no moment, so it puts the cut back at once | R15.6, R16.5 |
+| 106 | Each `session.load` puts a cut back that the key `t` turned off, not only `/clear` | R16.5 |
+| 107 | With the fixed cut off in the options the mod still takes the key `t`: the focus stays and the prompt gets no `t`, as with `f` while its hint does not show | R15.3, R15.6 |
+| 108 | The option of the fixed cut is one more fact, `directoryCutOptionOn`, in the state value `statuslineFocus` | R16.2 |
 
 ## Open Questions
 

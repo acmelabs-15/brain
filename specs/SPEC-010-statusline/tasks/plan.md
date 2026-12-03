@@ -161,21 +161,20 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 68 | Three differences from the reference: the plain text name, the pane rows and a pane that fails | task | resolved | 58 | 65731453 (merge of f1098e6a); `bun run check` on f1098e6a: 2523 tests pass, 0 fail, 4 skip; the merge adds docs only, and the workspace check passes on it; the replay passes its 174 states with one new named exception, the rows of the `ui.open` call (DEC-199); `bun run validate`: accepted with one approved warning; `bun run statusline:screen` with `focus.json` and the new `focus-pane.json`: pass, 3 sessions, and the inline pane of the classic renderer shows all 26 rows of the Model dialog; each long command ran one time; the code simplification step ran and found nothing to change; the agent's choices 87 and 89 |
 | 69 | The dialog shapes on codes that Ghostty does not constrain | task | resolved | 46, 53 | e75f262f (merge of 066f6d2a, which holds the merge of the head with task 70); `bun run check` on 066f6d2a: 2594 tests pass, 0 fail, 4 skip; the commits of the head after it change only docs, and the workspace check passes; `bun run validate` on b04c082f: accepted with one approved warning; `bun run statusline:screen` on b04c082f: pass; the replay passes its 174 states through one code map, and no golden file changed; the model of RES-309 gives 1.000 for the pink fills at 1x and 0 changed pixels in 75 dialog scenes at 2x; one criterion is met in part: two of the four outline lines keep a dip of 0.89 for 0.98 at each cell edge at 1x, a question for Peter after his look; the code simplification step ran (3 commits); `T69-result.md`. Peter's look at both screens is a line of checkpoint 56 |
 | 70 | The hint row under the last pill row | task | resolved | 49, 53 | 5773505e (merge of b5ccb8b3); `bun run check` on b5ccb8b3: 2586 tests pass, 0 fail, 4 skip; the merge adds no change of another task, so the merged tree is the tree of the task; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: pass, 166 PASS lines, 0 FAIL lines; the replay passes its 174 states with no new exception, because no golden state has two pill rows; the code simplification step ran (1 commit); `T70-result.md`. Peter's look in a narrow window is a line of checkpoint 56 |
-| 71 | The keys of a focused pill: no key with Ctrl or Meta, and a cut that comes back | task | in-progress | 49, 53, 64 | — |
+| 71 | The keys of a focused pill: no key with Ctrl or Meta, and a cut that comes back | task | resolved | 49, 53, 64 | f1ff4720 (merge of 3b3def19, which holds the merges of the head with task 69 and the docs); `bun run check` on 3b3def19: 2603 tests pass, 0 fail, 4 skip; the head after it adds one decision record, and the workspace check passes; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: pass, 166 PASS lines, 0 FAIL lines; the replay passes its 174 states with two named exceptions for DEC-207 (9 golden states press `t` with the cut off in the options), and no golden file changed; DEC-205, DEC-206 and DEC-207 are built; the code simplification step ran (1 commit; nothing to change two times); the agent's choices 103 to 108; two agents built it, because the session started again; `T71-result.md` |
 | 72 | The setup case of the evaluation does not depend on the machine | task | in-progress | 29, 30 | — |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 71 |
-| 2 | 56 (checkpoint) |
-| 3 | 30 (checkpoint) |
-| 4 | 33, 35, 72 |
-| 5 | 34 (checkpoint) |
-| 6 | 37 |
-| 7 | 38 (checkpoint) |
+| 1 | 56 (checkpoint) |
+| 2 | 30 (checkpoint) |
+| 3 | 33, 35, 72 |
+| 4 | 34 (checkpoint) |
+| 5 | 37 |
+| 6 | 38 (checkpoint) |
 
-Critical path, 7 rows: 71, 56, 30, 33, 34, 37, 38.
+Critical path, 6 rows: 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
