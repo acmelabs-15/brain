@@ -46,7 +46,7 @@ A hint row under the pills shows the keys of the pill with the focus. Each hint 
 
 - `c` copies the path of the directory.
 - `t` turns the fixed cut of the directory name off, so that the pill shows the full name. The cut comes back by itself 15 to 20 seconds after the key, also when the focus ended. A second `t` before that time puts the cut back at once. `/clear` and a reload of the mod put it back too. `settings.json` does not change. The hint shows while the directory name takes more cells than its cut length.
-- With `statuslineDirectoryCut` set to `off`, `t` turns the cut on for this session only. That choice stays through `/clear` and through a reload of the mod, and it ends with the process of Claude Code.
+- With `statuslineDirectoryCut` set to `off`, the key `t` does nothing, and its hint does not show.
 - `f` turns fast mode on or off. The hint shows while all of these hold:
   - Claude Code lists fast mode in `/config`.
   - The model of the session is not Haiku.

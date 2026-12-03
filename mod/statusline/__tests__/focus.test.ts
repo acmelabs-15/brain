@@ -108,6 +108,7 @@ describe("a key with Ctrl or Meta while the focus is on (R15.3, DEC-205)", () =>
   const facts: FocusFacts = {
     directory: "/work/proj",
     directoryNameIsLong: true,
+    directoryCutOptionOn: true,
     directoryCutOn: true,
     fastRow: false,
     modelId: "claude-opus-5-5",

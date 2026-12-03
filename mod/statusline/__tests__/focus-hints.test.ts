@@ -213,6 +213,15 @@ describe("the key t on the directory pill (R15.6, agent's choices 31 and 42)", (
     expect(await hintRowFor("a-directory-21-cells-")).toBe(withT);
     expect(await hintRowFor("a-directory-20-cells")).toBe(withoutT);
   });
+
+  test("with the fixed cut off in the options, its hint does not show for a long name (DEC-207)", async () => {
+    const calls = session({ directory: LONG_NAME });
+    const cutOff = { ...ON, statuslineDirectoryCut: "off" };
+
+    const tree = await drawAfter(calls, ["statusline-focus"], { options: cutOff });
+
+    expect(hintRowText(tree)).toBe(hintText(["open", "copy", "close", "toggle"]));
+  });
 });
 
 describe("the key f on the model pill (R15.4, R15.7, DEC-190, DEC-193)", () => {

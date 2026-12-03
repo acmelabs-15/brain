@@ -141,8 +141,8 @@ function shownName(name: string, options: OptionValues, cutSwitch: CutSwitchKey)
 
 /**
  * Whether the name of the directory takes more cells than the length of its fixed cut (R4.1),
- * with the cut switch on or off. The key `t` of the directory pill can then cut the name or show
- * it in full, so its hint shows (R15.4, agent's choice 31).
+ * with the cut switch on or off. The key `t` of the directory pill can then show the name in full
+ * or cut it again, so its hint shows while the switch is on (R15.4, agent's choice 31, DEC-207).
  */
 export function isDirectoryNameLong(directory: string, options: OptionValues): boolean {
   const name = limitNoCellRuns(lastName(directory));

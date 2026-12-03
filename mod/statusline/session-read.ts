@@ -20,6 +20,7 @@ import type { GitReadCalls, RepoGetCalls, RepoReadMemory } from "./git";
 import { isDirectoryNameLong } from "./pills-left";
 import type { RateLimit } from "./pills-right";
 import { settled } from "./settled";
+import { fixedCutOf } from "./values";
 import type { OptionValues } from "./values";
 import { isGateClosed } from "./version-gate";
 
@@ -271,6 +272,7 @@ function valueFactsOf(session: SessionValue, host: HostValue, options: OptionVal
   return {
     directory: session.directory,
     directoryNameIsLong: isDirectoryNameLong(session.directory, options),
+    directoryCutOptionOn: fixedCutOf(options, "statuslineDirectoryCut").on,
     ...(host.platform === undefined ? {} : { platform: host.platform }),
     ...(session.fast === undefined ? {} : { fastRow: session.fast }),
     ...(session.modelId === undefined ? {} : { modelId: session.modelId }),

@@ -385,18 +385,15 @@ describe("a cut that the key t turned off, at a tick of the timer (R15.6, DEC-20
     expect(shown()).toContain(CUT);
   });
 
-  test("with the option for the fixed cut off, t turns the cut on and it stays; a second t shows the full name, and that stays too", async () => {
-    const { shown, tick, key } = await focusedSession({ ...ON, statuslineDirectoryCut: "off" });
+  test("with the fixed cut off in the options, t writes no state value, and the full name stays (DEC-207)", async () => {
+    const cutOff = { ...ON, statuslineDirectoryCut: "off" };
+    const { calls, shown, tick, key } = await focusedSession(cutOff);
     expect(shown()).toContain(FULL);
+    const before = calls.asked.length;
 
     await key("t");
-    expect(shown()).toContain(CUT);
-    expect(await writesOfFourTicks(tick)).toEqual([]);
-    expect(shown()).toContain(CUT);
 
-    // The value `off` of the session is what the option says: no tick puts a cut back.
-    await key("t");
-    expect(shown()).toContain(FULL);
+    expect(calls.asked.slice(before).filter((name) => name.startsWith("state.set"))).toEqual([]);
     expect(await writesOfFourTicks(tick)).toEqual([]);
     expect(shown()).toContain(FULL);
   });
