@@ -204,6 +204,7 @@ describe("the statusline switch of the user settings", () => {
 
     expect(answer).toEqual({
       result: "set",
+      scope: "user",
       file: settingsFile,
       value: "on",
       reformatted: false,
@@ -307,7 +308,10 @@ describe("the statusline switch of a project install", () => {
 
     const enable = await run([install("project", paths.projectDir)], "enable");
 
-    expect(enable).toMatchObject({ code: 0, answer: { result: "set", file: projectFile } });
+    expect(enable).toMatchObject({
+      code: 0,
+      answer: { result: "set", scope: "project", file: projectFile },
+    });
     expect(await Bun.file(projectFile).text()).toBe(
       '{\n  "pluginConfigs": {\n    "brain@acmelabs": {\n      "options": {\n        "statusline": "on"\n      }\n    }\n  }\n}\n',
     );
@@ -387,6 +391,7 @@ describe("the command of the setup", () => {
     });
     expect(enable.answer).toEqual({
       result: "set",
+      scope: "user",
       file: settingsFile,
       value: "on",
       reformatted: false,
@@ -394,6 +399,7 @@ describe("the command of the setup", () => {
     });
     expect(disable.answer).toEqual({
       result: "set",
+      scope: "user",
       file: settingsFile,
       value: "off",
       reformatted: false,

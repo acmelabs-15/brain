@@ -18,10 +18,10 @@
  *   enable     sets only pluginConfigs["brain@acmelabs"].options.statusline to "on", in the
  *              settings file of the install scope (DEC-153, DEC-215)
  *   disable    sets the same option to "off"
- *              enable and disable answer { result: "set" | "unchanged", file, value, reformatted,
- *              switch }. switch is the switch at the scope after the write, as in read. When its
- *              value is not the written value, the higher file switch.file still sets the other
- *              value.
+ *              enable and disable answer { result: "set" | "unchanged", scope, file, value,
+ *              reformatted, switch }. scope and file are the install scope and its settings file.
+ *              switch is the switch at the scope after the write, as in read. When its value is
+ *              not the written value, the higher file switch.file still sets the other value.
  * Exit 0 after a write or no change; exit 1 with nothing written for result "no-install" (Brain
  * has no install for this project) and for result "error" (a settings file is not a JSON object,
  * or the installs cannot be read); exit 2 for a usage error.
@@ -82,7 +82,8 @@ export type ReadAnswer = {
 };
 export type SwitchResult = {
   result: "set" | "unchanged";
-  /** The settings file of the install scope. */
+  /** The install scope, and its settings file. */
+  scope: Scope;
   file: string;
   value: SwitchValue;
   reformatted: boolean;
@@ -396,7 +397,7 @@ function objectAt(parent: JsonObject, key: string, file: string): JsonObject {
  */
 export async function setStatusline(
   paths: SettingsPaths,
-  { file }: Install,
+  { scope, file }: Install,
   value: SwitchValue,
 ): Promise<SwitchResult> {
   const settings = await readSettings(file);
@@ -413,6 +414,7 @@ export async function setStatusline(
   }
   return {
     result: unchanged ? "unchanged" : "set",
+    scope,
     file,
     value,
     reformatted: differs && !unchanged,
