@@ -1040,7 +1040,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 ## Task 57: The stand-in with state values and a store, and the writer
 
-**Note for tasks 57 to 67:** these tasks build SPEC-010 R16 "State and events" (DEC-195, DEC-196). The replay of the 174 golden states (R15.11) and the default look check (R13) pass after each task; only task 61 adds an exception to the replay. A task reads RES-307 and RES-308 for its facts, and it runs no session on a login. Each task from 58 to 66 changes `mod/statusline/api.ts`, so the tasks run one after the other, in the order of their numbers.
+**Note for tasks 57 to 67:** these tasks build SPEC-010 R16 "State and events" (DEC-195, DEC-196). The replay of the 174 golden states (R15.11) and the default look check (R13) pass after each task; only task 61 adds an exception to the replay. A task reads RES-307 and RES-308 for its facts, and it runs no session on a login. Each task from 58 to 66 changes `mod/statusline/api.ts`, in the functions of its own concern. The order is 58, then 59, then 60 with 63, then 61 with 62, then 64 with 65, then 66, then 67 (Peter, 2026-12-02). The second task of a pair merges the head after the first one is merged, and runs its check again.
 
 **Description:** Give the two stand-ins for the mods API state values and a store, with the rules of Claude Code that SPEC-010 R16.13 names. Write `mod/statusline/atoms.ts`: the five new state values of R16.2 as atoms, the writer's copy of each one (agent's choice 75), and the write after a draw (agent's choice 76). Declare the five values in `types/index.d.ts`. No hook uses the writer in this task, so the mod acts as before.
 
