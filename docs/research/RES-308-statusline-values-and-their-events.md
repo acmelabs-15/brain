@@ -14,7 +14,7 @@ For each value that the statusline draws or acts on: how does the mod get it tod
 Peter decided the direction on 2026-12-02. For each value, the mod names the events that change it. The draw reads the value, and it does not ask Claude Code for it again where an event tells the change. Each thing uses native mods events. Only the git changes keep the classic file watch (`classic.SessionStart` with the watch paths, and `classic.FileChanged`). The statusline shows what Claude Code holds, never what the mod only asked for. RES-307 has the facts for the effort level, for `$.state`, `$.store` and atoms, and for the native events of git and of the session. This record gives the inventory of all values, for the new requirement R16 of SPEC-010.
 
 ## Answer
-The done condition: each value has one row with the four answers, each claim has a source, and each claim that is not verified has that mark. The inventory has 30 rows. The sources are the code of the mod at `17e90be0`, the type file of Claude Code 2.1.334, RES-272, RES-282, RES-283, RES-302 and RES-307, and 12 new dry sessions of Claude Code 2.1.334 (runs a1, b1, b2, c1, d1, e1, e2, e3 and k1 to k4). No session used a login, and no request went to a model.
+The done condition: each value has one row with the four answers, each claim has a source, and each claim that is not verified has that mark. The inventory has 30 rows. The sources are the code of the mod at `17e90be0`, the type file of Claude Code 2.1.334, RES-272, RES-282, RES-283, RES-302 and RES-307, and 13 new dry runs of Claude Code 2.1.334 (runs a1, b1, b2, c1, d1, e1, e2, e3, k1 to k4 and s1). No session used a login, and no request went to a model.
 
 The short answer:
 
@@ -26,6 +26,8 @@ The short answer:
 6. **No clock value shows a second.** The time to a reset shows minutes, or hours from one day on. A draw is necessary only when such a text changes. The timer can slow down to 5 seconds, and it cannot go: it starts each read that stays.
 7. **The focus state in a `$.state` value passes the 50 ms bound in the runs.** In 360 keys with one `$.state.get` and one `$.state.set`, the slowest took 25.2 ms, and no key went on to the prompt. A state value is fast enough for the keys. The facts against that place are others: four writes of the focus state come from render hooks, where a `$.state.set` is refused, and no key of the person can reload the mod while the focus is on.
 8. **A `$.state` value is the wrong place for a value that Claude Code owns.** `/clear` removes each state value, and the session keeps its model, its effort level, its fast mode and its directory through `/clear`. No `session.start` comes after `/clear`. The memory of the mod stays through `/clear`, and a reload reads each value again in `session.start`. A state value is the correct place for a value that the person set for the session and that no read gives back.
+
+Peter decided the place of the values on 2026-12-02, after the first form of this record: each UI value is a `$.state` value, and the store keeps what must stay over sessions (DEC-195). The facts of this record stay as they are, and SPEC-010 R16 has a rule for each one. The part "State values and the store after DEC-195" gives the facts that those rules need and that no older record has.
 
 Words in this record:
 
@@ -255,6 +257,50 @@ The first text proposes the reset time from the response headers of a model requ
 | `ui.press` for a key | It "Fires when a `Button` a render hook drew is pressed". The event of a key is `ui.key`. |
 | `e.props.effort.level` of the `StatusLine` site | Absent in 2.1.334 and in 2.1.335 (RES-307). |
 
+### State values and the store after DEC-195
+
+Run s1 has a throwaway mod `sa`. Its `StatusLine` hook reads three state values, draws nothing, and writes one value that it learns in the draw: the prop `isWorking`. The run was made before Peter's rule for small probes; no probe followed it.
+
+**A write draws the site again.**
+
+| Write | What followed |
+|---|---|
+| `$.state.set` of a value that the draw read, from a `ui.key` hook | One draw of the `StatusLine` site 1 to 2 ms later, with the new value. The probe made no `$.ui.invalidate`. |
+| The same for a value that the draw read with `read` and an atom | The same |
+| A write of an equal value | The version went up, and the site drew again |
+| A write by the new copy after a reload | A draw 5 ms later (debug log) |
+
+**A value that the draw learns, written after the draw through `$.clock.after(0, fn)`.** The write went only when the learned value differed from the value that the draw read.
+
+- 9 of 11 such writes landed, 2 to 19 ms after the draw. After each write the site drew again. That draw wrote again only when `isWorking` or the value had changed in that time, as at `/clear`. So no loop started: each chain ended with a draw that wrote nothing.
+- 2 of 11 were refused, with the error text of RES-307: "state.set: denied: it was made while ui.render is being dispatched". Both were the write of the first draw of a process. In that draw the render hook of the probe still ran when the timer fired: it waited for a file read.
+- The next draw wrote the value. So a write that is refused can go again.
+
+**`/compact` and `/clear`.**
+
+- `/compact` removed no state value: each value had its version after it.
+- `/clear`: the two values that the probe did not write again were absent in the next draw. The probe wrote the third value in its `session.load` hook, after `next(e)` resolved; that write stayed, and a read 4 s later gave it.
+- In that hook a `$.state.get` after `next(e)` gave the value of before the `/clear`. The hook had read the value before `next(e)`, and the type file says: "Every `get` of one dispatch reads one moment".
+- The draw after the `/clear` read one value that was written again and two that were absent. So a draw can see a part of the values in that time.
+
+**The time of a read in a draw.** The three reads of a draw took 0.4 to 2.3 ms together in 15 draws. They took 6.7 to 19.6 ms in the 5 draws that came first after a turn or a command started, and 16 ms and 3.2 ms in the first draw of the two processes.
+
+**The store.**
+
+| Call | Result | Time |
+|---|---|---|
+| `$.store.get`, ten times | The value | 0.49 to 0.87 ms |
+| `$.store.set`, ten times, a value of about 200 characters | – | 0.95 to 1.58 ms |
+| The first `$.store.get` in `session.start` | Absent, at version 0 | 45 ms; 17 ms in the second session |
+| `$.store.set` with `ifVersion: 0`, key not set | `{ isSet: true, version }` | 2.5 to 5.3 ms |
+| The same write again | `{ isSet: false }`, with the version of the first write | 1.2 ms |
+| The same write from a second session of the same config folder | `{ isSet: false }`, with the version of the first session; the read gave the value of the first session | 2.7 ms |
+
+- So the claim of the shared account file (R6.5: the write with the older version fails) works in the store, also between two sessions.
+- Today each read of the shared file opens the file again with 4 calls (`mod/statusline/api.ts:264-272`).
+
+Not from this run: what a state value holds after `/resume`, and a pane through a reload. The log file of the reloaded copy was empty at the end of the run. R16 has a rule that needs neither fact.
+
 ### The place of a value: what the facts say
 
 RES-307 gives the facts for each kind of place. This table puts them beside the kinds of value of the inventory.
@@ -379,17 +425,24 @@ The probe runs, V = /Users/peterkloss/Dev/ACMElabs/brain-statusline-scratch/sess
 - Run e3 (`headers`): `e.init.headers` of that event had 17 names, with `x-api-key`; `e.init.body` had 55,933 characters. The probe logged no header value. Source: V/out/e3-timeline.txt, V/market/sv/hooks/mod.tsx, checked 2026-12-02.
 - Run k1 (the probe `sk` alone) and run k2 (with the star probe): 270 keys each, in three conditions; the figures of the table "The focus state in a `$.state` value". No key took more than 25.24 ms, each key reached the hook, and the prompt held no key of the probe after each batch. Source: V/harness/keys.ts, V/market/sk/hooks/mod.tsx, V/out/k1-keys.txt, V/out/k2-keys.txt, V/out/k1-keys.json, V/out/k2-keys.json, checked 2026-12-02.
 - Run k3 (the probe `sk` alone) and run k4 (with the star probe): the same test, with the key `z` as a read and a write of a module variable; the figures of the second table of that part. No key took more than 25.14 ms, and the prompt held no key of the probe. Source: V/out/k3-keys.txt, V/out/k4-keys.txt, V/out/k3-keys.json, V/out/k4-keys.json, checked 2026-12-02.
+- Run s1 (`bun atoms.ts s1`, the probe `sa`), a write and a draw: `$.state.set` of `a` at 21634 ms and the `StatusLine` draw with `v1` at 21636 ms; the same value again at 23636 ms gave version 2 and a draw at 23637 ms; the write of the value that the draw reads with `read` at 27640 ms and the draw at 27641 ms. Source: V/harness/atoms.ts, V/market/sa/hooks/mod.tsx, V/out/s1-timeline.txt, checked 2026-12-02.
+- Run s1, the write after a draw: 11 writes through `$.clock.after(0, fn)`. Write 1 of each of the two sessions was refused 12 ms and 2 ms after its draw, with "state.set: denied: it was made while ui.render is being dispatched, and drawing is pure". Each other write landed 2 to 19 ms after its draw, and each chain of writes ended with a draw with `write: "none"`. Source: V/out/s1-timeline.txt, checked 2026-12-02.
+- Run s1, `/compact`: after `session.compact` resolved, `a` had `v2` at version 3. `/clear`: `session.load` at 52485 ms; the `get` after `next(e)` gave `v2` at version 3; the `set` of `a` gave version 6; the draw at 52507 ms read the new `a`, and `b` and `seen` as absent; the read at 56463 ms gave the new `a` and `b` at version 0. Source: V/out/s1-timeline.txt, checked 2026-12-02.
+- Run s1, the reads of a draw: `readMs` 0.41 to 2.28 in 15 draws; 7.29, 7.32, 19.63, 6.71 and 9.05 in the first draw after a turn or a command started; 16 and 3.15 in the first draw of the two processes. Source: V/out/s1-timeline.txt, checked 2026-12-02.
+- Run s1, the store: ten `get` 0.49 to 0.87 ms and ten `set` 0.95 to 1.58 ms; `set` with `ifVersion: 0` gave `isSet: true` and then `isSet: false` with the same version; in `session.start` of the second session the read gave the value of the first session and the claim gave `isSet: false`. Source: V/out/s1-timeline.txt, checked 2026-12-02.
+- Run s1, after the reload: `plugin.register` at 00:11:53.635, a `state.set` of the new copy at 00:11:59.101 and a `ui.render` of the `StatusLine` site that settled at 00:11:59.106. The log file of that copy has 0 bytes. Source: V/out/s1-A-debug.log:647-675, V/log/sa-s1-1796256713638.json, checked 2026-12-02.
+- Each read of the shared account file opens the file again, with 4 mods API calls. Source: R/mod/statusline/api.ts:264-272, checked 2026-12-02.
 - The guard was not loaded: "cc-plugin-sec-default@builtin not seated: no managed settings and not a Team or Enterprise organization (none)". Source: V/out/a1-A-debug.log:72, checked 2026-12-02.
 - RES-307 run h1, read for this record: no `session.measure` after `/compact`, after the reload, after `/clear` or after `/resume`; `classic.SessionStart` at `/clear`, at `/resume` and at `/branch`. Source: /Users/peterkloss/Dev/ACMElabs/brain-statusline-scratch/session-5/res-effort/out/h1-timeline.txt, checked 2026-12-02.
 
 Side effects of the runs:
 
 - No run changed a file of Peter. `~/.claude/settings.json` has the change time 11:52 and `~/.claude/statusline.ts` 2026-12-01 13:41; the first run started at 15:10. Each write went to the probe folder V. No window opened. The outside write of run e1 went to the throwaway `cfg-e1/settings.json`. Source: `ls -la` of the two files, checked 2026-12-02.
-- The stand-in got 153 requests in the 12 runs. No request went to Anthropic: `ANTHROPIC_BASE_URL` was the stand-in, and nonessential traffic was off. Source: V/log/stub-log.txt, checked 2026-12-02.
+- The stand-in got 156 requests in the 13 runs. No request went to Anthropic: `ANTHROPIC_BASE_URL` was the stand-in, and nonessential traffic was off. Source: V/log/stub-log.txt, checked 2026-12-02.
 - The sessions loaded no skill of Peter. The project folder is its own git repo, and the debug log says `project=[]` and "Loaded 0 unique skills". Source: V/out/a1-A-debug.log:23, V/out/a1-A-debug.log:28, checked 2026-12-02.
 
 ## Follow-ups
-- For Peter: the seven points of the list "Open for Peter" of SPEC-010 R16.
+- For Peter: the eight points of the list "Open for Peter" of SPEC-010 R16.
 - A check on Peter's login, with his approval: does the built-in guard load? The docs list `classic.<Event>` and `session.compact` among the hooks that do not run there (RES-307).
 - A check on Peter's login, with his approval: `rateLimits` in `session.measure`, and what a mod hears when Claude Code turns fast mode off itself.
 - A check with a sub-agent: the `Welcome` text and `isLive` while the transcript of the sub-agent is on the screen.
