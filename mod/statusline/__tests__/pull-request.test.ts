@@ -418,6 +418,45 @@ describe("the entry of the working tree in the store (R7.3, R16.6)", () => {
     expect(await it.calls.host.store.get(STORE_KEY)).toEqual({ value: stored, version: 1 });
   });
 
+  test("after a failed read, a start of the read does not show the entry of before it; an entry that another session wrote after it shows", async () => {
+    // The network is down for this session. The next `rev-parse` waits for the test.
+    const laterAnswer = Promise.withResolvers<{ exitCode: number; stdout: string }>();
+    const answers: { revParse?: unknown } = {};
+    const it = session({
+      revParse: () => answers.revParse,
+      lsRemote: { exitCode: 128, stdout: "" },
+    });
+    // Another session of this working tree read 40, 5 minutes before.
+    await it.calls.host.store.set(STORE_KEY, { [ROOT]: { ...entryAt(NOW), number: 40 } });
+    it.calls.time = NOW + 5 * 60_000;
+    await startRepo(it.memory, it.calls, ON);
+    const commandsOfTheFailedRead = it.ran.length;
+
+    // The next tick of the timer, 5 minutes later: the read runs and waits for git.
+    it.calls.time = NOW + 10 * 60_000;
+    answers.revParse = laterAnswer.promise;
+    const running = readRepoPullRequest(it.memory, it.calls, ON);
+    while (it.ran.length === commandsOfTheFailedRead) {
+      await Bun.sleep(0);
+    }
+    const whileTheReadRuns = await it.repoValueNow();
+    laterAnswer.resolve({ exitCode: 128, stdout: "" });
+    await running;
+    const commandsOfBothReads = it.ran.length;
+
+    // Another session has the network: it writes its answer 1 second after that failed read.
+    const newer = { ...entryAt(NOW + 10 * 60_000 + 1000), number: 41 };
+    await it.calls.host.store.set(STORE_KEY, { [ROOT]: newer });
+    it.calls.time = NOW + 10 * 60_000 + 2000;
+    await readRepoPullRequest(it.memory, it.calls, ON);
+
+    // The number 40 did not come back for the time of the second read.
+    expect(whileTheReadRuns).toEqual(FACTS);
+    expect(await it.repoValueNow()).toEqual({ ...FACTS, pullRequest: 41 });
+    // The newer entry is younger than 5 minutes, so no git command ran for it.
+    expect(it.ran).toHaveLength(commandsOfBothReads);
+  });
+
   const notUsed: [string, Partial<ReturnType<typeof entryAt>>][] = [
     ["another branch", { branch: "main" }],
     ["another remote", { remote: "git@github.com:example/fork.git" }],

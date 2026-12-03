@@ -59,6 +59,12 @@ export type PullRequestReadMemory = {
   readonly pullRequest: OneRead;
   /** `readAt` of the entry that the last read of this copy of the mod wrote into the store. */
   pullRequestReadAt?: number;
+  /**
+   * The last read of this copy of the mod failed: the working tree, the branch and the remote of
+   * that read as one text (`pullRequestKey`), and the clock time of its end. Absent after a read
+   * that gave an answer.
+   */
+  pullRequestFailed?: { readonly key: string; readonly at: number };
 };
 
 /** What the pull request read uses of the memory of one copy of the mod. */
@@ -250,6 +256,21 @@ function stopsRead(entry: PullRequestEntry, memory: PullRequestMemory, now: numb
 }
 
 /**
+ * A store entry is not newer than the last failed read of this copy of the mod for the same
+ * working tree, branch and remote. Its number does not show: that read took the number away
+ * (R7.4), and the entry is the answer of before it. An entry that another session wrote after
+ * that read is newer, and it shows.
+ */
+function isBeforeFailedRead(
+  entry: PullRequestEntry,
+  memory: PullRequestMemory,
+  key: string,
+): boolean {
+  const failed = memory.repo.pullRequestFailed;
+  return failed?.key === key && entry.readAt <= failed.at;
+}
+
+/**
  * One pull request read and the write of its number (R7.1, R16.2). The read is for the git facts
  * that the writer's copy has when it starts. Where the number cannot show, no read runs.
  * - First the store entry of the working tree (R16.6): the number of an entry of the same branch
@@ -260,7 +281,8 @@ function stopsRead(entry: PullRequestEntry, memory: PullRequestMemory, now: numb
  *   the remote during the read drops the answer: it belongs to the old branch.
  * - A read that wrote its number also writes the entry of the working tree into the store. A
  *   failed read writes no entry (R16.6): the number goes in this session only (R7.4), and each
- *   other session of the working tree keeps the entry of the last answer.
+ *   other session of the working tree keeps the entry of the last answer. The next start in this
+ *   session does not show that entry again (`isBeforeFailedRead`).
  *
  * It never rejects: an error goes to the debug log, and the value stays.
  */
@@ -290,14 +312,18 @@ async function readAndWritePullRequest(
     };
     const stored = await storedEntry(calls, target);
     if (stored !== undefined) {
-      await writeNumber(stored.number ?? undefined);
+      if (!isBeforeFailedRead(stored, memory, key)) {
+        await writeNumber(stored.number ?? undefined);
+      }
       if (stopsRead(stored, memory, await calls.now())) {
         return;
       }
     }
     const result = await readPullRequest(calls, target);
-    const number = result === "failed" ? undefined : result;
-    if (!(await writeNumber(number)) || result === "failed") {
+    const hasFailed = result === "failed";
+    memory.repo.pullRequestFailed = hasFailed ? { key, at: await calls.now() } : undefined;
+    const number = hasFailed ? undefined : result;
+    if (!(await writeNumber(number)) || hasFailed) {
       return;
     }
     const { root, branch, remote } = target;
