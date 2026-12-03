@@ -11,7 +11,7 @@ import { accountPillInputs } from "./account-pills";
 import { newStateWriter, writeStateAfterDraw } from "./atoms";
 import type { SessionValue, StateRead, StateWriter } from "./atoms";
 import { effortLevel } from "./effort";
-import type { EffortSources } from "./effort";
+import type { EffortFields } from "./effort";
 import { accountCanRunFastMode } from "./fast-mode";
 import { focusRows, focusStateOf, focusValueOf, noteDraw, noteFacts, noteNoDraw } from "./focus";
 import type { DrawFacts, FocusMemory } from "./focus";
@@ -207,18 +207,17 @@ async function icons(state: DrawState, calls: DrawCalls): Promise<Icons> {
 }
 
 /**
- * The sources of the effort chain at a draw (R2.3): what the hooks noted, and the saved effort
- * level of the model, which the session value holds. The chain reads that level from the saved
- * settings, so it gets the one entry of the model.
+ * The effort fields at a draw (R2.3): what the hooks noted in the memory, and the saved effort
+ * level of the model, which the session value holds. From the first `turn.step` its note counts
+ * as the newer one.
  */
-function effortSourcesOf(state: DrawState, session: SessionValue): EffortSources {
-  const { modelId, effortSaved } = session;
+function effortFieldsOf(state: DrawState, session: SessionValue): EffortFields {
+  const { turnStep, welcomeText } = state;
   return {
-    ...(state.turnStep === undefined ? {} : { turnStep: state.turnStep }),
-    ...(state.welcomeText === undefined ? {} : { welcomeText: state.welcomeText }),
-    ...(modelId === undefined || effortSaved === undefined
-      ? {}
-      : { savedSettings: { [modelId]: { effortLevel: effortSaved } } }),
+    ...session,
+    ...(turnStep === undefined ? {} : { effortStep: { level: turnStep.effort } }),
+    ...(welcomeText === undefined ? {} : { effortWelcome: welcomeText }),
+    ...(turnStep === undefined ? {} : { effortNewer: "step" }),
   };
 }
 
@@ -289,17 +288,17 @@ async function drawRows(
     now,
   });
   const repo = withPullRequest(state, calls, { repo: slow.repo, options, now });
-  const effortSources = effortSourcesOf(state, session);
+  const effort = effortLevel(effortFieldsOf(state, session));
   // The level of the session for the Model dialog (R15.7): the level that the dialog set, else
   // the level that the model pill shows.
-  const effort = state.focus.effortSet ?? effortLevel(effortSources, modelId);
+  const dialogEffort = state.focus.effortSet ?? effort;
   const left = leftPills({
     directory,
     ...(repo === undefined ? {} : { repo }),
     model: {
       ...(modelId === undefined ? {} : { id: modelId }),
       ...(session.modelName === undefined ? {} : { name: session.modelName }),
-      effort: effortSources,
+      ...(effort === undefined ? {} : { effort }),
       fast: session.fast === true,
       ...(weeklyPercent === undefined ? {} : { weeklyPercent }),
     },
@@ -322,7 +321,7 @@ async function drawRows(
     rows: statuslineRows({ left, right, columns: props.columns, maxRows: props.maxRows }),
     facts: {
       directoryCutOn: fixedCutOf(leftOptions, "statuslineDirectoryCut").on,
-      ...(effort === undefined ? {} : { effort }),
+      ...(dialogEffort === undefined ? {} : { effort: dialogEffort }),
       accountCanRunFastMode: accountCanRunFastMode({ facts, options, now }),
     },
   };

@@ -23,7 +23,7 @@ function model(change: Partial<ModelInput> = {}): ModelInput {
   return {
     id: "claude-fable-5-2",
     name: "Fable 5.2",
-    effort: { turnStep: { effort: "high" } },
+    effort: "high",
     fast: false,
     weeklyPercent: 40,
     ...change,
@@ -397,17 +397,10 @@ describe("the model pill", () => {
     }
   });
 
-  test("the effort comes from the chain of DEC-151 and DEC-187", () => {
-    const welcome = model({ effort: { welcomeText: "Fable 5.2 with xhigh effort" } });
-    expect(modelPill(input({ model: welcome }))?.segments).toEqual([effortSegment("xhigh")]);
-    const saved = model({
-      effort: { savedSettings: { "claude-fable-5-2": { effortLevel: "low" } } },
-    });
-    expect(modelPill(input({ model: saved }))?.segments).toEqual([effortSegment("low")]);
-    expect(modelPill(input({ model: model({ effort: {} }) }))?.segments).toEqual([
-      effortSegment("medium"),
-    ]);
-    const noEffort = model({ effort: { turnStep: {} } });
+  test("the effort segment shows the effort level, and a model with no effort level has none", () => {
+    const xhigh = model({ effort: "xhigh" });
+    expect(modelPill(input({ model: xhigh }))?.segments).toEqual([effortSegment("xhigh")]);
+    const noEffort = model({ effort: undefined });
     expect(modelPill(input({ model: noEffort }))?.segments).toEqual([]);
   });
 

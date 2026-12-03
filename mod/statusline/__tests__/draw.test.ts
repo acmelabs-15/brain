@@ -54,7 +54,7 @@ function expectedTree(effort?: string, props: SiteProps = PROPS): Node {
     model: {
       id: "claude-fable-5-2",
       name: "Fable 5.2",
-      effort: { turnStep: effort === undefined ? {} : { effort } },
+      ...(effort === undefined ? {} : { effort }),
       fast: false,
       weeklyPercent: 63,
     },

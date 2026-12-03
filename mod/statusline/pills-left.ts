@@ -6,8 +6,6 @@
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { copyCode } from "./copy-code";
 import { cellsOf, fixedCut, limitNoCellRuns } from "./cut";
-import { effortLevel } from "./effort";
-import type { EffortSources } from "./effort";
 import type { NameList } from "./icons";
 import { statuslineOptions } from "./options";
 import { pillColors } from "./pill";
@@ -54,12 +52,12 @@ export type RepoInput = {
 
 /** The facts of the model pill. */
 export type ModelInput = {
-  /** `$.session.model()`, such as `claude-fable-5-2`: the key of the saved effort setting. */
+  /** `$.session.model()`, such as `claude-fable-5-2`. */
   readonly id?: string;
   /** `modelLabel` of `$.session.usage({ breakdown: "summary" })`, such as `Fable 5.2`. */
   readonly name?: string;
-  /** The sources of the effort chain (R2.3, DEC-151). */
-  readonly effort: EffortSources;
+  /** The effort level of the session (R2.3, `effortLevel`); absent on a model with none. */
+  readonly effort?: string;
   /** Fast mode is on: the `fast` row of `$.config.list()`. */
   readonly fast: boolean;
   /**
@@ -367,9 +365,9 @@ function modelIcon(input: LeftGroupInput): Part | undefined {
 
 /**
  * The model pill: the icon, the label and the name of the model, then the effort segment and the
- * fast segment. The effort segment shows while its switch is on and the chain gives a level; the
- * fast segment shows while fast mode is on, its switch is on, and it has an icon or a label
- * (DEC-166).
+ * fast segment. The effort segment shows while its switch is on and the model has an effort
+ * level; the fast segment shows while fast mode is on, its switch is on, and it has an icon or a
+ * label (DEC-166).
  */
 export function modelPill(input: LeftGroupInput): PillOf<"model"> | undefined {
   const { model, options } = input;
@@ -377,7 +375,7 @@ export function modelPill(input: LeftGroupInput): PillOf<"model"> | undefined {
     return undefined;
   }
   const segments: Segment<"effort" | "fast">[] = [];
-  const effort = effortLevel(model.effort, model.id);
+  const { effort } = model;
   if (effort !== undefined && isOn(options, "statuslineModelEffort")) {
     segments.push({
       id: "effort",

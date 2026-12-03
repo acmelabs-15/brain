@@ -262,7 +262,8 @@ function treeOf(look: Look): Node {
     model: {
       id: "claude-fable-5-2",
       name: "Fable 5.2",
-      effort: {},
+      // With no note and no saved effort level the model pill shows `medium` (R2.3).
+      effort: "medium",
       fast: look.fast ?? false,
       ...(look.weeklyPercent === undefined ? {} : { weeklyPercent: look.weeklyPercent }),
     },

@@ -44,7 +44,7 @@ function typicalLeft(change: Partial<LeftGroupInput> = {}): Pill[] {
     model: {
       id: "claude-fable-5-2",
       name: "Fable 5.2",
-      effort: { turnStep: { effort: "high" } },
+      effort: "high",
       fast: false,
       weeklyPercent: 40,
     },
@@ -736,7 +736,7 @@ describe("the text that the layout draws", () => {
       },
       model: {
         name: "Fable\u0000 5.2",
-        effort: { turnStep: { effort: "hi\u001Bgh" } },
+        effort: "hi\u001Bgh",
         fast: false,
         weeklyPercent: 40,
       },
@@ -808,7 +808,7 @@ describe("the text that the layout draws", () => {
       const left = typicalLeft({
         directory: "",
         repo: undefined,
-        model: { name: "Fable 5.2", effort: {}, fast: false, weeklyPercent },
+        model: { name: "Fable 5.2", fast: false, weeklyPercent },
       });
       const [row = []] = statuslineRows({ left, right: [], columns: 200, maxRows: 1 });
       return row.slice(2, 4).map((cell) => cell.char);
