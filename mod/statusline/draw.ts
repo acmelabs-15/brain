@@ -30,6 +30,8 @@ import { rightPills } from "./pills-right";
 import type { RateLimit } from "./pills-right";
 import { newPullRequestState, pullRequestOf } from "./pull-request";
 import type { PullRequestCalls, PullRequestState } from "./pull-request";
+import { newReadMemory } from "./session-read";
+import type { ReadMemory } from "./session-read";
 import { settled } from "./settled";
 import { statuslineTree } from "./tree";
 import type { TreeElements } from "./tree";
@@ -125,6 +127,8 @@ export type DrawState = {
   readonly writer: StateWriter;
   /** What the keyboard focus keeps beside its state value (R16.8). */
   readonly focus: FocusMemory;
+  /** What the session read keeps between two reads (R16.1). */
+  readonly reads: ReadMemory;
   /** The effort of the last `turn.step` of the main conversation; absent before the first. */
   turnStep?: { readonly effort?: string };
   /** `props.model` of the last live `Welcome` site. */
@@ -151,7 +155,7 @@ export type WelcomeProps = { readonly model: string; readonly isLive: boolean };
 const SLOW_READ_MS = 5000;
 
 export function newDrawState(): DrawState {
-  return { writer: newStateWriter(), focus: {} };
+  return { writer: newStateWriter(), focus: {}, reads: newReadMemory() };
 }
 
 /**
