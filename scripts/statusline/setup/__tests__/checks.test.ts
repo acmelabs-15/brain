@@ -36,20 +36,20 @@ describe("compareVersions", () => {
 });
 
 describe("runChecks (R11.2)", () => {
-  test("passes on Claude Code 2.1.334 on macOS", async () => {
-    const claude = await fakeClaude("2.1.334 (Claude Code)");
+  test("passes on Claude Code 2.1.335 on macOS", async () => {
+    const claude = await fakeClaude("2.1.335 (Claude Code)");
     const answer = await runChecks({ env: { CLAUDECODE: "1" }, platform: "darwin", claude });
     expect(answer).toEqual({
       result: "ok",
       platform: "darwin",
-      claudeCode: "2.1.334",
+      claudeCode: "2.1.335",
       message: null,
       checks: [
         { name: "host", ok: true, message: "The host is Claude Code." },
         {
           name: "claude-code",
           ok: true,
-          message: `Claude Code 2.1.334 is ${MINIMUM_CLAUDE_CODE} or newer.`,
+          message: `Claude Code 2.1.335 is ${MINIMUM_CLAUDE_CODE} or newer.`,
         },
         { name: "platform", ok: true, message: "The platform is macOS." },
       ],
@@ -57,7 +57,7 @@ describe("runChecks (R11.2)", () => {
   });
 
   test("stops outside Claude Code (DEC-131)", async () => {
-    const claude = await fakeClaude("2.1.334 (Claude Code)");
+    const claude = await fakeClaude("2.1.335 (Claude Code)");
     const answer = await runChecks({ env: {}, platform: "darwin", claude });
     expect(answer.result).toBe("stop");
     expect(answer.checks[0]?.ok).toBe(false);
@@ -66,13 +66,13 @@ describe("runChecks (R11.2)", () => {
     );
   });
 
-  test("stops on a version before 2.1.334 and tells the person to update (DEC-147)", async () => {
-    const claude = await fakeClaude("2.1.333 (Claude Code)");
+  test("stops on a version before 2.1.335 and tells the person to update (DEC-218)", async () => {
+    const claude = await fakeClaude("2.1.334 (Claude Code)");
     const answer = await runChecks({ env: { CLAUDECODE: "1" }, platform: "darwin", claude });
     expect(answer.result).toBe("stop");
-    expect(answer.claudeCode).toBe("2.1.333");
+    expect(answer.claudeCode).toBe("2.1.334");
     expect(answer.message).toBe(
-      "The statusline needs Claude Code 2.1.334 or newer. This machine has 2.1.333. Update Claude Code, then start the setup again.",
+      "The statusline needs Claude Code 2.1.335 or newer. This machine has 2.1.334. Update Claude Code, then start the setup again.",
     );
   });
 
@@ -96,7 +96,7 @@ describe("runChecks (R11.2)", () => {
   });
 
   test("stops on a platform that is not macOS, and names macOS as the only supported platform (DEC-211)", async () => {
-    const claude = await fakeClaude("2.1.334 (Claude Code)");
+    const claude = await fakeClaude("2.1.335 (Claude Code)");
     const answer = await runChecks({ env: { CLAUDECODE: "1" }, platform: "linux", claude });
     expect(answer.result).toBe("stop");
     expect(answer.checks.map((check) => check.ok)).toEqual([true, true, false]);
@@ -130,12 +130,12 @@ describe("the command", () => {
   }
 
   test("prints one JSON answer and exits 0, 1 or 2; --dry-run writes nothing", async () => {
-    await fakeClaude("2.1.334 (Claude Code)");
+    await fakeClaude("2.1.335 (Claude Code)");
     const before = await readdir(work);
     const ok = run(["--dry-run"], { CLAUDECODE: "1" });
     // The command reads the real platform: only macOS passes the platform check.
     expect(ok.exitCode).toBe(process.platform === "darwin" ? 0 : 1);
-    expect(JSON.parse(ok.stdout.toString()).claudeCode).toBe("2.1.334");
+    expect(JSON.parse(ok.stdout.toString()).claudeCode).toBe("2.1.335");
     expect(await readdir(work)).toEqual(before);
 
     const stop = run([], { CLAUDECODE: "" });

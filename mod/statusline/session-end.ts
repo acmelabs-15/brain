@@ -81,7 +81,7 @@ function isReady(flag: SessionEndFlag | undefined, tokens: number): boolean {
  * The check of R8.2, after a response of a turn and after each turn. At the level critical of
  * R3.2 with the message ready, it writes `sent` and then sends the message. The write takes
  * `ifVersion`, so two checks at one time send one message. Below critical it makes no call.
- * Screen reader mode is no gate (DEC-161). Below 2.1.334 nothing goes (agent's choice 23). A
+ * Screen reader mode is no gate (DEC-161). Below 2.1.335 nothing goes (agent's choice 23, DEC-218). A
  * failed append goes to the debug log and puts the flag back to `open`.
  */
 export async function checkSessionEnd(

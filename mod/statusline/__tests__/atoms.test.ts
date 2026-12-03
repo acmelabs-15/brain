@@ -22,7 +22,7 @@ const REFUSED =
 const HOST: HostValue = {
   commandSet: false,
   isScreenReader: false,
-  version: "2.1.334",
+  version: "2.1.335",
   platform: "macos",
   testDialog: false,
   reducedMotion: false,
@@ -121,7 +121,7 @@ describe("the writer of the state values", () => {
 
     await calls.host.settle();
 
-    expect(site.trees).toEqual(["absent", "2.1.334"]);
+    expect(site.trees).toEqual(["absent", "2.1.335"]);
     expect(calls.asked).toEqual(["state.set statuslineHost"]);
     expect(await calls.host.state.get(hostAtom.ref)).toEqual({ value: HOST, version: 1 });
   });

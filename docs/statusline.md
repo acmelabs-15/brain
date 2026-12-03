@@ -1,12 +1,12 @@
 # The Brain statusline
 
-The statusline is the row of pills that the Brain mod draws under the prompt box of Claude Code. It is off until the statusline setup of setup-brain builds the statusline font and turns it on. The setup is for macOS, and it configures Ghostty and iTerm2. It asks which of the two you want, and it can install one with Homebrew when you say yes.
+The statusline is the row of pills that the Brain mod draws under the prompt box of Claude Code. It is off until the statusline setup of setup-brain builds the statusline font and turns it on. `/setup-brain` offers that setup at its end. The setup is for macOS, and it configures Ghostty and iTerm2. It asks which of the two you use, and it can install one with Homebrew when you say yes.
 
 ## What the statusline needs
 
 | Need | What it is |
 |---|---|
-| Claude Code 2.1.334 or newer | The minimum version for the statusline. The Brain plugin as a whole needs Claude Code 2.1.271 or newer. |
+| Claude Code 2.1.335 or newer | The minimum version for the statusline. The Brain plugin as a whole needs Claude Code 2.1.271 or newer. |
 | macOS | The statusline setup stops on each other platform. |
 | Ghostty or iTerm2 | The statusline setup configures no other terminal. |
 | The statusline font `Brain` | The pills are shapes of this font. The statusline setup builds it on your machine. |
@@ -14,9 +14,9 @@ The statusline is the row of pills that the Brain mod draws under the prompt box
 ### The two minimum versions
 
 - The Brain plugin, with its skills and its commands, needs Claude Code 2.1.271 or newer.
-- The statusline needs Claude Code 2.1.334 or newer. The tests of the statusline run on that version.
-- On a version before 2.1.334, the mod draws no statusline and shows no error. It asks no address of the [account data](#account-data), and it sends no session-end message.
-- The statusline setup reads the version first. On a version before 2.1.334, it tells you to update Claude Code, and it stops.
+- The statusline needs Claude Code 2.1.335 or newer. The tests of the statusline run on that version.
+- On a version before 2.1.335, the mod draws no statusline and shows no error. It asks no address of the [account data](#account-data), and it sends no session-end message.
+- The statusline setup reads the version first. On a version before 2.1.335, it tells you to update Claude Code, and it stops.
 - The statusline shows only in Claude Code in a terminal. The Desktop app and the VS Code extension of Claude Code show no statusline and no error.
 - Codex CLI, Gemini CLI and Antigravity CLI have no mod, so they have no statusline.
 
@@ -26,77 +26,188 @@ Brain has one look for the statusline, and that look needs the statusline font `
 
 - The plugin ships no font file. The setup builds the font on your machine and writes `Brain.ttf` to `~/Library/Fonts`.
 - The build needs Google Sans Code Nerd Font of Nerd Fonts 3.5.0 or newer. The setup looks for it in `~/Library/Fonts` and in `/Library/Fonts`.
-- When that font is not there, the setup offers to download release 3.5.1 from the Nerd Fonts releases on GitHub. It asks first, and it checks the SHA-256 of the download. The download goes into the data folder of the plugin.
+- When that font is not there, the setup downloads release 3.5.1 from the Nerd Fonts releases on GitHub. It asks no question for the download, and its last message names it. It checks the SHA-256 of the download. The download goes into the data folder of the plugin.
 - The terminal must map the codes of the statusline to the font. The setup writes that map for each terminal that you pick. [Statusline shapes in other scripts](#statusline-shapes-in-other-scripts) says what the map changes for real text.
 - `statusline` is one switch for all terminals. A terminal that the setup did not configure shows wrong glyphs in place of the pills. Brain gives no second look for such a terminal.
 - A Brain release can change the shapes of the font. After a Brain update, or for a new Nerd Fonts release, ask the agent to build the statusline font again.
 - After a later build, restart the terminal, because a new window keeps the old font in memory. A restart ends each program in the terminal, a Claude Code session too.
 
+### A Mac with no statusline font
+
+The switch can be `on` on a Mac where the statusline font is not set up. An example is a clone of a repo whose shared project settings turn the statusline on. The mod checks the font at its start. With no font, it acts as if the statusline is off:
+
+- The mod draws no pill, so you see no wrong glyphs. A `statusLine` command of your own shows.
+- The statusline takes no keyboard focus. The mod asks no address of the [account data](#account-data), and it sends no session-end message.
+- At the start of the session, the mod writes one line into the transcript. The line is for you: it does not go to the model.
+
+```text
+brain: The Brain statusline is on for this project, but its font is not set up on this Mac. Run /setup-brain to set it up.
+```
+
+`/setup-brain` then offers the statusline. After a yes, the setup builds the font and writes the terminal config. The switch is `on` already, so that write changes nothing. The statusline shows from the next session.
+
+The mod does not look for the font file. It looks for the record that the setup writes when it installs the font: `statusline-font.json` in the data folder of the plugin. So the check has these limits:
+
+- **A font file that you removed by hand.** The record stays, so the mod draws, and the pills show wrong glyphs. Ask the agent to build the statusline font again.
+- **A second config folder of Claude Code.** It has no record, so the mod stays off there until the setup runs with that config folder.
+- **A terminal that is not set up.** The record says nothing of the terminal config. Such a terminal shows wrong glyphs, as before.
+- **The line can come two times in a session.** A change of an option in `/config` or in the user settings reloads the mod, and the mod writes the line again.
+- The line comes only in a session with a person at the prompt.
+
 ## The statusline setup
 
-The statusline setup is a part of the setup-brain skill. To start it, give the agent one of these requests in a Claude Code session.
+The statusline setup is a part of the setup-brain skill. It starts in two ways:
+
+- **The offer.** `/setup-brain` runs its repo steps and then asks one question, "Enable the Brain statusline?". On a yes, the setup starts.
+- **The request.** "Set up the statusline" starts the same setup with no offer. The request is the yes.
+
+`/setup-brain` makes the offer only on Claude Code, in a run with no `--check`, and when the checks of step 1 below pass. Its report has one line in each other case:
+
+- **A check fails.** The report says the reason, and setup-brain asks nothing.
+- **The statusline is on and its font is set up.** The report says that the statusline is on.
+- **You answer no.** The report says that "set up the statusline" starts the setup later. Setup-brain stores no answer, so its next run asks again.
+
+Three more requests reach the setup. Each one asks no question, because the request is the yes.
 
 | Request | What the setup does |
 |---|---|
-| "Set up the statusline" | It builds and installs the font, writes the terminal config, turns the statusline on and binds the focus key. |
 | "Build the statusline font again" | It builds and installs the font again. It adds the lines that a terminal config or `keybindings.json` does not have. The option `statusline` stays as it is. |
-| "Turn the statusline off" | It sets `statusline` to `off` and removes its binding of the focus key. The font and the terminal configs stay. |
-| "Put the old statusline back" | It puts your kept `statusLine` command back. It sets `statusline` to `off`. |
+| "Turn the statusline off" | It sets `statusline` to `off` in [the settings file of the switch](#the-settings-file-of-the-switch). The font and the terminal configs stay. [The focus key](#the-focus-key) says when its binding goes. |
+| A question about one option | The agent answers from the definitions in [Options](#options). |
 
-The agent also answers a question about one option, from the definitions in [Options](#options).
+### The questions
 
-The setup asks before each install and before each write outside the repo. Each question names the file and the change. Before it writes a terminal config or `keybindings.json`, the setup keeps a copy of the old file.
+The setup asks only these questions. Each one is short.
 
-"Set up the statusline" has these steps:
+| Question | Answers | When the setup asks it |
+|---|---|---|
+| "Enable the Brain statusline?" | Yes, No | At the end of `/setup-brain`. |
+| "You already have a statusline. Show the Brain statusline in its place here?" | Yes, No | When your settings have a `statusLine` command. [A `statusLine` command of your own](#a-statusline-command-of-your-own) says what the answers do. |
+| "Which terminal do you use for Claude Code?" | Ghostty, iTerm2, Both | In each setup. |
+| "`<app>` is not installed. Install it with Homebrew?" | Yes, No | For each picked terminal that has no app, when Homebrew is on the Mac. |
+
+One yes covers each write of the setup. So the setup asks no question before the download of the Nerd Font, the font install, the terminal config, the switch and the focus key. Its last message lists each file that changed.
+
+### The steps
+
+"Set up the statusline", and a yes to the offer, have these steps:
 
 1. The setup checks the host, the version of Claude Code and the platform.
-2. It looks for a `statusLine` command in the settings. [The move from a `statusLine` command](#the-move-from-a-statusline-command) says what it does with one.
-3. It asks which terminals it configures: Ghostty, iTerm2, the two or none. It does not look for installed terminals. With no terminal picked, it stops and does not turn the statusline on.
-4. It looks for the app of each picked terminal, in `/Applications` and in `~/Applications`. When the app is not there, it asks if it installs the app with Homebrew. With no Homebrew, it gives you the download page of the app. The setup does not configure a terminal that has no app.
-5. It looks for the Nerd Font that the build needs.
-6. It asks one question that lists each write in order. On a no, it writes no file.
-7. On a yes, it makes the writes. The table below has each one.
-8. It tells you each file that changed, each copy of an old file and each app that it installed.
+2. It reads the settings: where Brain is installed, where the switch is, and each `statusLine` command. With a command of your own, it asks the second question. On a no, it stops and changes nothing.
+3. It asks which terminal you use. It does not look for installed terminals. With another answer than the three, no terminal is picked, and the setup does not turn the statusline on.
+4. It looks for the app of each picked terminal, in `/Applications` and in `~/Applications`. When the app is not there, it asks if it installs the app with Homebrew. With no Homebrew, it gives you the download page of the app. The setup does not configure a terminal that has no app. When no picked terminal has its app, it does not turn the statusline on.
+5. It makes the writes of the table below, with no more question.
+6. Its last message tells you what changed and what stayed.
 
 | Write | Where |
 |---|---|
+| The Nerd Font | A download of release 3.5.1 into the data folder of the plugin, only when the Mac does not have the font. |
 | The statusline font | `Brain.ttf` in `~/Library/Fonts`. The setup changes a terminal config only after macOS finds the font. |
-| The map of Ghostty | `font-codepoint-map` lines in the config file of Ghostty. |
+| The map of Ghostty | `font-codepoint-map` lines in the config file of Ghostty, after a copy of the old file. |
 | The map of iTerm2 | A new profile, `<name> (Brain statusline)`, which takes each other setting from your profile. Your profile does not change. |
-| The `statusLine` command | The entry moves out of the user settings, after a yes of its own. |
-| The switch | `pluginConfigs["brain@acmelabs"].options.statusline` set to `on` in the user settings of Claude Code. |
-| The focus key | One binding in `keybindings.json`. [The focus key](#the-focus-key) has the rules. |
+| The switch | `pluginConfigs["brain@acmelabs"].options.statusline` set to `on`, in [the settings file of the switch](#the-settings-file-of-the-switch). |
+| The focus key | One binding in `keybindings.json`, after a copy of the old file. [The focus key](#the-focus-key) has the rules. |
+
+The setup changes, moves and removes no `statusLine` command.
+
+The last message tells you:
+
+- Each file that changed, each copy of an old file, each download and each app that the setup installed.
+- What stayed as it is: a `statusLine` command of your own, a binding of `ctrl+x s` that another action holds, and each old `StatuslineBar*` font file.
+- Each terminal that the setup did not configure, and why.
+- The settings file that holds the switch.
+- What to do next. The list below has each point.
 
 After the setup:
 
 - After the first setup, open a new terminal window. The statusline shows in each new Claude Code session there.
+- With the switch in a settings file of a project, the statusline shows from the next Claude Code session in that project, and in no other project.
 - In iTerm2, pick the profile `<name> (Brain statusline)`, or make it the default profile. An iTerm2 that never ran has no settings file, so open iTerm2 one time before the setup.
+- A terminal that the setup did not configure shows wrong glyphs in place of the pills.
 - When the options dialog of Claude Code opens, press Esc. Esc keeps each default live. Save stores each default, and a later Brain release then cannot change it.
 - Press Ctrl+X S to give the statusline the keyboard focus.
 
-### The move from a `statusLine` command
+### The settings file of the switch
 
-Claude Code can run a `statusLine` command from its settings and show the output as a statusline. A command of your own wins over the Brain statusline:
+The setup writes the switch into the settings file of the scope where Brain is installed. It writes only `on` or `off`, and it keeps each other key of the file.
 
-- While a `statusLine` command is set, the mod draws no statusline, also with `statusline` set to `on`. Your command shows unchanged.
-- A Brain update does not change or remove your command.
+| Brain is installed | The settings file |
+|---|---|
+| For you, in each project (the scope `user`) | `settings.json` in the config folder of Claude Code |
+| For one project, for each person (the scope `project`) | `.claude/settings.json` of the project |
+| For one project, for you only (the scope `local`) | `.claude/settings.local.json` of the project |
 
-The statusline setup makes the move, and only after a yes:
+- The setup reads the scope from the answer of `claude plugin list --json`. An install for another project does not count.
+- Start the session in the root folder of the project. In a subfolder or in a git worktree of the project, an install for the project does not count, and the setup stops.
+- With more than one install, the first of `local`, `project` and `user` decides.
+- For an install by an administrator (the scope `managed`), the setup writes the user settings, because it cannot write the managed settings.
+- With no install, such as a Brain that `--plugin-dir` loads, the setup stops and says so.
+- With Brain installed for a project, the setup changes no user setting. It makes the folder `.claude/` and the file when they are absent.
+- "Turn the statusline off" writes `off` into the same file. With a settings file of a project, the statusline is off from the next Claude Code session in that project.
+- A settings file of a higher scope can set the other value, and that value wins. The last message then names that file: the statusline stays as that file sets it until the file changes. [Where an option is set](#where-an-option-is-set) has the order.
 
-1. The setup tells you that you have a statusline and that Brain gives one. It asks if you want the Brain statusline in its place.
-2. On a no, the setup stops. Your statusline stays.
-3. On a yes, the setup moves the `statusLine` entry out of the user settings of Claude Code. It keeps the entry in `brain-statusline-previous.json` in the config folder of Claude Code.
-4. The setup then turns the Brain statusline on.
+**The risk of the shared project file.** `.claude/settings.json` is in the repo, so each person who clones the repo gets it. The switch there turns the statusline on for each of them who has Brain, also for a person with no statusline font. [A Mac with no statusline font](#a-mac-with-no-statusline-font) says what that person sees.
 
-The move changes only that entry. The script that your command runs stays where it is. The kept entry is not in the data folder of the plugin. So a removal of the plugin does not delete it.
+The font file, the terminal config and the focus key have one place on a Mac. They do not follow a scope: one setup serves each project.
 
-"Put the old statusline back" moves the kept entry back into the user settings and sets `statusline` to `off`. Your old statusline shows in the next Claude Code session. "Turn the statusline off" does not put the entry back.
+### A `statusLine` command of your own
 
-Three cases have their own rules:
+Claude Code can run a `statusLine` command from its settings and show the output as a statusline. Where the Brain statusline is on, the mod draws over your command:
 
-- **An entry in the project settings or the local settings of a repo.** The setup does not move it, because other people can share those settings. It names the file to you. The mod draws no statusline in that repo while the entry is set.
-- **An entry from managed settings.** An administrator set that command. The setup cannot move it, so it tells you and stops.
-- **A kept entry and a new command.** The setup keeps one entry. While a kept entry exists, it does not move a second command out. While a command is set, it does not move the kept entry back. So no command is lost.
+- The pills show in the place of the output of your command. This holds for a command in the user settings, in the project settings and in the local settings.
+- Your command still runs, and nobody sees its output.
+- The mod and the setup change, move and remove no `statusLine` entry. A Brain update does not change it.
+- In each project where the Brain statusline is off, your command shows as before.
+- At the start of a session, the place of the statusline is blank for a moment, until the pills show. The output of your command does not show in that moment.
+
+When the setup finds a command of your own, it asks one question first: "You already have a statusline. Show the Brain statusline in its place here?"
+
+| Answer | What the setup does |
+|---|---|
+| Yes | It goes on. Your statusline is not removed. It shows where the Brain statusline is off. |
+| No | It stops. Nothing changes. |
+
+To see your statusline again in a project, ask the agent to "turn the statusline off" there.
+
+Two cases have their own rules:
+
+- **A command from managed settings.** An administrator set that command. The mod draws nothing over it, also with `statusline` set to `on`, so that command shows. The setup asks nothing: it says that an administrator set a statusline, and it stops.
+- **A command that uses the codes of the statusline font.** The terminal config maps these codes to the font `Brain` for the whole Mac. So a statusline of your own shows these codes in the font `Brain`, in each project.
+
+## Where an option is set
+
+Each option of the statusline, not only the switch `statusline`, can be in three settings files of Claude Code. In each file the options are under `pluginConfigs["brain@acmelabs"].options`.
+
+| Settings file | Where its value applies |
+|---|---|
+| The user settings: `settings.json` in the config folder of Claude Code | In each project. |
+| The project settings: `.claude/settings.json` of a project | In that project, for each person who clones the repo and has Brain. |
+| The local settings: `.claude/settings.local.json` of a project | In that project, for you only. |
+
+When more than one file sets an option, this order decides:
+
+1. The local settings win over the project settings.
+2. The project settings win over the user settings.
+3. A value from `--settings` and a value of the managed settings win over the three files.
+
+The shared project settings can set each option for each person who clones the repo, such as `statuslineAccountData`. A wrong value in a settings file of a project gives the default of the option, or the rule that its definition has for a wrong value. It never stops the mod.
+
+A change applies at one of two times:
+
+- **A change in `/config` or in the user settings** reloads the mod, so it shows at once.
+- **A change in the project settings or the local settings** does not reach a running session. It shows from the next Claude Code session in that project. A reload of the mod by a change in `/config` or in the user settings applies it too.
+
+`/config` does not show a value of the project settings or the local settings:
+
+- A row shows the value of the user settings, of `--settings` or of the managed settings, also while a settings file of the project sets another value.
+- A change in `/config` goes to the user settings. So it applies in each project where no settings file of the project sets the option.
+- For an option that the project settings or the local settings set, the help text of the row ends with one sentence. `<file>` is `.claude/settings.local.json` or `.claude/settings.json`: the one that wins.
+
+```text
+In this project, <file> sets this option to <value>. A change here goes to your user settings.
+```
+
+`<value>` is the value as the file has it. A value that is no text shows as JSON, such as `12` or `true`. To change such an option for the project, change it in that file.
 
 ## The keyboard focus
 
@@ -106,17 +217,18 @@ The statusline can take the keyboard focus. While it has the focus, the keys act
 
 Ctrl+X S starts the focus on the directory pill. A second Ctrl+X S ends the focus. The key does nothing while the mod draws no statusline.
 
-A mod cannot bind a key, so the statusline setup asks, then writes one binding into `keybindings.json` in the config folder of Claude Code:
+A mod cannot bind a key, so the statusline setup writes one binding into `keybindings.json` in the config folder of Claude Code. It asks no question for it:
 
 ```json
 { "context": "Chat", "bindings": { "ctrl+x s": "command:statusline-focus" } }
 ```
 
 - Before each write, the setup keeps a copy of the old file: `keybindings.json.before-brain-<time>`.
-- When `ctrl+x s` already starts another action, the setup names that binding. It changes the binding only after a yes.
-- The setup names two bindings that it does not change. A binding of `ctrl+x` alone stops working while the chord Ctrl+X S exists. A binding of `ctrl+x s` in another context stays as it is.
-- A `keybindings.json` that is empty, that is not plain JSON, or that has another form than the [keybindings docs](https://code.claude.com/docs/en/keybindings) give stops this step with a message. A comment or a comma after the last entry is not plain JSON. The file stays as it is, and the rest of the setup goes on.
-- "Turn the statusline off" removes the binding of the setup and no other line. When the setup made the `Chat` block or the file for the binding, they go too. So a start with no file ends with no file.
+- When `ctrl+x s` already starts another action, the setup writes no binding and changes none. Its last message names that action and the line that binds the focus key.
+- Two bindings do not stop the write, and the last message names each one. A binding of `ctrl+x` alone stops working while the chord Ctrl+X S exists. A binding of `ctrl+x s` in another context stays as it is.
+- A `keybindings.json` that is empty, that is not plain JSON, or that has another form than the [keybindings docs](https://code.claude.com/docs/en/keybindings) give gets no binding. A comment or a comma after the last entry is not plain JSON. The file stays as it is, the rest of the setup goes on, and the last message says it.
+- One `keybindings.json` serves each project. So "turn the statusline off" removes the binding only when Brain is installed for you in each project (the scope `user`). With Brain installed for one project, the binding stays.
+- That removal takes the binding of the setup and no other line. When the setup made the `Chat` block or the file for the binding, they go too. So a start with no file ends with no file.
 
 To bind the key by hand, add the block above to the `bindings` list of `keybindings.json`.
 
@@ -241,7 +353,7 @@ A pill draws again when its value changes. Claude Code tells the mod most change
 
 The timer starts these reads:
 
-- Each 5 seconds: the values of the session, the git facts, and the two conditions that stop the statusline, which are a `statusLine` command and screen reader mode.
+- Each 5 seconds: the values of the session, the git facts, and the two conditions that stop the statusline, which are a `statusLine` command of the managed settings and screen reader mode.
 - Each minute: the account data.
 - Each 5 minutes: the pull request number.
 
@@ -257,8 +369,8 @@ The model pill shows the effort level that the session uses, not the effort leve
 Three cases have their own rules:
 
 - **`/clear`.** The pills stay. The session keeps its directory, its model, its effort level and fast mode, and the pills show them. The context pill shows the context of the new conversation. A cut that the key `t` turned on stays too, and a cut that it turned off is on again.
-- **A reload of the mod.** A change of an option reloads the mod, and the pills show the new option at once. The focus and a dialog in the band stay. A dialog in a pane closes, and the focus stays on its pill.
-- **While the mod draws no statusline.** With `statusline` set to `off`, the mod starts no timer and makes no read. With `on`, the mod draws no statusline while a `statusLine` command is set, in screen reader mode, and on Claude Code before 2.1.334. In that time it makes one read each 5 seconds, of the two conditions. It makes no other read, it runs no git command, and it asks no address of the account data. When the conditions permit the statusline again, each read starts at once.
+- **A reload of the mod.** A change of an option in `/config` or in the user settings reloads the mod, and the pills show the new option at once. The focus and a dialog in the band stay. A dialog in a pane closes, and the focus stays on its pill. [Where an option is set](#where-an-option-is-set) has the rule for a settings file of a project.
+- **While the mod draws no statusline.** With `statusline` set to `off`, and with `on` on [a Mac with no statusline font](#a-mac-with-no-statusline-font), the mod starts no timer and makes no read. With `on` and the font, the mod draws no statusline while the managed settings name a `statusLine` command, in screen reader mode, and on Claude Code before 2.1.335. In that time it makes one read each 5 seconds, of the two conditions. It makes no other read, it runs no git command, and it asks no address of the account data. When the conditions permit the statusline again, each read starts at once.
 
 ## Account data
 
@@ -271,7 +383,7 @@ https://api.anthropic.com/api/oauth/organizations/<org>/prepaid/credits
 
 - The mod asks the usage address one time each 30 minutes and the credits address one time each 5 minutes. After an answer with status 429, it waits 1 hour before it asks that address again.
 - All sessions of one config folder share the saved figures and the time of the last request to each address. So they share these rates. The mod keeps this data in the store of the plugin, which Claude Code keeps in the config folder. [The data that the mod keeps](#the-data-that-the-mod-keeps) says what the store holds.
-- While a `statusLine` command is set, in screen reader mode and on Claude Code before 2.1.334, the mod draws no statusline and asks no address.
+- While the managed settings name a `statusLine` command, in screen reader mode and on Claude Code before 2.1.335, the mod draws no statusline and asks no address.
 - Before, the mod kept this data in the file `statusline-account.json` in the data folder of the plugin. The mod does not read or write that file now, and you can remove it.
 - The mod never sees the token of the login. Claude Code adds it to the request.
 - A session with no login gets no account data. While `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set, the mod asks no address.
@@ -316,7 +428,7 @@ Each plugin in a session can read each state value of the statusline through the
 | `statuslineSession` | The directory of the session, the model, the effort level, fast mode, the tokens of the context and the size of the context window, and the usage limits that Claude Code gives, with their reset times. |
 | `statuslineRepo` | The git facts of the working tree: its root, the branch, the commit, the default branch, the URL of the remote `origin`, a merge or a rebase that is not finished, and the pull request number. |
 | `statuslineAccount` | The account figures that the pills draw. The list below has each one. |
-| `statuslineHost` | If a `statusLine` command is set, if screen reader mode is on, if the setting `prefersReducedMotion` is on (`reducedMotion`), the version of Claude Code, the platform, and the switch of a test dialog. |
+| `statuslineHost` | If the managed settings name a `statusLine` command, if screen reader mode is on, if the setting `prefersReducedMotion` is on (`reducedMotion`), the version of Claude Code, the platform, and the switch of a test dialog. |
 | `statuslineFocus` | The keyboard focus: the pill with the focus, the open dialog with its chosen values, and the facts that the keys use, such as the directory and the model. For a dialog whose body scrolls, the dialog also holds the first row of its controls that the body shows (`bodyRow`) and, while the body moves, the row that it moves to (`bodyTarget`). The field `band` holds the columns, the rows and the renderer of the band above the prompt. |
 | `statuslineSessionDirectoryCut` | The choice of the key `t`: `on` or `off`. |
 | `statuslineSessionEnd` | If the mod sent the session-end message. |
@@ -341,7 +453,7 @@ The statusline font holds its shapes at the codes of some real scripts, and the 
 - Early Cyrillic letters of Cyrillic Extended-B, U+A640 to U+A666.
 - Runic, U+16A0 to U+16DF.
 
-The setup says so before it writes a terminal config.
+The last message of the setup says so.
 
 ## Known limits of the pills
 
@@ -352,7 +464,9 @@ The setup says so before it writes a terminal config.
 - **The mod cannot take back a session-end message that waits for the agent.** When a compaction comes first, the message can get to the agent after the compaction. It then has the figures of the context before the compaction. The message gives the figures of the moment when the mod made it. So the agent can see that they are old.
 - **Anthropic does not document the two addresses of the account data.** An address can change or refuse a request with no notice. The pills then show the saved figures until they are old, and after that they act as with no account data.
 - **A Team or Enterprise plan, and a machine with managed settings: not tested.** By the docs of Claude Code, its built-in guard for mods loads there. Some hooks of the mod then do not run. A change of the branch then shows after up to 5 seconds, not after about 0.6 seconds. After a compaction, the mod does not send the session-end message a second time.
-- **A later version of Claude Code can change the statusline.** The tests run on 2.1.334. The statusline uses some behavior that the docs of Claude Code do not promise. An example is the count of rows that the statusline gets.
+- **A later version of Claude Code can change the statusline.** The tests run on 2.1.335. The statusline uses some behavior that the docs of Claude Code do not promise. An example is the count of rows that the statusline gets.
+- **The first moment of a session with the switch in a settings file of a project.** The mod reads the settings files of the project at the start of the session. Until that read ends, it does not note a change that Claude Code tells it. So the model pill can show the saved effort level, or `medium`, until the next change of the effort level. It is not tested if the mod then gets the changes of git from Claude Code. Without them, a change of the branch shows after up to 5 seconds.
+- **The check of the statusline font reads a record, not the font file.** [A Mac with no statusline font](#a-mac-with-no-statusline-font) has its limits.
 - A person has not yet checked the look of the pills in iTerm2.
 
 ## Known limits of the focus and the dialogs
@@ -382,7 +496,7 @@ The setup says so before it writes a terminal config.
 
 <!-- Generated by `bun run statusline:options` from `mod/statusline/options.ts`. Edit the option table there, then run the command. -->
 
-Set an option in `/config`, or in `settings.json` under `pluginConfigs["brain@acmelabs"].options`. An option that `settings.json` does not have uses its default. A change reloads the mod, so it shows at once.
+Set an option in `/config`, or in `settings.json` under `pluginConfigs["brain@acmelabs"].options`. An option that `settings.json` does not have uses its default. A change in `/config` or in the user settings reloads the mod, so it shows at once. A change in a settings file of a project shows from the next session.
 
 While `statuslineAllOptions` is `off`, `/config` shows only the 5 main options. The other options still work.
 
@@ -398,7 +512,7 @@ Each option has one of three kinds:
 
 Title in `/config`: Statusline. Kind: pick. `/config` shows it also while `statuslineAllOptions` is `off`.
 
-Turns the statusline of Brain on or off. With `on`, the mod draws the statusline under the prompt box of Claude Code. With `off`, the mod draws nothing. The statusline needs the statusline font, so the statusline setup of setup-brain builds the font first and then sets this option to `on`. With `on`, the mod still draws nothing while a `statusLine` command is set, in screen reader mode, and on Claude Code before 2.1.334. The default is `off`. When `settings.json` does not have this option, the mod uses the default. A value that is not in the list gives the default. The session then shows one line that names the option.
+Turns the statusline of Brain on or off. With `on`, the mod draws the statusline under the prompt box of Claude Code. With `off`, the mod draws nothing. The statusline needs the statusline font, so the statusline setup of setup-brain builds the font first and then sets this option to `on`. The setup writes the option into the settings file of the scope where Brain is installed: the user settings, or `.claude/settings.json` or `.claude/settings.local.json` of a project. A value in a settings file of a project applies in that project only, and a change there shows from the next session. With `on`, the statusline shows in the place of a `statusLine` command of your own, and that command does not change. With `on`, the mod still draws nothing in four cases: the statusline font is not set up on this Mac, an administrator set a `statusLine` command in the managed settings, in screen reader mode, and on Claude Code before 2.1.335. With `on` and no font, the session shows one line that names `/setup-brain`. The default is `off`. When `settings.json` does not have this option, the mod uses the default. A value that is not in the list gives the default. The session then shows one line that names the option.
 
 #### `statuslineAccountData`
 

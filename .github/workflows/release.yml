@@ -32,7 +32,7 @@ jobs:
   screen:
     uses: ./.github/workflows/statusline-screen.yml
     with:
-      versions: '["2.1.334"]'
+      versions: '["2.1.335"]'
 
   release:
     needs: screen

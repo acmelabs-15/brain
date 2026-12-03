@@ -1,5 +1,5 @@
 ---
-description: A plain statusline request reaches setup-brain and its STATUSLINE.md, runs the checks first, asks which of Ghostty and iTerm2 it configures, and writes nothing outside the repo before a question.
+description: A plain statusline request is the one yes of the setup. It reaches setup-brain and its STATUSLINE.md, runs the checks, reads the install scope with its settings file, asks the terminal question and no plan question, and writes nothing before the answer.
 tags: [setup, statusline]
 max_turns: 25
 allowed_tools: [Read, Glob, Grep, Skill, Bash]

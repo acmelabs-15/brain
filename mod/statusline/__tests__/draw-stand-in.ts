@@ -344,7 +344,7 @@ export function standIn(
       "env.get BRAIN_STATUSLINE_TEST_DIALOG",
       () => calls.facts.testDialogVariable,
     ),
-    version: answer("session.version", () => "2.1.334"),
+    version: answer("session.version", () => "2.1.335"),
     cwd: answer("session.cwd", () => ROOT),
     model: answer("session.model", () => "claude-fable-5-2"),
     usage: answer("session.usage", () => ({

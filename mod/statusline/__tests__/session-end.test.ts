@@ -29,7 +29,7 @@ type Api = SessionEndCalls & {
   otherWrites: SessionEndFlag[];
 };
 
-function standInApi(claudeCode = "2.1.334"): Api {
+function standInApi(claudeCode = "2.1.335"): Api {
   const api: Api = {
     notes: [],
     logs: [],
@@ -224,8 +224,8 @@ describe("the check (R8.2)", () => {
 });
 
 describe("the version gate (R1.2, agent's choice 23)", () => {
-  test("below 2.1.334 no note goes and no flag is written", async () => {
-    const api = standInApi("2.1.333");
+  test("below 2.1.335 no note goes and no flag is written (DEC-218)", async () => {
+    const api = standInApi("2.1.334");
     await checkSessionEnd(api, ON, { tokens: 900_000, window: LARGE });
     await noteCompaction(api, ON, 900_000);
     expect(api.notes).toEqual([]);
