@@ -1,8 +1,9 @@
-// The state values of the statusline (SPEC-010 R16.2, DEC-195): the five values that R16 adds, each
-// as an atom, and the writer of R16.4 with its copy of each value and the write after a draw.
-// `types/index.d.ts` declares the same shapes for Claude Code. `api.ts` gives the mods API calls of
-// the writer; a test gives a stand-in.
+// The state values of the statusline (SPEC-010 R16.2, DEC-195): the five values that R16 adds and
+// the cut of the key `t`, each as an atom, and the writer of R16.4 with its copy of each value and
+// the write after a draw. `types/index.d.ts` declares the same shapes for Claude Code. `api.ts`
+// gives the mods API calls of the writer; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import type { CutSwitch } from "./actions";
 import type { FocusState } from "./focus";
 import type { RepoInput } from "./pills-left";
 import type { AccountUsage, RateLimit } from "./pills-right";
@@ -81,13 +82,19 @@ export type HostValue = {
 /** The keyboard focus of R15 (R16.8): the focus state of `focus.ts` as JSON. */
 export type FocusValue = Readonly<FocusState>;
 
-/** The five state values that R16 adds, each under its key of `plugin: "brain"`. */
+/**
+ * The state values of the writer, each under its key of `plugin: "brain"`: the five values that
+ * R16 adds, and the cut of the key `t`, which the mod also writes again after `/clear` (R16.5,
+ * agent's choice 83). The flag of the session-end message is not here: it is never written again.
+ */
 export type StateValues = {
   readonly statuslineSession: SessionValue;
   readonly statuslineRepo: RepoValue;
   readonly statuslineAccount: AccountValue;
   readonly statuslineHost: HostValue;
   readonly statuslineFocus: FocusValue;
+  /** The fixed cut of the directory name for this session, which the key `t` sets (R15.6). */
+  readonly statuslineSessionDirectoryCut: CutSwitch;
 };
 
 export type StateKey = keyof StateValues;
@@ -128,6 +135,11 @@ export const hostAtom: StateAtom<"statuslineHost"> = {
 
 export const focusAtom: StateAtom<"statuslineFocus"> = {
   ref: { plugin: "brain", key: "statuslineFocus" },
+  initial: undefined,
+};
+
+export const directoryCutAtom: StateAtom<"statuslineSessionDirectoryCut"> = {
+  ref: { plugin: "brain", key: "statuslineSessionDirectoryCut" },
   initial: undefined,
 };
 

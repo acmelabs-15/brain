@@ -69,7 +69,7 @@ describe("the band of a surface that is not the terminal (R15.5)", () => {
     await terminalBandDraw(mod, true);
 
     await desktopBandDraw(mod, false);
-    const { done } = await takeKey(mod.host.memory, mod.hooks, mod.repaint, "return");
+    const { done } = await takeKey(mod.host.memory, mod.hooks, mod.after, "return");
     await done;
 
     expect({
@@ -110,7 +110,7 @@ describe("the collapsed band of the terminal while the focus is on (R15.5, DEC-1
 
     // The person expands the band, and presses Enter on the model pill.
     const expanded = await terminalBandDraw(mod, false);
-    const { done } = await takeKey(mod.host.memory, mod.hooks, mod.repaint, "return");
+    const { done } = await takeKey(mod.host.memory, mod.hooks, mod.after, "return");
     await done;
     const withDialog = await terminalBandDraw(mod, false);
 
@@ -162,12 +162,7 @@ describe("a key and the focus value (R16.8, agent's choice 79)", () => {
     const { version } = await mod.calls.readFocus();
     const asked: string[] = [];
 
-    const { taken } = await takeKey(
-      mod.host.memory,
-      countedCalls(mod, asked),
-      mod.repaint,
-      "right",
-    );
+    const { taken } = await takeKey(mod.host.memory, countedCalls(mod, asked), mod.after, "right");
 
     const { stop } = await focusNow(mod);
     expect({ taken, asked, stop }).toEqual({
@@ -197,7 +192,7 @@ describe("a key and the focus value (R16.8, agent's choice 79)", () => {
       },
     };
 
-    const { taken } = await takeKey(mod.host.memory, calls, mod.repaint, "right");
+    const { taken } = await takeKey(mod.host.memory, calls, mod.after, "right");
 
     const { stop, bandHidden } = await focusNow(mod);
     expect({ taken, asked, stop, bandHidden }).toEqual({
@@ -227,7 +222,7 @@ describe("a key and the focus value (R16.8, agent's choice 79)", () => {
     });
     await take(mod, ["statusline-focus"]);
 
-    const { taken, done } = await takeKey(mod.host.memory, mod.hooks, mod.repaint, "c");
+    const { taken, done } = await takeKey(mod.host.memory, mod.hooks, mod.after, "c");
     const copiedAtTheAnswer = isCopied;
     await done;
 

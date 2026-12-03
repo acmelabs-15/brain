@@ -73,6 +73,8 @@ export type ActionCalls = {
   /**
    * `$.state.set` of the value `statuslineSessionDirectoryCut` of the plugin, with no `lasts`:
    * the value stays through a reload of the mod, and `settings.json` does not change (R15.6).
+   * The write goes through the writer of the state values, so the mod can write the value again
+   * after `/clear` (R16.5).
    */
   readonly setSessionDirectoryCut: (value: CutSwitch) => Promise<unknown>;
   /**
