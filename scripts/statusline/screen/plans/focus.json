@@ -1,5 +1,5 @@
 {
-  "description": "The keyboard focus of the statusline in a real session (SPEC-010 R15.1 to R15.5, agent's choice 40). Ctrl+X S, bound in the throwaway config folder as the setup binds it, starts the focus: the hint row of the directory pill shows. Enter opens the Directory dialog in the band, and Esc closes it. Right moves the focus to the model pill, Enter opens the Model dialog, and Enter with no changed value applies it and ends the focus. Esc ends the focus too. The prompt keeps its text through each key, and a key after the focus goes on to the prompt. The hint words are glyphs of the statusline font: {U+101263}{U+10126F}{U+101270}{U+101279} is `copy`, a hint of the directory pill only, and {U+10126F}{U+101270}{U+101265}{U+10126E} is `open`, a hint of both pills and of no dialog. `Copy path` is an item of the Directory dialog, and `xhigh` is a value of the Model dialog. No step applies an item of the Directory dialog or presses `c`, so nothing opens and nothing goes to the clipboard.",
+  "description": "The keyboard focus of the statusline in a real session (SPEC-010 R15.1 to R15.5, agent's choice 40). Ctrl+X S, bound in the throwaway config folder as the setup binds it, starts the focus: the hint row of the directory pill shows. Enter opens the Directory dialog in the band, and Esc closes it. Right moves the focus to the model pill, Enter opens the Model dialog, and Enter with no changed value applies it and ends the focus. Esc ends the focus too. The prompt keeps its text through each key, and a key after the focus goes on to the prompt. The hint words are glyphs of the statusline font: {U+101263}{U+10126F}{U+101270}{U+101279} is `copy`, a hint of the directory pill only, and {U+10126F}{U+101270}{U+101265}{U+10126E} is `open`, a hint of both pills and of no dialog. `Open in Finder` and `Copy path` are the first and the last item of the Directory dialog, `Sonnet 5.5` is a value of MODEL, and `xhigh` is a value of EFFORT in the Model dialog. In the classic renderer each dialog shows whole, as before. In fullscreen rendering the band of this screen has 15 rows, so each dialog has its full form with a body of 6 rows (R15.5, DEC-209): the Directory dialog shows its first item and not its last one, the Model dialog shows MODEL and not EFFORT, and Down moves the body to EFFORT. So the two renderers have their own snap of each dialog as it opens. No step applies an item of the Directory dialog or presses `c`, so nothing opens and nothing goes to the clipboard.",
   "cols": 160,
   "rows": 44,
   "renderers": ["fullscreen", "classic"],
@@ -30,9 +30,17 @@
     { "wait": 1500 },
     {
       "snap": "directory-dialog",
+      "renderers": ["classic"],
       "prompt": "hello",
       "holds": ["Copy path"],
       "lacks": ["{U+10126F}{U+101270}{U+101265}{U+10126E}"]
+    },
+    {
+      "snap": "directory-dialog-body",
+      "renderers": ["fullscreen"],
+      "prompt": "hello",
+      "holds": ["Open in Finder"],
+      "lacks": ["Copy path", "{U+10126F}{U+101270}{U+101265}{U+10126E}"]
     },
     { "keys": "\u001b" },
     { "wait": 1500 },
@@ -40,7 +48,7 @@
       "snap": "directory-esc",
       "prompt": "hello",
       "holds": ["{U+101263}{U+10126F}{U+101270}{U+101279}"],
-      "lacks": ["Copy path"]
+      "lacks": ["Copy path", "Open in Finder"]
     },
     { "keys": "\u001b[C" },
     { "wait": 1500 },
@@ -54,6 +62,22 @@
     { "wait": 1500 },
     {
       "snap": "model-dialog",
+      "renderers": ["classic"],
+      "prompt": "hello",
+      "holds": ["xhigh"],
+      "lacks": ["{U+10126F}{U+101270}{U+101265}{U+10126E}"]
+    },
+    {
+      "snap": "model-dialog-body",
+      "renderers": ["fullscreen"],
+      "prompt": "hello",
+      "holds": ["Sonnet 5.5"],
+      "lacks": ["xhigh", "{U+10126F}{U+101270}{U+101265}{U+10126E}"]
+    },
+    { "keys": "\u001b[B" },
+    { "wait": 1500 },
+    {
+      "snap": "model-dialog-down",
       "prompt": "hello",
       "holds": ["xhigh"],
       "lacks": ["{U+10126F}{U+101270}{U+101265}{U+10126E}"]

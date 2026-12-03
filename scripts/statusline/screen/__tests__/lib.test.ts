@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Cell, Renderer } from "../lib";
+import type { Cell, Renderer, Step } from "../lib";
 import {
   checkFrames,
   checkPills,
@@ -12,6 +12,7 @@ import {
   planCases,
   promptText,
   runsOf,
+  stepsFor,
 } from "../lib";
 
 const pink = "#ff6b80";
@@ -365,6 +366,24 @@ describe("the cases of a plan", () => {
 });
 
 // The menu lines come from the screens of RES-290 and of the config plan in the classic renderer.
+describe("the steps of a case in one renderer", () => {
+  test("a snap with a list of renderers is taken only in a renderer of that list; each other step runs in both", () => {
+    const steps: Step[] = [
+      { keys: "\r" },
+      { snap: "whole", renderers: ["classic"], holds: ["xhigh"] },
+      { snap: "body", renderers: ["fullscreen"], lacks: ["xhigh"] },
+      { snap: "both", prompt: "hello" },
+    ];
+
+    expect(
+      stepsFor(steps, "fullscreen").map((step) => ("snap" in step ? step.snap : "keys")),
+    ).toEqual(["keys", "body", "both"]);
+    expect(stepsFor(steps, "classic").map((step) => ("snap" in step ? step.snap : "keys"))).toEqual(
+      ["keys", "whole", "both"],
+    );
+  });
+});
+
 describe("the count of the rows of a menu", () => {
   test("counts each row of the screen that holds the text", () => {
     const lines = [

@@ -50,6 +50,8 @@ export type Step =
   | { keys: string }
   | {
       snap: string;
+      /** The renderers that take this snap. With no list, each renderer of the case takes it. */
+      renderers?: Renderer[];
       checkSite?: boolean;
       pills?: PillExpectation;
       holds?: string[];
@@ -60,6 +62,18 @@ export type Step =
   | { watch: number; sees?: string[] }
   | { settings: Settings }
   | { run: string[] };
+
+/**
+ * The steps of a case in one renderer. A snap with a list `renderers` is taken only in a renderer
+ * of that list: the new dialog of the statusline shows other rows in fullscreen rendering than
+ * in the classic renderer (SPEC-010 R15.5). Each other step runs in each renderer.
+ */
+export function stepsFor(steps: readonly Step[], renderer: Renderer): Step[] {
+  return steps.filter(
+    (step) =>
+      !("snap" in step) || step.renderers === undefined || step.renderers.includes(renderer),
+  );
+}
 
 /** One set of sessions of a plan: one session for each renderer. */
 export type Case = {
