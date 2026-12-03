@@ -117,7 +117,8 @@ async function drawAfter(
 
 /** The focus value of a session as a focus state, for a key as plain logic (seam 1). */
 async function focusOf(calls: StandIn): Promise<FocusState> {
-  return focusStateOf(await calls.focus());
+  const { value } = await calls.readFocus();
+  return focusStateOf(value);
 }
 
 /** What each row of a tree is: a pill row, an empty row or the hint row. */

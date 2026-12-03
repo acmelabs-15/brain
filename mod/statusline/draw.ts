@@ -9,7 +9,7 @@ import type { AccountFactCalls, AccountFactsState } from "./account-facts";
 import { accountPillInputs } from "./account-pills";
 import type { CutSwitch } from "./actions";
 import { newStateWriter, writeStateAfterDraw } from "./atoms";
-import type { FocusValue, StateWriter } from "./atoms";
+import type { StateRead, StateWriter } from "./atoms";
 import { effortLevel } from "./effort";
 import type { EffortSources } from "./effort";
 import { accountCanRunFastMode } from "./fast-mode";
@@ -431,15 +431,18 @@ export async function drawAtSite<Tree>(input: {
   if (!isStatuslineOn(options)) {
     return pass();
   }
-  let value: FocusValue | undefined;
+  let read: StateRead<"statuslineFocus">;
   let drawn: Drawn | undefined;
   try {
-    [value, drawn] = await Promise.all([calls.focus(), rowsAtSite(state, calls, options, props)]);
+    [read, drawn] = await Promise.all([
+      calls.readFocus(),
+      rowsAtSite(state, calls, options, props),
+    ]);
   } catch (error) {
     calls.log(`statusline draw: ${String(error)}`);
     return pass();
   }
-  const focus = focusStateOf(value);
+  const focus = focusStateOf(read.value);
   if (drawn === undefined) {
     // No pill shows the focus now, so the focus ends and the command does nothing (R15.1).
     noteNoDraw(focus);
@@ -447,7 +450,7 @@ export async function drawAtSite<Tree>(input: {
     noteDraw(focus, drawn.rows, drawn.focusFacts);
   }
   state.focus.facts = drawn?.focusFacts;
-  writeStateAfterDraw(state.writer, calls, "statuslineFocus", focusValueOf(focus));
+  writeStateAfterDraw(state.writer, calls, "statuslineFocus", focusValueOf(focus), read);
   return drawn === undefined
     ? pass()
     : statuslineTree(focusRows(focus, drawn.rows, props), elements);

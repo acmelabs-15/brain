@@ -131,10 +131,13 @@ export function standIn(
   /** `$.state.set` of one state value, in the state values of the host. */
   function setState<Key extends StateKey>(
     atom: StateAtom<Key>,
-  ): (value: StateValues[Key]) => Promise<unknown> {
-    return (value) => {
+  ): (
+    value: StateValues[Key],
+    options?: { readonly ifVersion: number },
+  ) => Promise<{ readonly isSet: boolean }> {
+    return (value, options) => {
       asked.push(`state.set ${atom.ref.key}`);
-      return host.state.set(atom.ref, value);
+      return host.state.set(atom.ref, value, options);
     };
   }
   const calls: StandIn = {
@@ -150,10 +153,7 @@ export function standIn(
       statuslineFocus: setState(focusAtom),
     },
     after: (fn) => host.after(0, fn),
-    focus: async () => {
-      const { value } = await host.state.get<FocusValue>(focusAtom.ref);
-      return value;
-    },
+    readFocus: () => host.state.get<FocusValue>(focusAtom.ref),
     statusLineSetting: answer("settings.read statusLine", () => null),
     isScreenReader: answer("session.info", () => false),
     // The focus reference ran on macOS. A test of the Linux items gives its own answer.

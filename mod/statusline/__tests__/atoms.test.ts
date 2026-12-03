@@ -124,4 +124,31 @@ describe("the writer of the state values", () => {
     expect(calls.asked).toEqual(["state.set statuslineHost"]);
     expect(await calls.host.state.get(hostAtom.ref)).toEqual({ value: HOST, version: 1 });
   });
+
+  test("with the read of the draw, the write after the draw lands only at the version of that read, and only for a value that differs from the value read", async () => {
+    const calls = standIn();
+    const writer = newStateWriter();
+    const newer = { ...HOST, isScreenReader: true };
+
+    // A draw read the absent value and learned `HOST`. Before its write, a hook writes `newer`.
+    const read = await calls.host.state.get<HostValue>(hostAtom.ref);
+    writeStateAfterDraw(writer, calls, "statuslineHost", HOST, read);
+    await calls.host.state.set(hostAtom.ref, newer);
+    await calls.host.settle();
+    const afterTheMiss = await calls.host.state.get<HostValue>(hostAtom.ref);
+
+    // The next draw reads `newer`. It learns the same value, and then `HOST`.
+    writeStateAfterDraw(writer, calls, "statuslineHost", { ...newer }, afterTheMiss);
+    await calls.host.settle();
+    const writesForTheSameValue = calls.asked.length;
+    writeStateAfterDraw(writer, calls, "statuslineHost", HOST, afterTheMiss);
+    await calls.host.settle();
+
+    expect({ afterTheMiss, writesForTheSameValue }).toEqual({
+      afterTheMiss: { value: newer, version: 1 },
+      writesForTheSameValue: 1,
+    });
+    expect(await calls.host.state.get(hostAtom.ref)).toEqual({ value: HOST, version: 2 });
+    expect(writer.copy.statuslineHost).toEqual(HOST);
+  });
 });

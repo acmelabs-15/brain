@@ -3,9 +3,18 @@ import { describe, expect, test } from "bun:test";
 import { dialogCellsOf, rowsOf, elements as uiElements } from "../../ui/__tests__/stand-in";
 import { focusAtom } from "../atoms";
 import { dialogTree } from "../dialogs";
-import { drawBand, startFocus, takeKey } from "../focus-hooks";
+import { drawBand, runFocusCommand, startFocus, takeKey } from "../focus-hooks";
 import type { BandDraw } from "../focus-hooks";
-import { SCREENS, focusNow, newMod, reference, startedMod, take } from "./focus-reference";
+import { draw } from "./draw-stand-in";
+import {
+  REFERENCE_OPTIONS,
+  SCREENS,
+  focusNow,
+  newMod,
+  reference,
+  startedMod,
+  take,
+} from "./focus-reference";
 import type { Mod, Step } from "./focus-reference";
 
 // SPEC-010 R15.5 and R16.8: what the hooks of the keyboard focus do with the focus value, where
@@ -245,6 +254,26 @@ describe("a draw and the focus value (R16.4)", () => {
       drawsOfTheSite: 2,
       value: { draws: true, shown: ["directory", "model"] },
     });
+  });
+
+  test("a draw that read the value before a change of the focus does not write the older value back", async () => {
+    // The draw of the statusline waits for its reads while the command of the focus runs.
+    const mod = await startedMod("full-210x60", {
+      calls: {
+        cwd: async () => {
+          await Bun.sleep(1);
+          return "/work/proj";
+        },
+      },
+    });
+
+    const drawing = draw(mod.calls, REFERENCE_OPTIONS, statusline, mod.host.memory);
+    await runFocusCommand(mod.host.memory, mod.recorder);
+    await drawing;
+    await mod.host.settle();
+
+    const { stop } = await focusNow(mod);
+    expect(stop).toBe("directory");
   });
 
   test("a draw of the band writes a collapse after the draw, and a second draw writes nothing", async () => {

@@ -134,11 +134,16 @@ export const focusAtom: StateAtom<"statuslineFocus"> = {
 /** The mods API calls of the writer, each as `api.ts` spells it. */
 export type WriterCalls = {
   /**
-   * `$.state.set` of each state value, with no `ifVersion`. Claude Code refuses the call while a
-   * render hook of the mod draws: it rejects then (RES-307, run s1).
+   * `$.state.set` of each state value. With `ifVersion` the write lands only while the value
+   * stands at that version: `isSet` is false when another write came first, and nothing changed
+   * then. Claude Code refuses the call while a render hook of the mod draws: it rejects then
+   * (RES-307, run s1).
    */
   readonly setState: {
-    readonly [Key in StateKey]: (value: StateValues[Key]) => Promise<unknown>;
+    readonly [Key in StateKey]: (
+      value: StateValues[Key],
+      options?: { readonly ifVersion: number },
+    ) => Promise<{ readonly isSet: boolean }>;
   };
   /** `$.clock.after(0, fn)`. */
   readonly after: (fn: () => void) => unknown;
@@ -222,23 +227,68 @@ export function writeState<Key extends StateKey>(
   return sendCopy(writer, calls, key, AGAIN_AT_MOST);
 }
 
+/** A read of a state value: the value, absent while it is not written, and its version. */
+export type StateRead<Key extends StateKey> = {
+  readonly value: StateValues[Key] | undefined;
+  readonly version: number;
+};
+
+/**
+ * Sends a value that a draw learned, for the version at which the draw read the state value. A
+ * write that came after that read wins: this write then changes nothing, and the draw that
+ * follows the other write learns again. A refused write goes again as in `sendCopy`. The copy
+ * gets the value when Claude Code took it.
+ */
+async function sendLearned<Key extends StateKey>(
+  writer: StateWriter,
+  calls: WriterCalls,
+  key: Key,
+  learned: { readonly value: StateValues[Key]; readonly ifVersion: number },
+  againAtMost: number,
+): Promise<void> {
+  const { value, ifVersion } = learned;
+  try {
+    const { isSet } = await calls.setState[key](value, { ifVersion });
+    if (isSet) {
+      writer.copy[key] = value;
+    }
+  } catch (error) {
+    if (againAtMost > 0) {
+      calls.after(() => {
+        void sendLearned(writer, calls, key, learned, againAtMost - 1);
+      });
+      return;
+    }
+    calls.log(`statusline state ${key}: not written, ${String(error)}`);
+  }
+}
+
 /**
  * The write after a draw (agent's choice 76): a draw calls it for a value that it learned, because
  * Claude Code refuses a write in a draw. The write starts through `$.clock.after(0)`, and only for
- * a value that differs from the writer's copy. So the draw that follows the write learns the same
- * value and starts no write: no loop of draw, write and draw (R16.4).
+ * a value that differs. So the draw that follows the write learns the same value and starts no
+ * write: no loop of draw, write and draw (R16.4).
+ * - With no `read`, the value must differ from the writer's copy. This is for a value that only
+ *   this write changes.
+ * - With `read`, what the draw read of the state value, the value must differ from the value read,
+ *   and the write lands only while the state value stands at the version of that read. This is for
+ *   a value that a hook writes too, such as the focus: a draw that read the value before a key
+ *   must not write the older value back.
  */
 export function writeStateAfterDraw<Key extends StateKey>(
   writer: StateWriter,
   calls: WriterCalls,
   key: Key,
   value: StateValues[Key],
+  read?: StateRead<Key>,
 ): void {
-  if (isSameValue(writer.copy[key], value)) {
+  if (isSameValue(read === undefined ? writer.copy[key] : read.value, value)) {
     return;
   }
   calls.after(() => {
-    void writeState(writer, calls, key, value);
+    void (read === undefined
+      ? writeState(writer, calls, key, value)
+      : sendLearned(writer, calls, key, { value, ifVersion: read.version }, AGAIN_AT_MOST));
   });
 }
 

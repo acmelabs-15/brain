@@ -14,7 +14,7 @@ import { BLANK } from "../ui/glyphs";
 import { runAction } from "./actions";
 import type { Action, ActionCalls } from "./actions";
 import { isSameValue, writeStateAfterDraw } from "./atoms";
-import type { FocusValue, StateWriter, WriterCalls } from "./atoms";
+import type { FocusValue, StateRead, StateWriter, WriterCalls } from "./atoms";
 import { DIALOG_PANE, dialogTree } from "./dialogs";
 import type { DialogSite } from "./dialogs";
 import {
@@ -43,13 +43,13 @@ export type ModMemory = {
   readonly focus: FocusMemory;
 };
 
-/** The mods API calls of the focus value outside a draw, each as `api.ts` spells it. */
+/** The mods API calls of the focus value in a hook that is no draw, each as `api.ts` spells it. */
 export type FocusValueCalls = {
-  /** `$.state.get` of the state value `statuslineFocus`: absent at version 0 while not written. */
-  readonly readFocus: () => Promise<{
-    readonly value: FocusValue | undefined;
-    readonly version: number;
-  }>;
+  /**
+   * `$.state.get` of the state value `statuslineFocus`: absent at version 0 while not written. In
+   * a draw the call subscribes the site of the draw.
+   */
+  readonly readFocus: () => Promise<StateRead<"statuslineFocus">>;
   /**
    * `$.state.set` of that value with `ifVersion`: `isSet` is false when another write came after
    * the read, and nothing changed then.
@@ -64,12 +64,11 @@ export type FocusValueCalls = {
 
 /**
  * The calls of a draw that reads the focus value: the read, which subscribes the site of the
- * draw, and the calls of the writer for the write after the draw.
+ * draw, and the calls of the writer for the write after the draw. The draw needs the version of
+ * its read for that write, so it reads with `$.state.get`, which `read` of `claude-code` also
+ * makes for a reference.
  */
-export type FocusDrawCalls = WriterCalls & {
-  /** `read` of the state value `statuslineFocus` in a draw: `undefined` while not written. */
-  readonly focus: () => Promise<FocusValue | undefined>;
-};
+export type FocusDrawCalls = WriterCalls & Pick<FocusValueCalls, "readFocus">;
 
 /**
  * A change of the focus by a key, by the command of the focus or by a close of the pane (R16.8,
@@ -270,9 +269,10 @@ export async function drawBand<Tree>(
   if (band.surface !== "terminal") {
     return undefined;
   }
-  const state = focusStateOf(await calls.focus());
+  const read = await calls.readFocus();
+  const state = focusStateOf(read.value);
   noteBand(state, band);
-  writeStateAfterDraw(memory.writer, calls, "statuslineFocus", focusValueOf(state));
+  writeStateAfterDraw(memory.writer, calls, "statuslineFocus", focusValueOf(state), read);
   if (band.isCollapsed) {
     // No dialog is in a collapsed band. The focus is on while a focus stop has it.
     return state.stop === undefined ? undefined : columnTree([[{ char: BLANK }]], elements());
@@ -297,11 +297,12 @@ export async function drawPane<Tree>(
   site: DialogSite,
   elements: Elements<Tree>,
 ): Promise<Tree | undefined> {
-  const state = focusStateOf(await calls.focus());
+  const read = await calls.readFocus();
+  const state = focusStateOf(read.value);
   const tree = dialogTree(state, site, elements);
   const action = tree === undefined ? paneAction(state) : undefined;
   if (action !== undefined) {
-    writeStateAfterDraw(memory.writer, calls, "statuslineFocus", focusValueOf(state));
+    writeStateAfterDraw(memory.writer, calls, "statuslineFocus", focusValueOf(state), read);
     // The call of the pane never rejects.
     void runAction(calls, action);
   }

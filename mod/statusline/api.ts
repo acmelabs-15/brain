@@ -12,7 +12,6 @@ import type {
   SessionCompactResult,
   UiKeyInput,
 } from "claude-code";
-import { read } from "claude-code";
 
 import { askAccountData, configFilePath, isAccountDataOn, isLogin, isVariableSet } from "./account";
 import type { AccountCalls, AccountEnvironment } from "./account";
@@ -294,25 +293,17 @@ const FOCUS = { plugin: "brain", key: "statuslineFocus" } as const satisfies typ
 function writerCalls($: EngineInterface): WriterCalls {
   return {
     setState: {
-      statuslineSession: (value) => $.state.set(SESSION, value),
-      statuslineRepo: (value) => $.state.set(REPO, value),
-      statuslineAccount: (value) => $.state.set(ACCOUNT, value),
-      statuslineHost: (value) => $.state.set(HOST, value),
-      statuslineFocus: (value) => $.state.set(FOCUS, value),
+      statuslineSession: (value, options) => $.state.set(SESSION, value, options),
+      statuslineRepo: (value, options) => $.state.set(REPO, value, options),
+      statuslineAccount: (value, options) => $.state.set(ACCOUNT, value, options),
+      statuslineHost: (value, options) => $.state.set(HOST, value, options),
+      statuslineFocus: (value, options) => $.state.set(FOCUS, value, options),
     },
     after: (fn) => $.clock.after(0, fn),
     log: (text) => {
       $.ui.log(text, { to: "debug" });
     },
   };
-}
-
-/**
- * The calls of a draw that reads the focus value (R16.8). The read subscribes the site of the
- * draw, so a write of the value draws the site again, with no `$.ui.invalidate` (R16.1).
- */
-function focusDrawCalls($: EngineInterface): FocusDrawCalls {
-  return { ...writerCalls($), focus: () => read($, FOCUS) };
 }
 
 /**
@@ -327,6 +318,15 @@ function focusValueCalls($: EngineInterface): FocusValueCalls {
       $.ui.log(text, { to: "debug" });
     },
   };
+}
+
+/**
+ * The calls of a draw that reads the focus value (R16.8). The read subscribes the site of the
+ * draw, so a write of the value draws the site again, with no `$.ui.invalidate` (R16.1). It is
+ * a `$.state.get`, because the write after the draw needs the version of the read (R16.4).
+ */
+function focusDrawCalls($: EngineInterface): FocusDrawCalls {
+  return { ...writerCalls($), ...focusValueCalls($) };
 }
 
 /** The mods API calls of a draw (R1.2, R2, R2.1, R5.5). Each call is spelled at its call site. */
