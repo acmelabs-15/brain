@@ -3,6 +3,9 @@
 Read [the prerequisites](prerequisites.md) first. Command help is checked with Claude
 Code 2.1.318 on 2026-11-05. The earlier live result remains under Last run.
 
+The Brain statusline needs Claude Code 2.1.335 or newer. [The statusline docs](../statusline.md)
+say what else it needs.
+
 ## Install
 
 Choose one source. These shell commands install at user scope:
