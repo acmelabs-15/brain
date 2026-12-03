@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { Dialog, dialogLayout } from "../dialog";
-import type { DialogProps } from "../dialog";
+import type { DialogProps, DialogSegmentControl } from "../dialog";
 import { dialogCellsOf, elements, goldenDialogCells, picturesOf, rowNodes } from "./stand-in";
 
 // SPEC-010 R15.5, R15.8 and RES-303, "Dialog". The two dialogs of the golden states are built
@@ -18,6 +18,13 @@ const BAND = {
 
 type Screen = keyof typeof BAND;
 
+/** The items of the Directory dialog of the golden states. */
+const DIRECTORY_ITEMS = [
+  { title: "Open in Finder", description: "Shows the directory in a new Finder window." },
+  { title: "Open in Cursor", description: "Opens the directory as a project in Cursor." },
+  { title: "Copy path", description: "Puts the full path of the directory on the clipboard." },
+];
+
 /** The Directory dialog of the golden states: one single select, with no label. */
 function directoryDialog(screen: Screen, chosen: number, directory = "proj"): DialogProps {
   return {
@@ -25,20 +32,22 @@ function directoryDialog(screen: Screen, chosen: number, directory = "proj"): Di
     description: `The directory ${directory} of this session: open it or copy its path.`,
     hints: ["move", "apply", "close"],
     ...BAND[screen],
+    children: [{ type: "select", form: "single", chosen, items: DIRECTORY_ITEMS }],
+  };
+}
+
+/**
+ * The test dialog of the multi select as it opens (agent's choice 44): the items of the Directory
+ * dialog in a multi select. Its title has no 1.5x cells, so it is one row.
+ */
+function multiSelectTestDialog(screen: Screen): DialogProps {
+  return {
+    title: "Test: multi select",
+    description: "A test of the multi select: Enter runs no action.",
+    hints: ["move", "select", "apply", "close"],
+    ...BAND[screen],
     children: [
-      {
-        type: "select",
-        form: "single",
-        chosen,
-        items: [
-          { title: "Open in Finder", description: "Shows the directory in a new Finder window." },
-          { title: "Open in Cursor", description: "Opens the directory as a project in Cursor." },
-          {
-            title: "Copy path",
-            description: "Puts the full path of the directory on the clipboard.",
-          },
-        ],
-      },
+      { type: "select", form: "multi", chosen: [0, 2], cursor: 0, items: DIRECTORY_ITEMS },
     ],
   };
 }
@@ -185,6 +194,203 @@ describe('the form of a dialog that fits the band, roomiest first (R15.5; RES-30
     expect(layout.form.oneRow).toBe(true);
     expect(layout.fits).toBe(false);
   });
+});
+
+describe("a dialog that fits the band in fullscreen rendering (R15.5, DEC-209)", () => {
+  test.each([
+    ["Model", modelDialog("full-210x60"), "main-full-210x60-06-model-dialog"],
+    ["Directory", directoryDialog("full-210x60", 0), "main-full-210x60-23-directory-dialog"],
+  ])(
+    "the %s dialog in a band of 23 rows draws its full form whole, with no other row: the golden state at 210 by 60",
+    (_title, props, id) => {
+      const rows = dialogCellsOf(Dialog({ ...props, fullscreenBand: true }, elements));
+      expect(rows).toHaveLength(20);
+      expect(rows).toEqual(goldenDialogCells(id, "band"));
+    },
+  );
+
+  test("the Model dialog keeps EFFORT beside FAST MODE in a band of 60 rows, where the reference has each control under the one before", () => {
+    const props = { ...modelDialog("full-210x60"), fullscreenBand: true, maxRows: 60 };
+    const rows = dialogCellsOf(Dialog(props, elements));
+    expect(rows).toEqual(goldenDialogCells("main-full-210x60-06-model-dialog", "band"));
+  });
+});
+
+/** The cells of a dialog in the band in fullscreen rendering, in a band of `maxRows` rows. */
+function drawnInBand(props: DialogProps, maxRows: number, bodyRow = 0) {
+  return dialogCellsOf(Dialog({ ...props, fullscreenBand: true, maxRows, bodyRow }, elements));
+}
+
+/** A row with no last cell of its content: the cell of a mark. The panel ends 4 cells after it. */
+function withoutMarkCell<Cell>(row: readonly Cell[]): Cell[] {
+  return row.toSpliced(-5, 1);
+}
+
+describe("a dialog that does not fit the band in fullscreen rendering (R15.5, DEC-209)", () => {
+  // The Model dialog is 20 rows: a header of 5 rows, 12 rows of controls and a footer of 3 rows.
+  // A band of 15 rows gives it 14 rows, so its body shows 6 rows of the controls.
+  test.each([
+    [0, 0],
+    [3, 3],
+    [6, 6],
+    [9, 6],
+  ])(
+    "the Model dialog in a band of 15 rows with the first body row %p: 14 rows and one blank row, the header and the footer of the whole dialog, and 6 rows of its controls from row %p on",
+    (bodyRow, first) => {
+      const whole = drawnInBand(modelDialog("full-160x44"), 20);
+      const rows = drawnInBand(modelDialog("full-160x44"), 15, bodyRow);
+
+      expect(rows).toHaveLength(15);
+      expect(rows.slice(0, 5)).toEqual(whole.slice(0, 5));
+      expect(rows.slice(5, 11).map((row) => withoutMarkCell(row))).toEqual(
+        whole.slice(5 + first, 11 + first).map((row) => withoutMarkCell(row)),
+      );
+      expect(rows.slice(11, 14)).toEqual(whole.slice(17, 20));
+      expect(rows[14]).toEqual([{ char: "\u{2800}" }]);
+    },
+  );
+
+  // The marks (agent's choice 118): U+2191 and U+2193 in the gray of the hints, on the panel.
+  const up = { char: "\u{2191}", fg: "#7f848e", bg: "#2f3239" };
+  const down = { char: "\u{2193}", fg: "#7f848e", bg: "#2f3239" };
+
+  test.each([
+    ["no row above the body: only the mark \u{2193}, in its last row", 0, undefined, down],
+    ["rows above and below the body: the two marks", 3, up, down],
+    ["no row below the body: only the mark \u{2191}, in its first row", 6, up, undefined],
+  ])(
+    "the Model dialog in a band of 15 rows, %s, each in the last cell of the content",
+    (_case, bodyRow, first, last) => {
+      const whole = drawnInBand(modelDialog("full-160x44"), 20);
+      const rows = drawnInBand(modelDialog("full-160x44"), 15, bodyRow);
+
+      const expected = whole.slice(5 + bodyRow, 11 + bodyRow).map((row) => row.at(-5));
+      expected[0] = first ?? expected[0];
+      expected[5] = last ?? expected[5];
+      expect(rows.slice(5, 11).map((row) => row.at(-5))).toEqual(expected);
+    },
+  );
+
+  test("the Directory dialog in a band of 15 rows: each item leaves the last 3 cells of the content free, and is the item of a dialog that is 3 columns less wide", () => {
+    const props = directoryDialog("full-160x44", 1);
+    const lessWide = drawnInBand({ ...props, columns: props.columns - 3 }, 20);
+    const rows = drawnInBand(props, 15, 2);
+
+    // An item starts after the line of the panel and 2 cells of padding. The content ends 4
+    // cells before the end of its row, and the item ends 3 cells before that.
+    const itemEnd = props.columns - 7;
+    expect(rows.slice(5, 11).map((row) => row.slice(0, itemEnd))).toEqual(
+      lessWide.slice(7, 13).map((row) => row.slice(0, itemEnd)),
+    );
+    // The rows 6 to 9 of the dialog have no mark. A blank cell after a shape is U+2800 (R15.9).
+    const freeCells = rows
+      .slice(6, 10)
+      .flatMap((row) => row.slice(itemEnd, itemEnd + 3))
+      .map((cell) =>
+        "char" in cell ? { ...cell, char: cell.char.replace("\u{2800}", " ") } : cell,
+      );
+    expect(freeCells).toEqual(Array.from({ length: 12 }, () => ({ char: " ", bg: "#2f3239" })));
+  });
+});
+
+describe("the minimum height of a dialog in the band in fullscreen rendering (R15.5, DEC-209)", () => {
+  // The minimum height is the header, the footer and the tallest control or item (agent's choice
+  // 123). The Model dialog: 5, 3 and a segment control of 6 rows. The Directory dialog: 5, 3 and
+  // an item box of 4 rows. The test dialog: a header of 4 rows. At 60 columns the description of
+  // the Model dialog takes 2 lines.
+  test.each([
+    ["the Model dialog", 14, modelDialog("full-160x44")],
+    ["the Directory dialog", 12, directoryDialog("full-160x44", 0)],
+    ["the test dialog", 11, multiSelectTestDialog("full-160x44")],
+    [
+      "the Model dialog with a description of 2 lines",
+      15,
+      { ...modelDialog("full-160x44"), columns: 60 },
+    ],
+  ])(
+    "%s has a minimum height of %p rows: in a band of that height it takes each row with no blank row; in a band with fewer rows it keeps that height, and the layout says that it is taller than the band",
+    (_title, minimum, props) => {
+      const inBand = (maxRows: number) => dialogLayout({ ...props, fullscreenBand: true, maxRows });
+      const exact = inBand(minimum);
+      const low = inBand(minimum - 1);
+
+      expect(exact.rows).toHaveLength(minimum);
+      expect(exact.rows.at(-1)).toEqual(inBand(21).rows.at(-1));
+      expect(exact.tallerThanBand).toBe(false);
+      // One row more for the band: the dialog keeps its rows, and the blank row follows it.
+      expect(inBand(minimum + 1).rows).toEqual([...exact.rows, [{ char: "\u{2800}" }]]);
+      expect(low.rows).toEqual(exact.rows);
+      expect(low.tallerThanBand).toBe(true);
+    },
+  );
+});
+
+/** The Model dialog of the golden states with the focus on the control with a label. */
+function modelDialogWithFocus(label: "Model" | "Effort" | "Fast mode"): DialogProps {
+  const props = modelDialog("full-160x44");
+  const withFocus = (control: DialogSegmentControl): DialogSegmentControl => ({
+    ...control,
+    focused: control.label === label,
+  });
+  return {
+    ...props,
+    children: props.children.map((child) => {
+      if (child.type === "sideBySide") {
+        const [left, right] = child.children;
+        return { ...child, children: [withFocus(left), withFocus(right)] };
+      }
+      return child.type === "segmentControl" ? withFocus(child) : child;
+    }),
+  };
+}
+
+/** The body of a dialog in the band in fullscreen rendering. */
+function bodyOf(props: DialogProps) {
+  return dialogLayout({ ...props, fullscreenBand: true }).body;
+}
+
+// Each dialog is in the band of 160 by 44, 15 rows, so its body scrolls.
+describe("the rows of the control or the item that a key shows whole (R15.5, R15.8)", () => {
+  test.each([
+    ["Model", { first: 0, rows: 6 }],
+    ["Effort", { first: 6, rows: 6 }],
+    ["Fast mode", { first: 6, rows: 6 }],
+  ] as const)(
+    "the Model dialog with the focus on %p: EFFORT and FAST MODE are in the same 6 rows",
+    (label, focus) => {
+      expect(bodyOf(modelDialogWithFocus(label))).toEqual({ rows: 12, shown: 6, focus });
+    },
+  );
+
+  test("the Directory dialog: the 4 rows of the chosen item", () => {
+    expect(bodyOf(directoryDialog("full-160x44", 1)).focus).toEqual({ first: 4, rows: 4 });
+  });
+
+  test("the test dialog: the 4 rows of the item at the cursor, which is not a chosen item", () => {
+    const props: DialogProps = {
+      ...multiSelectTestDialog("full-160x44"),
+      children: [
+        { type: "select", form: "multi", chosen: [0, 2], cursor: 1, items: DIRECTORY_ITEMS },
+      ],
+    };
+    expect(bodyOf(props).focus).toEqual({ first: 4, rows: 4 });
+  });
+
+  test.each([
+    [0, { first: 0, rows: 5 }],
+    [1, { first: 5, rows: 4 }],
+  ])(
+    "a select with a label, with the item %p chosen: the label counts with the first item",
+    (chosen, focus) => {
+      const props: DialogProps = {
+        ...directoryDialog("full-160x44", 0),
+        children: [
+          { type: "select", form: "single", label: "Action", chosen, items: DIRECTORY_ITEMS },
+        ],
+      };
+      expect(bodyOf(props).focus).toEqual(focus);
+    },
+  );
 });
 
 /** The bytes of the pixels of each picture of the tree of a dialog. */
