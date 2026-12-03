@@ -42,6 +42,8 @@ import type { FocusCalls } from "./focus-hooks";
 import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
+import { startValues } from "./session-read";
+import type { ValueCalls } from "./session-read";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
 import type { TreeElements } from "./tree";
@@ -316,39 +318,55 @@ function focusCalls($: EngineInterface): FocusCalls {
   return { ...writerCalls($), readFocus: () => $.state.get(FOCUS) };
 }
 
-/** The mods API calls of a draw (R1.2, R2, R2.1, R5.5). Each call is spelled at its call site. */
-function drawCalls($: EngineInterface): DrawCalls {
+/**
+ * The mods API calls of the session read and of the gate read, with the read of each of their
+ * state values and the calls of the writer (R16.1, R16.3). Each call is spelled at its call site.
+ * `session.start` and the timer start the reads; no draw makes one of these calls.
+ */
+function valueCalls($: EngineInterface): ValueCalls {
   return {
-    ...focusCalls($),
+    ...writerCalls($),
+    getState: {
+      statuslineSession: () => $.state.get(SESSION),
+      statuslineHost: () => $.state.get(HOST),
+    },
+    cwd: () => $.session.cwd(),
+    model: () => $.session.model(),
+    usage: () => $.session.usage(),
+    fastMode: async () => {
+      const rows = await $.config.list();
+      const row = rows.find((entry) => entry.key === "fast");
+      return row === undefined ? undefined : row.value === true;
+    },
+    savedSettings: () => $.settings.read({ key: "modelSettings" }),
+    modelLabel: async () => {
+      const usage = await $.session.usage({ breakdown: "summary" });
+      return usage.context.breakdown?.modelLabel;
+    },
     statusLineSetting: () => $.settings.read({ key: "statusLine" }),
     isScreenReader: async () => {
       const info = await $.session.info();
       return info.isScreenReader === true;
     },
+    version: () => claudeCodeVersion($),
     platform: async () => {
       const info = await $.session.info();
       return info.platform;
     },
     // `$.env.get` takes a literal name, so `claude plugin validate` lists it.
     testDialogVariable: () => $.env.get("BRAIN_STATUSLINE_TEST_DIALOG"),
-    version: () => claudeCodeVersion($),
-    cwd: () => $.session.cwd(),
-    model: () => $.session.model(),
-    usage: () => $.session.usage(),
-    modelLabel: async () => {
-      const usage = await $.session.usage({ breakdown: "summary" });
-      return usage.context.breakdown?.modelLabel;
-    },
-    fastMode: async () => {
-      const rows = await $.config.list();
-      const row = rows.find((entry) => entry.key === "fast");
-      return row === undefined ? undefined : row.value === true;
-    },
+  };
+}
+
+/** The mods API calls of a draw (R1.2, R2, R2.1, R5.5). Each call is spelled at its call site. */
+function drawCalls($: EngineInterface): DrawCalls {
+  return {
+    ...valueCalls($),
+    ...focusCalls($),
     sessionDirectoryCut: async () => {
       const { value } = await $.state.get(SESSION_DIRECTORY_CUT);
       return value;
     },
-    savedSettings: () => $.settings.read({ key: "modelSettings" }),
     nameListText: () => $.fs.read(`${$.plugin.root}/mod/statusline/data/nerd-font-names.txt`),
     fontRecordText: () => fontRecordText($),
     detect: (path) => $.vcs.detect({ path }),
@@ -529,6 +547,8 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
   if (isStatuslineOn(options)) {
     // After a reload the focus value stays: a dialog in the pane closes (R16.8). It never rejects.
     void startFocus(drawState, focusHookCalls($));
+    // Each read runs one time and writes its state value (R16.5). It never rejects.
+    void startValues(drawState, valueCalls($));
   }
   try {
     await starter.start(

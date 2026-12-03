@@ -7,12 +7,20 @@ import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import type { StandInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import type { AccountFileData } from "../account-file";
 import { accountAtom, focusAtom, hostAtom, repoAtom, sessionAtom } from "../atoms";
-import type { FocusValue, StateAtom, StateKey, StateValues } from "../atoms";
+import type {
+  FocusValue,
+  HostValue,
+  SessionValue,
+  StateAtom,
+  StateKey,
+  StateValues,
+} from "../atoms";
 import { drawAtSite, newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
 import type { GitWorkingCopy } from "../git";
 import { parseNameList } from "../icons";
 import type { RateLimit } from "../pills-right";
+import type { ValueReadCalls } from "../session-read";
 import type { TreeElements } from "../tree";
 
 export const namesText = await Bun.file(
@@ -104,12 +112,13 @@ export const ACCOUNT_CALLS: readonly string[] = [
  * the rules of Claude Code (SPEC-010 R16.13): the draw reads the focus value there, and the calls
  * of the writer write there.
  */
-export type StandIn = DrawCalls & {
-  readonly asked: string[];
-  time: number;
-  facts: SessionFacts;
-  readonly host: StandInHost<unknown>;
-};
+export type StandIn = DrawCalls &
+  ValueReadCalls & {
+    readonly asked: string[];
+    time: number;
+    facts: SessionFacts;
+    readonly host: StandInHost<unknown>;
+  };
 
 /**
  * A stand-in for each mods API call of the draw, with the answers of a typical session in a git
@@ -153,6 +162,10 @@ export function standIn(
       statuslineFocus: setState(focusAtom),
     },
     after: (fn) => host.after(0, fn),
+    getState: {
+      statuslineSession: () => host.state.get<SessionValue>(sessionAtom.ref),
+      statuslineHost: () => host.state.get<HostValue>(hostAtom.ref),
+    },
     readFocus: () => host.state.get<FocusValue>(focusAtom.ref),
     statusLineSetting: answer("settings.read statusLine", () => null),
     isScreenReader: answer("session.info", () => false),

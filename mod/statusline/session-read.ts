@@ -5,7 +5,14 @@
 // stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { writeState } from "./atoms";
-import type { HostValue, SessionValue, StateValues, StateWriter, WriterCalls } from "./atoms";
+import type {
+  HostValue,
+  SessionValue,
+  StateRead,
+  StateValues,
+  StateWriter,
+  WriterCalls,
+} from "./atoms";
 import { savedEffort } from "./effort";
 import type { RateLimit } from "./pills-right";
 import { settled } from "./settled";
@@ -51,6 +58,15 @@ export type GateReadCalls = {
 
 /** The state values that the reads of this file write: the session read, and the gate read. */
 type ReadKey = "statuslineSession" | "statuslineHost";
+
+/** The reads of the two state values, each as `api.ts` spells it. */
+export type ValueReadCalls = {
+  /**
+   * `$.state.get` of each of the two state values: absent at version 0 while it is not written.
+   * In a draw the call subscribes the site of the draw.
+   */
+  readonly getState: { readonly [Key in ReadKey]: () => Promise<StateRead<Key>> };
+};
 
 /** The facts of the host that are fixed for a process (R16.3). */
 type ProcessFacts = Pick<HostValue, "version" | "platform" | "testDialog">;
@@ -203,4 +219,39 @@ export function readSession(
 /** The gate read, which writes the state value `statuslineHost` (R16.3, `startRead`). */
 export function readGates(memory: ValuesMemory, calls: GateReadCalls & WriterCalls): Promise<void> {
   return startRead(memory, calls, "statuslineHost", () => hostValue(memory.reads, calls));
+}
+
+/** The mods API calls of the start of the two values: each read, and the writer. */
+export type ValueCalls = SessionReadCalls & GateReadCalls & ValueReadCalls & WriterCalls;
+
+/**
+ * Takes a state value into the writer's copy, as Claude Code holds it now. After a reload of the
+ * mod the value is there, and in a new session it is absent. A failed read leaves the copy as it
+ * is, and one line goes to the debug log.
+ */
+async function takeIntoCopy<Key extends ReadKey>(
+  memory: ValuesMemory,
+  calls: ValueReadCalls & WriterCalls,
+  key: Key,
+): Promise<void> {
+  try {
+    const { value } = await calls.getState[key]();
+    memory.writer.copy[key] = value;
+  } catch (error) {
+    calls.log(`statusline state ${key}: not read, ${String(error)}`);
+  }
+}
+
+/**
+ * The start of the two values in a copy of the mod (`session.start`, R16.5). A reload of the mod
+ * keeps each state value: the new copy first reads each one into its writer's copy, so each read
+ * then writes only what differs. In a new session each value is absent, and each read writes its
+ * value. It never rejects.
+ */
+export async function startValues(memory: ValuesMemory, calls: ValueCalls): Promise<void> {
+  await Promise.all([
+    takeIntoCopy(memory, calls, "statuslineSession"),
+    takeIntoCopy(memory, calls, "statuslineHost"),
+  ]);
+  await Promise.all([readSession(memory, calls), readGates(memory, calls)]);
 }

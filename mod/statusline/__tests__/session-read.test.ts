@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
+import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import { hostAtom, sessionAtom } from "../atoms";
+import type { HostValue } from "../atoms";
 import { newDrawState } from "../draw";
-import { readGates, readSession } from "../session-read";
+import { readGates, readSession, startValues } from "../session-read";
 import { RESET_5H, RESET_7D, ROOT, standIn, typicalFacts } from "./draw-stand-in";
 
 // SPEC-010 R16.1 and R16.3: the session read and the gate read give the state values
@@ -81,5 +83,38 @@ describe("the gate read (R16.3)", () => {
     // The two gates can change, so each gate read asks for them (R16.3).
     expect(reads("settings.read statusLine")).toBe(2);
     expect(reads("session.info")).toBe(2);
+  });
+});
+
+describe("the start of the two values at session.start (R16.5)", () => {
+  test("a new session: each read runs one time and writes its value", async () => {
+    const calls = standIn();
+
+    await startValues(newDrawState(), calls);
+
+    expect(await calls.host.state.get(sessionAtom.ref)).toMatchObject({ version: 1 });
+    expect(await calls.host.state.get(hostAtom.ref)).toMatchObject({ version: 1 });
+    expect(calls.asked.filter((name) => name === "session.cwd")).toHaveLength(1);
+    expect(calls.asked.filter((name) => name === "settings.read statusLine")).toHaveLength(1);
+  });
+
+  test("a reload of the mod: the new copy takes each value into its writer's copy, then writes only what differs", async () => {
+    const host = standInHost({ memory: newDrawState });
+    const calls = standIn({}, typicalFacts, host);
+    await startValues(host.memory, calls);
+    const { value: hostValue } = await host.state.get<HostValue>(hostAtom.ref);
+
+    host.reload();
+    calls.facts = { ...typicalFacts, fast: true };
+    await startValues(host.memory, calls);
+
+    // Fast mode changed in the time of the reload: the session value is written one more time.
+    expect(await host.state.get(sessionAtom.ref)).toMatchObject({
+      value: { fast: true },
+      version: 2,
+    });
+    // The host value is as it was: the new copy has it in its writer's copy and writes nothing.
+    expect(await host.state.get(hostAtom.ref)).toEqual({ value: hostValue, version: 1 });
+    expect(host.memory.writer.copy.statuslineHost).toEqual(hostValue);
   });
 });
