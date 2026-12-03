@@ -35,15 +35,8 @@ import type {
   sessionAtom,
 } from "./atoms";
 import { DIALOG_PANE, PANE_MAX_ROWS } from "./dialogs";
-import {
-  drawAtSite,
-  forgetSlowFacts,
-  newDrawState,
-  noteAccountRound,
-  noteTurnStep,
-  noteWelcome,
-} from "./draw";
-import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
+import { drawAtSite, forgetSlowFacts, newDrawState, noteAccountRound, noteWelcome } from "./draw";
+import type { DrawCalls, WelcomeProps } from "./draw";
 import type { focusCommand } from "./focus";
 import {
   drawBand,
@@ -68,7 +61,7 @@ import {
   readSession,
   startValues,
 } from "./session-read";
-import type { CutReadCalls, StateGetCalls, ValueCalls } from "./session-read";
+import type { CutReadCalls, StateGetCalls, TurnStep, ValueCalls } from "./session-read";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
 import type { TreeElements } from "./tree";
@@ -673,17 +666,16 @@ export function noteStatuslineSessionLoad(
 }
 
 /**
- * A `turn.step` of the model: its effort is the first source of the effort level (R2.3), and a
- * step of the main conversation starts the session read (R16.3). The hook does not wait for the
- * read: the step comes before each model request. With the option `statusline` off it calls no
- * API.
+ * A `turn.step` of the model: a step of the main conversation writes its effort level into the
+ * session value as the newer note (R16.9), and starts the session read (R16.3). The hook waits
+ * for neither: the step comes before each model request. With the option `statusline` off it
+ * calls no API.
  */
 export function noteStatuslineStep(
   $: EngineInterface,
   step: TurnStep,
   options: OptionValues,
 ): void {
-  noteTurnStep(drawState, step);
   if (isStatuslineOn(options)) {
     atTurnStep(drawState, valueCalls($), options, step);
   }

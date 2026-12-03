@@ -4,7 +4,7 @@ import { focusStandIn } from "../../../scripts/statusline/golden/focus-stand-in"
 import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import { directoryCutAtom, focusAtom, hostAtom, sessionAtom, writeState } from "../atoms";
 import type { SessionValue } from "../atoms";
-import { newDrawState, noteTurnStep } from "../draw";
+import { newDrawState } from "../draw";
 import { runActions } from "../focus-hooks";
 import {
   afterConfigSet,
@@ -26,6 +26,7 @@ import {
   draw,
   readValues,
   standIn,
+  textOf,
   typicalFacts,
 } from "./draw-stand-in";
 import type { Node, SessionFacts, StandInCalls } from "./draw-stand-in";
@@ -72,18 +73,21 @@ describe("turn.step (R16.3)", () => {
         return usage;
       },
     });
+    // The turn before had the effort level of this one: the note of the step changes nothing.
+    atTurnStep(host.memory, calls, ON, { effort: "high" });
+    await host.settle();
     const draws = site.trees.length;
     const readsAtTheStart = reads;
     // The read of the next step waits for its answer, as a slow call of Claude Code.
     const answer = Promise.withResolvers<UsageReading>();
     usage = answer.promise;
 
-    atTurnStep(host.memory, calls, ON, { agentId: "agent-1" });
+    atTurnStep(host.memory, calls, ON, { effort: "high", agentId: "agent-1" });
     await host.settle();
     // The step of a sub-agent does not change the main conversation: no read.
     expect(reads).toBe(readsAtTheStart);
 
-    atTurnStep(host.memory, calls, ON, {});
+    atTurnStep(host.memory, calls, ON, { effort: "high" });
     // The function gave no promise: the hook passes the step on here, and the read still runs.
     await host.settle();
     expect(reads).toBe(readsAtTheStart + 1);
@@ -94,6 +98,50 @@ describe("turn.step (R16.3)", () => {
 
     expect(await sessionNow()).toMatchObject({ context: { tokens: 290_000 } });
     expect(site.trees).toHaveLength(draws + 1);
+  });
+});
+
+describe("the note of turn.step for the effort level (R16.9)", () => {
+  test("a step of the main conversation writes its effort level as the newer note, also while a session read runs", async () => {
+    let usage: Promise<UsageReading> = Promise.resolve(usageWith(286_000));
+    const { host, calls, site, sessionNow } = await startedSession({ usage: () => usage });
+    // A session read of the timer runs: its answer waits, as a slow call of Claude Code.
+    const answer = Promise.withResolvers<UsageReading>();
+    usage = answer.promise;
+    void readSession(host.memory, calls, ON);
+
+    // The step of a sub-agent is no note of the main conversation.
+    atTurnStep(host.memory, calls, ON, { effort: "low", agentId: "agent-1" });
+    atTurnStep(host.memory, calls, ON, { effort: "high" });
+    await host.settle();
+    const whileTheReadRuns = await sessionNow();
+    answer.resolve(usageWith(290_000));
+    await host.settle();
+
+    expect(whileTheReadRuns).toMatchObject({
+      effortStep: { level: "high" },
+      effortNewer: "step",
+      context: { tokens: 286_000 },
+    });
+    // The read that ran when the step came wrote its value, and it kept the note.
+    expect(await sessionNow()).toMatchObject({
+      effortStep: { level: "high" },
+      effortNewer: "step",
+      context: { tokens: 290_000 },
+    });
+    // The saved effort level of the stand-in is `max`: the note wins.
+    expect(textOf(site.trees.at(-1) as Node)).toContain("high");
+  });
+
+  test("a step with no effort level, or with a number, is a model with no effort level: no effort segment", async () => {
+    const { host, calls, site, sessionNow } = await startedSession();
+    expect(textOf(site.trees.at(-1) as Node)).toContain("max");
+
+    atTurnStep(host.memory, calls, ON, { effort: 12 });
+    await host.settle();
+
+    expect(await sessionNow()).toMatchObject({ effortStep: {}, effortNewer: "step" });
+    expect(textOf(site.trees.at(-1) as Node)).not.toContain("max");
   });
 });
 
@@ -291,9 +339,9 @@ describe("session.load (R16.5)", () => {
       ]);
       return { session: session.value, host: gates.value, focus: focus.value, cut: cut.value };
     }
-    // The session before the `/clear`: an effort note, the cut of the key `t`, which goes through
-    // the writer, and the flag of the session-end message.
-    noteTurnStep(host.memory, { effort: "high" });
+    // The session before the `/clear`: a note of the effort level, the cut of the key `t`, which
+    // goes through the writer, and the flag of the session-end message.
+    atTurnStep(host.memory, calls, ON, { effort: "high" });
     await writeState(host.memory.writer, calls, "statuslineSessionDirectoryCut", "on");
     await host.state.set(FLAG, "sent", { lasts: "transcript" });
     await host.settle();
@@ -313,6 +361,9 @@ describe("session.load (R16.5)", () => {
       session: {
         directory: ROOT,
         modelId: "claude-fable-5-2",
+        // The session keeps its effort level: the note is written again (R16.9).
+        effortStep: { level: "high" },
+        effortNewer: "step",
         fast: true,
         context: { tokens: 286_000 },
       },
@@ -324,8 +375,6 @@ describe("session.load (R16.5)", () => {
       ...before,
       session: { ...before.session, context: { window: 1_000_000 } } as SessionValue,
     });
-    // The effort notes are in the memory of the mod, which a `/clear` does not change.
-    expect(host.memory.turnStep).toEqual({ effort: "high" });
     // The copy lost its token count before the write, and the read after it changed nothing.
     expect(await host.state.get(sessionAtom.ref)).toMatchObject({ version: 1 });
     // The flag is not written again: `/clear` starts with no flag.

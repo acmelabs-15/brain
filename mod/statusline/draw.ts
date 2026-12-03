@@ -82,8 +82,6 @@ export type DrawState = {
   readonly focus: FocusMemory;
   /** What the session read and the gate read keep between two reads (R16.1). */
   readonly reads: ReadMemory;
-  /** The effort of the last `turn.step` of the main conversation; absent before the first. */
-  turnStep?: { readonly effort?: string };
   /** `props.model` of the last live `Welcome` site. */
   welcomeText?: string;
   /** The name list and the font record; `undefined` inside after a failed read of the list. */
@@ -103,9 +101,6 @@ export type DrawState = {
 /** The slow facts of one directory: the last answer and a read that runs. */
 type SlowRead = KeptRead<SlowFacts> & { readonly directory: string };
 
-/** The fields of a `turn.step` event that the effort chain reads. */
-export type TurnStep = { readonly effort?: unknown; readonly agentId?: string };
-
 /** The props of the `Welcome` site that the effort chain reads. */
 export type WelcomeProps = { readonly model: string; readonly isLive: boolean };
 
@@ -114,14 +109,6 @@ const SLOW_READ_MS = 5000;
 
 export function newDrawState(): DrawState {
   return { writer: newStateWriter(), focus: {}, reads: newReadMemory() };
-}
-
-/** A `turn.step` of the main conversation: its typed effort wins from now on (R2.3). */
-export function noteTurnStep(state: DrawState, step: TurnStep): void {
-  if (step.agentId !== undefined) {
-    return;
-  }
-  state.turnStep = typeof step.effort === "string" ? { effort: step.effort } : {};
 }
 
 /** The text of a live `Welcome` site: the first source of the effort chain (R2.3). */
@@ -203,18 +190,12 @@ async function icons(state: DrawState, calls: DrawCalls): Promise<Icons> {
 }
 
 /**
- * The effort fields at a draw (R2.3): what the hooks noted in the memory, and the saved effort
- * level of the model, which the session value holds. From the first `turn.step` its note counts
- * as the newer one.
+ * The effort fields at a draw (R2.3): those of the session value, with the `Welcome` text that
+ * the memory holds.
  */
 function effortFieldsOf(state: DrawState, session: SessionValue): EffortFields {
-  const { turnStep, welcomeText } = state;
-  return {
-    ...session,
-    ...(turnStep === undefined ? {} : { effortStep: { level: turnStep.effort } }),
-    ...(welcomeText === undefined ? {} : { effortWelcome: welcomeText }),
-    ...(turnStep === undefined ? {} : { effortNewer: "step" }),
-  };
+  const { welcomeText } = state;
+  return welcomeText === undefined ? session : { ...session, effortWelcome: welcomeText };
 }
 
 /**

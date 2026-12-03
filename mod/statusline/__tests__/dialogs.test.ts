@@ -4,9 +4,17 @@ import type { RecordedCall } from "../../../scripts/statusline/golden/focus-stan
 import { elements as uiElements } from "../../ui/__tests__/stand-in";
 import type { DialogProps, DialogSegmentControl } from "../../ui/dialog";
 import { dialogKey, dialogProps, dialogTree } from "../dialogs";
-import { noteTurnStep } from "../draw";
+import { atTurnStep } from "../session-read";
 import { NOW } from "./draw-stand-in";
-import { SCREENS, drawnAfter, focusNow, reference, startedMod, take } from "./focus-reference";
+import {
+  REFERENCE_OPTIONS,
+  SCREENS,
+  drawnAfter,
+  focusNow,
+  reference,
+  startedMod,
+  take,
+} from "./focus-reference";
 import type { Drawn, Mod, Session, Step } from "./focus-reference";
 
 // SPEC-010 R15.5 to R15.7: the Directory dialog and the Model dialog in the band above the
@@ -244,8 +252,8 @@ describe("the effort level that the Model dialog opens with (R15.7, R16.9)", () 
     await take(mod, SET_MAX);
     const afterTheCall = await effortAtOpen(mod);
     // The next turn started with the effort level `low`.
-    noteTurnStep(mod.host.memory, { effort: "low" });
-    await mod.sites.statusline.draw();
+    atTurnStep(mod.host.memory, mod.calls, REFERENCE_OPTIONS, { effort: "low" });
+    await mod.host.settle();
     const afterTheStep = await effortAtOpen(mod);
 
     expect({ afterTheCall, afterTheStep }).toEqual({ afterTheCall: "medium", afterTheStep: "low" });

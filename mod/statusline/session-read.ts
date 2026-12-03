@@ -8,7 +8,7 @@
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import type { CutSwitch } from "./actions";
 import { writeState, writeStateAgain } from "./atoms";
-import type { HostValue, SessionValue, StateRead, StateValues, WriterCalls } from "./atoms";
+import type { HostValue, SessionValue, StateRead, WriterCalls } from "./atoms";
 import { savedEffort } from "./effort";
 import type { ValueFacts } from "./focus";
 import { writeFocusFacts } from "./focus-hooks";
@@ -141,12 +141,51 @@ function usageFields(usage: UsageReading): Pick<SessionValue, "context" | "usage
 }
 
 /**
+ * The two notes of the effort level in the session value (R16.9): the last `turn.step` of the
+ * main conversation, the last text of the live `Welcome` site, and which one is the newer. Their
+ * hooks own these fields, and the session read keeps them.
+ */
+type EffortNotes = Pick<SessionValue, "effortStep" | "effortWelcome" | "effortNewer">;
+
+/**
+ * What one session read gives: each field of the session value but the notes of the effort
+ * level. A fact that the read could not get is `undefined`.
+ */
+type SessionReading = Pick<SessionValue, "directory" | "context" | "usageLimits"> & {
+  readonly [Key in "modelId" | "modelName" | "effortSaved" | "fast"]?:
+    | SessionValue[Key]
+    | undefined;
+};
+
+/**
+ * The session value from what a session read gave and from the notes of the effort level, with
+ * one order of the fields: the writer compares a value as JSON text. A field with no value has
+ * no key.
+ */
+function sessionValueOf(reading: SessionReading, notes: EffortNotes): SessionValue {
+  const { modelId, modelName, effortSaved, fast } = reading;
+  const { effortStep, effortWelcome, effortNewer } = notes;
+  return {
+    directory: reading.directory,
+    ...(modelId === undefined ? {} : { modelId }),
+    ...(modelName === undefined ? {} : { modelName }),
+    ...(effortStep === undefined ? {} : { effortStep }),
+    ...(effortWelcome === undefined ? {} : { effortWelcome }),
+    ...(effortNewer === undefined ? {} : { effortNewer }),
+    ...(effortSaved === undefined ? {} : { effortSaved }),
+    ...(fast === undefined ? {} : { fast }),
+    context: reading.context,
+    usageLimits: reading.usageLimits,
+  };
+}
+
+/**
  * One session read (R16.1, agent's choice 67): the directory, the model id, the usage and the
  * `fast` row in one read, with the saved effort setting of the model, and the model name at a new
  * model id. A failed read of the directory fails the session read. Each other fact that cannot be
  * read is left out, and the pills still draw.
  */
-async function sessionValue(reads: ReadMemory, calls: SessionReadCalls): Promise<SessionValue> {
+async function sessionReading(reads: ReadMemory, calls: SessionReadCalls): Promise<SessionReading> {
   const [directory, modelId, usage, fast, savedSettings] = await Promise.all([
     calls.cwd(),
     settled(calls.model, undefined),
@@ -156,14 +195,7 @@ async function sessionValue(reads: ReadMemory, calls: SessionReadCalls): Promise
   ]);
   const modelName = await modelNameOf(reads, calls, modelId);
   const effortSaved = savedEffort(savedSettings, modelId);
-  return {
-    directory,
-    ...(modelId === undefined ? {} : { modelId }),
-    ...(modelName === undefined ? {} : { modelName }),
-    ...(effortSaved === undefined ? {} : { effortSaved }),
-    ...(fast === undefined ? {} : { fast }),
-    ...usageFields(usage),
-  };
+  return { directory, modelId, modelName, effortSaved, fast, ...usageFields(usage) };
 }
 
 /** The version of Claude Code, the platform and the switch of the test dialog. */
@@ -208,19 +240,26 @@ function valueFactsOf(session: SessionValue, host: HostValue, options: OptionVal
 }
 
 /**
- * One read, the write of its value, and the write of the facts of the focus value that come from
- * the two values (R16.8). The facts wait until the writer has the two values. It never rejects:
- * an error goes to the debug log, and the value stays.
+ * One read of a state value with the write of what it gave (`readAndWrite`): the function makes
+ * the value at the time of its write, so that it can keep a field that a hook wrote while the
+ * read ran.
  */
-async function readAndWrite<Key extends ReadKey>(
+type ReadAndWrite = () => Promise<void>;
+
+/**
+ * One read with the write of its value, and the write of the facts of the focus value that come
+ * from the two values (R16.8). The facts wait until the writer has the two values. It never
+ * rejects: an error goes to the debug log, and the value stays.
+ */
+async function readAndWriteFacts(
   memory: ValuesMemory,
   calls: FocusCalls,
   options: OptionValues,
-  key: Key,
-  read: () => Promise<StateValues[Key]>,
+  key: ReadKey,
+  readAndWrite: ReadAndWrite,
 ): Promise<void> {
   try {
-    await writeState(memory.writer, calls, key, await read());
+    await readAndWrite();
     const { statuslineSession: session, statuslineHost: host } = memory.writer.copy;
     if (session !== undefined && host !== undefined) {
       await writeFocusFacts(memory, calls, valueFactsOf(session, host, options));
@@ -235,18 +274,18 @@ async function readAndWrite<Key extends ReadKey>(
  * that ran when an event came can hold a value from before the event, so one more read follows
  * it: one read for all the starts of that time, not one for each start (R16.1).
  */
-async function runReads<Key extends ReadKey>(
+async function runReads(
   memory: ValuesMemory,
   calls: FocusCalls,
   options: OptionValues,
-  key: Key,
-  read: () => Promise<StateValues[Key]>,
+  key: ReadKey,
+  readAndWrite: ReadAndWrite,
 ): Promise<void> {
   const { running, startedAgain } = memory.reads;
   try {
     do {
       startedAgain.delete(key);
-      await readAndWrite(memory, calls, options, key, read);
+      await readAndWriteFacts(memory, calls, options, key, readAndWrite);
     } while (startedAgain.has(key));
   } finally {
     running[key] = undefined;
@@ -259,12 +298,12 @@ async function runReads<Key extends ReadKey>(
  * no second read beside it: one more read follows the read that runs (`runReads`), and the
  * promise ends after that one. It never rejects.
  */
-function startRead<Key extends ReadKey>(
+function startRead(
   memory: ValuesMemory,
   calls: FocusCalls,
   options: OptionValues,
-  key: Key,
-  read: () => Promise<StateValues[Key]>,
+  key: ReadKey,
+  readAndWrite: ReadAndWrite,
 ): Promise<void> {
   const { running, startedAgain } = memory.reads;
   const reading = running[key];
@@ -272,23 +311,28 @@ function startRead<Key extends ReadKey>(
     startedAgain.add(key);
     return reading;
   }
-  const started = runReads(memory, calls, options, key, read);
+  const started = runReads(memory, calls, options, key, readAndWrite);
   running[key] = started;
   return started;
 }
 
 /**
  * The session read, which writes the state value `statuslineSession` (R16.1). A hook starts it
- * and does not wait for it (`startRead`).
+ * and does not wait for it (`startRead`). The read owns each field but the notes of the effort
+ * level: it keeps those as the writer's copy has them at the time of the write, so a note that a
+ * hook wrote while the read ran stays (R16.9).
  */
 export function readSession(
   memory: ValuesMemory,
   calls: SessionReadCalls & FocusCalls,
   options: OptionValues,
 ): Promise<void> {
-  return startRead(memory, calls, options, "statuslineSession", () =>
-    sessionValue(memory.reads, calls),
-  );
+  const { writer, reads } = memory;
+  return startRead(memory, calls, options, "statuslineSession", async () => {
+    const reading = await sessionReading(reads, calls);
+    const notes = writer.copy.statuslineSession ?? {};
+    await writeState(writer, calls, "statuslineSession", sessionValueOf(reading, notes));
+  });
 }
 
 /** The gate read, which writes the state value `statuslineHost` (R16.3, `startRead`). */
@@ -297,7 +341,10 @@ export function readGates(
   calls: GateReadCalls & FocusCalls,
   options: OptionValues,
 ): Promise<void> {
-  return startRead(memory, calls, options, "statuslineHost", () => hostValue(memory.reads, calls));
+  const { writer, reads } = memory;
+  return startRead(memory, calls, options, "statuslineHost", async () => {
+    await writeState(writer, calls, "statuslineHost", await hostValue(reads, calls));
+  });
 }
 
 /**
@@ -368,23 +415,6 @@ export async function startValues(
 // the read, so the hook passes its event on at once (R16.1).
 
 /**
- * `turn.step` (R16.3): a step of the main conversation starts the session read. The event comes
- * before each model request, and it carries no value of the session: a read then gives the
- * directory after a `cd` of a tool, and the token count of the request before (RES-308, run b1).
- * The step of a sub-agent does not change the main conversation.
- */
-export function atTurnStep(
-  memory: ValuesMemory,
-  calls: SessionReadCalls & FocusCalls,
-  options: OptionValues,
-  step: { readonly agentId?: string },
-): void {
-  if (step.agentId === undefined) {
-    void readSession(memory, calls, options);
-  }
-}
-
-/**
  * Writes a change of the session value that an event carries, with no read: `change` gets the
  * value as the writer's copy has it, so each field that the event does not own stays. Before the
  * first session read wrote the value, nothing is written: that read gives the value in full. The
@@ -399,6 +429,37 @@ function writeSession(
   if (session !== undefined) {
     void writeState(memory.writer, calls, "statuslineSession", change(session));
   }
+}
+
+/** The fields of a `turn.step` event that the mod reads. */
+export type TurnStep = {
+  /** `e.effort`: the effort level of the request; absent on a model with no effort (RES-272). */
+  readonly effort?: unknown;
+  /** The sub-agent of the step; absent for the main conversation. */
+  readonly agentId?: string;
+};
+
+/**
+ * `turn.step` (R16.3, R16.9): a step of the main conversation writes its effort level into the
+ * session value as the newer note, and starts the session read. The event comes before each
+ * model request, and it carries no other value of the session: a read then gives the directory
+ * after a `cd` of a tool, and the token count of the request before (RES-308, run b1). The step
+ * of a sub-agent does not change the main conversation.
+ */
+export function atTurnStep(
+  memory: ValuesMemory,
+  calls: SessionReadCalls & FocusCalls,
+  options: OptionValues,
+  step: TurnStep,
+): void {
+  if (step.agentId !== undefined) {
+    return;
+  }
+  const effortStep = typeof step.effort === "string" ? { level: step.effort } : {};
+  writeSession(memory, calls, (session) =>
+    sessionValueOf(session, { ...session, effortStep, effortNewer: "step" }),
+  );
+  void readSession(memory, calls, options);
 }
 
 /**
