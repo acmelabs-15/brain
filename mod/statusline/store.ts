@@ -40,6 +40,30 @@ export type StoreCalls = {
   readonly store: { readonly statuslinePullRequests: StoredCalls<PullRequestEntries> };
 };
 
+function isEntry(value: unknown): value is PullRequestEntry {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const { branch, remote, number, readAt } = value as Record<string, unknown>;
+  const isNumber = number === null || (Number.isInteger(number) && Number(number) > 0);
+  return (
+    typeof branch === "string" &&
+    typeof remote === "string" &&
+    isNumber &&
+    typeof readAt === "number"
+  );
+}
+
+/**
+ * The entries of a stored value. The store is a file that each session and each version of the
+ * plugin writes, so a value or an entry of another shape counts as absent, and the next write
+ * drops it.
+ */
+function pullRequestEntries(held: unknown): PullRequestEntries {
+  const entries = typeof held === "object" && held !== null ? Object.entries(held) : [];
+  return Object.fromEntries(entries.filter(([, value]) => isEntry(value)));
+}
+
 /** The most writes of one change: the first one, and one more after each write that missed. */
 const WRITES_AT_MOST = 5;
 
@@ -75,7 +99,7 @@ export async function readPullRequestEntry(
   target: { readonly root: string; readonly branch: string; readonly remote: string },
 ): Promise<PullRequestEntry | undefined> {
   const { value } = await calls.store.statuslinePullRequests.get();
-  const entry = ((value ?? {}) as PullRequestEntries)[target.root];
+  const entry = pullRequestEntries(value)[target.root];
   return entry?.branch === target.branch && entry.remote === target.remote ? entry : undefined;
 }
 
@@ -89,7 +113,7 @@ export function writePullRequestEntry(
   entry: PullRequestEntry,
 ): Promise<boolean> {
   return changeStored(calls.store.statuslinePullRequests, (held) => {
-    const kept = Object.entries((held ?? {}) as PullRequestEntries).filter(
+    const kept = Object.entries(pullRequestEntries(held)).filter(
       ([, old]) => entry.readAt - old.readAt <= ENTRY_KEPT_MS,
     );
     return { ...Object.fromEntries(kept), [root]: entry };

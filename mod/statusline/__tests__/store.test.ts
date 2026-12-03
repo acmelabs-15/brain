@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
-import { writePullRequestEntry } from "../store";
+import { readPullRequestEntry, writePullRequestEntry } from "../store";
 import type { PullRequestEntry, StoreCalls } from "../store";
 import { NOW, ROOT, standIn, typicalFacts } from "./draw-stand-in";
 
@@ -66,5 +66,25 @@ describe("the store value statuslinePullRequests (R16.6)", () => {
       version: 2,
     });
     expect(reads).toBe(2);
+  });
+
+  test("a stored entry of another shape counts as no entry, and the next write drops it", async () => {
+    const host = standInHost();
+    const calls = standIn({}, typicalFacts, host);
+    const good = entryAt(NOW);
+    await host.store.set(KEY, {
+      "/null": null,
+      "/text": "31",
+      "/number": { ...good, number: "31" },
+      "/time": { ...good, readAt: "now" },
+      "/good": good,
+    });
+
+    expect(await readPullRequestEntry(calls, { ...good, root: "/number" })).toBeUndefined();
+    await writePullRequestEntry(calls, ROOT, good);
+    expect(await host.store.get(KEY)).toEqual({
+      value: { "/good": good, [ROOT]: good },
+      version: 2,
+    });
   });
 });
