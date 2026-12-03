@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
-import { hostAtom, newStateWriter, writeState } from "../atoms";
+import {
+  hostAtom,
+  newStateWriter,
+  repoAtom,
+  sessionAtom,
+  writeState,
+  writeStateAgain,
+} from "../atoms";
 import type { HostValue } from "../atoms";
 import { standIn } from "./draw-stand-in";
 
@@ -81,5 +88,19 @@ describe("the writer of the state values", () => {
     await writeState(writer, calls, "statuslineHost", HOST);
 
     expect(await calls.host.state.get(hostAtom.ref)).toEqual({ value: HOST, version: 1 });
+  });
+
+  test("writes each value again from its copy, after a stand-in /clear", async () => {
+    const calls = standIn();
+    const writer = newStateWriter();
+    await writeState(writer, calls, "statuslineHost", HOST);
+    await writeState(writer, calls, "statuslineRepo", null);
+    calls.host.clear();
+
+    await writeStateAgain(writer, calls);
+
+    expect(await calls.host.state.get(hostAtom.ref)).toEqual({ value: HOST, version: 1 });
+    expect(await calls.host.state.get(repoAtom.ref)).toEqual({ value: null, version: 1 });
+    expect(await calls.host.state.get(sessionAtom.ref)).toEqual({ value: undefined, version: 0 });
   });
 });

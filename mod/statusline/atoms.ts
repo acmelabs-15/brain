@@ -216,3 +216,13 @@ export function writeState<Key extends StateKey>(
   writer.copy[key] = value;
   return sendCopy(writer, calls, key, AGAIN_AT_MOST);
 }
+
+/**
+ * Writes each state value again from the writer's copy (R16.5): `/clear` removes each state value,
+ * and the session keeps what the value held. A value with no copy stays absent. It resolves after
+ * the first try of each write, and it never rejects.
+ */
+export async function writeStateAgain(writer: StateWriter, calls: WriterCalls): Promise<void> {
+  const keys = Object.keys(writer.copy) as StateKey[];
+  await Promise.all(keys.map((key) => sendCopy(writer, calls, key, AGAIN_AT_MOST)));
+}
