@@ -22,3 +22,4 @@ The options dialog of Claude Code opens at an enable of the plugin while an opti
 - The dialog at an install inside a session opens in each case; no setup can stop it (RES-280).
 - A person who presses `Save` in the dialog stores the default of each pick. The docs say that `Esc` keeps each default live.
 - When the setup turns the statusline off again, or puts a person's old `statusLine` command back (DEC-128), it changes the same one switch.
+- Changed by DEC-215 on 2026-12-03: the setup writes the switch to the settings of the scope where the plugin is installed, and the mod reads the options of the project settings and of the local settings itself.

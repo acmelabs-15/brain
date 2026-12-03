@@ -25,3 +25,4 @@ He also decided how a person with a command gets the Brain statusline. A skill o
 - The switch must not delete the person's `statusLine` entry without a copy. The spec chooses how: an option of the plugin that makes the mod draw over the command, or a move of the entry to a place from which the setup puts it back.
 - Peter's own move from the script is the same flow: the setup asks him, and his script stays kept.
 - Where the flow lives, in setup-brain or in a skill of its own, is the agent's choice (IDEA-022#19).
+- Changed by DEC-215 on 2026-12-03: with Brain installed for a project, the setup changes no user setting. What then happens to a person's command in the user settings is open in DEC-215.
