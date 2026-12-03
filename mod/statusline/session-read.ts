@@ -316,3 +316,22 @@ export async function startValues(
   ]);
   await Promise.all([readSession(memory, calls, options), readGates(memory, calls, options)]);
 }
+
+// The events of the session (R16.3, R16.5). Each function is what a hook of `api.ts` does with
+// its event: it notes what the event carries, or starts the session read, and does not wait for
+// the read, so the hook passes its event on at once (R16.1).
+
+/**
+ * `session.state` (R16.3): at `idle` the session read starts. A turn, a command and a `!` command
+ * each end with `idle`, and no other event tells a new directory (RES-308, run b2).
+ */
+export function atSessionState(
+  memory: ValuesMemory,
+  calls: SessionReadCalls & FocusCalls,
+  options: OptionValues,
+  state: { readonly status: string },
+): void {
+  if (state.status === "idle") {
+    void readSession(memory, calls, options);
+  }
+}

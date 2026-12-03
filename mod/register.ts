@@ -11,6 +11,7 @@ import {
   noteStatuslineCompaction,
   noteStatuslineFileChanged,
   noteStatuslinePaneClosed,
+  noteStatuslineSessionState,
   noteStatuslineStep,
   noteStatuslineWelcome,
   startStatusline,
@@ -94,6 +95,17 @@ export function register(on: On, options: PluginOptions): void {
         noteStatuslinePaneClosed($, e);
       } catch (error) {
         $.ui.log(`statusline pane close: ${String(error)}`, { to: "debug" });
+      }
+      return next(e);
+    });
+    // The events of the session that tell a change of a value of Claude Code (SPEC-010 R16.3,
+    // R16.14). Each hook starts the session read, does not wait for it, and passes its event on.
+    // `session.state`: a turn, a command and a `!` command each end with `idle`.
+    on("session.state", ($, e, next) => {
+      try {
+        noteStatuslineSessionState($, e, options);
+      } catch (error) {
+        $.ui.log(`statusline session state: ${String(error)}`, { to: "debug" });
       }
       return next(e);
     });

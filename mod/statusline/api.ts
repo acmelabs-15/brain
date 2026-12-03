@@ -10,6 +10,7 @@ import type {
   RenderInput,
   SessionCompactInput,
   SessionCompactResult,
+  SessionState,
   UiKeyInput,
 } from "claude-code";
 
@@ -42,7 +43,7 @@ import type { FocusCalls } from "./focus-hooks";
 import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
-import { readGates, readSession, startValues } from "./session-read";
+import { atSessionState, readGates, readSession, startValues } from "./session-read";
 import type { StateGetCalls, ValueCalls } from "./session-read";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
@@ -589,6 +590,18 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
   } catch (error) {
     $.ui.log(`statusline start: ${String(error)}`, { to: "debug" });
   }
+}
+
+/**
+ * A change of what the session does (`session.state`, R16.3): at `idle` the session read starts.
+ * The hook does not wait for the read.
+ */
+export function noteStatuslineSessionState(
+  $: EngineInterface,
+  e: SessionState,
+  options: OptionValues,
+): void {
+  atSessionState(drawState, valueCalls($), options, e);
 }
 
 /** A `turn.step` of the model: its effort is the first source of the effort level (R2.3). */
