@@ -1,7 +1,8 @@
-// The stand-in for the state values of the mods API, with the rules of Claude Code that SPEC-010
-// R16 rests on (R16.13; RES-307, "State values, atoms and the store"; RES-308, "State values and
-// the store after DEC-195"). The stand-in of the draw and the stand-in of the focus reference
-// each have one, so a test of a hook, of a draw and of the replay runs on the same rules.
+// The stand-in for Claude Code as the host of the mod: the state values, the store, the draws of
+// a site and the timers, with the rules of Claude Code that SPEC-010 R16 rests on (R16.13; RES-307,
+// "State values, atoms and the store"; RES-308, "State values and the store after DEC-195"). The
+// stand-in of the draw and the stand-in of the focus reference each have one, so a test of a hook,
+// of a draw and of the replay runs on the same rules.
 import { AsyncLocalStorage } from "node:async_hooks";
 
 /** The address of a state value, as `$.state.get` and `$.state.set` take it. */

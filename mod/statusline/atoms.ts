@@ -1,6 +1,7 @@
 // The state values of the statusline (SPEC-010 R16.2, DEC-195): the five values that R16 adds, each
-// as an atom. `types/index.d.ts` declares the same shapes for Claude Code. `api.ts` makes the mods
-// API calls with the atoms; a test gives a stand-in.
+// as an atom, and the writer of R16.4 with its copy of each value and the write after a draw.
+// `types/index.d.ts` declares the same shapes for Claude Code. `api.ts` gives the mods API calls of
+// the writer; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import type { FocusState } from "./focus";
 import type { RepoInput } from "./pills-left";
@@ -92,9 +93,13 @@ export type StateValues = {
 export type StateKey = keyof StateValues;
 
 /**
- * A state value as an atom: plain data, as `atom(ref, initial)` of the mods API builds it, so
- * `read($, atom)` takes it. The initial is `undefined`: a value that is not written reads as
- * absent (R16.2). `plugin` and `key` are literals, so `claude plugin validate` lists each call.
+ * A state value as an atom: its reference and its initial, as plain data. The initial is
+ * `undefined`: a value that is not written reads as absent (R16.2).
+ *
+ * `claude plugin validate` takes a reference only as a literal at the call or in a const of the
+ * file of the call, so a call of `api.ts` cannot name an atom of this file. `api.ts` writes each
+ * reference again and holds it to this file with `satisfies typeof sessionAtom.ref`, as
+ * `register.ts` does for the name of the focus command.
  */
 export type StateAtom<Key extends StateKey> = {
   readonly ref: { readonly plugin: "brain"; readonly key: Key };
@@ -202,7 +207,7 @@ async function sendCopy<Key extends StateKey>(
 
 /**
  * Writes a state value when it differs from the writer's copy. It resolves after the first try of
- * the write, and it never rejects. A hook does not wait for it (R16.1).
+ * the write, and a refused write does not reject. A hook does not wait for it (R16.1).
  */
 export function writeState<Key extends StateKey>(
   writer: StateWriter,
@@ -240,7 +245,7 @@ export function writeStateAfterDraw<Key extends StateKey>(
 /**
  * Writes each state value again from the writer's copy (R16.5): `/clear` removes each state value,
  * and the session keeps what the value held. A value with no copy stays absent. It resolves after
- * the first try of each write, and it never rejects.
+ * the first try of each write, and a refused write does not reject.
  */
 export async function writeStateAgain(writer: StateWriter, calls: WriterCalls): Promise<void> {
   const keys = Object.keys(writer.copy) as StateKey[];
