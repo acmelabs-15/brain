@@ -22,3 +22,4 @@ Peter decided on 2026-12-02 to keep the dialogs in the band right above the prom
 - A click on `[-]` or Ctrl+X Ctrl+A collapses the band; the mod then closes the dialog, as Esc does (prototype version 4.18). While the band stays collapsed, a dialog opens in a pane, whose ✕ closes it. A stray click can only close the dialog.
 - The mark goes when Claude Code adds a band prop or a site for it; the spec names this as a known limit.
 - Rejected: the floating box (too small), a pane as the default (a side panel at Peter's width, a second frame), a `Placed` dialog (untested in a long conversation; scrolls with the transcript).
+- Changed by DEC-192 on 2026-12-02: while the keyboard focus is on and the band is collapsed, the band hook of the mod gives one row, so that a person can expand the band again. With the focus off the mod gives no tree.

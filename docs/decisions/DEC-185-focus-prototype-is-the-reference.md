@@ -30,3 +30,8 @@ How the build is held to it (agent's choice, cheap to change):
 ## Consequences
 - Any difference from the reference is a defect, unless a new decision names it.
 - Row 87 carries this into SPEC-010 and its plan.
+- Changed by DEC-189 on 2026-12-02: the Model dialog makes a call only for a changed value, and the reference test compares the recorded calls by that rule. The prototype logged the three calls on each Enter.
+- Changed by DEC-190 on 2026-12-02: while the account cannot run fast mode, the hint `f` does not show and the FAST MODE control is disabled. DEC-193 keeps both usable while fast mode is on.
+- Changed by DEC-192 on 2026-12-02: in a real session, while the keyboard focus is on, a person can expand a collapsed band again, and the dialog then opens in the band, not in the pane. The golden states do not change.
+- Changed by DEC-194 on 2026-12-02: for a directory whose name has an ending, Open in Finder runs `open -R`, where the prototype runs `open`. No golden state has such a name.
+- Changed by DEC-195 on 2026-12-02: the Model dialog opens with the effort level of the model pill. So the states `main` 32, 34 and 37 are one named exception of the replay (SPEC-010 R16.9, the agent's choice 73).

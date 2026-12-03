@@ -20,3 +20,4 @@ Peter's script has two parts beside the pills: the vim mode text and the number 
 - The refs are GitHub's form. A project on a different host shows no pull request number.
 - How the mod tells an open pull request from a closed one is tested in IDEA-022#22.
 - Vim mode shows only where Claude Code shows it, in the hint line.
+- Changed by DEC-196 on 2026-12-02: the store keeps the pull request number of each working tree. A new session shows the stored number of the same branch and remote at once, and it starts a read only when that entry is older than 5 minutes (SPEC-010 R7.3 and R16.6).

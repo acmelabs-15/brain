@@ -22,3 +22,4 @@ All sessions of one config folder share one account file (DEC-156), and a sessio
 - This changes the agent's choice 8 of SPEC-010 (R6.2), which stopped only the credits request. The mod cannot tell two accounts apart, because it never sees a token (DEC-125).
 - A session with a token variable has no usage pills in fast mode, and the progress icon of its model pill shows the 7-day limit of Claude Code, not the weekly limit of the model.
 - The docs of the account data say so (R6.8).
+- Changed by DEC-196 on 2026-12-02: the account data that all sessions share is a store value of the plugin, not a file. A session with a token variable reads and writes no such store value (SPEC-010 R6.2 and R6.5).

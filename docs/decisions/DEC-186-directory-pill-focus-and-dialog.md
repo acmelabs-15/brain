@@ -20,3 +20,7 @@ Peter settled the directory pill in the keyboard focus prototype and approved it
 - The actions: `$.process.run` of `open` (macOS) or `xdg-open` (Linux), `open -a Cursor`, `$.ui.copy` (RES-299, RES-302). `t` turns the fixed cut of DEC-178 on and off for this session only.
 
 Rejected: a click on the name (no click reaches the `StatusLine` site, RES-299), a show dialog and other dialogs for this pill (Peter, after version 4.21).
+
+Changed by DEC-194 on 2026-12-02: for a directory whose name has an ending, such as `tool.app` or `example.com`, Open in Finder runs `open -R`. That call shows the directory selected in its parent folder and does not open it.
+
+Changed by DEC-195 on 2026-12-02: the cut that the key `t` sets stays through `/clear` and ends with the process (SPEC-010 R16.5, the agent's choice 83).

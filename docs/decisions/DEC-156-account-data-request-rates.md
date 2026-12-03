@@ -50,3 +50,4 @@ Peter decided on 2026-12-01, in four answers.
 - The time of the last request and the end of a wait are in the same file, so that they stay over a restart and hold for each session.
 - While Peter's job still runs beside the mod, the two add their requests: 4 in one hour to the usage address. The job stops when the mod replaces the script (DEC-128).
 - What each pill shows with old data or with no account data is IDEA-022#50.
+- Changed by DEC-196 on 2026-12-02: the shared answer and the times of the two addresses are a store value of the plugin, not a file in its data folder. The versioned write of the store is the guard between sessions, and the rates do not change (SPEC-010 R6.5 and R16.6).

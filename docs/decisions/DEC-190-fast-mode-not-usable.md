@@ -22,3 +22,4 @@ Peter said on 2026-12-02, in the chat: "fast mode cannot be run if there aren't 
 - The credits figures can be up to 2 hours old (DEC-157), so the hint and the control can follow a change of the account with that delay.
 - This is a named difference from the reference of DEC-185. The golden states have no account data, so the reference test does not change.
 - The exact condition for each of the three cases is the agent's choice 54 of SPEC-010.
+- Changed by DEC-193 on 2026-12-02: the rule blocks only the change to on. While fast mode is on and the account cannot run it, the hint `f` shows, the key acts and the FAST MODE control is not disabled, so that a person can turn fast mode off.

@@ -37,3 +37,4 @@ Peter decided on 2026-12-01: the mod draws all of the statusline. The mod draws 
 - The `StatusLine` site is in 2.1.333 and not in 2.1.330, and it is on the terminal only. The spec must name the minimum version and say what happens on an older one, in the Desktop app and in VS Code.
 - The Fable ring of the model pill, the usage limits in fast mode and the credits still need the account data. IDEA-022#08 decides that.
 - When a `statusLine` command is also set, the mod's tree takes the place of its output and the command still runs. IDEA-022#13 decides the move from the script.
+- Changed by DEC-195 on 2026-12-02: from the first model request the newer of two notes gives the effort level: the last `turn.step` of the main conversation, or the last text of the live `Welcome` site (SPEC-010 R16.9).

@@ -21,3 +21,5 @@ Peter settled the model pill in the keyboard focus prototype and approved its fi
 - **Effort before the first turn:** DEC-151's chain gets a last step: with no Welcome text and no saved level, the effort segment shows `medium`, the default of each model (RES-302). Peter: "Add \"medium\" as last step". This changes DEC-151.
 
 Rejected: a model change for this session only through `turn.step` (the header and `/model` would show the old model).
+
+Changed by DEC-195 on 2026-12-02: the Model dialog opens with the effort level of the model pill and keeps no effort level of its own. The chain of the effort level changes as the last line of DEC-151 says (SPEC-010 R2.3 and R16.9).
