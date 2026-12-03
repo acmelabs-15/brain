@@ -7,7 +7,7 @@ import { dialogTree } from "../dialogs";
 import { drawBand, runFocusCommand, startFocus, takeKey } from "../focus-hooks";
 import type { BandDraw } from "../focus-hooks";
 import { atTurnStep } from "../session-events";
-import { readSession } from "../session-read";
+import { readGates, readSession } from "../session-read";
 import { draw, readValues } from "./draw-stand-in";
 import type { SessionFacts } from "./draw-stand-in";
 import {
@@ -386,6 +386,40 @@ describe("the move of the body of a dialog (R15.5, R16.11, DEC-209)", () => {
     expect(inTheMove).toEqual({ bodyRow: 1, bodyTarget: 6 });
     expect(await bodyNow(mod)).toEqual({ bodyRow: 6, bodyTarget: undefined });
     expect(await mod.host.tick()).toBe(false);
+  });
+
+  test("with reduced motion a key writes the target row as the first body row and starts no timer", async () => {
+    const mod = await startedMod("full-160x44");
+    // The setting `prefersReducedMotion`, which the gate read reads (R16.3).
+    mod.calls.facts = { ...mod.calls.facts, reducedMotion: true };
+    await readGates(mod.host.memory, mod.calls, REFERENCE_OPTIONS);
+    await take(mod, OPEN_MODEL);
+    const callsBefore = mod.calls.asked.length;
+
+    await press(mod, "down");
+
+    expect(mod.calls.asked.slice(callsBefore)).toEqual([
+      "state.get statuslineFocus",
+      "state.set statuslineFocus",
+    ]);
+    expect(await bodyNow(mod)).toEqual({ bodyRow: 6, bodyTarget: undefined });
+    expect(await mod.host.tick()).toBe(false);
+  });
+
+  test("each frame of a move draws the band with no call but the read of the focus value (R16.13)", async () => {
+    const mod = await modWithModelDialog();
+    await press(mod, "down");
+
+    const callsOfEachDraw: string[][] = [];
+    do {
+      const callsBefore = mod.calls.asked.length;
+      await mod.sites.band.draw();
+      // The stand-in logs each call, so a new call in a draw is in this list.
+      callsOfEachDraw.push(mod.calls.asked.slice(callsBefore));
+    } while (await mod.host.tick());
+
+    // The frame of the key and the frames of the 5 ticks.
+    expect(callsOfEachDraw).toEqual(Array.from({ length: 6 }, () => ["state.get statuslineFocus"]));
   });
 });
 
