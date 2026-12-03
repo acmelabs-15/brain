@@ -42,3 +42,4 @@ How the build is held to it (agent's choice, cheap to change):
 - Changed by DEC-203 on 2026-12-03: with two pill rows, the hint row shows under the last pill row, where the prototype puts it after the first pill row. When the rows do not fit, the empty row after the hint row goes first, then the empty row above it. Each golden state with two pill rows and the focus is a named exception of the replay.
 - Changed by DEC-205 on 2026-12-03: a key with Ctrl or Meta is not a key of the focused pill. It ends the focus and goes to Claude Code, where the prototype takes Ctrl+F as `f` and Ctrl+T as `t`.
 - Changed by DEC-206 on 2026-12-03: a cut that the key `t` turned off comes back by itself after 15 to 20 seconds, and a second `t` before that time puts it back at once. In the prototype the state of `t` stays.
+- Changed by DEC-207 on 2026-12-03: with the fixed cut off in the options, the key `t` does nothing and its hint does not show. The prototype has `t` in each case.

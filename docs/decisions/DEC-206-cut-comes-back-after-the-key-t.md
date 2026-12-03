@@ -20,3 +20,4 @@ With the focus on the directory pill, `t` turns the fixed cut of a long name off
 - The agent's choice 83 changes: a cut that `t` turned off does not stay through `/clear` or to the end of the process.
 - Not decided: the other direction. With the option for the fixed cut off, `t` turns the cut on today, and it stays. The build keeps that until Peter decides.
 - This is a named difference from the prototype of DEC-185. The first effect of `t` is as before, so no golden state changes for it.
+- Changed by DEC-207 on 2026-12-03: the case that this record left open is decided. With the fixed cut off in the options, the key `t` does nothing and its hint does not show.

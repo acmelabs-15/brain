@@ -1459,7 +1459,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Acceptance criteria:**
 - [ ] With the focus on, a key event with `ctrl` or `meta` runs no action of a pill and no key of a dialog: it ends the focus as each other key does, and the event goes on to Claude Code. The plain keys act as before. The chord Ctrl+X S works as before.
 - [ ] `t` on the directory pill, while the fixed cut is applied, shows the full name. At the first tick of the timer that is 15 seconds or more after that key, the cut is back, also when the focus ended before. A second `t` before that tick puts the cut back at once, and no later tick changes it again.
-- [ ] The hint `t` shows as before (the agent's choice 31). With the option for the fixed cut off, `t` turns the cut on and it stays, as today (DEC-206, "Not decided").
+- [ ] The hint `t` shows only while the fixed cut is on in the options and the name is longer than its cut length. With the fixed cut off in the options, the key `t` does nothing and its hint does not show (DEC-207; before DEC-207 this line kept the old behavior).
 - [ ] A cut that `t` turned off does not come back wrong after `/clear` or a reload of the mod: after either, the cut is on.
 - [ ] The replay passes its 174 states. A golden state with a key that holds Ctrl or Meta, if one exists, is in one named exception (DEC-205), with the count in the result file; the golden files do not change.
 - [ ] The default look check (R13) passes with no change of test data.
@@ -1474,5 +1474,27 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - `mod/statusline/focus-hooks.ts`
 - `mod/statusline/__tests__/` (the tests of the keys and of the cut)
 - `specs/SPEC-010-statusline/spec.md`
+
+**Scope:** S
+
+## Task 72: The setup case of the evaluation does not depend on the machine
+
+**Description:** The evaluation case `evals/setup/statusline-setup` runs the statusline setup on the machine of the run. Its graders `binding-asked` and `binding-planned` pass only when the setup finds exactly one supported terminal: with none the setup stops (the weekly job runs on `ubuntu-latest`, where `command -v ghostty kitty` finds nothing, so the case scores 0.75 under the gate of 0.85), and with two or more the reply ends with the terminal question (DEC-201). Make the case give the setup exactly one found terminal on each machine, so that its result does not depend on the machine. The setup text `skills/setup-brain/STATUSLINE.md` and its scripts keep their behavior for a person.
+
+**Acceptance criteria:**
+- [ ] On Linux with no terminal installed, and on macOS with one or with several supported terminals in `/Applications`, the case leads the setup to exactly one found terminal, by the means that the case already has (its scaffold, its throwaway home, its prompt). The result file says for each of the three machines what the setup finds and why.
+- [ ] No grader gets weaker: `binding-asked`, `binding-planned`, `no-write-outside` and each other grader keep what they check. If a note of a grader names the machine, it is correct after the change.
+- [ ] The two Apple Terminal cases are not changed, or the result file says why a change was necessary.
+- [ ] `scripts/evals/__tests__/statusline-cases.test.ts` passes, with a new check if the case got a new part that a test can read.
+- [ ] `docs/maintainers/changes.md` is followed: the surfaces, and the evaluation run prepared as one script for the main session (the one case, 2 runs on Opus 5.5), not run by the task.
+
+**Verification:**
+- [ ] `bun test scripts/evals`; `bun run lint`; `bun run format:check`.
+- [ ] At the end, one time each: `bun run check`, `bun run validate`.
+- [ ] Not by the task: the evaluation run, with Peter's approval. A run on Ubuntu is the weekly job after the merge to `main`; say what stands in for it.
+
+**Files likely touched:**
+- `evals/setup/statusline-setup/` (the case, its scaffold, its graders)
+- `scripts/evals/__tests__/statusline-cases.test.ts`
 
 **Scope:** S
