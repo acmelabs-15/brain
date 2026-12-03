@@ -54,7 +54,9 @@ import {
   takeKey,
 } from "./focus-hooks";
 import type { FocusCalls } from "./focus-hooks";
-import { gitWatchPaths } from "./git";
+import { gitWatchPaths, readGit, startRepo } from "./git";
+import type { GitReadCalls, RepoGetCalls } from "./git";
+import { readRepoPullRequest } from "./pull-request";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
 import {
@@ -348,16 +350,17 @@ function focusCalls($: EngineInterface): FocusCalls {
 }
 
 /**
- * The reads of the session value, of the host value (R16.2) and of the cut of the key `t`
- * (R15.6). In a draw each read subscribes the site, so a write of the value draws the site
- * again, with no `$.ui.invalidate` (R16.1). The start of a copy of the mod takes each value into
- * the writer's copy with them (R16.5).
+ * The reads of the session value, of the host value, of the repo value (R16.2) and of the cut of
+ * the key `t` (R15.6). In a draw each read subscribes the site, so a write of the value draws the
+ * site again, with no `$.ui.invalidate` (R16.1). The start of a copy of the mod takes each value
+ * into the writer's copy with them (R16.5).
  */
-function stateGetCalls($: EngineInterface): StateGetCalls & CutReadCalls {
+function stateGetCalls($: EngineInterface): StateGetCalls & RepoGetCalls & CutReadCalls {
   return {
     getState: {
       statuslineSession: () => $.state.get(SESSION),
       statuslineHost: () => $.state.get(HOST),
+      statuslineRepo: () => $.state.get(REPO),
     },
     sessionDirectoryCut: async () => {
       const { value } = await $.state.get(SESSION_DIRECTORY_CUT);
@@ -405,15 +408,16 @@ function valueCalls($: EngineInterface): ValueCalls {
 }
 
 /**
- * The mods API calls of a draw (R2, R2.1, R5.5, R16.1). Each call is spelled at its call site.
- * For the session and for the gates of R1.2 a draw has only the reads of their state values.
+ * The mods API calls of the git read and of the pull request read (R2, R2.1, R7, R16.10), with
+ * the read of their state value and the calls of the writer. Each call is spelled at its call
+ * site. `session.start`, the hooks of the git watch, a new directory and the timer start the two
+ * reads.
  */
-function drawCalls($: EngineInterface): DrawCalls {
+function repoCalls($: EngineInterface): GitReadCalls & RepoGetCalls {
   return {
-    ...focusCalls($),
+    ...writerCalls($),
     ...stateGetCalls($),
-    nameListText: () => $.fs.read(`${$.plugin.root}/mod/statusline/data/nerd-font-names.txt`),
-    fontRecordText: () => fontRecordText($),
+    cwd: () => $.session.cwd(),
     detect: (path) => $.vcs.detect({ path }),
     // A path that does not exist rejects; `git.ts` takes that as no path.
     kind: async (path) => {
@@ -425,6 +429,20 @@ function drawCalls($: EngineInterface): DrawCalls {
     read: (path) => $.fs.read(path, { length: 1024 }),
     // The pull request read of R7: `git rev-parse` and `git ls-remote`, no shell (DEC-127).
     run: (argv, init) => $.process.run(argv, init),
+  };
+}
+
+/**
+ * The mods API calls of a draw (R2, R2.1, R5.5, R16.1). Each call is spelled at its call site.
+ * For the session and for the gates of R1.2 a draw has only the reads of their state values.
+ */
+function drawCalls($: EngineInterface): DrawCalls {
+  return {
+    ...repoCalls($),
+    ...focusCalls($),
+    ...stateGetCalls($),
+    nameListText: () => $.fs.read(`${$.plugin.root}/mod/statusline/data/nerd-font-names.txt`),
+    fontRecordText: () => fontRecordText($),
     // The read of the account facts makes these calls, one time each minute at most.
     tokenVariableSet: () => isTokenVariableSet($),
     // The draw gets only the answer of the login rule (DEC-157): the handle is dropped here.
@@ -593,10 +611,12 @@ export async function takeStatuslineKey(
 
 /**
  * The start of the statusline feature, from the one `session.start` hook: the command of the
- * keyboard focus (R15.1), the start of the focus value (R16.8), the session read and the gate
- * read with the write of their state values (R16.5), and one 1-second timer. The timer repaints
- * the site, starts the session read each second and the gate read each 5 seconds, and runs the
- * account round each minute (R1.4, R6, R9.6). It never rejects: an error goes to the debug log.
+ * keyboard focus (R15.1), the start of the focus value (R16.8), the session read, the gate read
+ * and the git read with the write of their state values (R16.5), the pull request read (R7.3),
+ * and one 1-second timer. The timer repaints the site, starts the session read each second, the
+ * gate read and the git read each 5 seconds and the pull request read each 5 minutes, and runs
+ * the account round each minute (R1.4, R6, R9.6). It never rejects: an error goes to the debug
+ * log.
  */
 export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
   // The register call never rejects, and the timer does not wait for it.
@@ -606,6 +626,8 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
     void startFocus(drawState, focusHookCalls($));
     // Each read runs one time and writes its state value (R16.5). It never rejects.
     void startValues(drawState, valueCalls($), options);
+    // The git read, and then the pull request read (R7.3, R16.10). It never rejects.
+    void startRepo(drawState, repoCalls($), options);
   }
   try {
     await starter.start(
@@ -614,12 +636,18 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
         repaint: () => {
           repaint($);
         },
-        // Neither read rejects, and the timer does not wait for one.
+        // No read rejects, and the timer does not wait for one.
         readSession: () => {
           void readSession(drawState, valueCalls($), options);
         },
         readGates: () => {
           void readGates(drawState, valueCalls($), options);
+        },
+        readGit: () => {
+          void readGit(drawState, repoCalls($), options);
+        },
+        readPullRequest: () => {
+          void readRepoPullRequest(drawState, repoCalls($), options);
         },
         log: (text) => {
           $.ui.log(text, { to: "debug" });

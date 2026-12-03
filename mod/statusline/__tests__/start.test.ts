@@ -14,6 +14,8 @@ type Clock = StartCalls & {
   readonly repaints: number[];
   /** The reads that the timer started, in their order. */
   readonly reads: ("session" | "gates")[];
+  /** The reads of the repo value that the timer started, in their order. */
+  readonly repoReads: ("git" | "pullRequest")[];
   readonly logs: string[];
   /** Runs `count` ticks of each live timer. */
   tick: (count?: number) => void;
@@ -24,12 +26,14 @@ function standInClock(): Clock {
   const timers: Timer[] = [];
   const repaints: number[] = [];
   const reads: ("session" | "gates")[] = [];
+  const repoReads: ("git" | "pullRequest")[] = [];
   const logs: string[] = [];
   const live = (): Timer[] => timers.filter((timer) => !timer.cancelled);
   return {
     timers,
     repaints,
     reads,
+    repoReads,
     logs,
     live,
     readSession: () => {
@@ -37,6 +41,12 @@ function standInClock(): Clock {
     },
     readGates: () => {
       reads.push("gates");
+    },
+    readGit: () => {
+      repoReads.push("git");
+    },
+    readPullRequest: () => {
+      repoReads.push("pullRequest");
     },
     everySecond: (fn) => {
       const timer: Timer = { fn, cancelled: false };
@@ -116,6 +126,20 @@ describe("the start function of the statusline (R1.4, R9.6)", () => {
     clock.tick(5);
     expect(clock.reads.filter((read) => read === "gates")).toHaveLength(2);
     expect(clock.reads.filter((read) => read === "session")).toHaveLength(10);
+  });
+
+  test("each 5th tick starts the git read, and each 300th tick the pull request read (R2.1, R7.3)", async () => {
+    const clock = standInClock();
+    await statuslineStarter().start(clock, ON);
+    clock.tick(4);
+    expect(clock.repoReads).toEqual([]);
+    clock.tick();
+    expect(clock.repoReads).toEqual(["git"]);
+    clock.tick(294);
+    expect(clock.repoReads.filter((read) => read === "git")).toHaveLength(59);
+    expect(clock.repoReads).not.toContain("pullRequest");
+    clock.tick();
+    expect(clock.repoReads.slice(-2)).toEqual(["git", "pullRequest"]);
   });
 
   test("a start that runs again stops the timer of the start before: one timer only", async () => {
