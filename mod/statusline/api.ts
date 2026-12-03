@@ -370,8 +370,8 @@ function stateGetCalls(
 /**
  * The mods API calls of the git read and of the pull request read (R2, R2.1, R7, R16.10), with
  * the read of their state value, the calls of the writer and the calls of the store value
- * `statuslinePullRequests` (R16.6). Each call is spelled at its call site. `session.start`, the hooks of the git watch, a new directory and the timer start the two
- * reads.
+ * `statuslinePullRequests` (R16.6). Each call is spelled at its call site. `session.start`, the
+ * hooks of the git watch, a new directory and the timer start the two reads.
  */
 function repoCalls($: EngineInterface): GitReadCalls & RepoGetCalls {
   return {

@@ -264,7 +264,8 @@ export type RepoGetCalls = {
  * then the pull request read (R7.3). A reload of the mod keeps the state value: the new copy
  * first takes it into its writer's copy, so each read then writes only what differs. A read that
  * wrote in that time has the newer value, and its copy stays. In a new session the value is
- * absent, and the git read writes it. It never rejects.
+ * absent, and the git read writes it. The pull request read then takes the number of the store
+ * entry of the working tree, before any git command (R16.6). It never rejects.
  */
 export async function startRepo(
   memory: RepoMemory,

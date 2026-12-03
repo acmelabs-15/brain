@@ -224,12 +224,16 @@ async function storedEntry(
 
 /**
  * One pull request read and the write of its number (R7.1, R16.2). The read is for the git facts
- * that the writer's copy has when it starts. At its end it changes only the number, in the value
- * that the copy has then: a git read that wrote in that time keeps its facts. A change of the
- * working tree, the branch or the remote during the read drops the answer: it belongs to the old
- * branch. Where the number cannot show, no read runs. A read that wrote its number also writes
- * the entry of the working tree into the store (R16.6). It never rejects: an error goes to the
- * debug log, and the value stays.
+ * that the writer's copy has when it starts. Where the number cannot show, no read runs.
+ * - First the store entry of the working tree (R16.6): the number of an entry of the same branch
+ *   and remote shows at once, and no git command runs while that entry is younger than 5 minutes
+ *   (R7.3). So the sessions of a working tree share one read.
+ * - Then the read. At its end it changes only the number, in the value that the copy has then: a
+ *   git read that wrote in that time keeps its facts. A change of the working tree, the branch or
+ *   the remote during the read drops the answer: it belongs to the old branch.
+ * - A read that wrote its number also writes the entry of the working tree into the store.
+ *
+ * It never rejects: an error goes to the debug log, and the value stays.
  */
 async function readAndWritePullRequest(
   memory: PullRequestMemory,
@@ -286,7 +290,8 @@ async function readAndWritePullRequest(
 /**
  * The pull request read, which writes the pull request number of the state value
  * `statuslineRepo` (R7.3, R16.2). `session.start`, a new branch and the timer start it, and none
- * waits for it. One read runs at a time (`startOneRead`). It never rejects.
+ * waits for it. Each start reads the store entry of the working tree first (R16.6). One read
+ * runs at a time (`startOneRead`). It never rejects.
  */
 export function readRepoPullRequest(
   memory: PullRequestMemory,
