@@ -1,6 +1,7 @@
 // Small stand-ins for the files of Google Sans Code Nerd Font, built inside the tests, so that no
 // test needs a font of the machine or a download. They have the name records of the real files of
-// Nerd Fonts 3.5.1: the family in name ID 16, the style in name ID 17 or 2, the release in ID 5.
+// Nerd Fonts 3.5.1: the family in name ID 16, the style in name ID 17 or 2, the release in ID 5,
+// the PostScript name in ID 6.
 import { writeFont } from "../../font/tables";
 import type { FontMetrics, Glyph } from "../../font/tables";
 
@@ -53,10 +54,13 @@ export function nerdFontFileName(variant: Variant, style: string): string {
 /** The bytes of one file of Google Sans Code Nerd Font of `release`. */
 export function nerdFontBytes(variant: Variant, style: string, release = "3.5.1"): Uint8Array {
   const glyphs = [NOTDEF, ...CODES.map((cp) => ({ cp, contours: SQUARE, advance: 1200 }))];
+  const short = `GoogleSansCode NF${variant === "normal" ? "" : variant[0]?.toUpperCase()}`;
   const names = new Map<number, string>([
-    [1, `GoogleSansCode NF${variant === "normal" ? "" : variant[0]?.toUpperCase()}`],
+    [1, short],
     [2, BASIC_STYLES.has(style) ? style : "Regular"],
     [5, `Version 7.001;Nerd Fonts ${release}`],
+    // The PostScript name: GoogleSansCodeNFM for Regular, GoogleSansCodeNFM-SemiBold for a style.
+    [6, short.replace(" ", "") + (style === "Regular" ? "" : `-${style.replaceAll(" ", "")}`)],
     [16, FAMILIES[variant]],
   ]);
   if (!BASIC_STYLES.has(style)) {

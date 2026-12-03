@@ -132,14 +132,14 @@ ls "$HOME/Library/Fonts" | grep -E "^(Brain\.ttf|StatuslineBar)"
 Run the writes in this order. Stop at the first answer with `error` or `timeout`, and report what changed up to there. The binding is the one exception: it never stops the setup.
 
 1. **The font.** The install builds `Brain.ttf` into the font folder, removes each other font file of the family `Brain` there (`removed`), and writes `statusline-font.json` into the plugin data folder. It then waits until the font system of macOS finds `Brain`. On `timeout`, stop before any terminal config: a Ghostty window that looks for the font too early keeps "not found" for its lifetime.
-2. **The config of each picked terminal:** the Ghostty config file of step 4, and the iTerm2 profile with the `guid` of step 4. Each script keeps a copy of the old file and names it in `backup`.
+2. **The config of each picked terminal:** the Ghostty config file of step 4, and the iTerm2 profile with the `guid` of step 4 and the `terminal` file of step 5. Each script keeps a copy of the old file and names it in `backup`. iTerm2 takes the two round ends of each pill from the font of that `terminal` file, and it finds that font only when the file is in a font folder of macOS.
 3. **The switch.** `enable` writes `on` into the settings file of the install scope, and into no other file. `unchanged` means that the switch was `on` already, such as in a cloned repo that shares it.
 4. **The focus key.** `bind` writes `ctrl+x s` to `command:statusline-focus` in the `Chat` context of `keybindings.json`, in the config folder of Claude Code. With `bound-to-other`, another action has those keys, and with `error` the script cannot read the file. In the two cases the file stays as it is, and the setup is complete without the binding.
 
 ```
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/install-font.ts" install "<terminal file>" "<icons file>" --data-dir "${CLAUDE_PLUGIN_DATA}"
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/terminals.ts" ghostty "<config file>"
-bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/iterm2.ts" write --profile "<guid>"
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/iterm2.ts" write --profile "<guid>" --nerd-font "<terminal file>"
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/settings.ts" enable
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/keybinding.ts" bind
 ```
@@ -155,14 +155,16 @@ Tell the person each point that applies:
   - With `bound-to-other`: each binding of `other`, and the line that binds the focus key, `"ctrl+x s": "command:statusline-focus"` in the `Chat` context.
   - With an `error` of the binding: the `message`.
   - Each binding of `notChanged`. A binding of `ctrl+x` alone stops working while the chord exists, and a binding of `ctrl+x s` in another context stays as it is.
-- **The switch:** the settings file that holds it, the `file` of the `enable` answer. For the `scope` `project` or `local`, the statusline shows from the next Claude Code session in this project, and in no other project. When `switch.value` of that answer is `off`, the higher file `switch.file` sets `off`, and the statusline stays off until that file changes.
+- **When it works:** the statusline and Ctrl+X S work from the next Claude Code session in this project, not in this session.
+- **The switch:** the settings file that holds it, the `file` of the `enable` answer. For the `scope` `project` or `local`, the statusline shows in this project and in no other project. When `switch.value` of that answer is `off`, the higher file `switch.file` sets `off`, and the statusline stays off until that file changes.
 - **Each dropped terminal,** and why.
 - **The terminal window:**
-  - After a first setup: open a new terminal window. The statusline shows in each new Claude Code session there.
-  - After a later build: restart the terminal. A new window keeps the old font in memory. Say first that a restart ends each program in the terminal, a Claude Code session too.
+  - After a first setup: open a new terminal window, and start Claude Code in this project there.
+  - After a later build: restart the terminal app, because a new window keeps the old font in memory. Say how: quit the app, for example with Cmd+Q, open it again, and start Claude Code in this project. Say first that this ends each program in the terminal, this Claude Code session too.
   - iTerm2: pick the profile "<name> (Brain statusline)", or make it the default profile.
+- **The pill ends in iTerm2,** only when step 5 downloaded the Nerd Font: the download does not install the font, so iTerm2 shows a box with "?" at each end of a pill. To install the font, the person opens the `terminal` file and selects "Install". Give the path of that file.
 - **The glyphs:** a terminal that is not set up shows wrong glyphs in place of the pills. In a terminal that is set up, real text in Canadian Aboriginal Syllabics (such as Inuktitut, Cree or Ojibwe), in Glagolitic, in the first three Coptic letters and in early Cyrillic letters shows statusline shapes, as Runic text already does.
-- **The keys:** when the options dialog of Claude Code opens, press `Esc`. `Esc` keeps each default live; `Save` stores each default, and a later Brain release then cannot change it. When the binding is `written` or `unchanged`: press Ctrl+X S to give the statusline the keyboard focus.
+- **The keys:** when the options dialog of Claude Code opens, press `Esc`. `Esc` keeps each default live; `Save` stores each default, and a later Brain release then cannot change it. When the binding is `written` or `unchanged`: in the next session, Ctrl+X S gives the statusline the keyboard focus.
 
 ## Build again
 
@@ -178,7 +180,7 @@ grep -c "brain statusline: start" "<config file>"
 
 With a count of 1 or more, write that config. With 0, or with no config file, leave Ghostty as it is.
 
-**iTerm2.** When `$HOME/Library/Application Support/iTerm2/DynamicProfiles/brain-statusline.json` exists, write each profile of that file again. The `guid` of a write is the `Dynamic Profile Parent GUID` of the profile.
+**iTerm2.** When `$HOME/Library/Application Support/iTerm2/DynamicProfiles/brain-statusline.json` exists, write each profile of that file again, with the `terminal` file of step 5. The `guid` of a write is the `Dynamic Profile Parent GUID` of the profile.
 
 **The switch** stays as it is: skip `enable`.
 

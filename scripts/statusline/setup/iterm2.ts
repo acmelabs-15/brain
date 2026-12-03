@@ -4,8 +4,8 @@
  * finds the font Brain (R11.6).
  *
  *   bun scripts/statusline/setup/iterm2.ts profiles [--prefs <plist>]
- *   bun scripts/statusline/setup/iterm2.ts write [--profile <guid>] [--dry-run] [--prefs <plist>]
- *       [--profiles-dir <dir>] [--backup-dir <dir>]
+ *   bun scripts/statusline/setup/iterm2.ts write [--profile <guid>] [--nerd-font <terminal file>]
+ *       [--dry-run] [--prefs <plist>] [--profiles-dir <dir>] [--backup-dir <dir>]
  *
  * The way: a Dynamic Profile. The script does not change the person's profile. It writes a new
  * profile, "<name> (Brain statusline)", into brain-statusline.json in the Dynamic Profiles folder.
@@ -13,6 +13,13 @@
  * these three: the non-ASCII font on, the non-ASCII font, and the Special Exceptions with the codes
  * of the statusline mapped to Brain. The person then picks that profile in iTerm2, or makes it the
  * default one.
+ *
+ * The two round ends of a pill, U+E0B4 and U+E0B6, are outside the codes of Brain. Ghostty draws
+ * them itself. iTerm2 takes them from a font, so with --nerd-font the Special Exceptions also map
+ * these two codes to the font of that file: the `terminal` file of the Nerd Font that the font
+ * build reads (R11.5). The script reads the PostScript name of the file, name ID 6, because iTerm2
+ * gives the `fontName` of a Special Exception to NSFont(name:size:). iTerm2 finds the font only
+ * when the file is installed. With no --nerd-font the profile has no entry for the two codes.
  *
  * Sources, checked 2026-12-01:
  * - Dynamic Profiles: a property list file, JSON allowed, in ~/Library/Application Support/iTerm2/
@@ -44,6 +51,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 
 import { readIfPresent } from "../../lib/files";
+import { nameRecordsOf } from "../font/output";
 import { FAMILY, OLD_FONT, STATUSLINE_RANGES } from "./font-map";
 import { stamp, writeWithBackup } from "./write";
 
@@ -94,11 +102,21 @@ const GUID_PREFIX = "brain-statusline-";
 /** The version of FontTable.Config that iTerm2 writes (FontTable.swift, latestKnownVersion). */
 const FONT_CONFIG_VERSION = 2;
 
-/** The code ranges of the statusline font (R11.7, DEC-159): first code and count. */
-const BRAIN_RANGES = STATUSLINE_RANGES.map(([first, last]): [number, number] => [
-  first,
-  last - first + 1,
-]);
+/** The Special Exceptions for the code ranges of the statusline font (R11.7, DEC-159). */
+const BRAIN_ENTRIES = STATUSLINE_RANGES.map(([first, last]): FontTableEntry => ({
+  start: first,
+  count: last - first + 1,
+  fontName: FAMILY,
+}));
+
+/**
+ * The two round ends of a pill, RIGHT_END and LEFT_END of mod/statusline/layout.ts. They are
+ * outside the codes of Brain. Ghostty draws them itself; iTerm2 takes them from a font, and the
+ * font of a new profile, Monaco, does not have them.
+ */
+const PILL_ENDS = [0xe0_b4, 0xe0_b6];
+/** The name ID of the PostScript name in the name table of a font. */
+const POSTSCRIPT_NAME_ID = 6;
 
 /** The font name of a Special Exception of an old statusline font (DEC-158). */
 const OLD_FONT_NAME = new RegExp(`^${OLD_FONT}`, "u");
@@ -170,18 +188,20 @@ function entryForCodes(entry: FontTableEntry, first: number, end: number): FontT
   };
 }
 
-/** The entries for the codes of `entry` outside the codes of Brain: none, one or two for each range. */
-function outsideBrain(entry: FontTableEntry): FontTableEntry[] {
+/**
+ * The entries for the codes of `entry` outside the codes of `own`, the entries of the setup: none,
+ * one or two for each range.
+ */
+function outside(entry: FontTableEntry, own: FontTableEntry[]): FontTableEntry[] {
   let ranges: [number, number][] = [codesOf(entry)];
-  for (const [brainFirst, brainCount] of BRAIN_RANGES) {
-    const brainEnd = brainFirst + brainCount;
+  for (const [ownFirst, ownEnd] of own.map(codesOf)) {
     const next: [number, number][] = [];
     for (const [first, end] of ranges) {
-      if (first < Math.min(end, brainFirst)) {
-        next.push([first, Math.min(end, brainFirst)]);
+      if (first < Math.min(end, ownFirst)) {
+        next.push([first, Math.min(end, ownFirst)]);
       }
-      if (Math.max(first, brainEnd) < end) {
-        next.push([Math.max(first, brainEnd), end]);
+      if (Math.max(first, ownEnd) < end) {
+        next.push([Math.max(first, ownEnd), end]);
       }
     }
     ranges = next;
@@ -221,23 +241,29 @@ function parentEntries(config: string | null): FontTableEntry[] {
 }
 
 /**
- * The Special Exceptions of the statusline profile: those of the parent when its non-ASCII font is
- * on, without each old statusline font and cut at the codes of Brain, and the map to Brain. They
- * are sorted by their first code, as iTerm2 sorts them.
+ * The Special Exceptions of the statusline profile: the map to Brain, the map of the two round ends
+ * of a pill to `endsFont` when there is one, and the Special Exceptions of the parent when its
+ * non-ASCII font is on, without each old statusline font and cut at the codes of the first two.
+ * They are sorted by their first code, as iTerm2 sorts them.
  */
-export function specialFontConfig(parent: ParentProfile): string {
+export function specialFontConfig(parent: ParentProfile, endsFont: string | null = null): string {
+  const ends =
+    endsFont === null ? [] : PILL_ENDS.map((start) => ({ start, count: 1, fontName: endsFont }));
+  const own: FontTableEntry[] = [...BRAIN_ENTRIES, ...ends];
   const kept = parent.useNonAsciiFont
     ? parentEntries(parent.specialFontConfig)
         .filter((entry) => !OLD_FONT_NAME.test(entry.fontName))
-        .flatMap(outsideBrain)
+        .flatMap((entry) => outside(entry, own))
     : [];
-  const brain = BRAIN_RANGES.map(([start, count]) => ({ start, count, fontName: FAMILY }));
-  const entries = [...kept, ...brain].toSorted((a, b) => codesOf(a)[0] - codesOf(b)[0]);
+  const entries = [...kept, ...own].toSorted((a, b) => codesOf(a)[0] - codesOf(b)[0]);
   return JSON.stringify({ entries, version: FONT_CONFIG_VERSION });
 }
 
 /** The Dynamic Profile of the statusline for one profile of the person. */
-export function statuslineProfile(parent: ParentProfile): Record<string, unknown> {
+export function statuslineProfile(
+  parent: ParentProfile,
+  endsFont: string | null = null,
+): Record<string, unknown> {
   if (!parent.useNonAsciiFont && parent.normalFont === null) {
     throw new ItermConfigError(
       `the profile ${parent.name} has no Normal Font, so the non-ASCII font cannot stay as it is`,
@@ -252,7 +278,7 @@ export function statuslineProfile(parent: ParentProfile): Record<string, unknown
     // With the non-ASCII font off, the profile draws each code with its normal font. The same font
     // as the non-ASCII font keeps each other code as it was.
     ...(parent.useNonAsciiFont ? {} : { "Non Ascii Font": parent.normalFont }),
-    "Special Font Config": specialFontConfig(parent),
+    "Special Font Config": specialFontConfig(parent, endsFont),
   };
 }
 
@@ -279,16 +305,17 @@ async function readProfileFile(
 
 /**
  * Writes the statusline profile of `parent` into the profile file. A profile of an earlier write for
- * the same parent is replaced in its place; each other profile of the file stays.
+ * the same parent is replaced in its place; each other profile of the file stays. `endsFont` is the
+ * name of the font for the two round ends of a pill, as NSFont(name:size:) reads it.
  */
 export async function writeStatuslineProfile(
   paths: ItermPaths,
   parent: ParentProfile,
-  options: { dryRun?: boolean; now?: Date } = {},
+  options: { dryRun?: boolean; now?: Date; endsFont?: string | null } = {},
 ): Promise<ProfileResult> {
   const file = path.join(paths.profilesDir, PROFILE_FILE);
   const { text, profiles } = await readProfileFile(file);
-  const profile = statuslineProfile(parent);
+  const profile = statuslineProfile(parent, options.endsFont ?? null);
   const index = profiles.findIndex((found) => found.Guid === profile.Guid);
   const next = index === -1 ? [...profiles, profile] : profiles.with(index, profile);
   const nextText = `${JSON.stringify({ Profiles: next }, null, 2)}\n`;
@@ -315,13 +342,31 @@ export async function writeStatuslineProfile(
 }
 
 const USAGE =
-  "bun scripts/statusline/setup/iterm2.ts profiles|write [--profile <guid>] [--dry-run] [--prefs <plist>] [--profiles-dir <dir>] [--backup-dir <dir>]";
+  "bun scripts/statusline/setup/iterm2.ts profiles|write [--profile <guid>] [--nerd-font <terminal file>] [--dry-run] [--prefs <plist>] [--profiles-dir <dir>] [--backup-dir <dir>]";
 
-type Flags = { paths: ItermPaths; profile: string | null; dryRun: boolean };
+type Flags = {
+  paths: ItermPaths;
+  profile: string | null;
+  /** The `terminal` file of the Nerd Font of the build, for the round ends of a pill. */
+  nerdFont: string | null;
+  dryRun: boolean;
+};
+
+/**
+ * The PostScript name of a font file. iTerm2 gives the `fontName` of a Special Exception to
+ * NSFont(name:size:), which reads that name (FontTable.swift, Entry.font).
+ */
+async function postScriptName(file: string): Promise<string> {
+  const name = (await nameRecordsOf(file))?.(POSTSCRIPT_NAME_ID);
+  if (!name) {
+    throw new ItermConfigError(`${file}: not a font file with a PostScript name`);
+  }
+  return name;
+}
 
 /** The flags of the command line, or an error message. */
 function parseFlags(args: string[], defaults: ItermPaths): Flags | string {
-  const flags: Flags = { paths: { ...defaults }, profile: null, dryRun: false };
+  const flags: Flags = { paths: { ...defaults }, profile: null, nerdFont: null, dryRun: false };
   const places: Record<string, keyof ItermPaths> = {
     "--prefs": "prefs",
     "--profiles-dir": "profilesDir",
@@ -337,6 +382,9 @@ function parseFlags(args: string[], defaults: ItermPaths): Flags | string {
     } else if (flag === "--profile") {
       flags.profile = value;
       index += 1;
+    } else if (flag === "--nerd-font") {
+      flags.nerdFont = path.resolve(value);
+      index += 1;
     } else if (Object.hasOwn(places, flag)) {
       flags.paths[places[flag] as keyof ItermPaths] = path.resolve(value);
       index += 1;
@@ -349,8 +397,8 @@ function parseFlags(args: string[], defaults: ItermPaths): Flags | string {
 
 type ProfileList = { profiles: { guid: string; name: string; isDefault: boolean }[] };
 
-/** The answer of one command; a write answers through a promise. */
-function run(command: string, flags: Flags): ProfileList | Promise<ProfileResult> {
+/** The answer of one command. */
+async function run(command: string, flags: Flags): Promise<ProfileList | ProfileResult> {
   const profiles = readProfiles(flags.paths.prefs);
   if (command === "profiles") {
     return { profiles: profiles.map(({ guid, name, isDefault }) => ({ guid, name, isDefault })) };
@@ -363,7 +411,8 @@ function run(command: string, flags: Flags): ProfileList | Promise<ProfileResult
       `no profile ${flags.profile ?? "marked as the default"} in ${flags.paths.prefs}`,
     );
   }
-  return writeStatuslineProfile(flags.paths, parent, { dryRun: flags.dryRun });
+  const endsFont = flags.nerdFont === null ? null : await postScriptName(flags.nerdFont);
+  return writeStatuslineProfile(flags.paths, parent, { dryRun: flags.dryRun, endsFont });
 }
 
 /** Runs one command, prints its JSON answer and gives the exit code. */

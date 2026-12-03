@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { readProfiles, writeStatuslineProfile } from "../iterm2";
 import type { ItermPaths, ParentProfile } from "../iterm2";
+import { nerdFontBytes, nerdFontFileName } from "./nerd-font-fixtures";
 
 // Each test has a throwaway settings file, Dynamic Profiles folder and copy folder. No test reads
 // or writes the real iTerm2 settings or ~/Library.
@@ -110,6 +111,12 @@ async function profileFile(): Promise<unknown> {
   return JSON.parse(await Bun.file(path.join(paths.profilesDir, "brain-statusline.json")).text());
 }
 
+/** The Special Exceptions of the first profile of the profile file. */
+async function specialExceptions(): Promise<unknown> {
+  const { Profiles } = (await profileFile()) as { Profiles: Record<string, string>[] };
+  return JSON.parse(Profiles[0]?.["Special Font Config"] ?? "{}").entries;
+}
+
 describe("the Dynamic Profile of the statusline", () => {
   test("a profile with the non-ASCII font off gets it on with its own font, and only the map to Brain", async () => {
     const answer = await writeStatuslineProfile(paths, defaultProfile, { now: firstWrite });
@@ -123,6 +130,20 @@ describe("the Dynamic Profile of the statusline", () => {
     await writeStatuslineProfile(paths, workProfile, { now: firstWrite });
 
     expect(await profileFile()).toEqual({ Profiles: [workStatuslineProfile] });
+  });
+
+  test("maps the two round ends of a pill, U+E0B4 and U+E0B6, to the font of the ends", async () => {
+    await writeStatuslineProfile(paths, defaultProfile, {
+      now: firstWrite,
+      endsFont: "GoogleSansCodeNFM",
+    });
+
+    expect(await specialExceptions()).toEqual([
+      ...brainEntries.slice(0, 5),
+      { start: 0xe0_b4, count: 1, fontName: "GoogleSansCodeNFM" },
+      { start: 0xe0_b6, count: 1, fontName: "GoogleSansCodeNFM" },
+      ...brainEntries.slice(5),
+    ]);
   });
 
   test("a write twice for two profiles gives the same file, with a copy outside the Dynamic Profiles folder", async () => {
@@ -366,6 +387,21 @@ describe.skipIf(process.platform !== "darwin")("the iTerm2 settings, with plutil
     expect(code).toBe(0);
     expect(answer.result).toBe("written");
     expect(await profileFile()).toEqual({ Profiles: [workStatuslineProfile] });
+  });
+
+  test("the command with --nerd-font takes the font of the ends from the PostScript name of that file", async () => {
+    await writePrefs();
+    const terminal = path.join(work, nerdFontFileName("mono", "SemiBold"));
+    await Bun.write(terminal, nerdFontBytes("mono", "SemiBold"));
+
+    const { code } = await write("--nerd-font", terminal);
+
+    expect(code).toBe(0);
+    expect(await specialExceptions()).toContainEqual({
+      start: 0xe0_b4,
+      count: 1,
+      fontName: "GoogleSansCodeNFM-SemiBold",
+    });
   });
 
   test("the command exits 1 for a profile that does not exist, and writes nothing", async () => {
