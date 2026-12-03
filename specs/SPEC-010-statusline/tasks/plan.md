@@ -156,23 +156,22 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 63 | The account value | task | resolved | 58, 59 | 56faee3f (merge of 822edd8d, which holds the merge of the head with tasks 60 and 33); `bun run check` on 822edd8d: 2569 tests pass, 0 fail; the merge adds docs only, and the workspace check passes on it; `bun run validate`: accepted with one approved warning; the replay and the default look check pass with no change of test data; two runs of each long command, the second one after the merge of the head, because the tree was new; the code simplification step ran (2 changes); the agent's choice 93 answers its three questions |
 | 64 | The timer and the clock | task | resolved | 59, 62, 63 | 8d90d4fe (merge of 4984ba08, which holds the merge of the head with tasks 61 and 65); `bun run check` on 4984ba08, the same tree as the merge: 2592 tests pass, 0 fail, 4 skip, and no workspace finding; `bun run statusline:screen`: pass, 139 PASS lines, 20 sessions, with no changed wait of a plan; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (1 change); the one `$.ui.invalidate` call of the mod is in the check of the clock; the agent's choice 94 is built, and the choices 97 and 98 answer its question and its finding |
 | 65 | The store: the pull request entries | task | resolved | 62 | 1d7bf266 (merge of bec6a8f6, which holds the merge of the head with task 61); `bun run check` on bec6a8f6, the same tree as the merge: 2586 tests pass, 0 fail, 4 skip, and no workspace finding; `bun run validate`: accepted with one approved warning, and it lists `$.store.get` and `$.store.set`; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (3 changes); the agent's choice 96 answers its question; no real session ran with the store |
-| 66 | The store: the account data moves | task | open | 63, 64, 65 | — |
+| 66 | The store: the account data moves | task | resolved | 63, 64, 65 | 28cb49e2 (merge of 62677f2e); `bun run check` on 62677f2e: 2579 tests pass, 0 fail; the merge adds docs only, and the workspace check passes on it; `bun run validate`: accepted with one approved warning, with the store calls of the two keys and no `$.fs.write`; the test of success criterion 7 passes on the store; the replay and the default look check pass with no change of test data; two runs of `bun run check`, the second one after the follow-up of the main session changed a file; the command `/brain:code-simplify` ran (3 changes, after 2 of the skill); the run on Peter's login, with his approval on 2026-12-02: 10 checks pass and 1 is not judged, the store file of `brain@inline` holds the claim and the answer of each address, the model pill shows the progress icon from the account data, the usage credits pill does not show because usage credits are off on the account, and no file of Peter changed; the agent's choices 98 and 99 |
 | 67 | The screen test, the docs and the Changeset | task | open | 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68 | — |
 | 68 | Three differences from the reference: the plain text name, the pane rows and a pane that fails | task | resolved | 58 | 65731453 (merge of f1098e6a); `bun run check` on f1098e6a: 2523 tests pass, 0 fail, 4 skip; the merge adds docs only, and the workspace check passes on it; the replay passes its 174 states with one new named exception, the rows of the `ui.open` call (DEC-199); `bun run validate`: accepted with one approved warning; `bun run statusline:screen` with `focus.json` and the new `focus-pane.json`: pass, 3 sessions, and the inline pane of the classic renderer shows all 26 rows of the Model dialog; each long command ran one time; the code simplification step ran and found nothing to change; the agent's choices 87 and 89 |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 66 |
-| 2 | 67 |
-| 3 | 56 (checkpoint) |
-| 4 | 30 (checkpoint) |
-| 5 | 33, 35 |
-| 6 | 34 (checkpoint) |
-| 7 | 37 |
-| 8 | 38 (checkpoint) |
+| 1 | 67 |
+| 2 | 56 (checkpoint) |
+| 3 | 30 (checkpoint) |
+| 4 | 33, 35 |
+| 5 | 34 (checkpoint) |
+| 6 | 37 |
+| 7 | 38 (checkpoint) |
 
-Critical path, 8 rows: 66, 67, 56, 30, 33, 34, 37, 38.
+Critical path, 7 rows: 67, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 

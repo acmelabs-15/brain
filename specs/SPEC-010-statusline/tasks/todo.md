@@ -1312,16 +1312,16 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Move the shared account data of R6.5 from the file `statusline-account.json` into the store value `statuslineAccount` (R16.6, agent's choice 82). The fields and the rates of R6.3 do not change. The claim of a round and each answer are writes with `ifVersion`. `session.start` writes the stored figures into the state value `statuslineAccount`. The code for a file that is absent, empty or part-written goes, and so does the `$.process.hookEnv()` read for the data folder of that file.
 
 **Acceptance criteria:**
-- [ ] The claim: two stand-in sessions that claim one address at one time; one gets `isSet: true` and asks, the other reads again and does not ask.
-- [ ] The test of success criterion 7 passes on the store: 4 sessions, at most one usage request in 30 minutes and one credits request in 5 minutes, and a wait of 1 hour after a 429.
-- [ ] A new stand-in session shows the stored figures at once, inside the age limits of R6.6.
-- [ ] A session that takes no part in the account data (R6.2, R6.7) reads and writes no store value.
-- [ ] The mod reads and writes no file `statusline-account.json`. The docs name the old file as one that a person can remove.
-- [ ] The replay and the default look check pass with no change of test data.
-- [ ] With Peter's approval at that time: one session on his login shows the account pills from the store, as at checkpoint 2.
+- [x] The claim: two stand-in sessions that claim one address at one time; one gets `isSet: true` and asks, the other reads again and does not ask.
+- [x] The test of success criterion 7 passes on the store: 4 sessions, at most one usage request in 30 minutes and one credits request in 5 minutes, and a wait of 1 hour after a 429.
+- [x] A new stand-in session shows the stored figures at once, inside the age limits of R6.6.
+- [x] A session that takes no part in the account data (R6.2, R6.7) reads and writes no store value.
+- [x] The mod reads and writes no file `statusline-account.json`. The docs name the old file as one that a person can remove.
+- [x] The replay and the default look check pass with no change of test data.
+- [x] With Peter's approval at that time: one session on his login shows the account pills from the store, as at checkpoint 2.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate`; the run on Peter's login, with his approval.
+- [x] `bun test mod/statusline`; `bun run validate`; the run on Peter's login, with his approval.
 
 **Files likely touched:**
 - `mod/statusline/store.ts`
