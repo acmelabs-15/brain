@@ -139,7 +139,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 32 | The full font `Brain Mono` | task | resolved | 08, 09, 31 | 2779ceaa (merge of 015ded8a); `bun test scripts/statusline/font`: 97 pass; Core Text loads `Brain Mono`; each code of `Brain` with the same outline, except the wider dividers U+E0D6 and U+E0D7; `bun run check`: 1684 tests, 0 fail |
 | 33 | The setup for Apple Terminal | task | superseded by 74 | 29, 30, 31, 32 | Dropped by DEC-210. It was built and merged on 2026-12-02 (a1fa6be6, 6dafaf8d, 46e05ed6); row 74 takes it out again (DEC-211) |
 | 34 | Checkpoint 4: Apple Terminal | checkpoint | superseded by 74 | 30, 31, 32, 33 | Dropped by DEC-210 |
-| 35 | The user docs, the README and the Changeset | task | in-progress | 05, 29, 30, 74, 78 | — |
+| 35 | The user docs, the README and the Changeset | task | resolved | 05, 29, 30, 74, 78 | b3f4ffb3 (merge of 2594f037; 3 files, 147 lines in); `bun run check` on 2594f037, the same tree: 2,558 tests pass, 0 fail, 1 skip; no code changed, so no simplification step; the agent's choice 144; one line of the docs goes at checkpoint 30 (the look in iTerm2) |
 | 36 | The tests for a Team or Enterprise seat and a Console API key | task | resolved | 22, 25 | fde57697 (merge of 761d37d8); no seat and no key were given, so no test ran and no RES record exists; `docs/statusline.md`, part "Account data", marks both cases as not tested (R14); `brain check`: no finding; `bun run check` on 761d37d8, the same tree as the merge: 2259 tests pass, 0 fail |
 | 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 35, 36, 47, 53, 55, 56, 74, 75, 76, 77, 78 | — |
 | 38 | Checkpoint: the release is ready | checkpoint | open | 37 | — |
@@ -194,11 +194,10 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 4 | 78 |
 | 5 | 79 (checkpoint) |
 | 6 | 30 (checkpoint) |
-| 7 | 35 |
-| 8 | 37 |
-| 9 | 38 (checkpoint) |
+| 7 | 37 |
+| 8 | 38 (checkpoint) |
 
-Critical path, 9 rows: 75, 76, 77, 78, 79, 30, 35, 37, 38.
+Critical path, 8 rows: 75, 76, 77, 78, 79, 30, 37, 38.
 
 Files that more than one task in a wave touches: none.
 

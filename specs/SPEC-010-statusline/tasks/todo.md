@@ -532,6 +532,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - [ ] `bun run check` and `bun run validate` pass on the merged head. The run of the last merged task counts while the tree is the same (DEC-210).
 - [ ] Peter runs the setup on his Mac: it asks which of Ghostty and iTerm2 it configures (DEC-212), keeps his `statusLine` command, builds `Brain`, writes the config and enables the statusline. His script and job are then not necessary (DEC-126, DEC-128).
 - [ ] Peter looks at the pills and at the new dialog in Ghostty and in iTerm2, after the setup and after a restart (DEC-148, DEC-158). In iTerm2 he also checks the dividers U+E0D6 and U+E0D7: the statusline profile of task 27 keeps the parent's "Use built-in Powerline glyphs", and iTerm2 draws those codes itself when it is on.
+- [ ] After his look in iTerm2, the line "A person has not yet checked the look of the pills in iTerm2" goes from `docs/statusline.md` (task 35).
 
 ## Task 31: The Apple Terminal test
 
@@ -600,11 +601,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Finish `docs/statusline.md` by R12.4: the two minimum versions, the account data requests, the known limits, the font need and the move from a `statusLine` command. Add a short README part that points to it, and a Changeset.
 
 **Acceptance criteria:**
-- [ ] Each item of R12.4 is in the doc, in ASD-STE100 and the glossary's words.
-- [ ] The Changeset names the statusline feature.
+- [x] Each item of R12.4 is in the doc, in ASD-STE100 and the glossary's words.
+- [x] The Changeset names the statusline feature.
 
 **Verification:**
-- [ ] `bun run check`.
+- [x] `bun run check`.
 
 **Files likely touched:**
 - `docs/statusline.md`
@@ -630,6 +631,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** S
 
 ## Task 37: The full checks, the review and the cleanup of DEC-171
+
+**Note from task 35:** `docs/install/claude-code.md` does not name the minimum version 2.1.271 of the plugin (DEC-147); add one line there.
 
 **Note from DEC-210 and DEC-211 (2026-12-03):** this task is "not excessive". Peter decides at its start if one reviewer reads the final change, or none; fix only a required finding or a real defect. Task 74 removes Apple Terminal, `Brain Mono`, kitty, the Linux setup code and the evaluation workflow, so each note below that names one of them is gone with it: the points (6), (7), (18) and (21) of the review of R16, and the note from task 29 on the evaluation sandbox.
 
