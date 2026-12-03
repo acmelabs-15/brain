@@ -240,6 +240,27 @@ describe("a dialog that does not fit the band in fullscreen rendering (R15.5, DE
       expect(rows[14]).toEqual([{ char: "\u{2800}" }]);
     },
   );
+
+  // The marks (agent's choice 118): U+2191 and U+2193 in the gray of the hints, on the panel.
+  const up = { char: "\u{2191}", fg: "#7f848e", bg: "#2f3239" };
+  const down = { char: "\u{2193}", fg: "#7f848e", bg: "#2f3239" };
+
+  test.each([
+    ["no row above the body: only the mark \u{2193}, in its last row", 0, undefined, down],
+    ["rows above and below the body: the two marks", 3, up, down],
+    ["no row below the body: only the mark \u{2191}, in its first row", 6, up, undefined],
+  ])(
+    "the Model dialog in a band of 15 rows, %s, each in the last cell of the content",
+    (_case, bodyRow, first, last) => {
+      const whole = drawnInBand(modelDialog("full-160x44"), 20);
+      const rows = drawnInBand(modelDialog("full-160x44"), 15, bodyRow);
+
+      const expected = whole.slice(5 + bodyRow, 11 + bodyRow).map((row) => row.at(-5));
+      expected[0] = first ?? expected[0];
+      expected[5] = last ?? expected[5];
+      expect(rows.slice(5, 11).map((row) => row.at(-5))).toEqual(expected);
+    },
+  );
 });
 
 /** The bytes of the pixels of each picture of the tree of a dialog. */

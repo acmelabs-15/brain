@@ -18,6 +18,7 @@
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import {
   DESCRIPTION_GRAY,
+  DIM_GRAY,
   PANEL_FILL,
   PANEL_LINE,
   TITLE_GRAY,
@@ -156,6 +157,8 @@ const DESCRIPTION_LINES = 2;
 const SIDE_BY_SIDE_GAP = 2;
 /** The top row and the bottom row of the panel. */
 const PANEL_ROWS = 2;
+/** The marks of the body (R15.5, agent's choice 118): rows are above the body, or below it. */
+const MARKS = { above: "\u{2191}", below: "\u{2193}" } as const;
 
 /** The 1.5x cells of a title, or `undefined` for a title that has none. */
 function largeTitleOf(title: string): TitleCells | undefined {
@@ -389,12 +392,34 @@ function wholeLayout(
 }
 
 /**
+ * The rows of a body with its marks, each in the last cell of the content, in the gray of the
+ * hints: the mark `above` in the first row, and the mark `below` in the last row.
+ */
+function withMarks(
+  rows: readonly UiCell[][],
+  marks: { readonly above: boolean; readonly below: boolean },
+  width: number,
+): UiCell[][] {
+  const marked = (row: readonly UiCell[], char: string): UiCell[] => [
+    ...fitCells(row, width - 1, PANEL_FILL),
+    { char, fg: DIM_GRAY, bg: PANEL_FILL },
+  ];
+  return rows.map((row, index) => {
+    if (index === 0 && marks.above) {
+      return marked(row, MARKS.above);
+    }
+    return index === rows.length - 1 && marks.below ? marked(row, MARKS.below) : row;
+  });
+}
+
+/**
  * The dialog in the band in fullscreen rendering (R15.5, DEC-209): the full form at each
  * `maxRows`.
  * - A dialog that fits the band shows whole, with no other row.
  * - Each other dialog has three parts. The header and the footer do not move. The body between
  *   them shows the rows of the controls from the first body row on, and it fills each of its
- *   rows. So a control can show in part: the cut is at a row edge.
+ *   rows. So a control can show in part: the cut is at a row edge. A mark at the right edge of
+ *   the body says that rows are above it, or below it.
  * - A dialog whose body scrolls takes `maxRows - 1` rows, and one blank row follows it. Claude
  *   Code raises `ui.scroll` only for a tree that is taller than the band, and the blank row is
  *   where its row "n more" then shows (RES-310).
@@ -410,11 +435,15 @@ function fullFormLayout(props: DialogProps, width: number): DialogLayout {
     shown: props.maxRows - 1 - PANEL_ROWS - header.length - footer.length,
   };
   const first = bodyRowInRange(body, props.bodyRow ?? 0);
-  const content = [...header, ...controls.slice(first, first + body.shown), ...footer];
+  const shown = controls.slice(first, first + body.shown);
+  const marks = { above: first > 0, below: first + body.shown < body.rows };
   return {
     form: FULL_FORM,
-    rows: [...panelRows(content, width), [{ char: BLANK }]],
-    fits: content.every((row) => row.length <= width),
+    rows: [
+      ...panelRows([...header, ...withMarks(shown, marks, width), ...footer], width),
+      [{ char: BLANK }],
+    ],
+    fits: [...header, ...shown, ...footer].every((row) => row.length <= width),
     body,
   };
 }
