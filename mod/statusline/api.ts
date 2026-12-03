@@ -31,7 +31,14 @@ import {
 } from "./draw";
 import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
 import type { focusCommand } from "./focus";
-import { drawBand, drawPane, paneClosed, runFocusCommand, takeKey } from "./focus-hooks";
+import {
+  drawBand,
+  drawPane,
+  paneClosed,
+  runFocusCommand,
+  startFocus,
+  takeKey,
+} from "./focus-hooks";
 import type { FocusDrawCalls, FocusValueCalls } from "./focus-hooks";
 import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
@@ -216,33 +223,6 @@ async function registerFocusCommand($: EngineInterface, options: OptionValues): 
     });
   } catch (error) {
     $.ui.log(`statusline focus command: ${String(error)}`, { to: "debug" });
-  }
-}
-
-/**
- * The start of the statusline feature, from the one `session.start` hook: the command of the
- * keyboard focus (R15.1), and one 1-second timer that repaints the site and runs the account round
- * each minute (R1.4, R6, R9.6). It never rejects: an error goes to the debug log.
- */
-export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
-  // The register call never rejects, and the timer does not wait for it.
-  void registerFocusCommand($, options);
-  try {
-    await starter.start(
-      {
-        everySecond: (fn) => $.clock.every(1000, fn),
-        repaint: () => {
-          repaint($);
-        },
-        log: (text) => {
-          $.ui.log(text, { to: "debug" });
-        },
-      },
-      options,
-      () => accountRound($, options),
-    );
-  } catch (error) {
-    $.ui.log(`statusline start: ${String(error)}`, { to: "debug" });
   }
 }
 
@@ -572,6 +552,38 @@ export async function takeStatuslineKey($: EngineInterface, e: UiKeyInput): Prom
     e.key,
   );
   return taken;
+}
+
+/**
+ * The start of the statusline feature, from the one `session.start` hook: the command of the
+ * keyboard focus (R15.1), the start of the focus value (R16.8), and one 1-second timer that
+ * repaints the site and runs the account round each minute (R1.4, R6, R9.6). It never rejects: an
+ * error goes to the debug log.
+ */
+export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
+  // The register call never rejects, and the timer does not wait for it.
+  void registerFocusCommand($, options);
+  if (isStatuslineOn(options)) {
+    // After a reload the focus value stays: a dialog in the pane closes (R16.8). It never rejects.
+    void startFocus(drawState, focusCalls($));
+  }
+  try {
+    await starter.start(
+      {
+        everySecond: (fn) => $.clock.every(1000, fn),
+        repaint: () => {
+          repaint($);
+        },
+        log: (text) => {
+          $.ui.log(text, { to: "debug" });
+        },
+      },
+      options,
+      () => accountRound($, options),
+    );
+  } catch (error) {
+    $.ui.log(`statusline start: ${String(error)}`, { to: "debug" });
+  }
 }
 
 /** A `turn.step` of the model: its effort is the first source of the effort level (R2.3). */

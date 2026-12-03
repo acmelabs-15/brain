@@ -206,6 +206,28 @@ export async function runFocusCommand(
   await done;
 }
 
+/**
+ * The start of a copy of the mod (`session.start`, R16.8, agent's choice 80). The focus value
+ * stays through a reload of the mod, so the focus and a dialog in the band stay, and the new copy
+ * draws them. A dialog in the pane closes as Esc does, with the focus on its pill, and the mod
+ * closes the pane: no run tested a pane through a reload. The read takes the value into the
+ * writer's copy of the new copy of the mod (R16.5). In a new session the value is absent, and
+ * the start writes the focus state of a new session. It never rejects.
+ */
+export async function startFocus(
+  memory: ModMemory,
+  calls: ActionCalls & FocusValueCalls,
+): Promise<void> {
+  const wasPaneOpen = await changeFocus(memory.writer, calls, (state) => {
+    const { paneOpen } = state;
+    notePaneClosed(state);
+    return paneOpen;
+  });
+  if (wasPaneOpen === true) {
+    await runAction(calls, { call: "ui.close", id: DIALOG_PANE });
+  }
+}
+
 /** A close of a pane, as `ui.close` tells it: the id of the pane, and who closes it. */
 export type PaneClose = { readonly id: string; readonly origin: { readonly kind: string } };
 

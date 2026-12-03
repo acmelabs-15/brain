@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { dialogCellsOf, rowsOf, elements as uiElements } from "../../ui/__tests__/stand-in";
 import { focusAtom } from "../atoms";
 import { dialogTree } from "../dialogs";
-import { drawBand, takeKey } from "../focus-hooks";
+import { drawBand, startFocus, takeKey } from "../focus-hooks";
 import type { BandDraw } from "../focus-hooks";
 import { SCREENS, focusNow, newMod, reference, startedMod, take } from "./focus-reference";
 import type { Mod, Step } from "./focus-reference";
@@ -298,6 +298,48 @@ describe("a draw and the focus value (R16.4)", () => {
       writesInTheDraw: 0,
       writes: 1,
       paneOpen: false,
+      lastCall: { call: "ui.close", args: [{ id: PANE_ID }] },
+    });
+  });
+});
+
+describe("a reload of the mod (R16.8, agent's choice 80)", () => {
+  test("keeps the focus and a dialog in the band", async () => {
+    const mod = await startedMod();
+    await take(mod, OPEN_MODEL);
+    const before = await focusNow(mod);
+
+    mod.host.reload();
+    await startFocus(mod.host.memory, mod.recorder);
+    const tree = await terminalBandDraw(mod, false);
+
+    expect({
+      focus: await focusNow(mod),
+      dialog: tree === undefined ? undefined : dialogCellsOf(tree),
+      calls: mod.recorder.calls,
+    }).toEqual({
+      focus: before,
+      dialog: reference("main-full-210x60-06-model-dialog").band,
+      calls: [],
+    });
+  });
+
+  test("closes a dialog in the pane: the start closes the pane and writes the dialog as closed, with the focus on its pill", async () => {
+    const mod = await startedMod();
+    await take(mod, [...OPEN_MODEL, "band-toggle", "return"]);
+    const before = await focusNow(mod);
+
+    mod.host.reload();
+    await startFocus(mod.host.memory, mod.recorder);
+
+    const { dialog, stop, paneOpen } = await focusNow(mod);
+    expect({
+      before: { hasDialog: before.dialog !== undefined, paneOpen: before.paneOpen },
+      after: { dialog, stop, paneOpen },
+      lastCall: mod.recorder.calls.at(-1),
+    }).toEqual({
+      before: { hasDialog: true, paneOpen: true },
+      after: { dialog: undefined, stop: "model", paneOpen: false },
       lastCall: { call: "ui.close", args: [{ id: PANE_ID }] },
     });
   });
