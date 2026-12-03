@@ -608,4 +608,35 @@ describe("the Model dialog in the band in fullscreen rendering, in a band of 15 
     expect(rows.findIndex((row) => EFFORT_AND_FAST_MODE_VALUES.test(row))).toBe(VALUES_ROW);
     expect(rows.some((row) => MODEL_VALUES.test(row))).toBe(false);
   });
+
+  /** The control with the focus, and the first body row, as the props of the dialog have them. */
+  const focusOf = (drawn: Drawn) => ({
+    focused: segmentControls(drawn.dialog).find((control) => control.focused === true)?.label,
+    bodyRow: drawn.dialog?.bodyRow,
+  });
+
+  test("Down on EFFORT moves the focus sideways to FAST MODE, and moves no row of the body", async () => {
+    const onEffort = await drawnAfter(SCREEN, [...OPEN_MODEL, "down"]);
+    const onFastMode = await drawnAfter(SCREEN, [...OPEN_MODEL, "down", "down"]);
+
+    expect(focusOf(onEffort)).toEqual({ focused: "Effort", bodyRow: 6 });
+    expect(focusOf(onFastMode)).toEqual({ focused: "Fast mode", bodyRow: 6 });
+    // The rows hold the same texts: only the color of the two outlines differs.
+    expect(bandText(onFastMode)).toBe(bandText(onEffort));
+  });
+
+  test("with Haiku 5.5 chosen, FAST MODE keeps its place with the disabled look, and Down on EFFORT leaves the focus on EFFORT", async () => {
+    const drawn = await drawnAfter(SCREEN, [...OPEN_MODEL, "down", "down"], { run: "haiku" });
+    const valuesRow = (drawn.band?.[VALUES_ROW] ?? []).filter((cell) => "char" in cell);
+    const text = valuesRow.map((cell) => cell.char).join("");
+
+    expect(focusOf(drawn)).toEqual({ focused: "Effort", bodyRow: 6 });
+    expect(text).toMatch(EFFORT_AND_FAST_MODE_VALUES);
+    // The values of a disabled control are in the dim gray (RES-303, "SegmentControl").
+    const fastModeLetters = valuesRow
+      .slice(text.indexOf("max") + "max".length)
+      .filter((cell) => /[a-z]/u.test(cell.char));
+    expect(fastModeLetters.map((cell) => cell.char).join("")).toBe("onoff");
+    expect(new Set(fastModeLetters.map((cell) => cell.fg))).toEqual(new Set(["#7f848e"]));
+  });
 });
