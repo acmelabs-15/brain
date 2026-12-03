@@ -382,4 +382,23 @@ describe("the entry of the working tree in the store (R7.3, R16.6)", () => {
       value: { [ROOT]: entryAt(NOW + 5 * 60_000) },
     });
   });
+
+  const notUsed: [string, Partial<ReturnType<typeof entryAt>>][] = [
+    ["another branch", { branch: "main" }],
+    ["another remote", { remote: "git@github.com:example/fork.git" }],
+  ];
+  for (const [name, change] of notUsed) {
+    test(`an entry of ${name} is not used: its number does not show, and a read starts`, async () => {
+      const it = session();
+      const entry = { ...entryAt(NOW), number: 40, ...change };
+      await it.calls.host.store.set(STORE_KEY, { [ROOT]: entry });
+
+      await startRepo(it.memory, it.calls, ON);
+
+      // The value had no number until the read gave 31: one write of the git read, one of the
+      // pull request read.
+      expect(await it.repoNow()).toEqual({ value: { ...FACTS, pullRequest: 31 }, version: 2 });
+      expect(it.ran).toHaveLength(2);
+    });
+  }
 });

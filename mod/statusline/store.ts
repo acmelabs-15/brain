@@ -66,16 +66,17 @@ export async function changeStored<Value>(
 const ENTRY_KEPT_MS = 24 * 60 * 60_000;
 
 /**
- * The entry of a working tree, when it is of this branch. `undefined` with no entry, and for an
- * entry of another branch: its number belongs to another pull request (R16.6).
+ * The entry of a working tree, when it is of this branch and this remote. `undefined` with no
+ * entry, and for an entry of another branch or remote: its number belongs to another pull
+ * request (R16.6).
  */
 export async function readPullRequestEntry(
   calls: StoreCalls,
-  target: { readonly root: string; readonly branch: string },
+  target: { readonly root: string; readonly branch: string; readonly remote: string },
 ): Promise<PullRequestEntry | undefined> {
   const { value } = await calls.store.statuslinePullRequests.get();
   const entry = ((value ?? {}) as PullRequestEntries)[target.root];
-  return entry?.branch === target.branch ? entry : undefined;
+  return entry?.branch === target.branch && entry.remote === target.remote ? entry : undefined;
 }
 
 /**
