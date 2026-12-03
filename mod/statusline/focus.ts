@@ -69,19 +69,19 @@ export type FocusFacts = {
 
 /**
  * The facts that come from the state values `statuslineSession` and `statuslineHost` (R16.8).
- * The session read and the gate read make them at each change of one of the two values.
+ * The session read and the gate read make them at each change of one of the two values, and so
+ * does a note of the effort level, which changes the session value (R16.9).
  */
 export type ValueFacts = Pick<
   FocusFacts,
-  "directory" | "directoryNameIsLong" | "platform" | "fastRow" | "modelId" | "testDialog"
+  "directory" | "directoryNameIsLong" | "platform" | "fastRow" | "modelId" | "effort" | "testDialog"
 >;
 
 /**
- * The facts that a draw of the statusline learns: the effort level, whose notes are in the memory
- * of the mod (R2.3), and the cut of the key `t` and the account rule, whose sources the draw
- * reads itself.
+ * The facts that a draw of the statusline learns: the cut of the key `t` and the account rule,
+ * whose sources the draw reads itself.
  */
-export type DrawFacts = Pick<FocusFacts, "directoryCutOn" | "effort" | "accountCanRunFastMode">;
+export type DrawFacts = Pick<FocusFacts, "directoryCutOn" | "accountCanRunFastMode">;
 
 /** The facts from their two parts, with one order of the fields: a value is compared as JSON. */
 export function focusFactsOf(value: ValueFacts, draw: DrawFacts): FocusFacts {
@@ -92,7 +92,7 @@ export function focusFactsOf(value: ValueFacts, draw: DrawFacts): FocusFacts {
     ...(value.platform === undefined ? {} : { platform: value.platform }),
     ...(value.fastRow === undefined ? {} : { fastRow: value.fastRow }),
     ...(value.modelId === undefined ? {} : { modelId: value.modelId }),
-    ...(draw.effort === undefined ? {} : { effort: draw.effort }),
+    ...(value.effort === undefined ? {} : { effort: value.effort }),
     accountCanRunFastMode: draw.accountCanRunFastMode,
     testDialog: value.testDialog,
   };

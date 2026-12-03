@@ -9,7 +9,7 @@
 import type { CutSwitch } from "./actions";
 import { writeState, writeStateAgain } from "./atoms";
 import type { HostValue, SessionValue, StateRead, WriterCalls } from "./atoms";
-import { savedEffort } from "./effort";
+import { effortLevel, savedEffort } from "./effort";
 import type { ValueFacts } from "./focus";
 import { writeFocusFacts } from "./focus-hooks";
 import type { FocusCalls, ModMemory } from "./focus-hooks";
@@ -239,16 +239,36 @@ async function hostValue(reads: ReadMemory, calls: GateReadCalls): Promise<HostV
   return { commandSet: setting !== undefined && setting !== null, isScreenReader, ...facts };
 }
 
-/** The facts of the keyboard focus that come from the two state values (R16.8). */
+/**
+ * The facts of the keyboard focus that come from the two state values (R16.8). The effort level
+ * is the one that the model pill shows (R16.9).
+ */
 function valueFactsOf(session: SessionValue, host: HostValue, options: OptionValues): ValueFacts {
+  const effort = effortLevel(session);
   return {
     directory: session.directory,
     directoryNameIsLong: isDirectoryNameLong(session.directory, options),
     ...(host.platform === undefined ? {} : { platform: host.platform }),
     ...(session.fast === undefined ? {} : { fastRow: session.fast }),
     ...(session.modelId === undefined ? {} : { modelId: session.modelId }),
+    ...(effort === undefined ? {} : { effort }),
     testDialog: host.testDialog,
   };
+}
+
+/**
+ * Writes the facts of the focus value that come from the two state values, as the writer's copy
+ * has them now (R16.8, `writeFocusFacts`). The facts wait until the writer has the two values.
+ */
+async function writeValueFacts(
+  memory: ValuesMemory,
+  calls: FocusCalls,
+  options: OptionValues,
+): Promise<void> {
+  const { statuslineSession: session, statuslineHost: host } = memory.writer.copy;
+  if (session !== undefined && host !== undefined) {
+    await writeFocusFacts(memory, calls, valueFactsOf(session, host, options));
+  }
 }
 
 /**
@@ -260,8 +280,8 @@ type ReadAndWrite = () => Promise<void>;
 
 /**
  * One read with the write of its value, and the write of the facts of the focus value that come
- * from the two values (R16.8). The facts wait until the writer has the two values. It never
- * rejects: an error goes to the debug log, and the value stays.
+ * from the two values (`writeValueFacts`). It never rejects: an error goes to the debug log, and
+ * the value stays.
  */
 async function readAndWriteFacts(
   memory: ValuesMemory,
@@ -272,10 +292,7 @@ async function readAndWriteFacts(
 ): Promise<void> {
   try {
     await readAndWrite();
-    const { statuslineSession: session, statuslineHost: host } = memory.writer.copy;
-    if (session !== undefined && host !== undefined) {
-      await writeFocusFacts(memory, calls, valueFactsOf(session, host, options));
-    }
+    await writeValueFacts(memory, calls, options);
   } catch (error) {
     calls.log(`statusline read of ${key}: ${String(error)}`);
   }
@@ -477,8 +494,9 @@ async function sessionForNote(
 /**
  * Writes a note of the effort level into the session value (R16.9), with no read. Each other
  * field stays as the writer's copy has it at the time of the write, so a write of the session
- * read that came first is not lost. A `Welcome` text that is the text of the note before is no
- * new note (agent's choice 69): nothing is written then, and it gives false. It never rejects.
+ * read that came first is not lost. The facts of the focus value follow, for the Model dialog
+ * (`writeValueFacts`). A `Welcome` text that is the text of the note before is no new note
+ * (agent's choice 69): nothing is written then, and it gives false. It never rejects.
  */
 async function noteEffort(
   memory: ValuesMemory,
@@ -494,6 +512,7 @@ async function noteEffort(
     }
     const next = sessionValueOf(session, { ...session, ...note });
     await writeState(memory.writer, calls, "statuslineSession", next);
+    await writeValueFacts(memory, calls, options);
     return true;
   } catch (error) {
     calls.log(`statusline effort note: ${String(error)}`);

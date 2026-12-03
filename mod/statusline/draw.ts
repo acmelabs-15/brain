@@ -243,7 +243,7 @@ async function drawRows(
     now,
   });
   const repo = withPullRequest(state, calls, { repo: slow.repo, options, now });
-  // The model pill shows this effort level, and the Model dialog opens with it (R16.9).
+  // The Model dialog opens with the same effort level, a fact of the session value (R16.9).
   const effort = effortLevel(session);
   const left = leftPills({
     directory,
@@ -274,7 +274,6 @@ async function drawRows(
     rows: statuslineRows({ left, right, columns: props.columns, maxRows: props.maxRows }),
     facts: {
       directoryCutOn: fixedCutOf(leftOptions, "statuslineDirectoryCut").on,
-      ...(effort === undefined ? {} : { effort }),
       accountCanRunFastMode: accountCanRunFastMode({ facts, options, now }),
     },
   };
