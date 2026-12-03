@@ -43,3 +43,4 @@ How the build is held to it (agent's choice, cheap to change):
 - Changed by DEC-205 on 2026-12-03: a key with Ctrl or Meta is not a key of the focused pill. It ends the focus and goes to Claude Code, where the prototype takes Ctrl+F as `f` and Ctrl+T as `t`.
 - Changed by DEC-206 on 2026-12-03: a cut that the key `t` turned off comes back by itself after 15 to 20 seconds, and a second `t` before that time puts it back at once. In the prototype the state of `t` stays.
 - Changed by DEC-207 on 2026-12-03: with the fixed cut off in the options, the key `t` does nothing and its hint does not show. The prototype has `t` in each case.
+- Changed by DEC-209 on 2026-12-03: a dialog in the band always has its full form, with a fixed header and footer and a body that scrolls; the small forms of the prototype go, and the Model dialog has EFFORT beside FAST MODE at each window height. Each golden state that shows another form changes.

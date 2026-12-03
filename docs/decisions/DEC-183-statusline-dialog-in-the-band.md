@@ -24,3 +24,4 @@ Peter decided on 2026-12-02 to keep the dialogs in the band right above the prom
 - Rejected: the floating box (too small), a pane as the default (a side panel at Peter's width, a second frame), a `Placed` dialog (untested in a long conversation; scrolls with the transcript).
 - Changed by DEC-192 on 2026-12-02: while the keyboard focus is on and the band is collapsed, the band hook of the mod gives one row, so that a person can expand the band again. With the focus off the mod gives no tree.
 - Changed by DEC-204 on 2026-12-03: a dialog in the pane keeps the white frame that Claude Code draws around the pane. Peter saw the two outlines and decided to leave them.
+- Changed by DEC-209 on 2026-12-03: a dialog in the band does not take a smaller form in a low band. It keeps its full form, with a fixed header and footer and a body that scrolls, and it has a minimum height of 14 rows.
