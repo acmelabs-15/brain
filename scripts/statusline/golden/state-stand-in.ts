@@ -27,6 +27,19 @@ export type StandInState = {
   ) => Promise<WriteResult>;
 };
 
+/**
+ * `$.store` of the stand-in, in its form with versions: `get` is
+ * `$.store.get(key, { isVersioned: true })`, and `set` answers as a write with `ifVersion` does.
+ */
+export type StandInStore = {
+  readonly get: <Value = unknown>(key: string) => Promise<VersionedRead<Value>>;
+  readonly set: (
+    key: string,
+    value: unknown,
+    options?: { readonly ifVersion: number },
+  ) => Promise<WriteResult>;
+};
+
 /** One site of the mod, with its render hook. */
 export type StandInSite<Tree> = {
   /** Claude Code draws the site: one run of the render hook. */
@@ -46,6 +59,11 @@ export type StandInHost<Memory = undefined> = {
   readonly reload: () => void;
   /** `/clear`: each state value is removed, with `lasts` or with none (RES-307, run s1). */
   readonly clear: () => void;
+  /**
+   * The store of the plugin: one for all sessions of a config folder (RES-307, run s1). It stays
+   * through a reload, `/clear` and a session end. A new host on this store is a new session.
+   */
+  readonly store: StandInStore;
   /**
    * `$.state`. A `get` that a draw makes notes its value for the site of that draw. A `set` is
    * refused while a draw runs. A `set` that lands asks for a new draw of each site whose last
@@ -97,12 +115,22 @@ const nameOf = (ref: StateAddress): string => `${ref.plugin}.${ref.key}`;
 /** What the host keeps of a site: the values that its last draw read, and a draw that is due. */
 type Site = { reads: Set<string>; isDue: boolean };
 
+/** A store with no key. */
+export function standInStore(): StandInStore {
+  const values = versionedValues();
+  return {
+    get: (key) => Promise.resolve(values.read(key)),
+    set: (key, value, options) => Promise.resolve(values.write(key, value, options?.ifVersion)),
+  };
+}
+
 /**
  * A stand-in host with no state value: a new session. `memory` makes the memory of one copy of the
- * mod; with none, the memory is `undefined`.
+ * mod; with none, the memory is `undefined`. `store` is the store of an earlier session; with
+ * none, the store is new.
  */
 export function standInHost<Memory = undefined>(
-  init: { readonly memory?: () => Memory } = {},
+  init: { readonly memory?: () => Memory; readonly store?: StandInStore } = {},
 ): StandInHost<Memory> {
   const newMemory = init.memory ?? (() => undefined as Memory);
   let memory = newMemory();
@@ -121,6 +149,7 @@ export function standInHost<Memory = undefined>(
       memory = newMemory();
     },
     clear: stateValues.clear,
+    store: init.store ?? standInStore(),
     state: {
       get: (ref) => {
         readsOfDraw.getStore()?.add(nameOf(ref));

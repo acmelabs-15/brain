@@ -122,3 +122,36 @@ describe("a stand-in /clear and a stand-in reload", () => {
     expect(host.memory).toEqual({ draws: 0 });
   });
 });
+
+describe("the store of the stand-in", () => {
+  test("has a version for each key: a claim with ifVersion 0 lands one time", async () => {
+    const { store } = standInHost();
+
+    expect(await store.get("statuslineAccount")).toEqual({ value: undefined, version: 0 });
+    expect(await store.set("statuslineAccount", { askedAt: 1 }, { ifVersion: 0 })).toEqual({
+      isSet: true,
+      version: 1,
+    });
+    expect(await store.set("statuslineAccount", { askedAt: 2 }, { ifVersion: 0 })).toEqual({
+      isSet: false,
+      version: 1,
+    });
+    expect(await store.set("statuslinePullRequests", {})).toEqual({ isSet: true, version: 1 });
+
+    expect(await store.get("statuslineAccount")).toEqual({ value: { askedAt: 1 }, version: 1 });
+  });
+
+  test("stays through a session end: a second session on the store reads the value, and no state value", async () => {
+    const first = standInHost();
+    await first.store.set("statuslineAccount", { askedAt: 1 });
+    await first.state.set(CUT, "on");
+
+    const second = standInHost({ store: first.store });
+
+    expect(await second.store.get("statuslineAccount")).toEqual({
+      value: { askedAt: 1 },
+      version: 1,
+    });
+    expect(await second.state.get(CUT)).toEqual({ value: undefined, version: 0 });
+  });
+});
