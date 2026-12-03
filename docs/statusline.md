@@ -63,6 +63,8 @@ The dialog shows in the band above the prompt, in the first form that fits the b
 
 - A click on `[-]`, or Ctrl+X Ctrl+A, collapses the band and closes the dialog, as Esc does.
 - While the band stays collapsed, Enter opens the dialog in a pane, and the ✕ mark of the pane closes it.
+- The mod asks Claude Code for a pane with the rows that the dialog needs, and for 24 rows at least. The Model dialog with FAST MODE needs 26 rows, so the pane shows each row of it.
+- When Claude Code does not draw the pane, the dialog closes, as with Esc. The focus stays on its pill, and one line goes to the debug log of Claude Code. A terminal with no place for a pane, or a pane that another plugin holds, can be the cause.
 - While the focus is on and the band is collapsed, Claude Code shows its row "plugin panel hidden · ctrl+x ctrl+a or click to show". That key or a click then expands the band again. With the focus off, the mod gives the band nothing, so the row does not show: start the focus first.
 - A survey of Claude Code that takes the band acts as a collapse. The dialog closes, and while the survey holds the band, Enter opens the dialog in a pane.
 
@@ -74,7 +76,11 @@ The **Directory dialog** has one select with three items. Up and Down stop at th
 | Open in Cursor | Opens the directory in Cursor. On Linux it runs `cursor`, which is not verified. |
 | Copy path | Copies the path of the directory, as `c` does. |
 
+The description of the dialog shows the name of the directory. The statusline font has the letters of a description only for the 94 characters from `!` to `~`. So a name with another character, such as `café`, shows as one line of plain text, and each character of the name shows.
+
 On macOS, Open in Finder does not open a directory with a dotted name, such as `tool.app` or `example.com`: it shows that directory selected in its parent folder. A name is dotted when it has a dot that is not its first and not its last character. The reason is a risk: macOS starts a directory with a name such as `tool.app` as a program. For a folder that git cloned, macOS makes no check first.
+
+The item says what it does. For a directory with a dotted name its description is "Shows the directory in its parent folder." For each other directory it is "Shows the directory in a new Finder window."
 
 An action that fails shows nothing on the screen and writes one line to the debug log of Claude Code.
 
@@ -146,6 +152,8 @@ The setup says so before it writes a terminal config. The full font `Brain Mono`
 - The shapes follow the rules of Ghostty for the place of a glyph. kitty, iTerm2 and Apple Terminal can place them in another way.
 - Keys that arrive in one write, such as a paste, do not reach the statusline and act in the prompt. In Apple Terminal, Esc and a key less than 50 ms after it join as one key. The question dialog of Claude Code hides the statusline and takes the keys.
 - In a small band, such as 15 rows at 160 by 44, the dialog has no blank rows, no spaces between its parts and no large title.
+- In a pane of fewer than 66 columns, the description of the Model dialog takes two lines. The dialog then needs one more row than the pane has, and its last row does not show.
+- A line of plain text in a dialog counts one cell for each character. So each character that takes two cells, such as a Chinese, Japanese or Korean character, makes that line one cell longer than the dialog.
 - A dialog title other than "Model" and "Directory" shows as plain bold text.
 - The model list holds four fixed names. With another provider, a name can start another model.
 - A person has not yet checked the look of the focus and the dialogs in each terminal.
