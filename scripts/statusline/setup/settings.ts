@@ -208,6 +208,11 @@ function userSettingsFile(paths: SettingsPaths): string {
   return path.join(paths.configDir, "settings.json");
 }
 
+/** A settings file of the project: settings.json, or settings.local.json for one person. */
+function projectSettingsFile(paths: SettingsPaths, name: string): string {
+  return path.join(paths.projectDir, ".claude", name);
+}
+
 /** The path of `file` with each symlink followed, or the path itself when it is absent. */
 function resolved(file: string): Promise<string> {
   return realpath(file).catch(() => path.resolve(file));
@@ -218,7 +223,7 @@ function resolved(file: string): Promise<string> {
  * folder as the project folder, .claude/settings.json is the user settings file.
  */
 async function projectSource(paths: SettingsPaths, name: string): Promise<Source | null> {
-  const file = path.join(paths.projectDir, ".claude", name);
+  const file = projectSettingsFile(paths, name);
   const same = (await resolved(file)) === (await resolved(userSettingsFile(paths)));
   return same ? null : readSource(file);
 }
@@ -298,11 +303,12 @@ async function isForProject(plugin: JsonObject, project: string): Promise<boolea
  */
 function settingsFileOf(scope: Scope, paths: SettingsPaths): string {
   if (scope === "local") {
-    return path.join(paths.projectDir, ".claude", "settings.local.json");
+    return projectSettingsFile(paths, "settings.local.json");
   }
-  return scope === "project"
-    ? path.join(paths.projectDir, ".claude", "settings.json")
-    : userSettingsFile(paths);
+  if (scope === "project") {
+    return projectSettingsFile(paths, "settings.json");
+  }
+  return userSettingsFile(paths);
 }
 
 /**
