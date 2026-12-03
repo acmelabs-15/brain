@@ -1451,3 +1451,28 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - `specs/SPEC-010-statusline/spec.md`
 
 **Scope:** S
+
+## Task 71: The keys of a focused pill: no key with Ctrl or Meta, and a cut that comes back
+
+**Description:** Build DEC-205 and DEC-206. While the statusline has the keyboard focus, the mod reads only the letter of a key, so Ctrl+F acts as `f` and Ctrl+T acts as `t`. A key with Ctrl or Meta is no key of the focused pill any more: it ends the focus and goes to Claude Code, as each other key does. And a cut of the directory name that `t` turned off comes back by itself: 15 seconds after the key, at the first tick of the 5-second timer of R16.11 after that time. A second `t` before that time puts the cut back at once.
+
+**Acceptance criteria:**
+- [ ] With the focus on, a key event with `ctrl` or `meta` runs no action of a pill and no key of a dialog: it ends the focus as each other key does, and the event goes on to Claude Code. The plain keys act as before. The chord Ctrl+X S works as before.
+- [ ] `t` on the directory pill, while the fixed cut is applied, shows the full name. At the first tick of the timer that is 15 seconds or more after that key, the cut is back, also when the focus ended before. A second `t` before that tick puts the cut back at once, and no later tick changes it again.
+- [ ] The hint `t` shows as before (the agent's choice 31). With the option for the fixed cut off, `t` turns the cut on and it stays, as today (DEC-206, "Not decided").
+- [ ] A cut that `t` turned off does not come back wrong after `/clear` or a reload of the mod: after either, the cut is on.
+- [ ] The replay passes its 174 states. A golden state with a key that holds Ctrl or Meta, if one exists, is in one named exception (DEC-205), with the count in the result file; the golden files do not change.
+- [ ] The default look check (R13) passes with no change of test data.
+- [ ] SPEC-010 R4.1, R15.3, R15.6 and R16.5 say the new rules with the marks (DEC-205, DEC-206), and the agent's choice 83 says what changed.
+
+**Verification:**
+- [ ] `bun test mod/statusline scripts/statusline/golden`; `bun run typecheck`.
+- [ ] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
+
+**Files likely touched:**
+- `mod/statusline/focus.ts`
+- `mod/statusline/focus-hooks.ts`
+- `mod/statusline/__tests__/` (the tests of the keys and of the cut)
+- `specs/SPEC-010-statusline/spec.md`
+
+**Scope:** S
