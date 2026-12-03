@@ -108,11 +108,18 @@ describe("the draw at the StatusLine site (R1)", () => {
 });
 
 describe("the gates of R1.2: each one that fails gives next(e)", () => {
-  test("the option statusline is off by default, and the hook then calls no API", async () => {
-    const calls = standIn();
-    expect(await draw(calls, {})).toBe(ENGINE);
-    expect(await draw(calls, { statusline: "off" })).toBe(ENGINE);
-    expect(calls.asked).toEqual([]);
+  test("the option statusline is off by default, and the hook then makes no call but the scope read (R9.5)", async () => {
+    for (const options of [{}, { statusline: "off" }]) {
+      const calls = standIn();
+      const state = newDrawState();
+      expect(await draw(calls, options, PROPS, state)).toBe(ENGINE);
+      expect(await draw(calls, options, PROPS, state)).toBe(ENGINE);
+      expect(calls.asked).toEqual([
+        "settings.read pluginConfigs",
+        "settings.read pluginConfigs project",
+        "settings.read pluginConfigs local",
+      ]);
+    }
   });
 
   test("a value of statusline that is not in its list counts as the default off", async () => {

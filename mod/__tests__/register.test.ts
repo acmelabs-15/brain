@@ -40,15 +40,34 @@ function unanswered(): unknown {
   return new Proxy(() => never, { get: () => unanswered() });
 }
 
+/** What a test session has beside the `options` of `register`. */
+type Session = {
+  /** The key `pluginConfigs` of the project settings; absent with no such key (R9.5). */
+  readonly projectPluginConfigs?: unknown;
+};
+
 /**
  * A stand-in for `$` in `session.start`: the calls that the start of the statusline needs an
- * answer of, and each other call waits with no end.
+ * answer of, and each other call waits with no end. `$.settings.read` answers the key
+ * `pluginConfigs`: for the source `project` the value of the session, for the source `local` no
+ * value, and with no source the same value as for `project`, as the merge of Claude Code gives it
+ * where no other file has the key (RES-317, P1).
  */
-function standIn$(): unknown {
+function standIn$(session: Session): unknown {
   const answered: Record<string, unknown> = {
     plugin: { name: "brain", root: "/plugin" },
     ui: { log: () => {} },
     clock: { every: () => ({ cancel: () => {} }), after: () => never, now: () => never },
+    settings: {
+      read: (request: { source?: string; key: string }) => {
+        if (request.key !== "pluginConfigs") {
+          return never;
+        }
+        return Promise.resolve(
+          request.source === "local" ? undefined : session.projectPluginConfigs,
+        );
+      },
+    },
   };
   return new Proxy(answered, { get: (target, name: string) => target[name] ?? unanswered() });
 }
@@ -59,6 +78,7 @@ function standIn$(): unknown {
  */
 async function hookedEvents(
   options: Record<string, unknown>,
+  session: Session = {},
 ): Promise<{ atRegister: string[]; afterStart: string[] }> {
   const events: string[] = [];
   let start: Handler | undefined;
@@ -73,10 +93,17 @@ async function hookedEvents(
     }
   }, options);
   const atRegister = [...events];
-  await start?.(standIn$(), { cwd: "/project", surface: "terminal", isInteractive: true }, () =>
-    Promise.resolve({ cwd: "/project" }),
+  await start?.(
+    standIn$(session),
+    { cwd: "/project", surface: "terminal", isInteractive: true },
+    () => Promise.resolve({ cwd: "/project" }),
   );
   return { atRegister, afterStart: events };
+}
+
+/** The key `pluginConfigs` of a settings file with this value of the switch. */
+function switchEntry(value: string): unknown {
+  return { "brain@acmelabs": { options: { statusline: value } } };
 }
 
 describe("the hooks that are there only while the switch is on (R16.14)", () => {
@@ -87,17 +114,32 @@ describe("the hooks that are there only while the switch is on (R16.14)", () => 
     }
   });
 
-  test("with the switch on, each one is there after session.start", async () => {
+  test("with the switch on in the user settings, each one is there after session.start", async () => {
     const { afterStart } = await hookedEvents({ statusline: "on" });
     for (const event of SWITCH_HOOKS) {
       expect(afterStart).toContain(event);
     }
   });
 
-  test("with the switch off, none is there after session.start", async () => {
-    // The default of the option is `off`.
-    for (const options of [{ statusline: "off" }, {}]) {
-      const { afterStart } = await hookedEvents(options);
+  test("with the switch on only in a project entry, each one is there after session.start", async () => {
+    const { afterStart } = await hookedEvents(
+      { statusline: "off" },
+      { projectPluginConfigs: switchEntry("on") },
+    );
+    for (const event of SWITCH_HOOKS) {
+      expect(afterStart).toContain(event);
+    }
+  });
+
+  test("with the switch off at the scope, none is there after session.start", async () => {
+    const sessions: [Record<string, unknown>, Session][] = [
+      // The default of the option is `off`.
+      [{}, {}],
+      [{ statusline: "off" }, {}],
+      [{ statusline: "on" }, { projectPluginConfigs: switchEntry("off") }],
+    ];
+    for (const [options, session] of sessions) {
+      const { afterStart } = await hookedEvents(options, session);
       for (const event of SWITCH_HOOKS) {
         expect(afterStart).not.toContain(event);
       }

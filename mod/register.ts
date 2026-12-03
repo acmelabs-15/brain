@@ -121,13 +121,14 @@ export function register(on: On, options: PluginOptions): void {
   // The one `session.start` hook: a second one with no matcher refuses the full mod (RES-288).
   // Each feature adds a call of its start function here, each call in its own `try`, because
   // one error stops the full mod (DEC-164). SPEC-010 "Code Style" shows the form.
-  on("session.start", ($, e, next) => {
+  on("session.start", async ($, e, next) => {
     try {
-      // The statusline starts its one timer and its reads; the account data asks in the
-      // background, so the start of the session does not wait. With the switch on, the hooks of
-      // `onWhileSwitchOn` are registered here, and never in `register` (R16.14). This catch
+      // The statusline makes its scope read, which this hook waits for (SPEC-010 R9.5). Then it
+      // starts its one timer and its reads; the account data asks in the background, so the
+      // start of the session does not wait for them. With the switch on at the scope, the hooks
+      // of `onWhileSwitchOn` are registered here, and never in `register` (R16.14). This catch
       // guards a throw (DEC-164): Claude Code 2.1.334 refuses `on` in a hook.
-      if (startStatusline($, options)) {
+      if (await startStatusline($, options)) {
         onWhileSwitchOn(on, options);
       }
     } catch (error) {

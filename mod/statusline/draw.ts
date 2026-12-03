@@ -22,6 +22,8 @@ import { statuslineRows } from "./layout";
 import type { Cell } from "./layout";
 import { leftPills } from "./pills-left";
 import { rightPills } from "./pills-right";
+import { readScope } from "./scope";
+import type { ScopeCalls, ScopeMemory } from "./scope";
 import { newReadMemory } from "./session-read";
 import type { CutReadCalls, ReadMemory, StateGetCalls } from "./session-read";
 import { settled } from "./settled";
@@ -45,7 +47,8 @@ export type SiteProps = {
  * The mods API calls of a draw, each as `api.ts` spells it. The reads of the session value and of
  * the host value are `StateGetCalls`, the read of the account value is `AccountGetCalls`, the
  * read of the repo value is `RepoGetCalls`, and the read of the cut of the key `t` is
- * `CutReadCalls`. The read of the focus value and the calls of the writer are `FocusCalls`.
+ * `CutReadCalls`. The read of the focus value and the calls of the writer are `FocusCalls`. The
+ * calls of the scope read are `ScopeCalls`: a draw that comes before `session.start` starts it.
  */
 export type DrawCalls = {
   /** The text of the name list of the plugin (R5.5). */
@@ -60,12 +63,16 @@ export type DrawCalls = {
   AccountGetCalls &
   RepoGetCalls &
   CutReadCalls &
-  FocusCalls;
+  FocusCalls &
+  ScopeCalls;
 
 type Icons = { readonly names: NameList; readonly fontCodes?: ReadonlySet<number> };
 
-/** What the draw keeps between two draws in one copy of the mod. */
-export type DrawState = {
+/**
+ * What the draw keeps between two draws in one copy of the mod, with the scope read of the copy
+ * (`ScopeMemory`, R9.5).
+ */
+export type DrawState = ScopeMemory & {
   /** The writer of the state values (R16.4), with its copy of each value. */
   readonly writer: StateWriter;
   /** What the keyboard focus keeps beside its state value (R16.8). */
@@ -233,8 +240,10 @@ async function rowsAtSite(
 
 /**
  * The answer of the `StatusLine` hook (R1): the tree of the layout while each gate of R1.2 holds,
- * else what `pass` (`next(e)`) gives. With the option off it calls no API. An error goes to the
- * debug log, and the hook then gives `next(e)`. While the keyboard focus is on, each pill without
+ * else what `pass` (`next(e)`) gives. `options` are the `options` of `register`: the draw waits
+ * for the scope read of this copy of the mod, and uses the options at the scope (R9.5). With the
+ * option off at the scope it makes no other call. An error goes to the debug log, and the hook
+ * then gives `next(e)`. While the keyboard focus is on, each pill without
  * the focus is dim (R15.2), and the hint row of the focused pill shows (R15.4).
  * The draw reads the session value, the host value, the repo value, the account value and the
  * focus value, which subscribes the site: a write of one of them draws it again (R16.1). While
@@ -254,7 +263,9 @@ export async function drawAtSite<Tree>(input: {
   readonly elements: TreeElements<Tree>;
   readonly pass: () => Promise<Tree>;
 }): Promise<Tree> {
-  const { state, calls, options, props, elements, pass } = input;
+  const { state, calls, props, elements, pass } = input;
+  // The scope read never rejects.
+  const { options } = await readScope(state, calls, input.options);
   if (!isStatuslineOn(options)) {
     return pass();
   }

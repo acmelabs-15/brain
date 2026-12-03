@@ -52,6 +52,8 @@ import type { FocusCalls, KeyCalls } from "./focus-hooks";
 import { atFileChanged, readGit, sessionWatchPaths } from "./git";
 import type { GitReadCalls, RepoGetCalls } from "./git";
 import { readRepoPullRequest } from "./pull-request";
+import { optionsNow, readScope } from "./scope";
+import type { ScopeCalls } from "./scope";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
 import {
@@ -424,14 +426,33 @@ function gateCalls($: EngineInterface, options: OptionValues): ValueCalls & Gate
 }
 
 /**
+ * The mods API calls of the scope read (R9.5, DEC-215): the key `pluginConfigs` in the merge of
+ * Claude Code, in the project settings and in the local settings. Each call is spelled at its
+ * call site. `session.start` starts the read, or a draw of the `StatusLine` site that comes first.
+ */
+function scopeCalls($: EngineInterface): ScopeCalls {
+  return {
+    pluginConfigs: {
+      merged: () => $.settings.read({ key: "pluginConfigs" }),
+      project: () => $.settings.read({ source: "project", key: "pluginConfigs" }),
+      local: () => $.settings.read({ source: "local", key: "pluginConfigs" }),
+    },
+    log: (text) => {
+      $.ui.log(text, { to: "debug" });
+    },
+  };
+}
+
+/**
  * The mods API calls of a draw (R2, R5.5, R16.1). Each call is spelled at its call site. For
  * the session, for the account, for the gates of R1.2 and for git a draw has only the reads of
- * their state values.
+ * their state values. A draw that comes before `session.start` starts the scope read (R9.5).
  */
 function drawCalls($: EngineInterface): DrawCalls {
   return {
     ...focusCalls($),
     ...stateGetCalls($),
+    ...scopeCalls($),
     nameListText: () => $.fs.read(`${$.plugin.root}/mod/statusline/data/nerd-font-names.txt`),
     fontRecordText: () => fontRecordText($),
     now: () => $.clock.now(),
@@ -444,6 +465,7 @@ function drawCalls($: EngineInterface): DrawCalls {
 /**
  * The `StatusLine` hook (R1): the tree of the pills while each gate of R1.2 holds, else
  * `next(e)`. An error of the mod goes to the debug log, and the hook gives `next(e)` (DEC-164).
+ * `options` are the `options` of `register`: the draw waits for the scope read (`drawAtSite`).
  */
 export function drawStatusline(
   $: EngineInterface,
@@ -626,8 +648,9 @@ export function scrollStatuslineBand($: EngineInterface, e: UiScrollInput): Prom
 export async function takeStatuslineKey(
   $: EngineInterface,
   e: UiKeyInput,
-  options: OptionValues,
+  registered: OptionValues,
 ): Promise<boolean> {
+  const options = optionsNow(drawState, registered);
   const after = {
     // The read never rejects, and the actions do not wait for it.
     readSession: () => {
@@ -646,10 +669,18 @@ export async function takeStatuslineKey(
  * follow the clock and starts the session read, the gate read and the git read; each minute it
  * starts the account read, which runs the round of the account data first; each 5 minutes it
  * starts the pull request read (R1.4, R6, R9.6, R16.11). It waits for no read, and no read
- * rejects: an error goes to the debug log. It answers whether the switch `statusline` is on:
- * the `session.start` hook then registers the hooks of the keyboard focus (R16.14).
+ * rejects: an error goes to the debug log.
+ * The scope read comes first, and the start waits for it (R9.5): `registered` are the `options`
+ * of `register`, and each part of the start gets the options at the scope. It answers whether
+ * the switch `statusline` is on at the scope: the `session.start` hook then registers the hooks
+ * of the keyboard focus (R16.14).
  */
-export function startStatusline($: EngineInterface, options: OptionValues): boolean {
+export async function startStatusline(
+  $: EngineInterface,
+  registered: OptionValues,
+): Promise<boolean> {
+  // The scope read never rejects.
+  const { options } = await readScope(drawState, scopeCalls($), registered);
   const isOn = isStatuslineOn(options);
   // The register call never rejects, and the timer does not wait for it.
   void registerFocusCommand($, options);
@@ -700,8 +731,9 @@ export function startStatusline($: EngineInterface, options: OptionValues): bool
 export function noteStatuslineSessionState(
   $: EngineInterface,
   e: SessionState,
-  options: OptionValues,
+  registered: OptionValues,
 ): void {
+  const options = optionsNow(drawState, registered);
   atSessionState(drawState, valueCalls($), options, e);
 }
 
@@ -713,8 +745,9 @@ export function noteStatuslineConfigSet(
   $: EngineInterface,
   e: ConfigSetInput,
   pass: () => Promise<ConfigSetResult>,
-  options: OptionValues,
+  registered: OptionValues,
 ): Promise<ConfigSetResult> {
+  const options = optionsNow(drawState, registered);
   return afterConfigSet(drawState, valueCalls($), options, e, pass);
 }
 
@@ -727,8 +760,9 @@ export function noteStatuslineSessionLoad(
   $: EngineInterface,
   e: SessionLoadInput,
   pass: () => Promise<SessionLoadResult>,
-  options: OptionValues,
+  registered: OptionValues,
 ): Promise<SessionLoadResult> {
+  const options = optionsNow(drawState, registered);
   return afterSessionLoad(drawState, valueCalls($), options, e, pass);
 }
 
@@ -741,8 +775,9 @@ export function noteStatuslineSessionLoad(
 export function noteStatuslineStep(
   $: EngineInterface,
   step: TurnStep,
-  options: OptionValues,
+  registered: OptionValues,
 ): void {
+  const options = optionsNow(drawState, registered);
   if (isStatuslineOn(options)) {
     atTurnStep(drawState, valueCalls($), options, step);
   }
@@ -756,8 +791,9 @@ export function noteStatuslineStep(
 export function noteStatuslineMeasure(
   $: EngineInterface,
   e: SessionMeasureInput,
-  options: OptionValues,
+  registered: OptionValues,
 ): void {
+  const options = optionsNow(drawState, registered);
   if (isStatuslineOn(options)) {
     atSessionMeasure(drawState, writerCalls($), e);
   }
@@ -771,8 +807,9 @@ export function noteStatuslineMeasure(
 export function noteStatuslineWelcome(
   $: EngineInterface,
   props: WelcomeProps,
-  options: OptionValues,
+  registered: OptionValues,
 ): void {
+  const options = optionsNow(drawState, registered);
   if (isStatuslineOn(options)) {
     atWelcomeDraw(drawState, valueCalls($), options, props);
   }
@@ -808,9 +845,10 @@ function sessionEndCalls($: EngineInterface): SessionEndCalls {
  */
 export async function checkStatuslineSessionEnd(
   $: EngineInterface,
-  options: OptionValues,
+  registered: OptionValues,
   context?: ContextReading,
 ): Promise<void> {
+  const options = optionsNow(drawState, registered);
   if (!isSessionEndMessageOn(options)) {
     return;
   }
@@ -849,8 +887,9 @@ export async function noteStatuslineCompaction(
   $: EngineInterface,
   e: SessionCompactInput,
   pass: () => Promise<SessionCompactResult>,
-  options: OptionValues,
+  registered: OptionValues,
 ): Promise<SessionCompactResult> {
+  const options = optionsNow(drawState, registered);
   // The write of the absent token count comes first after `next(e)`, before the calls of the flag.
   const compact = isStatuslineOn(options)
     ? () => afterSessionCompact(drawState, writerCalls($), e, pass)
@@ -879,9 +918,10 @@ export async function noteStatuslineCompaction(
  */
 export async function watchStatuslineGit(
   $: EngineInterface,
-  options: OptionValues,
+  registered: OptionValues,
   pass: () => Promise<ClassicResultOf["classic.SessionStart"]>,
 ): Promise<ClassicResultOf["classic.SessionStart"]> {
+  const options = optionsNow(drawState, registered);
   const result = await pass();
   try {
     const paths = await sessionWatchPaths(repoCalls($), options);
@@ -900,6 +940,7 @@ export async function watchStatuslineGit(
  * (`atFileChanged`). The hook keeps no flag, so it acts in each copy of the mod, also after a
  * reload.
  */
-export function noteStatuslineFileChanged($: EngineInterface, options: OptionValues): void {
+export function noteStatuslineFileChanged($: EngineInterface, registered: OptionValues): void {
+  const options = optionsNow(drawState, registered);
   atFileChanged(drawState, repoCalls($), options);
 }
