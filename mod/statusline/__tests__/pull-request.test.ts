@@ -133,19 +133,22 @@ describe("one read of the pull request number (R7.1)", () => {
     expect(calls.ran).toHaveLength(1);
   });
 
-  test("an answer of rev-parse that is not a commit id gives no number", async () => {
+  test("an answer of rev-parse that is not a commit id is a failed read", async () => {
     const calls = standIn({ revParse: { exitCode: 0, stdout: "refs/pull/31/head\n" } });
-    expect(await readPullRequest(calls, { root: ROOT, branch: BRANCH })).toBeUndefined();
+    expect(await readPullRequest(calls, { root: ROOT, branch: BRANCH })).toBe("failed");
     expect(calls.ran).toHaveLength(1);
   });
 
-  test("a failed git command gives no number: an exit code, or a call that rejects", async () => {
+  test("a git command that fails is a failed read: an exit code, or a call that rejects", async () => {
     const exit = standIn({ lsRemote: { exitCode: 128, stdout: LS_REMOTE } });
-    expect(await readPullRequest(exit, { root: ROOT, branch: BRANCH })).toBeUndefined();
+    expect(await readPullRequest(exit, { root: ROOT, branch: BRANCH })).toBe("failed");
     const rejects = standIn({ lsRemote: new Error("timeout") });
-    expect(await readPullRequest(rejects, { root: ROOT, branch: BRANCH })).toBeUndefined();
+    expect(await readPullRequest(rejects, { root: ROOT, branch: BRANCH })).toBe("failed");
+    // Only exit 1 of `rev-parse --verify --quiet` says "not pushed".
+    const noRepo = standIn({ revParse: { exitCode: 128, stdout: "" } });
+    expect(await readPullRequest(noRepo, { root: ROOT, branch: BRANCH })).toBe("failed");
     const revParseRejects = standIn({ revParse: new Error("no git") });
-    expect(await readPullRequest(revParseRejects, { root: ROOT, branch: BRANCH })).toBeUndefined();
+    expect(await readPullRequest(revParseRejects, { root: ROOT, branch: BRANCH })).toBe("failed");
   });
 });
 
@@ -386,6 +389,33 @@ describe("the entry of the working tree in the store (R7.3, R16.6)", () => {
     expect(await it.calls.host.store.get(STORE_KEY)).toMatchObject({
       value: { [ROOT]: entryAt(NOW + 5 * 60_000) },
     });
+  });
+
+  test("a branch that is not pushed is an answer: the entry of the working tree has no number", async () => {
+    const it = session({ revParse: { exitCode: 1, stdout: "" } });
+
+    await startRepo(it.memory, it.calls, ON);
+
+    expect(await it.repoValueNow()).toEqual(FACTS);
+    expect(await it.calls.host.store.get(STORE_KEY)).toEqual({
+      value: { [ROOT]: { ...entryAt(NOW), number: null } },
+      version: 1,
+    });
+  });
+
+  test("a failed read writes no entry: the number goes in this session only, and the entry stays for each other session", async () => {
+    // The network is down for this session: `git ls-remote` fails.
+    const it = session({ lsRemote: { exitCode: 128, stdout: "" } });
+    // Another session of this working tree read 40, 5 minutes before.
+    const stored = { [ROOT]: { ...entryAt(NOW), number: 40 } };
+    await it.calls.host.store.set(STORE_KEY, stored);
+    it.calls.time = NOW + 5 * 60_000;
+
+    await startRepo(it.memory, it.calls, ON);
+
+    expect(it.ran).toHaveLength(2);
+    expect(await it.repoValueNow()).toEqual(FACTS);
+    expect(await it.calls.host.store.get(STORE_KEY)).toEqual({ value: stored, version: 1 });
   });
 
   const notUsed: [string, Partial<ReturnType<typeof entryAt>>][] = [

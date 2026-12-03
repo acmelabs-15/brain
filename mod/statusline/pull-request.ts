@@ -119,51 +119,61 @@ export function openPullRequest(lsRemote: string, commit: string): number | unde
   return open.length === 0 ? undefined : Math.max(...open);
 }
 
-/** The answer of one git command, or `undefined` when it fails or cannot start. */
-async function gitOutput(
+/** The answer of one git command, or `undefined` when it cannot start or does not end in time. */
+async function gitAnswer(
   calls: PullRequestCalls,
   root: string,
   args: readonly string[],
-): Promise<string | undefined> {
+): Promise<{ readonly exitCode: number; readonly stdout: string } | undefined> {
   try {
-    const { exitCode, stdout } = await calls.run(["git", ...args], {
+    return await calls.run(["git", ...args], {
       cwd: root,
       env: RUN_ENV,
       stdin: "",
       timeoutMs: RUN_TIMEOUT_MS,
     });
-    return exitCode === 0 ? stdout : undefined;
   } catch {
     return undefined;
   }
 }
 
 /**
+ * What one pull request read gives: the number of the open pull request; `undefined` when the
+ * branch has none, which is also the answer for a branch that is not pushed; or `"failed"` when a
+ * git command failed, so the read has no answer.
+ */
+export type PullRequestResult = number | undefined | "failed";
+
+/**
  * One read of the pull request number (R7.1, R7.2): the commit of the remote branch, then the
- * refs of the pull requests. A branch that is not pushed runs no network read. It never rejects:
- * a failed read gives no number (R7.4).
+ * refs of the pull requests. A branch that is not pushed runs no network read: exit 1 of
+ * `rev-parse --verify --quiet` says so. It never rejects: a git command that fails in another way
+ * gives `"failed"`.
  */
 export async function readPullRequest(
   calls: PullRequestCalls,
   target: Pick<PullRequestTarget, "root" | "branch">,
-): Promise<number | undefined> {
-  const remoteBranch = await gitOutput(calls, target.root, [
+): Promise<PullRequestResult> {
+  const remoteBranch = await gitAnswer(calls, target.root, [
     "rev-parse",
     "--verify",
     "--quiet",
     `refs/remotes/origin/${target.branch}`,
   ]);
-  const pushed = remoteBranch?.trim().toLowerCase();
-  if (pushed === undefined || !COMMIT.test(pushed)) {
+  if (remoteBranch?.exitCode === 1) {
     return undefined;
   }
-  const refs = await gitOutput(calls, target.root, [
+  const pushed = remoteBranch?.stdout.trim().toLowerCase();
+  if (remoteBranch?.exitCode !== 0 || pushed === undefined || !COMMIT.test(pushed)) {
+    return "failed";
+  }
+  const refs = await gitAnswer(calls, target.root, [
     "ls-remote",
     "origin",
     "refs/pull/*/head",
     "refs/pull/*/merge",
   ]);
-  return refs === undefined ? undefined : openPullRequest(refs, pushed);
+  return refs?.exitCode === 0 ? openPullRequest(refs.stdout, pushed) : "failed";
 }
 
 /**
@@ -247,7 +257,9 @@ function stopsRead(entry: PullRequestEntry, memory: PullRequestMemory, now: numb
  * - Then the read. At its end it changes only the number, in the value that the copy has then: a
  *   git read that wrote in that time keeps its facts. A change of the working tree, the branch or
  *   the remote during the read drops the answer: it belongs to the old branch.
- * - A read that wrote its number also writes the entry of the working tree into the store.
+ * - A read that wrote its number also writes the entry of the working tree into the store. A
+ *   failed read writes no entry (R16.6): the number goes in this session only (R7.4), and each
+ *   other session of the working tree keeps the entry of the last answer.
  *
  * It never rejects: an error goes to the debug log, and the value stays.
  */
@@ -282,8 +294,9 @@ async function readAndWritePullRequest(
         return;
       }
     }
-    const number = await readPullRequest(calls, target);
-    if (!(await writeNumber(number))) {
+    const result = await readPullRequest(calls, target);
+    const number = result === "failed" ? undefined : result;
+    if (!(await writeNumber(number)) || result === "failed") {
       return;
     }
     const { root, branch, remote } = target;
