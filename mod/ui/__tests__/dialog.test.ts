@@ -2,7 +2,15 @@ import { describe, expect, test } from "bun:test";
 
 import { Dialog, dialogLayout } from "../dialog";
 import type { DialogProps, DialogSegmentControl } from "../dialog";
-import { dialogCellsOf, elements, goldenDialogCells, picturesOf, rowNodes } from "./stand-in";
+import {
+  cellsOf,
+  dialogCellsOf,
+  elements,
+  goldenDialogCells,
+  picturesOf,
+  rowNodes,
+} from "./stand-in";
+import type { Node } from "./stand-in";
 
 // SPEC-010 R15.5, R15.8 and RES-303, "Dialog". The two dialogs of the golden states are built
 // here from the components, with the inputs of each state. `mod/statusline/dialogs.ts` (tasks 50
@@ -321,6 +329,46 @@ describe("the minimum height of a dialog in the band in fullscreen rendering (R1
       expect(inBand(minimum + 1).rows).toEqual([...exact.rows, [{ char: "\u{2800}" }]]);
       expect(low.rows).toEqual(exact.rows);
       expect(low.tallerThanBand).toBe(true);
+    },
+  );
+});
+
+describe("the row of the pointer of a dialog whose body scrolls (R15.5, DEC-209)", () => {
+  // Claude Code raises `ui.scroll` only for a tree that is taller than the band. So the tree is
+  // 1 row taller than the band only while the pointer is over the dialog (RES-310).
+  /** The tree of the Model dialog in a band of `maxRows` rows in fullscreen rendering. */
+  const treeIn = (maxRows: number) =>
+    Dialog({ ...modelDialog("full-160x44"), fullscreenBand: true, maxRows }, elements);
+  const blankRow = [{ char: "\u{2800}" }];
+
+  test("in a band of 15 rows the tree is a hover scope, and after the blank row it has one more blank row that shows only with the pointer over the dialog", () => {
+    const tree = treeIn(15);
+    const children = tree.props.children as Node[];
+
+    // A `Box` with a key is a hover scope: the pointer over it applies each `hover` beneath it.
+    expect(tree.props.key).toBe("dialog");
+    expect(children).toHaveLength(16);
+    expect(children.slice(14).map((row) => cellsOf(row))).toEqual([blankRow, blankRow]);
+    expect(children.map(({ props }) => ({ display: props.display, hover: props.hover }))).toEqual([
+      ...Array.from({ length: 15 }, () => ({ display: undefined, hover: undefined })),
+      { display: "none", hover: { display: "flex" } },
+    ]);
+    // With no pointer over the dialog, 15 rows show: the tree fits the band.
+    expect(rowNodes(tree)).toHaveLength(15);
+  });
+
+  test.each([
+    ["at its exact minimum height, in a band of 14 rows", 14, 14],
+    ["that is taller than the band, in a band of 13 rows", 13, 14],
+  ])(
+    "a dialog %s has no such row, and its tree is no hover scope",
+    (_case, maxRows, rowsOfTheDialog) => {
+      const tree = treeIn(maxRows);
+      const children = tree.props.children as Node[];
+
+      expect(tree.props.key).toBeUndefined();
+      expect(children).toHaveLength(rowsOfTheDialog);
+      expect(children.some(({ props }) => props.display !== undefined)).toBe(false);
     },
   );
 });

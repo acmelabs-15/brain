@@ -25,7 +25,14 @@ import { newDrawState } from "../draw";
 import type { DrawState, SiteProps } from "../draw";
 import { focusStateOf } from "../focus";
 import type { FocusState } from "../focus";
-import { drawBand, drawPane, paneClosed, runFocusCommand, takeKey } from "../focus-hooks";
+import {
+  drawBand,
+  drawPane,
+  paneClosed,
+  runFocusCommand,
+  scrollBand,
+  takeKey,
+} from "../focus-hooks";
 import type { AfterAction, KeyCalls } from "../focus-hooks";
 import { readSession } from "../session-read";
 import { draw, readValues, standIn, typicalFacts, working } from "./draw-stand-in";
@@ -229,9 +236,10 @@ function statuslineRowsOf(tree: Node, columns: number): FocusCell[][] {
 
 /**
  * The band above the prompt in a test: its site, and what the props of the site tell the mod at
- * each draw of the band (`isCollapsed` and `hasSurvey` of `AbovePrompt`).
+ * each draw of the band (`isCollapsed` and `hasSurvey` of `AbovePrompt`). A test changes the site
+ * for a window of another height.
  */
-type Band = { readonly site: DialogSite; isCollapsed: boolean; hasSurvey: boolean };
+type Band = { site: DialogSite; isCollapsed: boolean; hasSurvey: boolean };
 
 /**
  * One session of a test: one copy of the mod on a stand-in host, at a screen of the reference.
@@ -398,6 +406,18 @@ export async function take(
     }
   }
   return { lastKeyTaken, passedKeys };
+}
+
+/**
+ * A wheel tick of a person over a site, as Claude Code raises `ui.scroll` for it: `by` is negative
+ * toward the top. It calls the function of `focus-hooks.ts` that the hook of `api.ts` calls in a
+ * session, and it gives true when the mod takes the event: the hook then does not pass it on.
+ * Then each site that read the focus value draws again.
+ */
+export async function wheel(mod: Mod, by: number, component = "AbovePrompt"): Promise<boolean> {
+  const taken = await scrollBand(mod.host.memory, mod.hooks, { component, by });
+  await mod.host.settle();
+  return taken;
 }
 
 /**

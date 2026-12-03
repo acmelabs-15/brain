@@ -9,6 +9,7 @@ import {
   countRows,
   mergeSettings,
   modelRequests,
+  mouseSequence,
   planCases,
   promptText,
   runsOf,
@@ -380,6 +381,16 @@ describe("the steps of a case in one renderer", () => {
     ).toEqual(["keys", "body", "both"]);
     expect(stepsFor(steps, "classic").map((step) => ("snap" in step ? step.snap : "keys"))).toEqual(
       ["keys", "whole", "both"],
+    );
+  });
+});
+
+describe("the mouse of a plan", () => {
+  test("a pointer move and a wheel tick are the SGR mouse sequences of a terminal, at a column and a row counted from 1", () => {
+    const at = { col: 40, row: 31 };
+
+    expect([mouseSequence("move", at), mouseSequence("down", at), mouseSequence("up", at)]).toEqual(
+      ["\u001B[<35;40;31M", "\u001B[<65;40;31M", "\u001B[<64;40;31M"],
     );
   });
 });

@@ -8,7 +8,14 @@
 import { hintCells } from "../ui/hints";
 import type { HintName } from "../ui/hints";
 import type { Action } from "./actions";
-import { DIALOG_PANE, dialogKey, dialogOf, dialogPane, movedToTarget } from "./dialogs";
+import {
+  DIALOG_PANE,
+  dialogKey,
+  dialogOf,
+  dialogPane,
+  movedToTarget,
+  scrolledByWheel,
+} from "./dialogs";
 import type { DialogSite, DialogState } from "./dialogs";
 import { canChangeFastMode, isHaiku } from "./fast-mode";
 import type { Cell } from "./layout";
@@ -472,6 +479,16 @@ function openDialog(state: FocusState, stop: FocusStop, name: string): boolean {
 }
 
 /**
+ * The band as the site of the open dialog, by the size and the renderer that its last draw wrote
+ * (R16.8). `undefined` before that write, and for a dialog in the pane.
+ */
+function bandSiteOf(state: Readonly<FocusState>): DialogSite | undefined {
+  return state.dialogInPane || state.band === undefined
+    ? undefined
+    : { place: "band", ...state.band };
+}
+
+/**
  * A key while a dialog is open (R15.5): the dialog takes each key, so none goes on to the prompt.
  * - Enter applies the dialog and closes it. The focus ends, so the prompt has the keys again,
  *   and the actions of the dialog run.
@@ -487,9 +504,7 @@ function openDialogKey(
   name: string,
   facts: FocusFacts,
 ): KeyResult {
-  const site: DialogSite | undefined =
-    state.dialogInPane || state.band === undefined ? undefined : { place: "band", ...state.band };
-  const result = dialogKey(dialog, name, facts, site);
+  const result = dialogKey(dialog, name, facts, bandSiteOf(state));
   if ("dialog" in result) {
     state.dialog = result.dialog;
     return { taken: true, changed: result.dialog !== dialog };
@@ -501,6 +516,27 @@ function openDialogKey(
   state.dialog = undefined;
   state.stop = undefined;
   return { taken: true, changed: true, actions: result.actions };
+}
+
+/**
+ * A wheel tick over the band (`ui.scroll`, R15.5, R16.14): the body of the open dialog moves 2
+ * rows by the sign of `by`, and a move ends (`scrolledByWheel`). It gives true when the mod takes
+ * the event: a dialog is open in the band, and the wheel moves its body. It gives false, and
+ * changes nothing, with no dialog in the band and for a dialog that the wheel does not move.
+ * The tick reads the size and the renderer of the band that its last draw wrote, as a key does.
+ */
+export function wheelTick(state: FocusState, by: number): boolean {
+  const { dialog, facts } = state;
+  const site = bandSiteOf(state);
+  if (dialog === undefined || facts === undefined || site === undefined) {
+    return false;
+  }
+  const scrolled = scrolledByWheel(dialog, by, facts, site);
+  if (scrolled === undefined) {
+    return false;
+  }
+  state.dialog = scrolled;
+  return true;
 }
 
 /**

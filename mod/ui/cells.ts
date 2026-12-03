@@ -75,6 +75,12 @@ export type Elements<Tree> = {
   readonly Box: (props: {
     readonly flexDirection: "row" | "column";
     readonly children: readonly Tree[];
+    /** Makes the `Box` a hover scope: the pointer over it applies each `hover` beneath it. */
+    readonly key?: string;
+    /** The `Box` does not show, and takes no row. */
+    readonly display?: "none";
+    /** What changes while the pointer is over the hover scope of the `Box`: the `Box` shows. */
+    readonly hover?: { readonly display: "flex" };
   }) => Tree;
   readonly Text: (props: {
     readonly color?: Color;

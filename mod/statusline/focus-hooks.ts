@@ -1,8 +1,8 @@
 // What each hook of the keyboard focus does with the focus state (SPEC-010 R15.1, R15.3, R15.5 to
-// R15.7, R16.8; "Code Style"): the run of the actions, a key, the command of the focus, the start
-// of a copy of the mod, a draw of the band, a draw of the pane, a close of the pane, and the write
-// of the facts that a read of the session made. It also holds the cut that the key `t` turned
-// off and that the timer puts back (R15.6, DEC-206).
+// R15.7, R16.8; "Code Style"): the run of the actions, a key, a wheel tick, the command of the
+// focus, the start of a copy of the mod, a draw of the band, a draw of the pane, a close of the
+// pane, and the write of the facts that a read of the session made. It also holds the cut that
+// the key `t` turned off and that the timer puts back (R15.6, DEC-206).
 // The focus state is the state value `statuslineFocus` (DEC-195). A key, the command, a close of
 // the pane and a write of the facts read the value, change it and write it with `ifVersion`. A
 // draw reads the value and writes nothing in the draw: what it learned goes through the writer
@@ -33,6 +33,7 @@ import {
   paneAction,
   stepMove,
   toggleFocus,
+  wheelTick,
 } from "./focus";
 import type { BandFacts, FocusMemory, FocusState, Modifiers, ValueFacts } from "./focus";
 import { settled } from "./settled";
@@ -343,6 +344,45 @@ export async function takeKey(
       ? Promise.resolve()
       : runActions(memory, calls, after, result.actions);
   return { taken: result?.taken === true, done };
+}
+
+/** A move of the window of a site, as `ui.scroll` tells it: the site, and the rows of the move. */
+export type SiteScroll = {
+  /** `Pane` or `AbovePrompt` (`e.component`). */
+  readonly component: string;
+  /** The rows that the move asks for, negative toward the top (`e.by`). */
+  readonly by: number;
+};
+
+/**
+ * A move of the window of a site (`ui.scroll`, R15.5, R16.14): true when the mod takes the event,
+ * so that the hook does not pass it on, and Claude Code does not scroll the band. The mod takes
+ * each event of the band while the wheel moves the body of its open dialog (`wheelTick`).
+ * - The tick makes one read and one write of the focus value, as a key does (R16.8). That write
+ *   draws the band, so the tick makes no other call. A tick at an end of the body writes
+ *   nothing. A tick whose write does not land moves nothing; the mod takes the event also then.
+ * - The mod passes each other event on, and writes nothing: an event of a pane, of a band with no
+ *   such dialog, and of a dialog that is taller than the band (agent's choice 129). In that low
+ *   window the wheel scrolls the band of Claude Code.
+ * It never rejects: a call that fails writes one line to the debug log.
+ */
+export async function scrollBand(
+  memory: ModMemory,
+  calls: FocusCalls,
+  scroll: SiteScroll,
+): Promise<boolean> {
+  if (scroll.component !== "AbovePrompt") {
+    return false;
+  }
+  let taken = false;
+  try {
+    await changeFocusOnce(memory.writer, calls, (state) => {
+      taken = wheelTick(state, scroll.by);
+    });
+  } catch (error) {
+    calls.log(`statusline scroll: ${String(error)}`);
+  }
+  return taken;
 }
 
 /**

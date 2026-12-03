@@ -153,11 +153,12 @@ A hint row under the pills shows the keys of the pill with the focus. Each hint 
 
 Enter on a pill with the focus opens the one dialog of that pill. The dialog has a title, a description, its controls and a hint row. The keys in a dialog:
 
-- Up and Down move between the items or the controls.
+- Up and Down move between the items or the controls. When the item or the control of the key does not show whole, the body of the dialog scrolls to it.
+- The mouse wheel scrolls the body of the dialog while the pointer is over the dialog. It changes no value and moves no focus.
 - Enter applies the dialog with no confirmation. It then closes the dialog, ends the focus and gives the keys back to the prompt.
 - Esc closes the dialog. The focus stays on its pill.
 
-The dialog shows in the band above the prompt, in the first form that fits the band. Claude Code draws its `[-]` mark beside the band.
+The dialog shows in the band above the prompt. Claude Code draws its `[-]` mark beside the band.
 
 - A click on `[-]`, or Ctrl+X Ctrl+A, collapses the band and closes the dialog, as Esc does.
 - While the band stays collapsed, Enter opens the dialog in a pane, and the ✕ mark of the pane closes it.
@@ -165,6 +166,25 @@ The dialog shows in the band above the prompt, in the first form that fits the b
 - When Claude Code does not draw the pane, the dialog closes, as with Esc. The focus stays on its pill, and one line goes to the debug log of Claude Code. A terminal with no place for a pane, or a pane that another plugin holds, can be the cause.
 - While the focus is on and the band is collapsed, Claude Code shows its row "plugin panel hidden · ctrl+x ctrl+a or click to show". That key or a click then expands the band again. With the focus off, the mod gives the band nothing, so the row does not show: start the focus first.
 - A survey of Claude Code that takes the band acts as a collapse. The dialog closes, and while the survey holds the band, Enter opens the dialog in a pane.
+
+In fullscreen rendering, the dialog in the band has its full form at each window height: the panel, the large title, and each control with its outline or its item boxes. A window of 54 rows or more shows the Model dialog and the Directory dialog whole. In a window with fewer rows, the dialog has three parts:
+
+- The header does not move: the title and the description.
+- The footer does not move: the hint row.
+- The body between them shows a part of the rows of the controls. A control or an item that does not fit shows in part, cut at a row edge.
+- A dim `↑` at the right edge of the body says that rows are above the body. A dim `↓` there says that rows are below it.
+
+The body scrolls in two ways:
+
+- **The keys.** After Up or Down, the body scrolls to the item or the control of the key, row by row, by the fewest rows that show it whole. Left, Right and Space bring their item or control back in the same way, when the wheel moved it out of the body. With the setting `prefersReducedMotion` of Claude Code, the body jumps there in one step.
+- **The wheel.** One wheel tick moves the body 2 rows, not past its first row and not past its last row. While the pointer is over the dialog, Claude Code shows its row "↓ 2 more" under the dialog.
+
+The window height sets two limits:
+
+- **The minimum height.** A dialog is never smaller than its header, its footer and its tallest control or item. That is 14 rows for the Model dialog and 12 rows for the Directory dialog. The Model dialog has this height in a window of 42 or 43 rows. At exactly this height the wheel does nothing, and Up and Down scroll the body.
+- **A low window.** In a window with fewer rows, the dialog keeps its minimum height and is taller than the band. Claude Code cuts it at the bottom and shows its row "↓ n more" in the last row of the band. The wheel then scrolls the band of Claude Code, 1 row for each tick, as far as the bottom edge of the dialog. Up and Down still move the focus and the body.
+
+In the classic renderer, and in a pane, the dialog takes the first form that fits its rows, with the most space first. A form with fewer rows has no blank rows, or one row for each control and each item. The wheel does not scroll the body there.
 
 The **Directory dialog** has one select with three items. Up and Down stop at the first and the last item.
 
@@ -191,6 +211,7 @@ The **Model dialog** has three segment controls. Left and Right change the value
 | FAST MODE | on, off |
 
 - The dialog opens with the model, the effort level and fast mode of the session. The effort level is the one that the model pill shows. A model that is none of the four opens with Opus 5.5.
+- In the band in fullscreen rendering, EFFORT and FAST MODE are side by side under MODEL, at each window height. Up and Down move the focus in the order MODEL, EFFORT, FAST MODE. So Down on EFFORT moves the focus to FAST MODE beside it, and Up on FAST MODE moves it back.
 - FAST MODE shows only while Claude Code lists fast mode in `/config`. It is disabled while Haiku 5.5 is chosen, and Up and Down skip it.
 - FAST MODE is also disabled while fast mode is off and the account cannot run fast mode: its usage credits are off, no usage credits are left, or its monthly limit is reached. With no account data, the account counts as able to run fast mode. While fast mode is on, this rule does not disable FAST MODE, so you can change it to off.
 - Enter changes only a value that differs from the session's value, in this order: the model, the effort level, fast mode.
@@ -295,8 +316,8 @@ Each plugin in a session can read each state value of the statusline through the
 | `statuslineSession` | The directory of the session, the model, the effort level, fast mode, the tokens of the context and the size of the context window, and the usage limits that Claude Code gives, with their reset times. |
 | `statuslineRepo` | The git facts of the working tree: its root, the branch, the commit, the default branch, the URL of the remote `origin`, a merge or a rebase that is not finished, and the pull request number. |
 | `statuslineAccount` | The account figures that the pills draw. The list below has each one. |
-| `statuslineHost` | If a `statusLine` command is set, if screen reader mode is on, the version of Claude Code, the platform, and the switch of a test dialog. |
-| `statuslineFocus` | The keyboard focus: the pill with the focus, the open dialog with its chosen values, and the facts that the keys use, such as the directory and the model. |
+| `statuslineHost` | If a `statusLine` command is set, if screen reader mode is on, if the setting `prefersReducedMotion` is on (`reducedMotion`), the version of Claude Code, the platform, and the switch of a test dialog. |
+| `statuslineFocus` | The keyboard focus: the pill with the focus, the open dialog with its chosen values, and the facts that the keys use, such as the directory and the model. For a dialog whose body scrolls, the dialog also holds the first row of its controls that the body shows (`bodyRow`) and, while the body moves, the row that it moves to (`bodyTarget`). The field `band` holds the columns, the rows and the renderer of the band above the prompt. |
 | `statuslineSessionDirectoryCut` | The choice of the key `t`: `on` or `off`. |
 | `statuslineSessionEnd` | If the mod sent the session-end message. |
 
@@ -342,7 +363,14 @@ The setup says so before it writes a terminal config.
 - The fit of each line to the pixels is tuned for a 2x display, a 16 pt font and `adjust-font-baseline = -1` in Ghostty. At another scale or size, a line can fall on part of a pixel and look soft. The pink fills stay closed on a 1x display. Other font sizes are not verified.
 - The shapes follow the rules of Ghostty for the place of a glyph. iTerm2 can place them in another way.
 - Keys that arrive in one write, such as a paste, do not reach the statusline and act in the prompt. In a terminal with the legacy key encoding, Esc and a key less than 50 ms after it join as one key. The question dialog of Claude Code hides the statusline and takes the keys.
-- In a small band, such as 15 rows at 160 by 44, the dialog has no blank rows, no spaces between its parts and no large title.
+- In the classic renderer, in a window of fewer than about 20 rows, the dialog takes a form with no blank rows, or one row for each control and each item. It then has no spaces between its parts and no large title. In fullscreen rendering these forms do not show.
+- The dialog with a body that scrolls is for fullscreen rendering only. The classic renderer gets no wheel, because Claude Code turns on no mouse there. The pane scrolls by itself, as one unit with no fixed header.
+- The row "↓ 2 more" of Claude Code shows under a dialog whose body scrolls, while the pointer is over the dialog. In a low window its row "↓ n more" shows all the time, in the place of a row of the dialog. The count is a count of rows of Claude Code, not of the rows above or below the body.
+- The first wheel tick in the other direction moves nothing: Claude Code does not tell the mod of that tick. This holds for the body, and for the scroll of Claude Code in a low window.
+- Where the band has exactly the minimum height of the dialog, the wheel does nothing.
+- In a low window two things scroll, and nothing ties them: the keys move the body, and the wheel scrolls the band of Claude Code. The dialog can open with no value on the screen. In a window of 30 rows the first value of the Model dialog shows after 2 wheel ticks. In a window of 24 rows only the top edge, the title and the description show at the start; that is counted, not run.
+- A cut in the first or the last row of the body can break a shape, and each step of a scroll by a key shows a cut.
+- Not verified for the dialog with a body that scrolls: a change of the window height alone while the dialog is open, a window with an odd count of rows, and a real mouse or trackpad.
 - In a pane of fewer than 66 columns, the description of the Model dialog takes two lines. The dialog then needs one more row than the pane has, and its last row does not show.
 - A line of plain text in a dialog counts one cell for each character. So each character that takes two cells, such as a Chinese, Japanese or Korean character, makes that line one cell longer than the dialog.
 - A dialog title other than "Model" and "Directory" shows as plain bold text.

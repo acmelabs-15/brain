@@ -44,6 +44,18 @@ export type Settings = Record<string, unknown>;
 /** What a snap expects of the statusline of the Brain mod: pill rows with these texts, or none. */
 export type PillExpectation = { texts: string[] } | false;
 
+/** A cell of the screen for the mouse: its column and its row, each counted from 1. */
+export type ScreenPlace = { col: number; row: number };
+
+/** The button codes of the SGR mouse mode: a move with no button, and a wheel tick. */
+const MOUSE_CODES = { move: 35, up: 64, down: 65 } as const;
+
+/**
+ * The mouse at a cell: `move` moves the pointer there with no button, and `down` and `up` are a
+ * wheel tick there. With `ticks` the step writes that many, each 100 ms after the one before.
+ */
+export type MouseStep = { mouse: keyof typeof MOUSE_CODES; ticks?: number } & ScreenPlace;
+
 export type Step =
   | { waitFor: string; timeoutMs?: number }
   | { wait: number }
@@ -61,7 +73,8 @@ export type Step =
     }
   | { watch: number; sees?: string[] }
   | { settings: Settings }
-  | { run: string[] };
+  | { run: string[] }
+  | MouseStep;
 
 /**
  * The steps of a case in one renderer. A snap with a list `renderers` is taken only in a renderer
@@ -74,6 +87,18 @@ export function stepsFor(steps: readonly Step[], renderer: Renderer): Step[] {
       !("snap" in step) || step.renderers === undefined || step.renderers.includes(renderer),
   );
 }
+
+/**
+ * What a terminal writes for the mouse in the SGR mouse mode: a move of the pointer with no
+ * button, or one wheel tick up or down, at a cell. Claude Code turns the mouse on in fullscreen
+ * rendering only (RES-299), so a plan with a mouse step runs in that renderer only.
+ */
+export function mouseSequence(event: MouseStep["mouse"], at: ScreenPlace): string {
+  return `\u001B[<${MOUSE_CODES[event]};${at.col};${at.row}M`;
+}
+
+/** The time after each write of a mouse step, so that Claude Code gets each wheel tick alone. */
+const MOUSE_TICK_MS = 100;
 
 /** One set of sessions of a plan: one session for each renderer. */
 export type Case = {
@@ -636,6 +661,14 @@ export async function startSession(options: SessionOptions) {
     proc.terminal?.write(text);
   }
 
+  /** Writes the mouse of a step into the session: one move or one wheel tick, or `ticks` of it. */
+  async function mouse(step: MouseStep): Promise<void> {
+    for (let tick = 0; tick < (step.ticks ?? 1); tick += 1) {
+      keys(mouseSequence(step.mouse, step));
+      await Bun.sleep(MOUSE_TICK_MS);
+    }
+  }
+
   /**
    * Reads the text of the screen each `everyMs` for `ms`, so a check sees each state between two
    * snaps, such as the reload of the mod after a change of an option.
@@ -681,7 +714,7 @@ export async function startSession(options: SessionOptions) {
     proc.terminal?.close();
   }
 
-  return { screen, waitFor, keys, watch, changeSettings, run, stop };
+  return { screen, waitFor, keys, mouse, watch, changeSettings, run, stop };
 }
 
 /** The text of a screen with row numbers, the blank rows left out. */

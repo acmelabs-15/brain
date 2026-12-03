@@ -25,6 +25,7 @@ import {
   blankCell,
   columnTree,
   fitCells,
+  rowTree,
   safeBlanks,
   textCells,
 } from "./cells";
@@ -119,6 +120,12 @@ export type DialogLayout = {
   readonly tallerThanBand: boolean;
   /** The rows of the controls, and how many of them the dialog shows (R15.5). */
   readonly body: DialogBody;
+  /**
+   * The wheel moves the body (R15.5): the body scrolls, and the last row of `rows` is the blank
+   * row after the dialog. The tree of `Dialog` then has the row of the pointer. It is false at
+   * the exact minimum height and in a low window.
+   */
+  readonly wheel: boolean;
 };
 
 const ONE_ROW_FORM: DialogForm = {
@@ -454,6 +461,7 @@ function wholeLayout(
     fits: !tallerThanBand && content.every((row) => row.length <= width),
     tallerThanBand,
     body: { rows: controls.length, shown: controls.length },
+    wheel: false,
   };
 }
 
@@ -519,12 +527,14 @@ function fullFormLayout(props: DialogProps, width: number): DialogLayout {
   const marks = { above: first > 0, below: first + body.shown < body.rows };
   const panel = panelRows([...header, ...withMarks(shown, marks, width), ...footer], width);
   const tallerThanBand = room < tallest;
+  const wheel = room > tallest;
   return {
     form: FULL_FORM,
-    rows: room > tallest ? [...panel, [{ char: BLANK }]] : panel,
+    rows: wheel ? [...panel, [{ char: BLANK }]] : panel,
     fits: !tallerThanBand && [...header, ...shown, ...footer].every((row) => row.length <= width),
     tallerThanBand,
     body,
+    wheel,
   };
 }
 
@@ -547,7 +557,33 @@ export function dialogLayout(props: DialogProps): DialogLayout {
   return wholeLayout(props, form, partsOf(props, form, width), width);
 }
 
-/** A dialog as a column of rows of the tree, in the form of its site (`dialogLayout`). */
+/** The key of the tree of a dialog that the wheel moves: it makes the tree a hover scope. */
+const HOVER_SCOPE = "dialog";
+
+/**
+ * A dialog as a column of rows of the tree, in the form of its site (`dialogLayout`).
+ * A dialog that the wheel moves gets the row of the pointer after its blank row (R15.5, DEC-209):
+ * one more blank row, which shows only while the pointer is over the dialog. The tree is then 1
+ * row taller than the band, and only then Claude Code raises `ui.scroll` and draws its row
+ * "n more" in the place of the first blank row (RES-310).
+ */
 export function Dialog<Tree>(props: DialogProps, elements: Elements<Tree>): Tree {
-  return columnTree(dialogLayout(props).rows, elements);
+  const { rows, wheel } = dialogLayout(props);
+  if (!wheel) {
+    return columnTree(rows, elements);
+  }
+  const { Box, Text } = elements;
+  return Box({
+    key: HOVER_SCOPE,
+    flexDirection: "column",
+    children: [
+      ...rows.map((cells) => rowTree(cells, elements)),
+      Box({
+        flexDirection: "row",
+        display: "none",
+        hover: { display: "flex" },
+        children: [Text({ children: BLANK })],
+      }),
+    ],
+  });
 }
