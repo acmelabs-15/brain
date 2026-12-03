@@ -15,7 +15,7 @@ import type { EffortSources } from "./effort";
 import { accountCanRunFastMode } from "./fast-mode";
 import { focusRows, focusStateOf, focusValueOf, noteDraw, noteNoDraw } from "./focus";
 import type { FocusFacts, FocusMemory } from "./focus";
-import type { FocusDrawCalls } from "./focus-hooks";
+import type { FocusCalls } from "./focus-hooks";
 import { readRepo } from "./git";
 import type { GitCalls } from "./git";
 import { parseFontRecord, parseNameList } from "./icons";
@@ -62,10 +62,10 @@ type ReadCalls = GitCalls & PullRequestCalls & AccountFactCalls;
 
 /**
  * The mods API calls of a draw, each as `api.ts` spells it. The read of the focus value and the
- * calls of the writer are `FocusDrawCalls`.
+ * calls of the writer are `FocusCalls`.
  */
 export type DrawCalls = ReadCalls &
-  FocusDrawCalls & {
+  FocusCalls & {
     /** `$.settings.read({ key: "statusLine" })`: no value with no command (RES-295). */
     readonly statusLineSetting: () => Promise<unknown>;
     /** `isScreenReader` of `$.session.info()`; absent reads as false. */

@@ -99,16 +99,14 @@ async function drawAfter(
   state: DrawState = newDrawState(),
 ): Promise<Node> {
   const { options = ON, props = WIDE } = draws;
-  const recorder = focusStandIn(
-    { model: "opus", fastRow: true, directory: "/work/proj" },
-    calls.host,
-  );
+  const recorder = focusStandIn({ model: "opus", fastRow: true, directory: "/work/proj" });
+  const hooks = { ...calls, ...recorder };
   await draw(calls, options, props, state);
   await calls.host.settle();
   for (const step of steps) {
     await (step === "statusline-focus"
-      ? runFocusCommand(state, recorder)
-      : takeKey(state, recorder, noRepaint, step));
+      ? runFocusCommand(state, hooks)
+      : takeKey(state, hooks, noRepaint, step));
   }
   const tree = await draw(calls, options, props, state);
   await calls.host.settle();

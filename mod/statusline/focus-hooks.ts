@@ -3,7 +3,8 @@
 // of a copy of the mod, a draw of the band, a draw of the pane, and a close of the pane.
 // The focus state is the state value `statuslineFocus` (DEC-195). A key, the command and a close
 // of the pane read the value, change it and write it with `ifVersion`. A draw reads the value and
-// writes nothing in the draw: what it learned goes through the writer after the draw (R16.4).
+// writes nothing in the draw: what it learned goes through the writer after the draw, with
+// `ifVersion` too (R16.4).
 // `api.ts` gives the memory of this copy of the mod and the mods API calls. The replay of the
 // focus reference gives a stand-in that records each call (R15.11), so it runs the code of a
 // session.
@@ -14,7 +15,7 @@ import { BLANK } from "../ui/glyphs";
 import { runAction } from "./actions";
 import type { Action, ActionCalls } from "./actions";
 import { isSameValue, writeStateAfterDraw } from "./atoms";
-import type { FocusValue, StateRead, StateWriter, WriterCalls } from "./atoms";
+import type { StateRead, StateWriter, WriterCalls } from "./atoms";
 import { DIALOG_PANE, dialogTree } from "./dialogs";
 import type { DialogSite } from "./dialogs";
 import {
@@ -43,32 +44,19 @@ export type ModMemory = {
   readonly focus: FocusMemory;
 };
 
-/** The mods API calls of the focus value in a hook that is no draw, each as `api.ts` spells it. */
-export type FocusValueCalls = {
+/**
+ * The mods API calls of the focus value, each as `api.ts` spells it: its read, and the calls of
+ * the writer of the state values, which has its write (`setState.statuslineFocus`). Each write
+ * of the focus value names the version of a read as `ifVersion`, so the read is a `$.state.get`,
+ * which `read` of `claude-code` also makes for a reference.
+ */
+export type FocusCalls = WriterCalls & {
   /**
    * `$.state.get` of the state value `statuslineFocus`: absent at version 0 while not written. In
    * a draw the call subscribes the site of the draw.
    */
   readonly readFocus: () => Promise<StateRead<"statuslineFocus">>;
-  /**
-   * `$.state.set` of that value with `ifVersion`: `isSet` is false when another write came after
-   * the read, and nothing changed then.
-   */
-  readonly writeFocus: (
-    value: FocusValue,
-    ifVersion: number,
-  ) => Promise<{ readonly isSet: boolean }>;
-  /** `$.ui.log(text, { to: "debug" })`. */
-  readonly log: (text: string) => void;
 };
-
-/**
- * The calls of a draw that reads the focus value: the read, which subscribes the site of the
- * draw, and the calls of the writer for the write after the draw. The draw needs the version of
- * its read for that write, so it reads with `$.state.get`, which `read` of `claude-code` also
- * makes for a reference.
- */
-export type FocusDrawCalls = WriterCalls & Pick<FocusValueCalls, "readFocus">;
 
 /**
  * A change of the focus by a key, by the command of the focus or by a close of the pane (R16.8,
@@ -77,12 +65,12 @@ export type FocusDrawCalls = WriterCalls & Pick<FocusValueCalls, "readFocus">;
  * leaves the value as it is writes nothing, because each write draws each site again. It gives
  * what `change` gave for the value that Claude Code holds now, or `undefined` when the write
  * missed two times or a call failed; one line then goes to the debug log. It never rejects.
- * The writer's copy gets the value that Claude Code holds, so the write after a draw compares
- * with it, also in a new copy of the mod after a reload (R16.5).
+ * The writer's copy gets the value that Claude Code holds, also in a new copy of the mod after
+ * a reload, for the write of each value again after `/clear` (R16.5).
  */
 async function changeFocus<Result>(
   writer: StateWriter,
-  calls: FocusValueCalls,
+  calls: FocusCalls,
   change: (state: FocusState) => Result,
 ): Promise<Result | undefined> {
   try {
@@ -94,7 +82,7 @@ async function changeFocus<Result>(
       // Claude Code holds `next`: the change left the value as it is, or the write landed.
       let isSet = isSameValue(next, value);
       if (!isSet) {
-        ({ isSet } = await calls.writeFocus(next, version));
+        ({ isSet } = await calls.setState.statuslineFocus(next, { ifVersion: version }));
       }
       if (isSet) {
         writer.copy.statuslineFocus = next;
@@ -155,7 +143,7 @@ export type KeyTaken = {
  */
 export async function takeKey(
   memory: ModMemory,
-  calls: ActionCalls & FocusValueCalls,
+  calls: ActionCalls & FocusCalls,
   repaint: Repaint,
   key: string,
 ): Promise<KeyTaken> {
@@ -177,7 +165,7 @@ export async function takeKey(
  */
 export async function runFocusCommand(
   memory: ModMemory,
-  calls: ActionCalls & FocusValueCalls,
+  calls: ActionCalls & FocusCalls,
 ): Promise<void> {
   const pane = await changeFocus(memory.writer, calls, (state) => {
     const isChanged = toggleFocus(state);
@@ -201,7 +189,7 @@ export async function runFocusCommand(
  */
 export async function startFocus(
   memory: ModMemory,
-  calls: ActionCalls & FocusValueCalls,
+  calls: ActionCalls & FocusCalls,
 ): Promise<void> {
   const wasPaneOpen = await changeFocus(memory.writer, calls, (state) => {
     const { paneOpen } = state;
@@ -224,7 +212,7 @@ export type PaneClose = { readonly id: string; readonly origin: { readonly kind:
  */
 export async function paneClosed(
   memory: ModMemory,
-  calls: FocusValueCalls,
+  calls: FocusCalls,
   close: PaneClose,
 ): Promise<void> {
   if (close.id === DIALOG_PANE && close.origin.kind === "person") {
@@ -262,7 +250,7 @@ export type BandDraw = BandFacts & {
  */
 export async function drawBand<Tree>(
   memory: ModMemory,
-  calls: FocusDrawCalls,
+  calls: FocusCalls,
   band: BandDraw,
   elements: () => Elements<Tree>,
 ): Promise<Tree | undefined> {
@@ -293,7 +281,7 @@ export async function drawBand<Tree>(
  */
 export async function drawPane<Tree>(
   memory: ModMemory,
-  calls: FocusDrawCalls & ActionCalls,
+  calls: ActionCalls & FocusCalls,
   site: DialogSite,
   elements: Elements<Tree>,
 ): Promise<Tree | undefined> {

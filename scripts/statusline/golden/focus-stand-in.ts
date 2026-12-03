@@ -6,12 +6,8 @@
 // The stand-in is typed against `ActionCalls`, the action calls of the mod, as the stand-in of
 // the draw is typed against `DrawCalls`. So `runAction` of the mod runs with it: `copy`,
 // `setSessionDirectoryCut`, `setConfig`, `run`, `runEffortCommand`, `openPane`, `closePane` and
-// `log` are its calls. It is also the `FocusValueCalls` of the mod: the read and the write of the
-// focus value by a key, by the command of the focus and by a close of the pane, on its host.
+// `log` are its calls.
 import type { ActionCalls } from "../../../mod/statusline/actions";
-import { focusAtom } from "../../../mod/statusline/atoms";
-import type { FocusValue } from "../../../mod/statusline/atoms";
-import type { FocusValueCalls } from "../../../mod/statusline/focus-hooks";
 import type { FocusStateFile } from "./focus-file";
 import { standInHost } from "./state-stand-in";
 import type { StandInHost } from "./state-stand-in";
@@ -42,22 +38,21 @@ export type RecordedCall = { readonly call: ActionCall; readonly args: readonly 
 /** The fields of a `/config` row that the mod reads. */
 export type StandInConfigRow = { readonly key: string; readonly value: unknown };
 
-export type FocusStandIn = ActionCalls &
-  FocusValueCalls & {
-    readonly session: FocusSession;
-    /**
-     * The state values and the store, with the rules of Claude Code (SPEC-010 R16.13). The replay
-     * does not compare the writes of the state values of R16.2, so they are not in `calls`.
-     */
-    readonly host: StandInHost<unknown>;
-    /** Each call of an action, in the order of the calls. */
-    readonly calls: readonly RecordedCall[];
-    /** Each line that a failed action wrote to the debug log. */
-    readonly logged: readonly string[];
-    readonly config: {
-      readonly list: () => Promise<StandInConfigRow[]>;
-    };
+export type FocusStandIn = ActionCalls & {
+  readonly session: FocusSession;
+  /**
+   * The state values and the store, with the rules of Claude Code (SPEC-010 R16.13). The replay
+   * does not compare the writes of the state values of R16.2, so they are not in `calls`.
+   */
+  readonly host: StandInHost<unknown>;
+  /** Each call of an action, in the order of the calls. */
+  readonly calls: readonly RecordedCall[];
+  /** Each line that a failed action wrote to the debug log. */
+  readonly logged: readonly string[];
+  readonly config: {
+    readonly list: () => Promise<StandInConfigRow[]>;
   };
+};
 
 /**
  * A stand-in for the calls of the mods API that the actions of the focus and the dialogs make.
@@ -80,8 +75,6 @@ export function focusStandIn(
     host,
     calls,
     logged,
-    readFocus: () => host.state.get<FocusValue>(focusAtom.ref),
-    writeFocus: (value, ifVersion) => host.state.set(focusAtom.ref, value, { ifVersion }),
     copy: (args) => record("ui.copy", [args], { isCopied: true }),
     // The value of the session does not change: a draw after the key `t` shows the name as before.
     setSessionDirectoryCut: (value) =>

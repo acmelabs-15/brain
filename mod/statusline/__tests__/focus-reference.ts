@@ -26,6 +26,7 @@ import type { DrawCalls, DrawState, SiteProps } from "../draw";
 import { focusStateOf } from "../focus";
 import type { FocusState } from "../focus";
 import { drawBand, drawPane, paneClosed, runFocusCommand, takeKey } from "../focus-hooks";
+import type { FocusCalls } from "../focus-hooks";
 import { draw, standIn, typicalFacts, working } from "./draw-stand-in";
 import type { Node, StandIn } from "./draw-stand-in";
 
@@ -239,8 +240,10 @@ export type Mod = {
   readonly host: StandInHost<DrawState>;
   /** The calls of the draws: of the statusline, of the writer, and the read of the focus value. */
   readonly calls: StandIn;
-  /** The calls of the actions and of the focus value outside a draw. It records each action. */
+  /** The calls of the actions. It records each one. */
   readonly recorder: FocusStandIn;
+  /** The calls of a hook that changes the focus and runs actions: `calls` with `recorder`. */
+  readonly hooks: ActionCalls & FocusCalls;
   /** The band of the terminal: a test changes what its site tells the mod. */
   readonly band: Band;
   /** The props of the `StatusLine` site at its next draw: a test changes them to close a gate. */
@@ -275,10 +278,12 @@ export function newMod(screen = "full-210x60", change: Session = {}): Mod {
     ...change.actions,
   };
   const band: Band = { site: bandSite, isCollapsed: false, hasSurvey: false };
+  const hooks = { ...calls, ...recorder };
   const mod: Mod = {
     host,
     calls,
     recorder,
+    hooks,
     band,
     statuslineProps: statusline,
     repaint: () => {
@@ -293,7 +298,7 @@ export function newMod(screen = "full-210x60", change: Session = {}): Mod {
         const props = { surface: "terminal", isCollapsed, hasSurvey, columns, maxRows };
         return drawBand(host.memory, calls, props, () => uiElements);
       }),
-      pane: host.site(() => drawPane(host.memory, { ...calls, ...recorder }, pane, uiElements)),
+      pane: host.site(() => drawPane(host.memory, hooks, pane, uiElements)),
     },
   };
   return mod;
@@ -309,7 +314,7 @@ export async function startedMod(screen?: string, change?: Session): Promise<Mod
 
 /** The focus value that the host holds now, as a focus state. */
 export async function focusNow(mod: Mod): Promise<FocusState> {
-  const { value } = await mod.recorder.readFocus();
+  const { value } = await mod.calls.readFocus();
   return focusStateOf(value);
 }
 
@@ -329,7 +334,7 @@ async function drawnBand(mod: Mod): Promise<UiNode | undefined> {
 
 /**
  * The steps of a person on a session that drew. Each step calls the function of `focus-hooks.ts`
- * that the hook of `api.ts` calls in a session, with the calls of the recorder: `runFocusCommand`
+ * that the hook of `api.ts` calls in a session, with the calls of `hooks`: `runFocusCommand`
  * for the command of the focus, `takeKey` for a key, and `paneClosed` for a close of the pane.
  * After each step Claude Code draws the band and the statusline again, so the mod hears of a
  * collapse and of a survey. Then each write after a draw lands, and each site that read the
@@ -340,16 +345,16 @@ export async function take(
   mod: Mod,
   steps: readonly Step[],
 ): Promise<Pick<Drawn, "lastKeyTaken" | "passedKeys">> {
-  const { host, recorder, band, repaint } = mod;
+  const { host, hooks, band, repaint } = mod;
   let lastKeyTaken: boolean | undefined;
   const passedKeys: Step[] = [];
   for (const step of steps) {
     if (step === "statusline-focus") {
-      await runFocusCommand(host.memory, recorder);
+      await runFocusCommand(host.memory, hooks);
     } else if (step === "pane-close") {
       // Claude Code closes the pane and raises `ui.close` with the origin `person`.
       const close = { id: DIALOG_PANE, origin: { kind: "person" } };
-      await paneClosed(host.memory, recorder, close);
+      await paneClosed(host.memory, hooks, close);
     } else if (step === "band-toggle") {
       // In the runs of the reference the key collapsed the band with the dialog (state 33), and
       // the same key did not expand the band, which then had no tree of the prototype (state
@@ -365,7 +370,7 @@ export async function take(
     } else if (step === "survey") {
       band.hasSurvey = true;
     } else {
-      const { taken, done } = await takeKey(host.memory, recorder, repaint, step);
+      const { taken, done } = await takeKey(host.memory, hooks, repaint, step);
       lastKeyTaken = taken;
       if (!taken) {
         passedKeys.push(step);

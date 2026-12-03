@@ -38,7 +38,7 @@ import {
   startFocus,
   takeKey,
 } from "./focus-hooks";
-import type { FocusDrawCalls, FocusValueCalls } from "./focus-hooks";
+import type { FocusCalls } from "./focus-hooks";
 import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
@@ -307,32 +307,19 @@ function writerCalls($: EngineInterface): WriterCalls {
 }
 
 /**
- * The read and the write of the focus value by a key, by the command of the focus and by a close
- * of the pane (R16.8): a write lands only while the value stands at the version of the read.
+ * The mods API calls of the focus value (R16.8): its read, and the calls of the writer, which has
+ * its write. The read is a `$.state.get`: it gives the version that each write of the focus value
+ * names as `ifVersion` (R16.4). In a draw it subscribes the site, so a write of the value draws
+ * the site again, with no `$.ui.invalidate` (R16.1).
  */
-function focusValueCalls($: EngineInterface): FocusValueCalls {
-  return {
-    readFocus: () => $.state.get(FOCUS),
-    writeFocus: (value, ifVersion) => $.state.set(FOCUS, value, { ifVersion }),
-    log: (text) => {
-      $.ui.log(text, { to: "debug" });
-    },
-  };
-}
-
-/**
- * The calls of a draw that reads the focus value (R16.8). The read subscribes the site of the
- * draw, so a write of the value draws the site again, with no `$.ui.invalidate` (R16.1). It is
- * a `$.state.get`, because the write after the draw needs the version of the read (R16.4).
- */
-function focusDrawCalls($: EngineInterface): FocusDrawCalls {
-  return { ...writerCalls($), ...focusValueCalls($) };
+function focusCalls($: EngineInterface): FocusCalls {
+  return { ...writerCalls($), readFocus: () => $.state.get(FOCUS) };
 }
 
 /** The mods API calls of a draw (R1.2, R2, R2.1, R5.5). Each call is spelled at its call site. */
 function drawCalls($: EngineInterface): DrawCalls {
   return {
-    ...focusDrawCalls($),
+    ...focusCalls($),
     statusLineSetting: () => $.settings.read({ key: "statusLine" }),
     isScreenReader: async () => {
       const info = await $.session.info();
@@ -438,8 +425,8 @@ function actionCalls($: EngineInterface): ActionCalls {
 // `statuslineFocus` (R16.8).
 
 /** The calls of a hook that changes the focus and runs the actions of the change. */
-function focusCalls($: EngineInterface): ActionCalls & FocusValueCalls {
-  return { ...actionCalls($), ...focusValueCalls($) };
+function focusHookCalls($: EngineInterface): ActionCalls & FocusCalls {
+  return { ...actionCalls($), ...focusCalls($) };
 }
 
 /**
@@ -456,7 +443,7 @@ export async function drawStatuslineBand(
   try {
     const { isCollapsed, hasSurvey, bodyColumns, maxRows } = e.props;
     const band = { surface: e.surface, isCollapsed, hasSurvey, columns: bodyColumns, maxRows };
-    tree = await drawBand(drawState, focusDrawCalls($), band, () => {
+    tree = await drawBand(drawState, focusCalls($), band, () => {
       // `drawBand` asks only on the terminal. The check gives `Image` its type.
       if (e.surface !== "terminal") {
         throw new Error(`no Image on the surface ${e.surface}`);
@@ -494,8 +481,7 @@ export async function drawStatuslinePane(
       columns: e.props.bodyColumns,
       maxRows: PANE_MAX_ROWS,
     } as const;
-    const calls = { ...focusDrawCalls($), ...actionCalls($) };
-    tree = await drawPane(drawState, calls, site, { Box, Text, Image });
+    tree = await drawPane(drawState, focusHookCalls($), site, { Box, Text, Image });
   } catch (error) {
     $.ui.log(`statusline dialog pane: ${String(error)}`, { to: "debug" });
   }
@@ -505,13 +491,13 @@ export async function drawStatuslinePane(
 /** A run of the command of the keyboard focus (R15.1, `runFocusCommand`). */
 export function toggleStatuslineFocus($: EngineInterface): void {
   // The run never rejects.
-  void runFocusCommand(drawState, focusCalls($));
+  void runFocusCommand(drawState, focusHookCalls($));
 }
 
 /** A pane closes (`ui.close`): a close by the person closes the dialog in it (`paneClosed`). */
 export function noteStatuslinePaneClosed($: EngineInterface, e: PaneCloseInput): void {
   // The note never rejects.
-  void paneClosed(drawState, focusValueCalls($), e);
+  void paneClosed(drawState, focusCalls($), e);
 }
 
 /**
@@ -522,7 +508,7 @@ export function noteStatuslinePaneClosed($: EngineInterface, e: PaneCloseInput):
 export async function takeStatuslineKey($: EngineInterface, e: UiKeyInput): Promise<boolean> {
   const { taken } = await takeKey(
     drawState,
-    focusCalls($),
+    focusHookCalls($),
     () => {
       repaint($);
     },
@@ -542,7 +528,7 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
   void registerFocusCommand($, options);
   if (isStatuslineOn(options)) {
     // After a reload the focus value stays: a dialog in the pane closes (R16.8). It never rejects.
-    void startFocus(drawState, focusCalls($));
+    void startFocus(drawState, focusHookCalls($));
   }
   try {
     await starter.start(

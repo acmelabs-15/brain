@@ -54,8 +54,8 @@ async function desktopBandDraw(mod: Mod, isCollapsed: boolean) {
   return tree;
 }
 
-/** The writes of the focus value that the writer made: the writes after a draw. */
-function writesAfterDraws(mod: Mod): number {
+/** The count of the writes of the focus value, by a hook and after a draw. */
+function focusWrites(mod: Mod): number {
   return mod.calls.asked.filter((name) => name === "state.set statuslineFocus").length;
 }
 
@@ -68,7 +68,7 @@ describe("the band of a surface that is not the terminal (R15.5)", () => {
     await terminalBandDraw(mod, true);
 
     await desktopBandDraw(mod, false);
-    const { done } = await takeKey(mod.host.memory, mod.recorder, mod.repaint, "return");
+    const { done } = await takeKey(mod.host.memory, mod.hooks, mod.repaint, "return");
     await done;
 
     expect({
@@ -109,7 +109,7 @@ describe("the collapsed band of the terminal while the focus is on (R15.5, DEC-1
 
     // The person expands the band, and presses Enter on the model pill.
     const expanded = await terminalBandDraw(mod, false);
-    const { done } = await takeKey(mod.host.memory, mod.recorder, mod.repaint, "return");
+    const { done } = await takeKey(mod.host.memory, mod.hooks, mod.repaint, "return");
     await done;
     const withDialog = await terminalBandDraw(mod, false);
 
@@ -134,18 +134,22 @@ describe("the collapsed band of the terminal while the focus is on (R15.5, DEC-1
 });
 
 /** The calls of a key, with the name of each read and each write of the focus value in `asked`. */
-function countedCalls(mod: Mod, asked: string[]): Mod["recorder"] {
+function countedCalls(mod: Mod, asked: string[]): Mod["hooks"] {
+  const { readFocus, setState } = mod.hooks;
   return {
-    ...mod.recorder,
+    ...mod.hooks,
     readFocus: async () => {
-      const read = await mod.recorder.readFocus();
+      const read = await readFocus();
       asked.push(`get, version ${read.version}`);
       return read;
     },
-    writeFocus: async (value, ifVersion) => {
-      const result = await mod.recorder.writeFocus(value, ifVersion);
-      asked.push(`set, ifVersion ${ifVersion}: ${result.isSet ? "set" : "miss"}`);
-      return result;
+    setState: {
+      ...setState,
+      statuslineFocus: async (value, options) => {
+        const result = await setState.statuslineFocus(value, options);
+        asked.push(`set, ifVersion ${options?.ifVersion}: ${result.isSet ? "set" : "miss"}`);
+        return result;
+      },
     },
   };
 }
@@ -154,7 +158,7 @@ describe("a key and the focus value (R16.8, agent's choice 79)", () => {
   test("a key makes one read and one write with ifVersion before it answers", async () => {
     const mod = await startedMod();
     await take(mod, ["statusline-focus"]);
-    const { version } = await mod.recorder.readFocus();
+    const { version } = await mod.calls.readFocus();
     const asked: string[] = [];
 
     const { taken } = await takeKey(
@@ -175,7 +179,7 @@ describe("a key and the focus value (R16.8, agent's choice 79)", () => {
   test("when another write came between its read and its write, the key reads and writes one more time", async () => {
     const mod = await startedMod();
     await take(mod, ["statusline-focus"]);
-    const { version } = await mod.recorder.readFocus();
+    const { version } = await mod.calls.readFocus();
     const asked: string[] = [];
     const counted = countedCalls(mod, asked);
     let isFirstRead = true;
@@ -222,7 +226,7 @@ describe("a key and the focus value (R16.8, agent's choice 79)", () => {
     });
     await take(mod, ["statusline-focus"]);
 
-    const { taken, done } = await takeKey(mod.host.memory, mod.recorder, mod.repaint, "c");
+    const { taken, done } = await takeKey(mod.host.memory, mod.hooks, mod.repaint, "c");
     const copiedAtTheAnswer = isCopied;
     await done;
 
@@ -239,13 +243,13 @@ describe("a draw and the focus value (R16.4)", () => {
     const mod = newMod();
 
     await mod.sites.statusline.draw();
-    const writesInTheDraw = writesAfterDraws(mod);
+    const writesInTheDraw = focusWrites(mod);
     await mod.host.settle();
 
     const { draws, shown } = await focusNow(mod);
     expect({
       writesInTheDraw,
-      writes: writesAfterDraws(mod),
+      writes: focusWrites(mod),
       drawsOfTheSite: mod.sites.statusline.trees.length,
       value: { draws, shown },
     }).toEqual({
@@ -268,7 +272,7 @@ describe("a draw and the focus value (R16.4)", () => {
     });
 
     const drawing = draw(mod.calls, REFERENCE_OPTIONS, statusline, mod.host.memory);
-    await runFocusCommand(mod.host.memory, mod.recorder);
+    await runFocusCommand(mod.host.memory, mod.hooks);
     await drawing;
     await mod.host.settle();
 
@@ -279,11 +283,11 @@ describe("a draw and the focus value (R16.4)", () => {
   test("a draw of the band writes a collapse after the draw, and a second draw writes nothing", async () => {
     const mod = await startedMod();
     await take(mod, OPEN_MODEL);
-    const before = writesAfterDraws(mod);
+    const before = focusWrites(mod);
     mod.band.isCollapsed = true;
 
     await mod.sites.band.draw();
-    const inTheDraw = { writes: writesAfterDraws(mod) - before, focus: await focusNow(mod) };
+    const inTheDraw = { writes: focusWrites(mod) - before, focus: await focusNow(mod) };
     await mod.host.settle();
     await mod.sites.band.draw();
     await mod.host.settle();
@@ -291,7 +295,7 @@ describe("a draw and the focus value (R16.4)", () => {
     const { dialog, stop, bandHidden } = await focusNow(mod);
     expect({
       inTheDraw: { writes: inTheDraw.writes, hasDialog: inTheDraw.focus.dialog !== undefined },
-      writes: writesAfterDraws(mod) - before,
+      writes: focusWrites(mod) - before,
       value: { dialog, stop, bandHidden },
     }).toEqual({
       inTheDraw: { writes: 0, hasDialog: true },
@@ -309,17 +313,17 @@ describe("a draw and the focus value (R16.4)", () => {
     mod.statuslineProps = { ...statusline, text: "" };
     await mod.sites.statusline.draw();
     await mod.host.settle();
-    const before = writesAfterDraws(mod);
+    const before = focusWrites(mod);
 
     const tree = await mod.sites.pane.draw();
-    const writesInTheDraw = writesAfterDraws(mod) - before;
+    const writesInTheDraw = focusWrites(mod) - before;
     await mod.host.settle();
 
     const { paneOpen } = await focusNow(mod);
     expect({
       tree,
       writesInTheDraw,
-      writes: writesAfterDraws(mod) - before,
+      writes: focusWrites(mod) - before,
       paneOpen,
       lastCall: mod.recorder.calls.at(-1),
     }).toEqual({
@@ -339,7 +343,7 @@ describe("a reload of the mod (R16.8, agent's choice 80)", () => {
     const before = await focusNow(mod);
 
     mod.host.reload();
-    await startFocus(mod.host.memory, mod.recorder);
+    await startFocus(mod.host.memory, mod.hooks);
     const tree = await terminalBandDraw(mod, false);
 
     expect({
@@ -359,7 +363,7 @@ describe("a reload of the mod (R16.8, agent's choice 80)", () => {
     const before = await focusNow(mod);
 
     mod.host.reload();
-    await startFocus(mod.host.memory, mod.recorder);
+    await startFocus(mod.host.memory, mod.hooks);
 
     const { dialog, stop, paneOpen } = await focusNow(mod);
     expect({
