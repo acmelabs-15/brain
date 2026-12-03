@@ -15,7 +15,7 @@ import type { CaseLimit, GoldenCase } from "../../../scripts/statusline/golden/c
 import { decodeRow, encodeRow } from "../../../scripts/statusline/golden/golden-file";
 import type { GoldenCell, GoldenFile } from "../../../scripts/statusline/golden/golden-file";
 import type { AccountFileData, UsageLimit } from "../account-file";
-import { accountPillInputs } from "../account-pills";
+import { accountPillInputs, accountValueOf } from "../account-pills";
 import { effortLevel } from "../effort";
 import { parseNameList } from "../icons";
 import { statuslineRows } from "../layout";
@@ -512,16 +512,12 @@ function modCell(cell: Cell): GoldenCell {
 /** The rows that the mod draws for the case, with each option at its default. */
 function modRows(entry: GoldenCase, golden: GoldenFile): GoldenCell[][] {
   const limits = rateLimits(entry);
-  // The account data goes through the function that the draw of the mod uses (R6.4, R6.6, R6.7).
+  // The account data goes through the functions that the account read and the draw of the mod use
+  // (R6.4, R6.6, R6.7, R16.7).
+  const facts = { hasLogin: entry.hasLogin ?? true, tokenVariableSet: false };
   const { account, weeklyPercent } = accountPillInputs({
-    facts: {
-      hasLogin: entry.hasLogin ?? true,
-      tokenVariableSet: false,
-      data: accountFile(entry),
-    },
-    options: {},
+    account: accountValueOf({ ...facts, data: accountFile(entry) }, {}, entry.model.id),
     rateLimits: limits,
-    modelId: entry.model.id,
     now: NOW,
   });
   const effort = effortOf(entry);

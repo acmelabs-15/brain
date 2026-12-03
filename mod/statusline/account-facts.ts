@@ -1,16 +1,22 @@
-// The account facts of a draw (SPEC-010 R2.6, R6, DEC-157, DEC-188): whether a token variable is
-// set, whether the person has a login, the key `cachedExtraUsageDisabledReason` of the config file
-// of Claude Code, and the data of the shared account file. They change slowly, so the mod reads
-// them at the first draw, each minute and after each round of the account data. `api.ts` gives
-// the calls; a test gives a stand-in. `account-pills.ts` turns the facts into the inputs of the
-// pills.
+// The account read (SPEC-010 R2.6, R6, R16.3, R16.7, DEC-157, DEC-188). It reads the account
+// facts: whether a token variable is set, whether the person has a login, the key
+// `cachedExtraUsageDisabledReason` of the config file of Claude Code, and the data of the shared
+// account file. It writes the state value `statuslineAccount`, which holds only what the account
+// pills draw (`accountValueOf` of `account-pills.ts`). The facts change slowly, so the read runs
+// at `session.start` and each minute, after the round of the account data of this session,
+// beside the draws: a draw reads the state value and makes no call for the account. `api.ts`
+// gives the calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { takesPartInAccountData } from "./account";
 import type { AccountSession } from "./account";
 import type { AccountFileData } from "./account-file";
 import { isPlainObject } from "./account-file";
-import { keptRead, newKeptRead } from "./kept-read";
-import type { KeptRead } from "./kept-read";
+import { accountValueOf } from "./account-pills";
+import { writeState } from "./atoms";
+import type { StateRead, WriterCalls } from "./atoms";
+import { accountCanRunFastMode } from "./fast-mode";
+import { writeAccountFact } from "./focus-hooks";
+import type { FocusCalls, ModMemory } from "./focus-hooks";
 import { settled } from "./settled";
 import { pickValue } from "./values";
 import type { OptionValues } from "./values";
@@ -41,9 +47,9 @@ export type AccountFactCalls = {
 };
 
 /**
- * The account facts, as the last read gave them. The login and the token variable are the facts
- * of the rule `takesPartInAccountData`. The draw reads them here, one time each minute, so that
- * no draw makes a call for them. A fact that no pill needs is not read and is false.
+ * The account facts, as one read gives them. The login and the token variable are the facts of
+ * the rule `takesPartInAccountData`. A fact that no pill needs is not read and is false. The
+ * facts stay in the memory of the mod: the state value has only what the pills draw (R16.7).
  */
 export type AccountFacts = AccountSession & {
   /** `cachedExtraUsageDisabledReason` of the config file; absent when the key is absent. */
@@ -54,28 +60,6 @@ export type AccountFacts = AccountSession & {
    */
   readonly data?: AccountFileData;
 };
-
-/**
- * What the draw keeps between two draws: the last answer and a read that runs. `stale` says that
- * a round of the account data ended after the last read started: the file can be newer.
- */
-export type AccountFactsState = KeptRead<AccountFacts>;
-
-// A round of the account data runs each minute, and an address answers at most each 5 minutes
-// (R6.3). The config file can be near 1 MB, so the mod does not read it more often.
-export const ACCOUNT_READ_MS = 60_000;
-
-export function newAccountFactsState(): AccountFactsState {
-  return newKeptRead();
-}
-
-/**
- * A round of the account data ended (R6.3): the shared account file can hold a new answer, so the
- * next draw starts a new read beside it.
- */
-export function markStale(state: AccountFactsState): void {
-  state.stale = true;
-}
 
 /** The facts of a session with a login, for the question if the rule can let it take part. */
 function withLogin(tokenVariableSet: boolean): AccountSession {
@@ -95,13 +79,13 @@ function withLogin(tokenVariableSet: boolean): AccountSession {
  * - It reads the config file only for the usage credits pill, and the shared file only while the
  *   session takes part in the account data (`takesPartInAccountData`). A session with a token
  *   variable takes no part (DEC-188): it keeps its usage credits pill, with no amounts.
- * - A config file that cannot be read keeps the answer of the read before, so a file that Claude
- *   Code writes at that moment does not change the pill.
+ * - A config file that cannot be read keeps the answer of `previous`, the read before, so a file
+ *   that Claude Code writes at that moment does not change the pill.
  */
-async function readAccountFacts(
+export async function readAccountFacts(
   calls: AccountFactCalls,
   options: OptionValues,
-  previous: AccountFacts | undefined,
+  previous?: AccountFacts,
 ): Promise<AccountFacts> {
   const showsCreditsPill = pickValue(options, "statuslineUsageCredits") === "on";
   // The token variables decide something only while a session with a login can take part.
@@ -132,19 +116,165 @@ async function readAccountFacts(
   };
 }
 
+/** What the account read keeps between two reads in one copy of the mod. */
+export type AccountMemory = {
+  /** The facts of the last read that ended; absent before the first one ends. */
+  facts?: AccountFacts;
+  /** The read that runs. One read at a time. */
+  running?: Promise<void>;
+  /** A start came while a read ran: its source can be newer, so one more read follows. */
+  again: boolean;
+};
+
+export function newAccountMemory(): AccountMemory {
+  return { again: false };
+}
+
 /**
- * The account facts for a draw (`keptRead`). The first draw waits for the first read. After that,
- * a read each minute and after each round of the account data runs beside the draws, and each
- * draw takes the last answer, so no draw waits for a file.
+ * What the account read uses of the memory of one copy of the mod: the writer of the state
+ * values, what the keyboard focus keeps, and what the account read keeps.
  */
-export function accountFacts(
-  state: AccountFactsState,
-  calls: AccountFactCalls,
+export type AccountReadMemory = ModMemory & { readonly account: AccountMemory };
+
+/**
+ * The mods API calls of the account read, each as `api.ts` spells it: the calls of the account
+ * facts, the clock, and the calls of the focus value with those of the writer, for the fact that
+ * the read writes while the focus is on (R16.8).
+ */
+export type AccountReadCalls = AccountFactCalls &
+  FocusCalls & {
+    /** `$.clock.now()`. */
+    readonly now: () => Promise<number>;
+  };
+
+/** The read of the account value, as `api.ts` spells it. */
+export type AccountGetCalls = {
+  readonly getState: {
+    /**
+     * `$.state.get` of the state value `statuslineAccount`: absent at version 0 while it is not
+     * written. In a draw the call subscribes the site of the draw.
+     */
+    readonly statuslineAccount: () => Promise<StateRead<"statuslineAccount">>;
+  };
+};
+
+/**
+ * Writes the account value of the facts of the last account read, when it changed (R16.4). The
+ * value has the weekly limit of the model of the session value, as the writer's copy has it now.
+ * Before the first account read ends it writes nothing.
+ */
+export function writeAccountValue(
+  memory: AccountReadMemory,
+  calls: WriterCalls,
   options: OptionValues,
+): Promise<void> {
+  const { facts } = memory.account;
+  if (facts === undefined) {
+    return Promise.resolve();
+  }
+  const modelId = memory.writer.copy.statuslineSession?.modelId;
+  const value = accountValueOf(facts, options, modelId);
+  return writeState(memory.writer, calls, "statuslineAccount", value);
+}
+
+/**
+ * Works out whether the account can run fast mode (R15.7), from the account value as the writer's
+ * copy has it and the clock time `now`, in milliseconds since 1970. At a change of the answer,
+ * the facts of the focus value are written again while the focus is on (R16.8). The age limits
+ * of R6.6 follow the clock, so the answer can change with no new account value: each account
+ * read asks here with its clock. Before the first write of the account value it does nothing. It
+ * never rejects.
+ */
+export function writeAccountRule(
+  memory: AccountReadMemory,
+  calls: FocusCalls,
   now: number,
-): Promise<AccountFacts> {
-  return keptRead(state, (previous) => readAccountFacts(calls, options, previous), {
-    now,
-    everyMs: ACCOUNT_READ_MS,
+): Promise<void> {
+  const account = memory.writer.copy.statuslineAccount;
+  return account === undefined
+    ? Promise.resolve()
+    : writeAccountFact(memory, calls, accountCanRunFastMode(account, now));
+}
+
+/**
+ * The reads of one start: `before`, then one read of the account facts, one write of the account
+ * value at a change and the rule for fast mode, and one more of each while a start came in that
+ * time. It never rejects: an error goes to the debug log, and the value stays.
+ */
+async function runAccountReads(
+  memory: AccountReadMemory,
+  calls: AccountReadCalls,
+  options: OptionValues,
+  before?: () => Promise<void>,
+): Promise<void> {
+  const { account } = memory;
+  try {
+    await before?.();
+    do {
+      account.again = false;
+      account.facts = await readAccountFacts(calls, options, account.facts);
+      await writeAccountValue(memory, calls, options);
+      await writeAccountRule(memory, calls, await settled(calls.now, Date.now()));
+    } while (account.again);
+  } catch (error) {
+    calls.log(`statusline read of statuslineAccount: ${String(error)}`);
+  } finally {
+    account.running = undefined;
+  }
+}
+
+/** Starts the reads, or asks the read that runs for one more read after it. */
+function startAccountReads(
+  memory: AccountReadMemory,
+  calls: AccountReadCalls,
+  options: OptionValues,
+  before?: () => Promise<void>,
+): Promise<void> {
+  const { account } = memory;
+  if (account.running !== undefined) {
+    account.again = true;
+    return account.running;
+  }
+  const running = runAccountReads(memory, calls, options, before);
+  account.running = running;
+  return running;
+}
+
+/**
+ * The account read, which writes the state value `statuslineAccount` (R16.3, R16.7): one read of
+ * the account facts, and one write when the value changed (R16.4). The write draws each site
+ * that read the value; no draw makes a call for the account. The start function starts it each
+ * minute (`start.ts`): at the end of the round of the account data of this session, when the
+ * shared account file can hold a new answer, and with no round alone. A start while a read runs
+ * gives one more read after that one, because the running read can have the file of before. A
+ * hook does not wait for it.
+ */
+export function readAccount(
+  memory: AccountReadMemory,
+  calls: AccountReadCalls,
+  options: OptionValues,
+): Promise<void> {
+  return startAccountReads(memory, calls, options);
+}
+
+/**
+ * The start of the account value in a copy of the mod (`session.start`, R16.5). A reload of the
+ * mod keeps the state value: the new copy first reads it into its writer's copy, so the account
+ * read then writes only what differs. In a new session the value is absent, and the read writes
+ * it. A failed read of the state value leaves the copy as it is, and one line goes to the debug
+ * log. It never rejects.
+ */
+export function startAccount(
+  memory: AccountReadMemory,
+  calls: AccountReadCalls & AccountGetCalls,
+  options: OptionValues,
+): Promise<void> {
+  return startAccountReads(memory, calls, options, async () => {
+    try {
+      const { value } = await calls.getState.statuslineAccount();
+      memory.writer.copy.statuslineAccount = value;
+    } catch (error) {
+      calls.log(`statusline state statuslineAccount: not read, ${String(error)}`);
+    }
   });
 }

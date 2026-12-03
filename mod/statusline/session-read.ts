@@ -8,13 +8,15 @@
 // `turn.step`, and a draw of the `Welcome` site. `api.ts` gives the mods API calls; a test gives
 // a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { writeAccountValue } from "./account-facts";
+import type { AccountReadMemory } from "./account-facts";
 import type { CutSwitch } from "./actions";
 import { writeState, writeStateAgain } from "./atoms";
 import type { HostValue, SessionValue, StateRead, WriterCalls } from "./atoms";
 import { effortLevel, savedEffort } from "./effort";
 import type { ValueFacts } from "./focus";
 import { writeFocusFacts } from "./focus-hooks";
-import type { FocusCalls, ModMemory } from "./focus-hooks";
+import type { FocusCalls } from "./focus-hooks";
 import { isDirectoryNameLong } from "./pills-left";
 import type { RateLimit } from "./pills-right";
 import { settled } from "./settled";
@@ -105,9 +107,9 @@ export type ReadMemory = {
 
 /**
  * What a read uses of the memory of one copy of the mod: the writer of the state values, what the
- * keyboard focus keeps, and what the reads keep.
+ * keyboard focus keeps, what the reads keep, and what the account read keeps.
  */
-export type ValuesMemory = ModMemory & { readonly reads: ReadMemory };
+export type ValuesMemory = AccountReadMemory & { readonly reads: ReadMemory };
 
 export function newReadMemory(): ReadMemory {
   return { running: {}, startedAgain: new Set() };
@@ -300,6 +302,12 @@ async function readAndWriteFacts(
 ): Promise<void> {
   try {
     await readAndWrite();
+    if (key === "statuslineSession") {
+      // The account value has the weekly limit of the model of the session alone (R6.4, R16.7):
+      // a new model id gives the limit of that model at once, from the facts of the last account
+      // read.
+      await writeAccountValue(memory, calls, options);
+    }
     await writeValueFacts(memory, calls, options);
   } catch (error) {
     calls.log(`statusline read of ${key}: ${String(error)}`);
