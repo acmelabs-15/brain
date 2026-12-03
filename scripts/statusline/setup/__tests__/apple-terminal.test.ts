@@ -95,3 +95,54 @@ describe.skipIf(process.platform !== "darwin")("the profiles of the person", () 
     });
   });
 });
+
+describe.skipIf(process.platform !== "darwin")("the statusline profile (R11.7)", () => {
+  const write = (...flags: string[]) => answerOf(["write", ...flags], system("27.2.1"));
+
+  /** What `plutil -p` prints for the font value of a profile file: a keyed archive of a font. */
+  async function fontArchive(file: string): Promise<string> {
+    const font = Bun.spawnSync(["plutil", "-extract", "Font", "raw", "-o", "-", file]);
+    const archive = path.join(work, "font.plist");
+    await writeFile(archive, Buffer.from(font.stdout.toString(), "base64"));
+    return Bun.spawnSync(["plutil", "-p", archive]).stdout.toString();
+  }
+
+  test("a write sets a throwaway profile, and a second write changes nothing", async () => {
+    const file = path.join(work, "data", "apple-terminal", "Pro v1.2 (Brain statusline).terminal");
+
+    const dryRun = await write("--dry-run");
+    expect(dryRun.answer.result).toBe("would-write");
+    expect(await Bun.file(file).exists()).toBe(false);
+
+    const first = await write();
+    expect(first).toEqual({
+      code: 0,
+      answer: {
+        result: "written",
+        file,
+        backup: null,
+        profile: "Pro v1.2 (Brain statusline)",
+        parent: "Pro v1.2",
+        font: "BrainMono-Regular",
+        fontSize: 16,
+        lineSpacing: 0.8333,
+      },
+    });
+    const text = await Bun.file(file).text();
+    expect(text).toContain("<key>name</key>\n\t<string>Pro v1.2 (Brain statusline)</string>");
+    expect(text).toContain("<key>FontHeightSpacing</key>\n\t<real>0.83330000000000004</real>");
+    expect(text).toContain("<key>FontWidthSpacing</key>\n\t<real>1</real>");
+    // Each other setting of the person's profile stays.
+    expect(text).toContain("<key>columnCount</key>\n\t<integer>120</integer>");
+    const archive = await fontArchive(file);
+    expect(archive).toContain('"BrainMono-Regular"');
+    expect(archive).toContain('"NSSize" => 16');
+    expect(archive).toContain('"NSName" => <CFKeyedArchiverUID');
+
+    const second = await write();
+    expect(second.answer.result).toBe("unchanged");
+    expect(await Bun.file(file).text()).toBe(text);
+    // The script reads the settings file and never writes it.
+    expect(await Bun.file(prefs).text()).toBe(SETTINGS);
+  });
+});
