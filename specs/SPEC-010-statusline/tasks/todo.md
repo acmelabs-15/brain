@@ -1347,14 +1347,14 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Follow `docs/maintainers/changes.md`. Add two plans to the screen test: an effort change, and `/clear`. Add to `docs/statusline.md` when the model pill shows a new effort level, the two store values, what each plugin can read in the state values, and that the cut of the key `t` stays through `/clear`. Write the Changeset. The docs also cover what task 68 built: the plain text name, the pane rows, a pane that fails, and the description of Open in Finder for a dotted name.
 
 **Acceptance criteria:**
-- [ ] A plan types `/effort high` at idle and reads the new effort level on the model pill in the next second, in both renderers.
-- [ ] A plan types `/clear` and reads the same pills after it, in both renderers.
-- [ ] `docs/statusline.md` names the two store values, the state values that another plugin can read, with the account figures, and the 5-second read for a change that no event tells, in ASD-STE100 and the glossary's words.
-- [ ] `docs/statusline.md` agrees with what task 68 built (DEC-198, DEC-199, DEC-200 and the agent's choice 87).
-- [ ] A Changeset names the change for a user.
+- [x] A plan types `/effort high` at idle and reads the new effort level on the model pill in the next second, in both renderers.
+- [x] A plan types `/clear` and reads the same pills after it, in both renderers.
+- [x] `docs/statusline.md` names the two store values, the state values that another plugin can read, with the account figures, and the 5-second read for a change that no event tells, in ASD-STE100 and the glossary's words.
+- [x] `docs/statusline.md` agrees with what task 68 built (DEC-198, DEC-199, DEC-200 and the agent's choice 87).
+- [x] A Changeset names the change for a user.
 
 **Verification:**
-- [ ] `bun run statusline:screen`; one CI run; `bun run check`; `bun run validate`.
+- [x] `bun run statusline:screen`; one CI run; `bun run check`; `bun run validate`.
 
 **Files likely touched:**
 - `scripts/statusline/screen/plans/effort.json` (new)
