@@ -56,18 +56,6 @@ describe("runChecks (R11.2)", () => {
     });
   });
 
-  test("passes on Linux with a newer version", async () => {
-    const claude = await fakeClaude("2.2.0 (Claude Code)");
-    const answer = await runChecks({ env: { CLAUDECODE: "1" }, platform: "linux", claude });
-    expect(answer.result).toBe("ok");
-    expect(answer.claudeCode).toBe("2.2.0");
-    expect(answer.checks[2]).toEqual({
-      name: "platform",
-      ok: true,
-      message: "The platform is Linux.",
-    });
-  });
-
   test("stops outside Claude Code (DEC-131)", async () => {
     const claude = await fakeClaude("2.1.334 (Claude Code)");
     const answer = await runChecks({ env: {}, platform: "darwin", claude });
@@ -91,7 +79,7 @@ describe("runChecks (R11.2)", () => {
   test("stops when the claude command is absent or prints no version", async () => {
     const absent = await runChecks({
       env: { CLAUDECODE: "1" },
-      platform: "linux",
+      platform: "darwin",
       claude: path.join(work, "no-such-claude"),
     });
     expect(absent.result).toBe("stop");
@@ -100,19 +88,20 @@ describe("runChecks (R11.2)", () => {
 
     const broken = await runChecks({
       env: { CLAUDECODE: "1" },
-      platform: "linux",
+      platform: "darwin",
       claude: await fakeClaude("error", 3),
     });
     expect(broken.claudeCode).toBeNull();
     expect(broken.result).toBe("stop");
   });
 
-  test("stops on Windows and names the two platforms (DEC-173)", async () => {
+  test("stops on a platform that is not macOS, and names macOS as the only supported platform (DEC-211)", async () => {
     const claude = await fakeClaude("2.1.334 (Claude Code)");
-    const answer = await runChecks({ env: { CLAUDECODE: "1" }, platform: "win32", claude });
+    const answer = await runChecks({ env: { CLAUDECODE: "1" }, platform: "linux", claude });
     expect(answer.result).toBe("stop");
+    expect(answer.checks.map((check) => check.ok)).toEqual([true, true, false]);
     expect(answer.message).toBe(
-      "The statusline setup supports macOS and Linux. This machine is win32, so the setup enables nothing.",
+      "The statusline setup supports only macOS. This machine is linux, so the setup enables nothing.",
     );
   });
 
@@ -144,8 +133,8 @@ describe("the command", () => {
     await fakeClaude("2.1.334 (Claude Code)");
     const before = await readdir(work);
     const ok = run(["--dry-run"], { CLAUDECODE: "1" });
-    const platformOk = process.platform === "darwin" || process.platform === "linux";
-    expect(ok.exitCode).toBe(platformOk ? 0 : 1);
+    // The command reads the real platform: only macOS passes the platform check.
+    expect(ok.exitCode).toBe(process.platform === "darwin" ? 0 : 1);
     expect(JSON.parse(ok.stdout.toString()).claudeCode).toBe("2.1.334");
     expect(await readdir(work)).toEqual(before);
 

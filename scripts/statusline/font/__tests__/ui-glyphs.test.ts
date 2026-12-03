@@ -7,8 +7,7 @@ import { isDeepStrictEqual } from "node:util";
 import { GLYPH_SETS } from "../../../../mod/ui/glyphs";
 import { glyphFactsOf, glyphHashSets, glyphSha256 } from "../../golden/focus-glyphs";
 import { FROZEN_GOLDEN } from "../../golden/import-focus";
-import { buildStatuslineFont, statuslineGlyphs } from "../build";
-import { buildFullFont } from "../full-font";
+import { buildStatuslineFont } from "../build";
 import { boxOf, codeText, readSourceFont, writeFont } from "../tables";
 import type { Box, Glyph, SourceFont } from "../tables";
 import {
@@ -278,18 +277,5 @@ describe.skipIf(!(MONO && ICONS))(
         expect(wrong.map((code) => codeText(code))).toEqual([]);
       },
     );
-
-    test("Brain Mono holds each glyph of the 19 glyph sets, with the same hash (R10.5)", async () => {
-      const { terminal, icons } = await sources();
-      const full = buildFullFont({
-        terminal,
-        statusline: statuslineGlyphs({ terminal, icons, copies: [] }),
-      });
-      const names = [...SHAPE_SET_NAMES, ...LETTER_SET_NAMES];
-      expect(wrongGlyphs(readSourceFont(full, "BrainMono.ttf"), names)).toEqual({
-        checked: 656,
-        wrong: [],
-      });
-    });
   },
 );

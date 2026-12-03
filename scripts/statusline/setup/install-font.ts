@@ -1,24 +1,23 @@
 /**
- * The font install of the statusline setup (SPEC-010 R11.6, DEC-158, DEC-173). The setup in
+ * The font install of the statusline setup (SPEC-010 R11.6, DEC-158, DEC-211). The setup in
  * skills/setup-brain starts this script after the person says yes, with the two files of one style
  * that `nerd-font.ts` found or downloaded.
  *
  *   bun scripts/statusline/setup/install-font.ts install <terminal.ttf> <icons.ttf> [--data-dir <dir>] [--timeout <seconds>] [--dry-run]
  *   bun scripts/statusline/setup/install-font.ts wait [--timeout <seconds>] [--dry-run]
  *
- * install builds the statusline font `Brain` (R10) into the font folder of the person: macOS
- * ~/Library/Fonts; Linux $XDG_DATA_HOME/fonts, which is ~/.local/share/fonts when XDG_DATA_HOME is
- * not set. The build writes Brain.ttf through a temporary name and a rename, removes each older
- * file of the family Brain there, and writes statusline-font.json into the data folder (--data-dir,
- * else CLAUDE_PLUGIN_DATA). On Linux it then runs `fc-cache -f` on the font folder. Last, it waits
- * until the font system gives the new file for the family Brain: Core Text on macOS, `fc-match` on
- * Linux. The setup changes a terminal config only after that (R11.6, RES-291 A2): a Ghostty window
- * that looks for the font too early keeps "not found" for its lifetime.
+ * install builds the statusline font `Brain` (R10) into the font folder of the person on macOS,
+ * ~/Library/Fonts. The build writes Brain.ttf through a temporary name and a rename, removes each
+ * older file of the family Brain there, and writes statusline-font.json into the data folder
+ * (--data-dir, else CLAUDE_PLUGIN_DATA). Last, it waits until Core Text, the font system of macOS,
+ * gives the new file for the family Brain. The setup changes a terminal config only after that
+ * (R11.6, RES-291 A2): a Ghostty window that looks for the font too early keeps "not found" for
+ * its lifetime.
  *
  * wait does only the last step, for the file Brain.ttf in the font folder.
  *
- * The answer of install: { result, platform, file, infoFile, removed, cache, seen, waitedMs,
- * nerdFonts, message }. result is "installed", "would-install" (--dry-run: the build runs in memory
+ * The answer of install: { result, file, infoFile, removed, seen, waitedMs, nerdFonts, message }.
+ * result is "installed", "would-install" (--dry-run: the build runs in memory
  * and nothing is written) or "timeout" (the font system does not give the new file; the setup must
  * not change a terminal config). seen lists the files that the font system gave for Brain at the
  * last ask. The answer of wait: { result: "found" | "timeout", file, seen, waitedMs }. Exit 0 for
@@ -76,41 +75,11 @@ function run(argv) {
 }
 `;
 
-/** The font system of the platform: Core Text on macOS, fontconfig on Linux. */
-export function systemFontFiles(platform: NodeJS.Platform): FontFinder {
-  if (platform === "darwin") {
-    return async (family) => {
-      const text = await commandOutput([
-        "osascript",
-        "-l",
-        "JavaScript",
-        "-e",
-        CORE_TEXT_FIND,
-        family,
-      ]);
-      return text === null ? [] : (JSON.parse(text) as string[]);
-    };
-  }
-  // fc-match gives the best match, which is another family when Brain is absent, so the answer
-  // counts only when the family of the match is the family asked.
-  // Source: https://www.freedesktop.org/software/fontconfig/fontconfig-user.html (fc-match, FORMAT)
-  return async (family) => {
-    const text = await commandOutput(["fc-match", "--format", "%{file}\t%{family}", family]);
-    const [file, families = ""] = (text ?? "").split("\t");
-    return file && families.split(",").includes(family) ? [file] : [];
-  };
-}
-
-/** Runs `fc-cache -f` on the font folder, so that fontconfig knows the new file (DEC-173). */
-async function fcCache(folder: string): Promise<void> {
-  // Source: https://www.freedesktop.org/software/fontconfig/fontconfig-user.html (fc-cache)
-  const done = await commandOutput(["fc-cache", "-f", folder]);
-  if (done === null) {
-    throw new FontBuildError(
-      `fc-cache did not run on ${folder}. The statusline setup on Linux needs fontconfig.`,
-    );
-  }
-}
+/** The font system of macOS, Core Text: the files that it gives for a family. */
+export const systemFontFiles: FontFinder = async (family) => {
+  const text = await commandOutput(["osascript", "-l", "JavaScript", "-e", CORE_TEXT_FIND, family]);
+  return text === null ? [] : (JSON.parse(text) as string[]);
+};
 
 export type WaitOptions = { timeoutMs?: number; intervalMs?: number };
 export type WaitAnswer = { found: boolean; seen: string[]; waitedMs: number };
@@ -148,20 +117,15 @@ export type InstallInput = WaitOptions & {
   icons: string;
   fontFolder: string;
   dataFolder: string;
-  platform: NodeJS.Platform;
   find: FontFinder;
-  /** fc-cache on Linux; the tests give a stand-in. */
-  refreshCache?: (folder: string) => Promise<void>;
   dryRun?: boolean;
 };
 export type InstallAnswer = {
   result: "installed" | "would-install" | "timeout";
-  platform: NodeJS.Platform;
   file: string;
   infoFile: string;
   /** The older files of the family Brain that the install removes. */
   removed: string[];
-  cache: "fc-cache" | null;
   seen: string[];
   waitedMs: number;
   /** The Nerd Fonts release of the icons. */
@@ -193,21 +157,14 @@ export async function olderFiles(folder: string, file: string, family = FAMILY):
 
 /** Builds and installs the font Brain, then waits until the font system gives it (R11.6). */
 export async function installFont(input: InstallInput): Promise<InstallAnswer> {
-  const { fontFolder, dataFolder, platform, dryRun } = input;
+  const { fontFolder, dataFolder, dryRun } = input;
   const built = buildStatuslineFontWithIcons({
     terminal: await readFont(input.terminal),
     icons: await readFont(input.icons),
     sources: nameListCodes(await Bun.file(NAME_LIST).text()),
   });
-  if (platform === "linux" && !input.refreshCache && Bun.which("fc-cache") === null) {
-    // Checked before the write, so that no font file stays when fontconfig is absent.
-    throw new FontBuildError(
-      "The statusline setup on Linux needs fontconfig: fc-cache is not found.",
-    );
-  }
   const file = path.join(fontFolder, `${FAMILY}.ttf`);
   const answer = {
-    platform,
     file,
     infoFile: path.join(dataFolder, "statusline-font.json"),
     nerdFonts: built.nerdFonts,
@@ -217,7 +174,6 @@ export async function installFont(input: InstallInput): Promise<InstallAnswer> {
       ...answer,
       result: "would-install",
       removed: await olderFiles(fontFolder, file),
-      cache: null,
       seen: [],
       waitedMs: 0,
       message: `The setup would write ${file} and wait until the system finds the font ${FAMILY}.`,
@@ -231,10 +187,6 @@ export async function installFont(input: InstallInput): Promise<InstallAnswer> {
     nerdFonts: built.nerdFonts,
     sourceCodes: built.sourceCodes,
   });
-  const cache = platform === "linux" ? "fc-cache" : null;
-  if (cache) {
-    await (input.refreshCache ?? fcCache)(fontFolder);
-  }
   const { timeoutMs, intervalMs } = input;
   const wait = await waitForFont(saved.file, input.find, { timeoutMs, intervalMs });
   const seconds = Math.round(wait.waitedMs / 1000);
@@ -244,7 +196,6 @@ export async function installFont(input: InstallInput): Promise<InstallAnswer> {
     file: saved.file,
     infoFile: saved.infoFile,
     removed: saved.removed,
-    cache,
     seen: wait.seen,
     waitedMs: wait.waitedMs,
     message: wait.found
@@ -337,12 +288,10 @@ export async function main(argv: string[]): Promise<number> {
     return 2;
   }
   const { command, timeoutMs } = parsed;
-  const { platform } = process;
-  const fontFolder = fontInstallFolder(platform, process.env, homedir());
-  const find = systemFontFiles(platform);
+  const fontFolder = fontInstallFolder(homedir());
   if (command.name === "wait") {
     const file = path.join(fontFolder, `${FAMILY}.ttf`);
-    const wait = await waitForFont(file, find, { timeoutMs });
+    const wait = await waitForFont(file, systemFontFiles, { timeoutMs });
     const result = wait.found ? "found" : "timeout";
     console.log(
       JSON.stringify({ result, file, seen: wait.seen, waitedMs: wait.waitedMs }, null, 2),
@@ -350,7 +299,7 @@ export async function main(argv: string[]): Promise<number> {
     return wait.found ? 0 : 1;
   }
   try {
-    const answer = await installFont({ ...command, fontFolder, platform, find, timeoutMs });
+    const answer = await installFont({ ...command, fontFolder, find: systemFontFiles, timeoutMs });
     console.log(JSON.stringify(answer, null, 2));
     return answer.result === "timeout" ? 1 : 0;
   } catch (error) {
@@ -359,7 +308,7 @@ export async function main(argv: string[]): Promise<number> {
       throw error;
     }
     const { message } = error as Error;
-    console.log(JSON.stringify({ result: "error", platform, message }, null, 2));
+    console.log(JSON.stringify({ result: "error", message }, null, 2));
     return 1;
   }
 }

@@ -1,27 +1,24 @@
 /**
- * The terminal config of the statusline setup for Ghostty and kitty (SPEC-010 R11.7). The setup in
+ * The terminal config of the statusline setup for Ghostty (SPEC-010 R11.7). The setup in
  * skills/setup-brain starts this script only after the person says yes, and only after the system
  * finds the font Brain (R11.6).
  *
- *   bun scripts/statusline/setup/terminals.ts ghostty|kitty <config file> [--dry-run]
+ *   bun scripts/statusline/setup/terminals.ts ghostty <config file> [--dry-run]
  *
- * The config file is an argument, not a fixed path, because the same lines serve macOS and Linux
- * (DEC-173). The script maps the codes of the statusline to the font Brain (DEC-158, DEC-159):
- * U+16A0-U+16DF, U+E0D6-U+E0D7 and U+100000-U+10FFFF, and the four ranges of the glyph sets of
- * the keyboard focus and the dialogs (R15.9): U+1400-U+167F, U+2C00-U+2C5F, U+2C80-U+2C85 and
- * U+A640-U+A666.
+ * The config file is an argument, not a fixed path: Ghostty reads one of several files, and the
+ * setup text names the order. The script maps the codes of the statusline to the font Brain
+ * (DEC-158, DEC-159): U+16A0-U+16DF, U+E0D6-U+E0D7 and U+100000-U+10FFFF, and the four ranges of
+ * the glyph sets of the keyboard focus and the dialogs (R15.9): U+1400-U+167F, U+2C00-U+2C5F,
+ * U+2C80-U+2C85 and U+A640-U+A666.
  *
  *   Ghostty: font-codepoint-map = U+ABCD-U+DEFG=fontname, one line for each range.
  *     Source: https://ghostty.org/docs/config/reference#font-codepoint-map
- *   kitty: symbol_map U+ABCD-U+DEFG,U+1234-U+5678 Font Family Name.
- *     Source: https://sw.kovidgoyal.net/kitty/conf/#opt-kitty.symbol_map
  *
- * Both formats take a comment only on a line of its own that starts with #
- * (https://ghostty.org/docs/config, https://sw.kovidgoyal.net/kitty/conf/). The lines of the
- * statusline sit between two such comments at the end of the file. A write removes that block and
- * each map line of an old font "Statusline Bar N", then adds the block again, so a second write
- * gives the same file. The block of an earlier setup, with fewer ranges, goes in that same write.
- * Each other line stays as it is.
+ * The format takes a comment only on a line of its own that starts with #
+ * (https://ghostty.org/docs/config). The lines of the statusline sit between two such comments at
+ * the end of the file. A write removes that block and each map line of an old font
+ * "Statusline Bar N", then adds the block again, so a second write gives the same file. The block
+ * of an earlier setup, with fewer ranges, goes in that same write. Each other line stays as it is.
  *
  * It prints one JSON answer: { result, file, backup, removed, added }. result is "written",
  * "unchanged" (the file has the lines already; nothing written) or "would-write" (--dry-run; nothing
@@ -35,7 +32,7 @@ import path from "node:path";
 import { FAMILY, OLD_FONT, STATUSLINE_RANGES, rangeText } from "./font-map";
 import { stamp, writeWithBackup } from "./write";
 
-export type Terminal = "ghostty" | "kitty";
+export type Terminal = "ghostty";
 export type ConfigResult = {
   result: "written" | "unchanged" | "would-write";
   file: string;
@@ -43,8 +40,8 @@ export type ConfigResult = {
   backup: string | null;
   /**
    * The lines that the write takes out: each map line of an old font, and each line of the block
-   * that is not a map line of today, such as a line that the person added or the kitty line of an
-   * earlier setup. The map lines of today are not included.
+   * that is not a map line of today, such as a line that the person added. The map lines of today
+   * are not included.
    */
   removed: string[];
   /** The lines of the block, the two comments not included. */
@@ -61,13 +58,11 @@ const RANGES = STATUSLINE_RANGES.map(rangeText);
 /** The map lines of each terminal. */
 const MAP_LINES: Record<Terminal, string[]> = {
   ghostty: RANGES.map((range) => `font-codepoint-map = ${range}=${FAMILY}`),
-  kitty: [`symbol_map ${RANGES.join(",")} ${FAMILY}`],
 };
 
 /** A map line to an old statusline font (DEC-158). A Ghostty value can be quoted. */
 const OLD_LINE: Record<Terminal, RegExp> = {
   ghostty: new RegExp(String.raw`^\s*font-codepoint-map\s*=.*=\s*${OLD_FONT}\s*"?\s*$`, "u"),
-  kitty: new RegExp(String.raw`^\s*symbol_map\s+\S+\s+${OLD_FONT}\s*$`, "u"),
 };
 
 /** A config file that the script does not change. It writes nothing. */
@@ -159,10 +154,10 @@ export async function writeTerminalConfig(
   return { ...answer, result: "written", backup };
 }
 
-const USAGE = "bun scripts/statusline/setup/terminals.ts ghostty|kitty <config file> [--dry-run]";
+const USAGE = "bun scripts/statusline/setup/terminals.ts ghostty <config file> [--dry-run]";
 
 function isTerminal(name: string): name is Terminal {
-  return name === "ghostty" || name === "kitty";
+  return name === "ghostty";
 }
 
 /** Runs one command, prints its JSON answer and gives the exit code. */

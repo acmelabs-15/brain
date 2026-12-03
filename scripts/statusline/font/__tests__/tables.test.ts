@@ -255,12 +255,7 @@ function compositeFont(): Uint8Array {
   return bytes;
 }
 
-describe("readSourceFont of a full font (R10.5)", () => {
-  test("lists each code that has a glyph, in order", () => {
-    const font = readSourceFont(smallFont(), "small");
-    expect(font.codes()).toEqual([0x46, 0x16_d8, 0xec_7d, 0x10_ec_7d]);
-  });
-
+describe("readSourceFont, the flat outline and the OS/2 fields", () => {
   test("turns each part of a composite glyph into simple contours", () => {
     const font = readSourceFont(compositeFont(), "composite");
     expect(font.flatOutline(0xc5)).toEqual({
@@ -432,8 +427,8 @@ function subtableOf(bytes: Uint8Array, format: number): number {
   throw new Error(`no cmap subtable of format ${format}`);
 }
 
-describe("codes", () => {
-  test("lists the codes of a font with only a format 4 subtable", () => {
+describe("a font with only a format 4 subtable", () => {
+  test("gives the outline of a code", () => {
     const bytes = writeFont(
       [
         { cp: null, contours: [], advance: 1200 },
@@ -447,16 +442,6 @@ describe("codes", () => {
     // Format 99 is no format that the reader knows, so only format 4 stays.
     new DataView(bytes.buffer).setUint16(subtableOf(bytes, 12), 99);
     const font = readSourceFont(bytes, "basic");
-    expect(font.codes()).toEqual([0x41, 0x42, 0xe0_b6]);
     expect(font.outline(0xe0_b6).contours).toEqual(CURVE);
-  });
-
-  test("stops with a message for a format 12 group of codes past U+10FFFF", () => {
-    const bytes = smallFont();
-    // The end code of the first group.
-    new DataView(bytes.buffer).setUint32(subtableOf(bytes, 12) + 16 + 4, 0xff_ff_ff_ff);
-    expect(() => readSourceFont(bytes, "hostile").codes()).toThrow(
-      "hostile has a cmap group of codes past U+10FFFF",
-    );
   });
 });

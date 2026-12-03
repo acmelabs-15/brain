@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { FAMILY } from "../build";
-import { familyOf, FONT_INFO, saveFontFile, saveStatuslineFont } from "../output";
+import { familyOf, FONT_INFO, saveStatuslineFont } from "../output";
 import { writeFont } from "../tables";
 import type { FontMetrics, Glyph } from "../tables";
 
@@ -120,34 +120,6 @@ test("keeps the new file when an older file has the same name in other letter ca
   expect(families).toEqual(["Brain"]);
   const [kept = ""] = files;
   expect(await Bun.file(path.join(fonts, kept)).bytes()).toEqual(new Uint8Array(bytes));
-});
-
-describe("saveFontFile (R10.6)", () => {
-  test("writes the full font as BrainMono.ttf and removes only older files of its family", async () => {
-    await save(font([[1, "Brain"]]));
-    await Bun.write(path.join(fonts, "Brain Mono Old.ttf"), font([[1, "Brain Mono"]]));
-    const bytes = font([[1, "Brain Mono"]], 1100);
-    const result = await saveFontFile({ bytes, fontFolder: fonts, family: "Brain Mono" });
-    expect(result).toEqual({
-      file: path.join(fonts, "BrainMono.ttf"),
-      removed: [path.join(fonts, "Brain Mono Old.ttf")],
-    });
-    const files = await readdir(fonts);
-    expect(files.toSorted()).toEqual(["Brain.ttf", "BrainMono.ttf"]);
-    expect(await Bun.file(result.file).bytes()).toEqual(new Uint8Array(bytes));
-  });
-
-  test("a later save of Brain keeps the file of Brain Mono", async () => {
-    await saveFontFile({
-      bytes: font([[1, "Brain Mono"]]),
-      fontFolder: fonts,
-      family: "Brain Mono",
-    });
-    const result = await save(font([[1, "Brain"]]));
-    expect(result.removed).toEqual([]);
-    const files = await readdir(fonts);
-    expect(files.toSorted()).toEqual(["Brain.ttf", "BrainMono.ttf"]);
-  });
 });
 
 describe("familyOf", () => {

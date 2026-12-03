@@ -93,16 +93,6 @@ export class SettingsError extends Error {
   }
 }
 
-function managedDirFor(platform: NodeJS.Platform): string | null {
-  if (platform === "darwin") {
-    return "/Library/Application Support/ClaudeCode";
-  }
-  if (platform === "linux") {
-    return "/etc/claude-code";
-  }
-  return null;
-}
-
 /** The places of the settings for this machine and process. */
 export function defaultPaths(
   env: Record<string, string | undefined> = process.env,
@@ -112,7 +102,7 @@ export function defaultPaths(
   return {
     configDir: env.CLAUDE_CONFIG_DIR || path.join(homedir(), ".claude"),
     projectDir: cwd,
-    managedDir: managedDirFor(platform),
+    managedDir: platform === "darwin" ? "/Library/Application Support/ClaudeCode" : null,
     managedPlist:
       platform === "darwin" ? "/Library/Managed Preferences/com.anthropic.claudecode.plist" : null,
   };

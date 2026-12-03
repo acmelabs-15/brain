@@ -125,18 +125,15 @@ function arc(p: Pen, cx: number, cy: number, r: number, a0: number, a1: number, 
 
 // ------------------------------------------------------------- dividers --
 
-/**
- * The fill of a divider from `reach` units left of the cell edge to x `end`, with round corners on
- * the right.
- */
-function closeSegment(cell: Cell, end: number, r: number, reach: number): Contour[] {
+/** The fill of a divider from the left cell edge to x `end`, with round corners on the right. */
+function closeSegment(cell: Cell, end: number, r: number): Contour[] {
   const p = pen();
-  p.moveTo(-reach, cell.top);
+  p.moveTo(0, cell.top);
   p.lineTo(end - r, cell.top);
   arc(p, end - r, cell.top - r, r, 90, 0);
   p.lineTo(end, cell.bottom + r);
   arc(p, end - r, cell.bottom + r, r, 0, -90);
-  p.lineTo(-reach, cell.bottom);
+  p.lineTo(0, cell.bottom);
   p.closePath();
   // The speck: too small to see, it only extends the bounding box to the cell edge.
   const mid = Math.floor((cell.top + cell.bottom) / 2);
@@ -157,13 +154,9 @@ function mirror(contour: Contour, width: number): Contour {
   return first ? [first, ...rest.toReversed()] : [];
 }
 
-/**
- * The two divider glyphs: U+E0D6 closes a segment, U+E0D7 is its mirror image and opens one. With
- * a `reach`, each fill goes that many units past its outer cell edge: U+E0D6 to the left, U+E0D7 to
- * the right. The full font needs it for Apple Terminal (RES-296); the statusline font has none.
- */
-export function dividerGlyphs(cell: Cell, reach = 0): Glyph[] {
-  const close = closeSegment(cell, DIVIDER_END, DIVIDER_RADIUS, reach);
+/** The two divider glyphs: U+E0D6 closes a segment, U+E0D7 is its mirror image and opens one. */
+export function dividerGlyphs(cell: Cell): Glyph[] {
+  const close = closeSegment(cell, DIVIDER_END, DIVIDER_RADIUS);
   return [
     { cp: DIVIDER_CODE, contours: close, advance: cell.width },
     {

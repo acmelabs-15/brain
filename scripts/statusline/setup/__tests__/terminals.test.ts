@@ -59,21 +59,6 @@ font-codepoint-map = U+A640-U+A666=Brain
 # brain statusline: end
 `;
 
-const kittyBefore = `font_family GoogleSansCode Nerd Font Mono
-font_size 16.0
-symbol_map U+E0A0-U+E0A3,U+E0C0-U+E0C7 PowerlineSymbols
-symbol_map U+16A0-U+16DF,U+E0D6-U+E0D7,U+100000-U+10001F Statusline Bar 18
-`;
-
-const kittyAfter = `font_family GoogleSansCode Nerd Font Mono
-font_size 16.0
-symbol_map U+E0A0-U+E0A3,U+E0C0-U+E0C7 PowerlineSymbols
-
-# brain statusline: start. The statusline setup of the brain plugin writes these lines.
-symbol_map U+16A0-U+16DF,U+E0D6-U+E0D7,U+100000-U+10FFFF,U+1400-U+167F,U+2C00-U+2C5F,U+2C80-U+2C85,U+A640-U+A666 Brain
-# brain statusline: end
-`;
-
 describe("the Ghostty config", () => {
   test("a write twice gives the same file, with the map to Brain and no line of Statusline Bar", async () => {
     const file = path.join(work, "ghostty", "config");
@@ -260,47 +245,6 @@ font-codepoint-map = U+100000-U+10FFFF=Brain
   });
 });
 
-describe("the kitty config", () => {
-  test("a write twice gives the same file, with the map to Brain and no line of Statusline Bar", async () => {
-    const file = path.join(work, "kitty.conf");
-    await Bun.write(file, kittyBefore);
-
-    const first = await writeTerminalConfig("kitty", file, { now: firstWrite });
-    expect(first.result).toBe("written");
-    expect(await Bun.file(file).text()).toBe(kittyAfter);
-
-    const second = await writeTerminalConfig("kitty", file, { now: secondWrite });
-    expect(second.result).toBe("unchanged");
-    expect(await Bun.file(file).text()).toBe(kittyAfter);
-  });
-});
-
-describe("the kitty config, the earlier setup", () => {
-  test("the line of an earlier setup with three ranges goes in the same write, and the answer names it", async () => {
-    const file = path.join(work, "kitty.conf");
-    const oldLine = "symbol_map U+16A0-U+16DF,U+E0D6-U+E0D7,U+100000-U+10FFFF Brain";
-    await Bun.write(
-      file,
-      `font_family GoogleSansCode Nerd Font Mono
-font_size 16.0
-symbol_map U+E0A0-U+E0A3,U+E0C0-U+E0C7 PowerlineSymbols
-
-# brain statusline: start. The statusline setup of the brain plugin writes these lines.
-${oldLine}
-# brain statusline: end
-`,
-    );
-
-    const first = await writeTerminalConfig("kitty", file, { now: firstWrite });
-    const second = await writeTerminalConfig("kitty", file, { now: secondWrite });
-
-    expect(first.result).toBe("written");
-    expect(first.removed).toEqual([oldLine]);
-    expect(second.result).toBe("unchanged");
-    expect(await Bun.file(file).text()).toBe(kittyAfter);
-  });
-});
-
 describe("the command of the setup", () => {
   const script = path.join(import.meta.dir, "..", "terminals.ts");
 
@@ -313,14 +257,14 @@ describe("the command of the setup", () => {
   }
 
   test("prints one JSON answer and exits 0 after a write", async () => {
-    const file = path.join(work, "kitty.conf");
-    await Bun.write(file, kittyBefore);
+    const file = path.join(work, "config");
+    await Bun.write(file, ghosttyBefore);
 
-    const { code, answer } = await run("kitty", file);
+    const { code, answer } = await run("ghostty", file);
 
     expect(code).toBe(0);
     expect(answer.result).toBe("written");
-    expect(await Bun.file(file).text()).toBe(kittyAfter);
+    expect(await Bun.file(file).text()).toBe(ghosttyAfter);
   });
 
   test("exits 2 for an unknown terminal and writes nothing", async () => {

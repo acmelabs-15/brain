@@ -8,7 +8,7 @@
  *   host         the script runs inside Claude Code (DEC-131). Claude Code sets CLAUDECODE=1 in each
  *                program that it starts. Source: https://code.claude.com/docs/en/env-vars#variables
  *   claude-code  `claude --version` gives 2.1.334 or newer (DEC-147).
- *   platform     the platform is macOS or Linux (DEC-173).
+ *   platform     the platform is macOS (DEC-211).
  *
  * It prints one JSON answer: { result, platform, claudeCode, message, checks }. result is "ok" or
  * "stop"; message is the text for the person from the first check that fails, else null. Exit 0
@@ -20,10 +20,6 @@ import { commandOutput } from "./command";
 export const MINIMUM_CLAUDE_CODE = "2.1.334";
 
 const VERSION = /^(?<version>\d+\.\d+\.\d+)\b/u;
-const PLATFORM_NAMES: Partial<Record<NodeJS.Platform, string>> = {
-  darwin: "macOS",
-  linux: "Linux",
-};
 /** The longest wait for `claude --version`. */
 const VERSION_TIMEOUT_MS = 15_000;
 
@@ -95,13 +91,12 @@ function versionCheck(version: string | null): Check {
 }
 
 function platformCheck(platform: NodeJS.Platform): Check {
-  const name = PLATFORM_NAMES[platform];
-  return name
-    ? { name: "platform", ok: true, message: `The platform is ${name}.` }
+  return platform === "darwin"
+    ? { name: "platform", ok: true, message: "The platform is macOS." }
     : {
         name: "platform",
         ok: false,
-        message: `The statusline setup supports macOS and Linux. This machine is ${platform}, so the setup enables nothing.`,
+        message: `The statusline setup supports only macOS. This machine is ${platform}, so the setup enables nothing.`,
       };
 }
 

@@ -23,7 +23,7 @@ export const STATUSLINE_RANGES: readonly (readonly [number, number])[] = [
   [0xa6_40, 0xa6_66],
 ];
 
-/** A range as Ghostty and kitty write it: U+16A0-U+16DF. */
+/** A range as Ghostty writes it: U+16A0-U+16DF. */
 export function rangeText([first, last]: readonly [number, number]): string {
   return `${codeText(first)}-${codeText(last)}`;
 }

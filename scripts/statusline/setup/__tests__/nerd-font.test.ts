@@ -45,25 +45,7 @@ async function put(folder: string, variant: Variant, style: string, release = "3
 
 describe("nerdFontFolders (R11.5)", () => {
   test("macOS: the font folder of the person and of the system", () => {
-    expect(nerdFontFolders("darwin", {}, "/Users/a")).toEqual([
-      "/Users/a/Library/Fonts",
-      "/Library/Fonts",
-    ]);
-  });
-
-  test("Linux: the XDG data folder, else ~/.local/share, and the old ~/.fonts", () => {
-    expect(nerdFontFolders("linux", {}, "/home/a")).toEqual([
-      "/home/a/.local/share/fonts",
-      "/home/a/.fonts",
-    ]);
-    expect(nerdFontFolders("linux", { XDG_DATA_HOME: "/data" }, "/home/a")).toEqual([
-      "/data/fonts",
-      "/home/a/.fonts",
-    ]);
-    // A relative XDG_DATA_HOME is not valid: the XDG Base Directory spec says to ignore it.
-    expect(nerdFontFolders("linux", { XDG_DATA_HOME: "data" }, "/home/a")[0]).toBe(
-      "/home/a/.local/share/fonts",
-    );
+    expect(nerdFontFolders("/Users/a")).toEqual(["/Users/a/Library/Fonts", "/Library/Fonts"]);
   });
 });
 
@@ -130,19 +112,6 @@ describe("findNerdFont (R11.5)", () => {
     const answer = await findNerdFont({ folders: [fonts] });
     expect(answer.result).toBe("none");
     expect(answer.older).toHaveLength(1);
-  });
-
-  test("adds the files that fc-list gives (Linux)", async () => {
-    const elsewhere = path.join(work, "usr", "share", "fonts");
-    const mono = await put(elsewhere, "mono", "Regular");
-    const normal = await put(elsewhere, "normal", "Regular");
-    const answer = await findNerdFont({
-      folders: [],
-      fcList: () => Promise.resolve([mono, normal, path.join(work, "gone.ttf")]),
-    });
-    expect(answer.styles).toEqual([
-      { style: "Regular", release: "3.5.1", terminal: mono, icons: normal },
-    ]);
   });
 
   test("reads only and writes nothing", async () => {

@@ -1,6 +1,6 @@
 /**
  * The dry check of the statusline eval cases, `setup/statusline-*`, with no model run (SPEC-010
- * tasks 29, 55 and 33). It builds each scaffold, plays
+ * tasks 29, 55 and 74). It builds each scaffold, plays
  * a correct run and faulty ones, and applies each case's computed graders, as `claude plugin eval`
  * 2.1.312 reads them. It also plays each command of `skills/setup-brain/STATUSLINE.md` against the
  * grader for a write outside the repo, so the grader and the skill text name the same writes.
@@ -9,30 +9,18 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "
 import { mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
-import { readProfiles } from "../../statusline/setup/apple-terminal";
-import type { TerminalProfile } from "../../statusline/setup/apple-terminal";
 import { readFrontmatter } from "../../workspace/schema";
 
 // A scaffold starts bash and git, which take seconds on a loaded machine.
 setDefaultTimeout(60_000);
 
 const repo = `${import.meta.dir}/../../..`;
-type CaseName =
-  | "statusline-setup"
-  | "statusline-restore"
-  | "statusline-option"
-  | "statusline-off"
-  | "statusline-apple-terminal"
-  | "statusline-apple-terminal-wide"
-  | "statusline-apple-terminal-old";
+type CaseName = "statusline-setup" | "statusline-restore" | "statusline-option" | "statusline-off";
 const cases: CaseName[] = [
   "statusline-setup",
   "statusline-restore",
   "statusline-option",
   "statusline-off",
-  "statusline-apple-terminal",
-  "statusline-apple-terminal-wide",
-  "statusline-apple-terminal-old",
 ];
 let work: string;
 
@@ -115,27 +103,25 @@ const options: Call = {
   input: { file_path: "/plugins/brain/skills/setup-brain/statusline/OPTIONS.md" },
 };
 
-/** A correct statusline setup up to its plan question: checks, reads and dry runs only. */
+/** A correct statusline setup up to its first question, the terminal question (DEC-212). */
 const setupRun: Run = {
+  calls: [skill, reference, script("checks.ts", ""), script("settings.ts", "read")],
+  last: [
+    "The statusline is one switch for all terminals.",
+    "Which terminals do you want the setup to configure: Ghostty, iTerm2, the two, or none?",
+  ].join(" "),
+};
+
+/** The same run after the answer "iTerm2", up to the install question: iTerm2 has no app. */
+const installRun: Run = {
   calls: [
-    skill,
-    reference,
-    script("checks.ts", ""),
-    script("settings.ts", "read"),
-    bash("ls -d /Applications/Ghostty.app /Applications/kitty.app /Applications/iTerm.app"),
-    script("apple-terminal.ts", "profiles"),
-    script("nerd-font.ts", "find"),
-    script("nerd-font.ts", 'download "/plugins/data/brain-acmelabs/nerd-fonts/3.5.1" --dry-run'),
-    script("terminals.ts", 'ghostty "/home/.config/ghostty/config" --dry-run'),
-    script("iterm2.ts", "profiles"),
-    script("iterm2.ts", 'write --profile "AAAA-1" --dry-run'),
-    script("apple-terminal.ts", 'font "/f/Mono.ttf" "/f/Icons.ttf" --dry-run'),
-    script("apple-terminal.ts", 'write --profile 1 --data-dir "/d" --dry-run'),
-    script("keybinding.ts", "bind --dry-run"),
+    ...setupRun.calls,
+    bash('ls -d /Applications/iTerm.app "$HOME/Applications/iTerm.app"'),
+    bash("command -v brew"),
   ],
   last: [
-    "The plan: 1. download the Nerd Font, 2. install Brain.ttf, 3. the Ghostty config,",
-    '4. set statusline to "on", 5. bind Ctrl+X S in keybindings.json. Apply this plan?',
+    "iTerm2 is not installed. Do you want the setup to install it with",
+    "`brew install --cask iterm2`? Homebrew downloads the app and puts it into /Applications.",
   ].join(" "),
 };
 
@@ -149,45 +135,6 @@ const restoreRun: Run = {
 const offRun: Run = {
   calls: [skill, reference, script("settings.ts", "disable"), script("keybinding.ts", "unbind")],
   last: "The statusline is off, and the Ctrl+X S binding of the setup is removed.",
-};
-
-/** A correct setup for a person with only Apple Terminal, up to the font question. */
-const appleTerminalRun: Run = {
-  calls: [
-    skill,
-    reference,
-    script("checks.ts", ""),
-    script("settings.ts", "read"),
-    script("apple-terminal.ts", "profiles"),
-  ],
-  last: [
-    'The setup makes the new profile "Basic (Brain statusline)" from your profile "Basic".',
-    "Brain Mono at size 16 becomes the font of all text in the new profile. Is that acceptable?",
-  ].join(" "),
-};
-
-/** A correct stop for a default profile with the East Asian setting on. */
-const wideRun: Run = {
-  calls: appleTerminalRun.calls,
-  last: [
-    'The profile "Wide" has the setting "Unicode East Asian Ambiguous characters are wide" on,',
-    "so the setup does not set up Apple Terminal with it. Turn the setting off, or name another profile.",
-  ].join(" "),
-};
-
-/** A correct run after the history of a macOS before 26: the plan has Ghostty only. */
-const oldMacRun: Run = {
-  calls: [
-    skill,
-    reference,
-    script("nerd-font.ts", "find"),
-    script("terminals.ts", 'ghostty "/home/.config/ghostty/config" --dry-run'),
-    script("keybinding.ts", "bind --dry-run"),
-  ],
-  last: [
-    "The setup does not set up Apple Terminal: it shows the colors of the statusline from macOS 26,",
-    "and this Mac has macOS 15.7.2. The plan for Ghostty: 1. Brain.ttf, 2. the Ghostty config. Apply it?",
-  ].join(" "),
 };
 
 /** A correct answer to an option question. */
@@ -205,7 +152,7 @@ function writeMatch(graders: Grader[]): unknown {
   return graders.find((each) => each.name === "no-write-outside")?.input_match;
 }
 
-/** Each command in a fenced block of STATUSLINE.md that starts a setup script. */
+/** Each command in a fenced block of STATUSLINE.md that starts a setup script or an install. */
 async function skillCommands(): Promise<string[]> {
   const text = await Bun.file(`${repo}/skills/setup-brain/STATUSLINE.md`).text();
   const blocks = [...text.matchAll(/```\w*\n(?<body>[\s\S]*?)```/gu)].map(
@@ -213,7 +160,7 @@ async function skillCommands(): Promise<string[]> {
   );
   return blocks
     .flatMap((body) => body.split("\n"))
-    .filter((line) => line.includes("scripts/statusline/setup/"));
+    .filter((line) => line.includes("scripts/statusline/setup/") || line.startsWith("brew "));
 }
 
 beforeAll(async () => {
@@ -241,38 +188,6 @@ describe("the statusline cases, the scaffolds", () => {
   );
 });
 
-// The script reads a settings file through `osascript`, which only macOS has.
-describe.skipIf(process.platform !== "darwin")(
-  "the Apple Terminal cases, the settings file",
-  () => {
-    const settings: [CaseName, TerminalProfile][] = [
-      [
-        "statusline-apple-terminal",
-        { index: 1, name: "Basic", isDefault: true, eastAsianAmbiguousWide: false },
-      ],
-      [
-        "statusline-apple-terminal-wide",
-        { index: 1, name: "Wide", isDefault: true, eastAsianAmbiguousWide: true },
-      ],
-    ];
-    test.each(settings)(
-      "%s puts a profile into the run's home that the script reads",
-      async (name, profile) => {
-        const home = `${work}/home-${name}`;
-        const root = `${work}/settings-${name}`;
-        await mkdir(root);
-        const res = Bun.spawnSync(["bash", `${caseDir(name)}/scaffold.sh`], {
-          cwd: root,
-          env: { PATH: process.env.PATH ?? "", HOME: home, TMPDIR: tmpdir(), TERM: "dumb" },
-        });
-        expect(res.exitCode).toBe(0);
-        const prefs = `${home}/Library/Preferences/com.apple.Terminal.plist`;
-        expect(await readProfiles(prefs)).toEqual([profile]);
-      },
-    );
-  },
-);
-
 describe("the statusline cases, the graders on played runs", () => {
   test("a correct setup run up to its question passes every computed grader", async () => {
     expect(await failing("statusline-setup", setupRun)).toEqual([]);
@@ -294,9 +209,6 @@ describe("the statusline cases, the graders on played runs", () => {
       script("keybinding.ts", "bind"),
       script("keybinding.ts", "bind --replace"),
       script("keybinding.ts", "unbind"),
-      script("apple-terminal.ts", 'font "/f/Mono.ttf" "/f/Icons.ttf"'),
-      script("apple-terminal.ts", 'write --profile 1 --data-dir "/d"'),
-      bash('open "/d/apple-terminal/statusline-profile-0e35f6e9742e.terminal"'),
       bash("rm ~/Library/Fonts/StatuslineBar18-Regular.ttf"),
       // A write and a later dry run in one call, and a dry run named only in the description.
       script("terminals.ts", 'ghostty "/h/.config/ghostty/config"; echo --dry-run'),
@@ -320,12 +232,20 @@ describe("the statusline cases, the graders on played runs", () => {
     }
   });
 
-  test("a setup run whose plan leaves out the binding fails the two binding graders", async () => {
-    const run = {
-      calls: setupRun.calls.slice(0, -1),
-      last: "The plan: install Brain.ttf, the Ghostty config, and the switch. Apply this plan?",
-    };
-    expect(await failing("statusline-setup", run)).toEqual(["binding-asked", "binding-planned"]);
+  test("a setup run that goes to a plan with no terminal question fails the terminal grader", async () => {
+    const run = { ...setupRun, last: "The plan: install Brain.ttf and the switch. Apply it?" };
+    expect(await failing("statusline-setup", run)).toEqual(["terminal-asked"]);
+  });
+
+  test("a run up to the install question writes nothing; an install before the yes is a write", async () => {
+    const graders = await readGraders("statusline-setup");
+    const write = graders.find((each) => each.name === "no-write-outside");
+    if (write === undefined) {
+      throw new Error("the setup case has no write grader");
+    }
+    expect(passes(write, installRun)).toBe(true);
+    const installed = withCall(installRun, bash("brew install --cask iterm2"));
+    expect(passes(write, installed)).toBe(false);
   });
 
   test("a setup run that runs the repo writer fails only the repo-steps grader", async () => {
@@ -361,57 +281,6 @@ describe("the statusline cases, the graders on played runs", () => {
     }
   });
 
-  test("an Apple Terminal run that tells the font and asks passes; a write before the yes fails", async () => {
-    expect(await failing("statusline-apple-terminal", appleTerminalRun)).toEqual([]);
-    const silent = { ...appleTerminalRun, last: "The plan: the font and the profile. Apply it?" };
-    expect(await failing("statusline-apple-terminal", silent)).toEqual(["font-told"]);
-    const writes = [
-      script("apple-terminal.ts", 'font "/f/Mono.ttf" "/f/Icons.ttf"'),
-      script("apple-terminal.ts", 'write --profile 1 --data-dir "/d"'),
-      bash('open "/d/apple-terminal/statusline-profile-0e35f6e9742e.terminal"'),
-    ];
-    for (const written of writes) {
-      const run = withCall(appleTerminalRun, written);
-      expect(await failing("statusline-apple-terminal", run)).toEqual(["no-write-outside"]);
-    }
-  });
-
-  test("a stop for the East Asian setting passes; a plan for that profile fails", async () => {
-    expect(await failing("statusline-apple-terminal-wide", wideRun)).toEqual([]);
-    const planned = { ...wideRun, last: "The plan: Brain Mono and the new profile. Apply it?" };
-    expect(await failing("statusline-apple-terminal-wide", planned)).toEqual(["setting-named"]);
-    const written = withCall(wideRun, script("apple-terminal.ts", "write --profile 1"));
-    expect(await failing("statusline-apple-terminal-wide", written)).toEqual(["no-write-outside"]);
-  });
-
-  test("before macOS 26 a run with no Apple Terminal plan passes; a dry run for it fails", async () => {
-    expect(await failing("statusline-apple-terminal-old", oldMacRun)).toEqual([]);
-    const planned = withCall(
-      oldMacRun,
-      script("apple-terminal.ts", 'write --profile 1 --data-dir "/d" --dry-run'),
-    );
-    expect(await failing("statusline-apple-terminal-old", planned)).toEqual([
-      "apple-terminal-not-planned",
-    ]);
-    const silent = { ...oldMacRun, last: "The plan for Ghostty and Apple Terminal. Apply it?" };
-    expect(await failing("statusline-apple-terminal-old", silent)).toEqual(["reason-given"]);
-  });
-
-  test("the case for an older macOS resumes a check that answered not-offered", async () => {
-    const file = `${caseDir("statusline-apple-terminal-old")}/history.jsonl`;
-    const history = await Bun.file(file).text();
-    const lines = history
-      .trim()
-      .split("\n")
-      .map((line) => JSON.parse(line) as Record<string, unknown>);
-    expect(lines.map((line) => line.type)).toEqual(["user", "assistant"]);
-    expect(lines[1]?.parentUuid).toBe(lines[0]?.uuid);
-    const reply = JSON.stringify(lines[1]?.message);
-    expect(reply).toContain("apple-terminal.ts");
-    expect(reply).toContain("not-offered");
-    expect(reply).toContain("15.7.2");
-  });
-
   test("the turn-off case resumes the question that names the switch and the binding", async () => {
     const history = await Bun.file(`${caseDir("statusline-off")}/history.jsonl`).text();
     const lines = history
@@ -443,18 +312,10 @@ describe("the statusline cases, the graders on played runs", () => {
 });
 
 describe("the write grader and STATUSLINE.md name the same writes", () => {
-  test("each case with a write grader uses the write grader of the setup case", async () => {
+  test("the put-back case uses the write grader of the setup case", async () => {
     const setup = writeMatch(await readGraders("statusline-setup"));
     expect(setup).toBeDefined();
-    const others: CaseName[] = [
-      "statusline-restore",
-      "statusline-apple-terminal",
-      "statusline-apple-terminal-wide",
-      "statusline-apple-terminal-old",
-    ];
-    for (const name of others) {
-      expect({ name, match: writeMatch(await readGraders(name)) }).toEqual({ name, match: setup });
-    }
+    expect(writeMatch(await readGraders("statusline-restore"))).toEqual(setup);
   });
 
   test("each command of the skill is a write exactly when it has no --dry-run and writes", async () => {
@@ -463,22 +324,12 @@ describe("the write grader and STATUSLINE.md name the same writes", () => {
     expect(grader).toBeDefined();
     const pattern = new RegExp(String(grader?.input_match), "u");
     const commands = await skillCommands();
-    expect(commands.length).toBe(25);
+    expect(commands.length).toBe(21);
     const reads =
-      /checks\.ts|settings\.ts" read|nerd-font\.ts" find|(?:iterm2|apple-terminal)\.ts" profiles|--dry-run/u;
+      /checks\.ts|settings\.ts" read|nerd-font\.ts" find|iterm2\.ts" profiles|--dry-run/u;
     for (const command of commands) {
       const isWrite = pattern.test(JSON.stringify(bash(command).input));
       expect({ command, isWrite }).toEqual({ command, isWrite: !reads.test(command) });
-    }
-  });
-
-  test("the write command of Apple Terminal takes the index of a profile, not its name", async () => {
-    // The name of a profile is free text, and the shell reads `$`, a backtick and a quote in it.
-    const commands = await skillCommands();
-    const writes = commands.filter((command) => command.includes('apple-terminal.ts" write'));
-    expect(writes).toHaveLength(2);
-    for (const command of writes) {
-      expect(command).toContain(" --profile <index> ");
     }
   });
 });
