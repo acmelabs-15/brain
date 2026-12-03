@@ -5,32 +5,22 @@
  *   bun scripts/statusline/setup/settings.ts <command> [--project <dir>] [--managed-dir <dir>] [--managed-plist <file>]
  *
  * Each command prints one JSON answer:
- *   read       each statusLine entry with its scope and file, the highest scope first, and the
- *              previous entry: { entries, previous }
- *   move-out   moves the statusLine entry of the user settings to the previous file:
- *              { result: "moved" | "none" | "managed" | "previous-exists", file, stillSet }
- *   move-back  puts the previous entry back at its old place: { result: "moved" | "none" | "conflict" }
+ *   read       each statusLine entry with its scope and file, the highest scope first: { entries }
  *   enable     sets only pluginConfigs["brain@acmelabs"].options.statusline to "on" (DEC-153)
  *   disable    sets the same option to "off"
  *              enable and disable answer { result: "set" | "unchanged", file, value }
- * Exit 0 after a write or no change; exit 1 when the step refuses (managed, previous-exists,
- * conflict) or a settings file is not a JSON object (result "error"), with nothing written; exit 2
- * for a usage error. "Put the old statusline back" is move-back, then disable.
+ * Exit 0 after a write or no change; exit 1 when a settings file is not a JSON object (result
+ * "error"), with nothing written; exit 2 for a usage error.
  *
- * The config folder is CLAUDE_CONFIG_DIR, else ~/.claude. It holds the user settings and
- * brain-statusline-previous.json, the previous statusLine entry. That file is outside the plugin
- * data folder, so an uninstall keeps it. --project is the folder whose .claude/ holds the project
- * and local settings (default: the working folder). --managed-dir and --managed-plist replace the
- * system places of the managed settings; the tests give throwaway ones.
+ * The config folder is CLAUDE_CONFIG_DIR, else ~/.claude. It holds the user settings. --project is
+ * the folder whose .claude/ holds the project and local settings (default: the working folder).
+ * --managed-dir and --managed-plist replace the system places of the managed settings; the tests
+ * give throwaway ones.
  *
- * A statusLine entry from managed settings cannot move: move-out reports it and writes nothing.
- * move-out moves only the user entry; a project or local entry stays and is named in stillSet.
- * move-out also refuses when a previous entry exists, and move-back refuses when the user settings
- * have a new statusLine entry, so that no command is lost.
+ * The script moves, changes and removes no statusLine entry (DEC-216): it only reads them.
  *
- * A write keeps each other key and value and the key order, and moveBack puts the entry back at its
- * old place. The bytes stay the same when the file has the form of JSON.stringify with its own
- * indent; else the answer says `reformatted: true`.
+ * A write keeps each other key and value and the key order. The bytes stay the same when the file
+ * has the form of JSON.stringify with its own indent; else the answer says `reformatted: true`.
  */
 import { chmod, mkdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -50,22 +40,6 @@ export type SettingsPaths = {
   managedPlist: string | null;
 };
 export type StatusLineEntry = { scope: Scope; file: string; statusLine: unknown };
-/** The content of brain-statusline-previous.json. */
-export type PreviousEntry = {
-  /** The settings file that held the entry. */
-  file: string;
-  /** The place of the key among the top-level keys of that file. */
-  position: number;
-  statusLine: unknown;
-  movedAt: string;
-};
-export type StatusLineReport = { entries: StatusLineEntry[]; previous: PreviousEntry | null };
-export type MoveResult =
-  | { result: "moved"; file: string; reformatted: boolean; stillSet: StatusLineEntry[] }
-  | { result: "none" }
-  | { result: "managed"; file: string }
-  | { result: "previous-exists"; file: string }
-  | { result: "conflict"; file: string };
 
 export type SwitchValue = "on" | "off";
 export type SwitchResult = {
@@ -75,7 +49,6 @@ export type SwitchResult = {
   reformatted: boolean;
 };
 
-export const PREVIOUS_FILE = "brain-statusline-previous.json";
 export const PLUGIN_ID = "brain@acmelabs";
 export const SWITCH_OPTION = "statusline";
 
@@ -188,10 +161,6 @@ function userSettingsFile(paths: SettingsPaths): string {
   return path.join(paths.configDir, "settings.json");
 }
 
-function previousFile(paths: SettingsPaths): string {
-  return path.join(paths.configDir, PREVIOUS_FILE);
-}
-
 /** The path of `file` with each symlink followed, or the path itself when it is absent. */
 function resolved(file: string): Promise<string> {
   return realpath(file).catch(() => path.resolve(file));
@@ -207,31 +176,8 @@ async function projectSource(paths: SettingsPaths, name: string): Promise<Source
   return same ? null : readSource(file);
 }
 
-/**
- * The previous entry, or null when there is none. It must name the user settings file of the
- * config folder, so that move-back writes no other file.
- */
-async function readPrevious(paths: SettingsPaths): Promise<PreviousEntry | null> {
-  const file = previousFile(paths);
-  const settings = await readSettings(file);
-  if (!settings) {
-    return null;
-  }
-  const { value } = settings;
-  if (value.statusLine === undefined) {
-    throw new SettingsError(file, "has no statusLine");
-  }
-  if (
-    typeof value.file !== "string" ||
-    (await resolved(value.file)) !== (await resolved(userSettingsFile(paths)))
-  ) {
-    throw new SettingsError(file, `${String(value.file)} is not the user settings file`);
-  }
-  return value as PreviousEntry;
-}
-
-/** Each statusLine entry with its scope, the highest scope first, and the previous entry. */
-export async function readStatusLine(paths: SettingsPaths): Promise<StatusLineReport> {
+/** Each statusLine entry with its scope, the highest scope first. */
+export async function statusLineEntries(paths: SettingsPaths): Promise<StatusLineEntry[]> {
   const managed = await managedSources(paths);
   const scoped: [Scope, Source | null][] = managed.map((source) => ["managed", source]);
   scoped.push(
@@ -245,7 +191,7 @@ export async function readStatusLine(paths: SettingsPaths): Promise<StatusLineRe
       entries.push({ scope, file: source.file, statusLine: source.value.statusLine });
     }
   }
-  return { entries, previous: await readPrevious(paths) };
+  return entries;
 }
 
 /** The text of `value` in the indent and the end of line of `like`. */
@@ -286,77 +232,6 @@ async function writeAtomic(file: string, text: string): Promise<void> {
   }
 }
 
-/** Moves the statusLine entry of the user settings to the previous file. */
-export async function moveOut(paths: SettingsPaths, now: Date = new Date()): Promise<MoveResult> {
-  const report = await readStatusLine(paths);
-  const managed = report.entries.find((entry) => entry.scope === "managed");
-  if (managed) {
-    return { result: "managed", file: managed.file };
-  }
-  if (report.previous) {
-    return { result: "previous-exists", file: previousFile(paths) };
-  }
-  const file = userSettingsFile(paths);
-  const settings = await readSettings(file);
-  if (!settings || settings.value.statusLine === undefined) {
-    return { result: "none" };
-  }
-
-  const previous: PreviousEntry = {
-    file,
-    position: Object.keys(settings.value).indexOf("statusLine"),
-    statusLine: settings.value.statusLine,
-    movedAt: now.toISOString(),
-  };
-  const rest = Object.fromEntries(
-    Object.entries(settings.value).filter(([key]) => key !== "statusLine"),
-  );
-  await writeAtomic(previousFile(paths), format(previous, null));
-  try {
-    await writeAtomic(file, format(rest, settings.text));
-  } catch (error) {
-    await rm(previousFile(paths), { force: true });
-    throw error;
-  }
-  return {
-    result: "moved",
-    file,
-    reformatted: isReformatted(settings.value, settings.text),
-    stillSet: report.entries.filter((entry) => entry.scope !== "user"),
-  };
-}
-
-/**
- * Puts the previous entry back at its old place in the user settings, and removes the previous
- * file. It reads no other settings file, so a broken project file does not stop it.
- */
-export async function moveBack(paths: SettingsPaths): Promise<MoveResult> {
-  const previous = await readPrevious(paths);
-  if (!previous) {
-    return { result: "none" };
-  }
-  const settings = await readSettings(previous.file);
-  const current = settings?.value ?? {};
-  if (current.statusLine !== undefined) {
-    return { result: "conflict", file: previous.file };
-  }
-
-  const entries = Object.entries(current);
-  const wanted = Number.isInteger(previous.position) ? previous.position : entries.length;
-  entries.splice(Math.min(Math.max(wanted, 0), entries.length), 0, [
-    "statusLine",
-    previous.statusLine,
-  ]);
-  await writeAtomic(previous.file, format(Object.fromEntries(entries), settings?.text ?? null));
-  await rm(previousFile(paths), { force: true });
-  return {
-    result: "moved",
-    file: previous.file,
-    reformatted: settings !== null && isReformatted(current, settings.text),
-    stillSet: [],
-  };
-}
-
 /** The object at `key` of `parent`, made when absent; an error when the key holds something else. */
 function objectAt(parent: JsonObject, key: string, file: string): JsonObject {
   const value = parent[key] ?? {};
@@ -391,9 +266,7 @@ export async function setStatusline(
 }
 
 const USAGE =
-  "bun scripts/statusline/setup/settings.ts read|move-out|move-back|enable|disable [--project <dir>] [--managed-dir <dir>] [--managed-plist <file>]";
-/** The answers after which the setup stops: nothing was written. */
-const REFUSALS = new Set(["managed", "previous-exists", "conflict"]);
+  "bun scripts/statusline/setup/settings.ts read|enable|disable [--project <dir>] [--managed-dir <dir>] [--managed-plist <file>]";
 
 /** The paths of the command line: the defaults, with each flag in the place of its default. */
 function pathsFromArgs(flags: string[], defaults: SettingsPaths): SettingsPaths | string {
@@ -415,9 +288,7 @@ function pathsFromArgs(flags: string[], defaults: SettingsPaths): SettingsPaths 
 }
 
 const COMMANDS: Record<string, (paths: SettingsPaths) => Promise<unknown>> = {
-  read: readStatusLine,
-  "move-out": (paths) => moveOut(paths),
-  "move-back": moveBack,
+  read: async (paths) => ({ entries: await statusLineEntries(paths) }),
   enable: (paths) => setStatusline(paths, "on"),
   disable: (paths) => setStatusline(paths, "off"),
 };
@@ -442,8 +313,7 @@ export async function main(
     throw error;
   });
   console.log(JSON.stringify(answer, null, 2));
-  const result = (answer as { result?: string }).result ?? "";
-  return result === "error" || REFUSALS.has(result) ? 1 : 0;
+  return (answer as { result?: string }).result === "error" ? 1 : 0;
 }
 
 if (import.meta.main) {
