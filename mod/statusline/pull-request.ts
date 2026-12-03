@@ -14,7 +14,7 @@ import type { OneRead } from "./kept-read";
 import { isGitHubRemote } from "./pills-left";
 import type { RepoInput } from "./pills-left";
 import { readPullRequestEntry, writePullRequestEntry } from "./store";
-import type { StoreCalls } from "./store";
+import type { PullRequestEntry, StoreCalls } from "./store";
 import { pickValue } from "./values";
 import type { OptionValues } from "./values";
 
@@ -207,6 +207,22 @@ export function withPullRequest(repo: RepoInput, number: number | undefined): Re
 }
 
 /**
+ * The store entry of the working tree for this branch and remote (R16.6), or `undefined`: with
+ * none, and when the store cannot be read. The read then runs as with no entry.
+ */
+async function storedEntry(
+  calls: PullRequestReadCalls,
+  target: PullRequestTarget,
+): Promise<PullRequestEntry | undefined> {
+  try {
+    return await readPullRequestEntry(calls, target);
+  } catch (error) {
+    calls.log(`statusline store statuslinePullRequests: not read, ${String(error)}`);
+    return undefined;
+  }
+}
+
+/**
  * One pull request read and the write of its number (R7.1, R16.2). The read is for the git facts
  * that the writer's copy has when it starts. At its end it changes only the number, in the value
  * that the copy has then: a git read that wrote in that time keeps its facts. A change of the
@@ -241,7 +257,7 @@ async function readAndWritePullRequest(
       await writeState(writer, calls, "statuslineRepo", withPullRequest(repo, number));
       return true;
     };
-    const stored = await readPullRequestEntry(calls, target);
+    const stored = await storedEntry(calls, target);
     if (stored !== undefined) {
       await writeNumber(stored.number ?? undefined);
       // The entry of the last read of this copy does not stop its next read: the timer of the

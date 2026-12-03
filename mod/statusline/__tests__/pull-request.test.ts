@@ -337,6 +337,11 @@ function entryAt(readAt: number) {
   return { branch: BRANCH, remote: FACTS.remote, number: 31, readAt };
 }
 
+/** A store call that rejects, as a call that does not get the lock of the store in time. */
+function noLock(): Promise<never> {
+  return Promise.reject(new Error("store: no lock in time"));
+}
+
 describe("the entry of the working tree in the store (R7.3, R16.6)", () => {
   test("the end of a read writes the entry of the working tree", async () => {
     const it = session();
@@ -401,4 +406,13 @@ describe("the entry of the working tree in the store (R7.3, R16.6)", () => {
       expect(it.ran).toHaveLength(2);
     });
   }
+
+  test("a store that rejects each call stops no read: the number of the read shows", async () => {
+    const it = session();
+    const calls = { ...it.calls, store: { statuslinePullRequests: { get: noLock, set: noLock } } };
+
+    await startRepo(it.memory, calls, ON);
+
+    expect(await it.repoValueNow()).toEqual({ ...FACTS, pullRequest: 31 });
+  });
 });
