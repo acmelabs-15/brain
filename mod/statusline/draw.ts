@@ -30,7 +30,7 @@ import { statuslineTree } from "./tree";
 import type { TreeElements } from "./tree";
 import { fixedCutOf, isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
-import { meetsVersionGate } from "./version-gate";
+import { isGateClosed } from "./version-gate";
 
 /** The props of the `StatusLine` site that the draw reads (RES-270, RES-279). */
 export type SiteProps = {
@@ -206,7 +206,7 @@ async function drawRows(
   if (session === undefined || host === undefined || repo === undefined || account === undefined) {
     return "absent";
   }
-  if (host.commandSet || host.isScreenReader || !meetsVersionGate(host.version)) {
+  if (isGateClosed(host)) {
     return "gate";
   }
   const { directory, modelId } = session;

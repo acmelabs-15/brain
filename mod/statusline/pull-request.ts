@@ -13,6 +13,7 @@ import { isGitHubRemote } from "./pills-left";
 import type { RepoInput } from "./pills-left";
 import { pickValue } from "./values";
 import type { OptionValues } from "./values";
+import { isGateClosed } from "./version-gate";
 
 /** `$.process.run(argv, init)`, with the fields of its answer that the read uses. */
 export type PullRequestRun = (
@@ -220,6 +221,10 @@ export function readRepoPullRequest(
   calls: PullRequestReadCalls,
   options: OptionValues,
 ): Promise<void> {
+  // While a gate of R1.2 is closed, no read starts (R16.11): this read goes to the network.
+  if (isGateClosed(memory.writer.copy.statuslineHost)) {
+    return Promise.resolve();
+  }
   return startOneRead(memory.repo.pullRequest, () =>
     readAndWritePullRequest(memory, calls, options),
   );

@@ -14,6 +14,7 @@ import { pullRequestKey, readRepoPullRequest, withPullRequest } from "./pull-req
 import type { PullRequestReadCalls } from "./pull-request";
 import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
+import { isGateClosed } from "./version-gate";
 
 /** A working copy as `$.vcs.detect` gives it (`VcsWorkingCopy`). */
 export type GitWorkingCopy = {
@@ -240,13 +241,17 @@ async function readAndWriteGit(
 /**
  * The git read, which writes the state value `statuslineRepo` (R16.10): one read, and one write
  * when the value changed (R16.4). The write draws each site that read the value. A hook starts
- * it and does not wait for it. One read runs at a time (`startOneRead`). It never rejects.
+ * it and does not wait for it. One read runs at a time (`startOneRead`). While a gate of R1.2 is
+ * closed, no read starts (R16.11). It never rejects.
  */
 export function readGit(
   memory: RepoMemory,
   calls: GitReadCalls,
   options: OptionValues,
 ): Promise<void> {
+  if (isGateClosed(memory.writer.copy.statuslineHost)) {
+    return Promise.resolve();
+  }
   return startOneRead(memory.repo.git, () => readAndWriteGit(memory, calls, options));
 }
 

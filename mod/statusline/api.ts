@@ -21,7 +21,7 @@ import type {
 
 import { askAccountData, configFilePath, isAccountDataOn, isLogin, isVariableSet } from "./account";
 import type { AccountCalls, AccountEnvironment } from "./account";
-import { readAccount, startAccount } from "./account-facts";
+import { readAccount } from "./account-facts";
 import type { AccountGetCalls, AccountReadCalls } from "./account-facts";
 import type { AccountFile, AccountFileData } from "./account-file";
 import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
@@ -49,7 +49,7 @@ import {
   takeKey,
 } from "./focus-hooks";
 import type { FocusCalls } from "./focus-hooks";
-import { atFileChanged, readGit, sessionWatchPaths, startRepo } from "./git";
+import { atFileChanged, readGit, sessionWatchPaths } from "./git";
 import type { GitReadCalls, RepoGetCalls } from "./git";
 import { readRepoPullRequest } from "./pull-request";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
@@ -65,7 +65,7 @@ import {
   readSession,
   startValues,
 } from "./session-read";
-import type { CutReadCalls, StateGetCalls, ValueCalls } from "./session-read";
+import type { CutReadCalls, GateCalls, StateGetCalls, ValueCalls } from "./session-read";
 import { checkClock, statuslineStarter } from "./start";
 import type { AccountRound, ClockCalls } from "./start";
 import type { TreeElements } from "./tree";
@@ -451,6 +451,16 @@ function valueCalls($: EngineInterface): ValueCalls {
 }
 
 /**
+ * The mods API calls of the gate read, with those of each read that waits for it (R16.11): the
+ * session read, the git read with the pull request read, and the account read. While a gate of
+ * R1.2 is closed, only the gate read runs; when it finds the gates open, it starts the others.
+ * `session.start` and the timer start the gate read.
+ */
+function gateCalls($: EngineInterface): ValueCalls & GateCalls {
+  return { ...valueCalls($), ...accountReadCalls($), ...stateGetCalls($) };
+}
+
+/**
  * The mods API calls of a draw (R2, R5.5, R16.1). Each call is spelled at its call site. For
  * the session, for the account, for the gates of R1.2 and for git a draw has only the reads of
  * their state values.
@@ -648,11 +658,9 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
   if (isStatuslineOn(options)) {
     // After a reload the focus value stays: a dialog in the pane closes (R16.8). It never rejects.
     void startFocus(drawState, focusHookCalls($));
-    // Each read runs one time and writes its state value (R16.5). It never rejects.
-    void startValues(drawState, valueCalls($), options);
-    // The git read, and then the pull request read (R7.3, R16.10). It never rejects.
-    void startRepo(drawState, repoCalls($), options);
-    void startAccount(drawState, accountReadCalls($), options);
+    // The gate read runs first. With the gates of R1.2 open, each other read then runs one time
+    // and writes its state value (R16.5, R16.11). It never rejects.
+    void startValues(drawState, gateCalls($), options);
   }
   try {
     await starter.start(
@@ -666,7 +674,7 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
           void readSession(drawState, valueCalls($), options);
         },
         readGates: () => {
-          void readGates(drawState, valueCalls($), options);
+          void readGates(drawState, gateCalls($), options);
         },
         readGit: () => {
           void readGit(drawState, repoCalls($), options);

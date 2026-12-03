@@ -20,6 +20,7 @@ import type { FocusCalls, ModMemory } from "./focus-hooks";
 import { settled } from "./settled";
 import { pickValue } from "./values";
 import type { OptionValues } from "./values";
+import { isGateClosed } from "./version-gate";
 
 /**
  * `cachedExtraUsageDisabledReason` of the text of the config file of Claude Code, `.claude.json`
@@ -223,7 +224,10 @@ async function runAccountReads(
   }
 }
 
-/** Starts the reads, or asks the read that runs for one more read after it. */
+/**
+ * Starts the reads, or asks the read that runs for one more read after it. While a gate of R1.2
+ * is closed, no read starts (R16.11).
+ */
 function startAccountReads(
   memory: AccountReadMemory,
   calls: AccountReadCalls,
@@ -231,6 +235,9 @@ function startAccountReads(
   before?: () => Promise<void>,
 ): Promise<void> {
   const { account } = memory;
+  if (isGateClosed(memory.writer.copy.statuslineHost)) {
+    return Promise.resolve();
+  }
   if (account.running !== undefined) {
     account.again = true;
     return account.running;
