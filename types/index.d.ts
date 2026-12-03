@@ -61,12 +61,19 @@ declare module "claude-code" {
       } | null;
       /**
        * Only what the account pills draw (SPEC-010 R16.7, agent's choice 81). Each plugin can read
-       * it, so it holds no token, no handle, no account id and no organization id.
+       * it, so it holds no token, no handle, no account id and no organization id. A session with
+       * no account data (R6.7) has the two facts and no figures.
        */
       statuslineAccount: {
-        /** The usage credits pill shows: the rule of R2.6 for the login. */
+        /**
+         * The usage credits pill shows (R2.6): its option is on, the person has a login, and the
+         * config file of Claude Code does not say that usage credits are off.
+         */
         creditsPillShows: boolean;
-        /** Usage credits are off (R2.6). */
+        /**
+         * Usage credits are off by the config file of Claude Code (R2.6), in a session that takes
+         * part in the account data: the rule for fast mode reads it (R15.7).
+         */
         creditsOff: boolean;
         /** The figures of the last usage answer; absent with no answer. */
         usage?: {
@@ -79,14 +86,15 @@ declare module "claude-code" {
           /** The used share of the weekly limit for all models (R6.4). */
           allModelsWeeklyPercent?: number;
         };
-        /** The amounts of the usage credits pill, in US dollars; absent with no amounts. */
+        /** The figures of the last credits answer, in US dollars; absent with no answer. */
         credits?: {
           /** The time of the credits answer, in milliseconds since 1970 (R6.6). */
           answeredAt: number;
-          usedUsd: number;
           leftUsd: number;
-          monthlyLimitUsd?: number;
           autoReloadUsd?: number;
+          /** From the usage answer; absent while the usage credits pill has no amounts. */
+          usedUsd?: number;
+          monthlyLimitUsd?: number;
         };
       };
       /**

@@ -2,12 +2,14 @@ import { describe, expect, test } from "bun:test";
 
 import type { AccountFacts } from "../account-facts";
 import type { AccountFileData } from "../account-file";
+import { accountValueOf } from "../account-pills";
 import { accountCanRunFastMode } from "../fast-mode";
 
 // SPEC-010 R15.7, "When the account cannot run fast mode" (DEC-190, agent's choice 54): one plain
-// function on the account facts. The account cannot run fast mode when usage credits are off, no
-// usage credits are left, or the monthly limit is reached. Where the mod does not know, the
-// account counts as able to run fast mode.
+// function on the account value, which the account read makes from the account facts (R16.7).
+// The account cannot run fast mode when usage credits are off, no usage credits are left, or the
+// monthly limit is reached. Where the mod does not know, the account counts as able to run fast
+// mode.
 
 // 2026-12-02 12:00 UTC.
 const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
@@ -42,8 +44,9 @@ function facts(change: Partial<AccountFacts> = {}): AccountFacts {
   return { hasLogin: true, tokenVariableSet: false, ...change };
 }
 
-function canRun(account: AccountFacts): boolean {
-  return accountCanRunFastMode({ facts: account, options: OPTIONS, now: NOW });
+/** The rule on the account value that the account read makes of the facts of a session. */
+function canRun(account: AccountFacts, options: Record<string, unknown> = OPTIONS): boolean {
+  return accountCanRunFastMode(accountValueOf(account, options), NOW);
 }
 
 /** An account that can run fast mode: 40 of its credits are left, 10 of a limit of 50 are used. */
@@ -85,10 +88,9 @@ describe("accountCanRunFastMode (R15.7, DEC-190)", () => {
     ).toBe(true);
     expect(canRun(facts({ hasLogin: false, data: noCredits }))).toBe(true);
     expect(
-      accountCanRunFastMode({
-        facts: facts({ data: noCredits, extraUsageDisabledReason: off }),
-        options: { ...OPTIONS, statuslineAccountData: "off" },
-        now: NOW,
+      canRun(facts({ data: noCredits, extraUsageDisabledReason: off }), {
+        ...OPTIONS,
+        statuslineAccountData: "off",
       }),
     ).toBe(true);
   });

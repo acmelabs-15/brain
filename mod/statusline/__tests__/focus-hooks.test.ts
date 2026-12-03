@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
 import { dialogCellsOf, rowsOf, elements as uiElements } from "../../ui/__tests__/stand-in";
+import { readAccount } from "../account-facts";
 import { focusAtom } from "../atoms";
 import { dialogTree } from "../dialogs";
 import { drawBand, runFocusCommand, startFocus, takeKey } from "../focus-hooks";
 import type { BandDraw } from "../focus-hooks";
 import { readSession } from "../session-read";
 import { draw, readValues } from "./draw-stand-in";
+import type { SessionFacts } from "./draw-stand-in";
 import {
   REFERENCE_OPTIONS,
   SCREENS,
@@ -451,6 +453,52 @@ describe("the facts of the focus value and the session value (R16.8)", () => {
     await runFocusCommand(mod.host.memory, mod.hooks);
     const { stop, facts } = await focusNow(mod);
     expect({ stop, fastRow: facts?.fastRow }).toEqual({ stop: "directory", fastRow: true });
+  });
+});
+
+const HOUR = 3_600_000;
+
+/** A person with a login, whose account has no usage credits left by an answer of this minute. */
+function noCreditsLeft(mod: Mod): SessionFacts {
+  const answeredAt = mod.calls.time;
+  return {
+    ...mod.calls.facts,
+    hasLogin: true,
+    data: { usage: {}, credits: { answeredAt, figures: { leftUsd: 0 } } },
+  };
+}
+
+describe("the facts of the focus value and the account value (R15.7, R16.8)", () => {
+  test("while the focus is on, the account read writes the rule for fast mode again, before any draw", async () => {
+    const mod = await startedMod();
+    await take(mod, ["statusline-focus"]);
+    const { facts: before } = await focusNow(mod);
+    const draws = mod.sites.statusline.trees.length;
+
+    mod.calls.facts = noCreditsLeft(mod);
+    await readAccount(mod.host.memory, mod.calls, REFERENCE_OPTIONS);
+
+    const { facts: after } = await focusNow(mod);
+    expect(before?.accountCanRunFastMode).toBe(true);
+    expect(after).toEqual({ ...before, accountCanRunFastMode: false } as typeof after);
+    expect(mod.sites.statusline.trees).toHaveLength(draws);
+  });
+
+  test("the account read works the rule out with its clock: a credits answer of 2 hours ago counts no more (R6.6)", async () => {
+    const mod = await startedMod();
+    await take(mod, ["statusline-focus"]);
+    mod.calls.facts = noCreditsLeft(mod);
+    await readAccount(mod.host.memory, mod.calls, REFERENCE_OPTIONS);
+    const { facts: atTheAnswer } = await focusNow(mod);
+
+    mod.calls.time += 2 * HOUR;
+    await readAccount(mod.host.memory, mod.calls, REFERENCE_OPTIONS);
+
+    const { facts: twoHoursLater } = await focusNow(mod);
+    expect([atTheAnswer?.accountCanRunFastMode, twoHoursLater?.accountCanRunFastMode]).toEqual([
+      false,
+      true,
+    ]);
   });
 });
 

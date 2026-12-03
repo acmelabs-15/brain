@@ -214,12 +214,24 @@ export async function runFocusCommand(
 }
 
 /**
+ * A read changed its part of the facts in the memory (R16.8). While the focus is on, the facts of
+ * the focus value are written again, so a key and a dialog read no second value. With the focus
+ * off nothing is written: the value has no facts then, and the command of the focus writes them
+ * when the focus starts. Before the first draw of this copy of the mod the facts of a draw are
+ * absent, and the write waits for that draw. It never rejects.
+ */
+async function writeFactsOfMemory(memory: ModMemory, calls: FocusCalls): Promise<void> {
+  if (memory.focus.drawFacts !== undefined) {
+    await changeFocus(memory.writer, calls, (state) => {
+      noteFacts(state, memory.focus);
+    });
+  }
+}
+
+/**
  * The session read or the gate read made the facts of its two state values (R16.8). At a change
- * of them, while the focus is on, the facts of the focus value are written again, so a key and a
- * dialog read no second value. With the focus off nothing is written: the value has no facts
- * then, and the command of the focus writes them when the focus starts. Before the first draw of
- * this copy of the mod the facts of a draw are absent, and the write waits for that draw. It
- * never rejects.
+ * of them, the facts of the focus value are written again (`writeFactsOfMemory`). It never
+ * rejects.
  */
 export async function writeFocusFacts(
   memory: ModMemory,
@@ -230,11 +242,24 @@ export async function writeFocusFacts(
     return;
   }
   memory.focus.valueFacts = valueFacts;
-  if (memory.focus.drawFacts !== undefined) {
-    await changeFocus(memory.writer, calls, (state) => {
-      noteFacts(state, memory.focus);
-    });
+  await writeFactsOfMemory(memory, calls);
+}
+
+/**
+ * The account read worked out whether the account can run fast mode (R15.7, R16.8). At a change
+ * of that fact, the facts of the focus value are written again, as `writeFocusFacts` does for the
+ * facts of the session read and of the gate read. It never rejects.
+ */
+export async function writeAccountFact(
+  memory: ModMemory,
+  calls: FocusCalls,
+  accountCanRunFastMode: boolean,
+): Promise<void> {
+  if (memory.focus.accountCanRunFastMode === accountCanRunFastMode) {
+    return;
   }
+  memory.focus.accountCanRunFastMode = accountCanRunFastMode;
+  await writeFactsOfMemory(memory, calls);
 }
 
 /**

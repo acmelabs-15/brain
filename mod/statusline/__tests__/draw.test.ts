@@ -5,6 +5,7 @@ import type { SiteProps } from "../draw";
 import { statuslineRows } from "../layout";
 import { leftPills } from "../pills-left";
 import { rightPills } from "../pills-right";
+import { readGates, readSession } from "../session-read";
 import { statuslineTree } from "../tree";
 import {
   ENGINE,
@@ -31,9 +32,9 @@ import type { Node, StandIn, StandInCalls } from "./draw-stand-in";
 // the tree of the layout when the gates of R1.2 hold, and answers `next(e)` when one fails. The
 // stand-in is the typical session of `draw-stand-in.ts`: a person with no login and no account
 // data; `account-pills.test.ts` has the other cases.
-// A draw reads the session value and the host value (R16.1). `readAndDraw` first runs the session
-// read and the gate read, as the timer of a session does, so the draw has the values of the
-// session as the stand-in answers now.
+// A draw reads the session value, the host value and the account value (R16.1). `readAndDraw`
+// first runs the session read, the gate read and the account read, as the timer of a session
+// does, so the draw has the values of the session as the stand-in answers now.
 
 /**
  * The tree that the layout gives for the inputs of the stand-in, built by hand. With no `effort`
@@ -180,6 +181,14 @@ describe("the state values of a draw (R16.1, R16.5)", () => {
   test("with no session value or no host value the draw gives next(e) while it has no last draw", async () => {
     const calls = standIn();
     const state = newDrawState();
+
+    expect(await draw(calls, ON, PROPS, state)).toBe(ENGINE);
+  });
+
+  test("with no account value the draw gives next(e) while it has no last draw", async () => {
+    const calls = standIn();
+    const state = newDrawState();
+    await Promise.all([readSession(state, calls, ON), readGates(state, calls, ON)]);
 
     expect(await draw(calls, ON, PROPS, state)).toBe(ENGINE);
   });

@@ -288,7 +288,7 @@ export type AccountSession = {
  * pills act as with no account data, also while the file holds new figures.
  *
  * This is the one rule of the request gate and the show gate: the round of the account data, the
- * read of the account facts and the inputs of the pills each use it.
+ * read of the account facts and the account value each use it.
  */
 export function takesPartInAccountData(options: OptionValues, session: AccountSession): boolean {
   return (
