@@ -1093,6 +1093,15 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 158 | A snap of a screen plan can name the renderers that take it (`renderers`) (task 76) | Testing Strategy |
 | 159 | The focus plan checks the Directory dialog in fullscreen rendering too: it shows "Open in Finder" and not "Copy path" (task 76) | Testing Strategy |
 | 160 | The renderer of each screen of the replay is a constant of `SCREENS` in `focus-reference.ts`. The stand-in of the replay did not change (task 76) | R15.11 |
+| 161 | `reducedMotion` is a required field of the host value and of the facts, as `testDialog` is. A host value of an older copy of the mod has no such field for at most one gate read; the body then moves row by row (task 77) | R16.2 |
+| 162 | A read of the setting of reduced motion that fails counts as no setting: the body moves row by row. The settings reference of Claude Code has the key `prefersReducedMotion`, so the rule of choice 126 for a missing key is not needed (task 77) | R15.5, R16.3 |
+| 163 | A key in a move works its target row out from the row where the body is, not from the old target row. It also moves the body 1 row, as each key that starts a move (task 77) | R15.5 |
+| 164 | A key whose control or item shows whole at the row of the body ends a move: the target row goes, and the next tick stops the timer (task 77) | R15.5 |
+| 165 | A key that is no key of the body, such as a letter, leaves a move as it is (task 77) | R15.5 |
+| 166 | A tick whose call fails writes one line to the debug log and stops the timer. The target row stays in the value, and the next key of the dialog starts the timer again (task 77) | R16.11 |
+| 167 | A tick does not wait for the tick before it. Two ticks that read the same version give one write that lands and one that does not (task 77) | R16.11 |
+| 168 | The period of 30 ms is the literal of the call in `api.ts`, as the 5 seconds of the other timer are (task 77) | R16.11 |
+| 169 | The stand-in host has `every` and `tick`. `take()` of the replay runs the timer to its end after each step; `settle()` does not, so a test can read each frame (task 77) | R16.13 |
 
 ## Open Questions
 
@@ -1110,4 +1119,4 @@ Peter reviewed the agent's choices 49 to 102 at checkpoint 56, on 2026-12-03, in
 
 The choices 103 to 108 (task 71) and 109 to 116 (task 69) are the build's own. Peter did not review them as a list.
 
-Peter looked at the last prototype of the new dialog on 2026-12-03 and called it right (DEC-213). That confirms the values of the choices 118, 120, 122, 123, 124 and 125, and the key rule of R15.7 for the pair. The same day he approved the change of the spec for DEC-209 in the question dialog ("Approve"), with the older rules that it changes: the choices 68, 72, 79 and 80, the rule "the first form that fits" for the classic renderer and the pane only, the named exception of the replay for 29 states, EFFORT beside FAST MODE in a window of 66 rows or more, and reduced motion from the setting `prefersReducedMotion`. The choices 117, 119, 121 and 126 to 131 (the draft of task 73) 132 to 143 (task 74), 144 (task 35), 145 to 152 (task 75) and 153 to 160 (task 76) are the build's own; he did not review them as a list.
+Peter looked at the last prototype of the new dialog on 2026-12-03 and called it right (DEC-213). That confirms the values of the choices 118, 120, 122, 123, 124 and 125, and the key rule of R15.7 for the pair. The same day he approved the change of the spec for DEC-209 in the question dialog ("Approve"), with the older rules that it changes: the choices 68, 72, 79 and 80, the rule "the first form that fits" for the classic renderer and the pane only, the named exception of the replay for 29 states, EFFORT beside FAST MODE in a window of 66 rows or more, and reduced motion from the setting `prefersReducedMotion`. The choices 117, 119, 121 and 126 to 131 (the draft of task 73) 132 to 143 (task 74), 144 (task 35), 145 to 152 (task 75), 153 to 160 (task 76) and 161 to 169 (task 77) are the build's own; he did not review them as a list.

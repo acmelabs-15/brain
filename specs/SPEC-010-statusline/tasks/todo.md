@@ -1613,17 +1613,17 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** After a key the body of a dialog moves row by row to the control or the item of the key (SPEC-010 R15.5, R16.11; DEC-209). The key moves the body 1 row and writes the target row, `bodyTarget`. A timer of 30 ms, `$.clock.every`, runs only while a move runs: each tick is one read and one write of the focus value, and that write draws the band. No `$.ui.invalidate` goes, and no draw makes a new call. With reduced motion the body jumps, as task 76 built it. The task also holds the one measure that DEC-209 asks for.
 
 **Acceptance criteria:**
-- [ ] A key that leaves its control or item outside the body writes `bodyRow` 1 row nearer, and `bodyTarget`. The timer starts when none runs. Each tick moves `bodyRow` 1 row. The tick at the target row removes `bodyTarget` and stops the timer with `cancel()`. With the timer of the stand-in, a move of 6 rows is the key and 5 ticks, with 6 draws of the band.
-- [ ] A second key in a move moves the focus at once and gives a new target row, and the body goes on from its row. Enter and Esc end a move. A tick that finds no move stops the timer. A tick whose write does not land moves nothing, and the next tick tries again. After a reload in a move, the new copy writes the target row as `bodyRow` in `session.start`.
-- [ ] Reduced motion: the gate read reads the setting, the fact is in `statuslineHost` and in the facts of the focus value, and with it a key starts no timer. Before the code, the task checks the key `prefersReducedMotion` against the settings docs of Claude Code, and the result file says what the docs give. If the docs do not have the key, the rule of the agent's choice 126 holds.
-- [ ] The test of R16.13 passes for each frame of a move: a draw calls only `$.ui.resolve`, `$.clock.now()` and the reads of its state values.
-- [ ] The measure: one run in a session with no model, at 160 by 44, with Down on MODEL in the Model dialog, a move of 6 rows. The result file has the time from the key to the last frame, the time between two frames, the time of the band hook for a frame, the count of the draws of the statusline in the move, and the slowest key, beside the figures of the prototype (a frame each 31 to 36 ms, about 180 ms, 2.1 to 4.3 ms, 4 draws). A move that ends later than 300 ms after its key, or a key later than 50 ms, is a finding for Peter with the other way of the agent's choice 128. It is not a pass.
-- [ ] The replay and the default look check pass with no new exception and no change of test data.
+- [x] A key that leaves its control or item outside the body writes `bodyRow` 1 row nearer, and `bodyTarget`. The timer starts when none runs. Each tick moves `bodyRow` 1 row. The tick at the target row removes `bodyTarget` and stops the timer with `cancel()`. With the timer of the stand-in, a move of 6 rows is the key and 5 ticks, with 6 draws of the band.
+- [x] A second key in a move moves the focus at once and gives a new target row, and the body goes on from its row. Enter and Esc end a move. A tick that finds no move stops the timer. A tick whose write does not land moves nothing, and the next tick tries again. After a reload in a move, the new copy writes the target row as `bodyRow` in `session.start`.
+- [x] Reduced motion: the gate read reads the setting, the fact is in `statuslineHost` and in the facts of the focus value, and with it a key starts no timer. Before the code, the task checks the key `prefersReducedMotion` against the settings docs of Claude Code, and the result file says what the docs give. If the docs do not have the key, the rule of the agent's choice 126 holds.
+- [x] The test of R16.13 passes for each frame of a move: a draw calls only `$.ui.resolve`, `$.clock.now()` and the reads of its state values.
+- [x] The measure: one run in a session with no model, at 160 by 44, with Down on MODEL in the Model dialog, a move of 6 rows. The result file has the time from the key to the last frame, the time between two frames, the time of the band hook for a frame, the count of the draws of the statusline in the move, and the slowest key, beside the figures of the prototype (a frame each 31 to 36 ms, about 180 ms, 2.1 to 4.3 ms, 4 draws). A move that ends later than 300 ms after its key, or a key later than 50 ms, is a finding for Peter with the other way of the agent's choice 128. It is not a pass.
+- [x] The replay and the default look check pass with no new exception and no change of test data.
 
 **Verification:**
-- [ ] `bun test mod/statusline scripts/statusline/golden`; `bun run typecheck`.
-- [ ] The one run of the measure, with its command and its output in the result file. It is no repo test.
-- [ ] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
+- [x] `bun test mod/statusline scripts/statusline/golden`; `bun run typecheck`.
+- [x] The one run of the measure, with its command and its output in the result file. It is no repo test.
+- [x] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
 
 **Files likely touched:**
 - `mod/statusline/focus-hooks.ts`, `mod/statusline/api.ts`, `mod/statusline/dialogs.ts`
