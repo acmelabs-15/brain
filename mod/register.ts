@@ -35,17 +35,6 @@ import type { focusCommand } from "./statusline/focus";
  * A `ui.key` hook hears each key at the prompt: with the switch off, the mod hears none.
  */
 function onWhileSwitchOn(on: On, options: PluginOptions): void {
-  // The command starts the focus, and its second run ends it. The answer has no text, so the
-  // transcript gets no row. `claude plugin validate` reads the name only as a literal;
-  // `satisfies` holds it to `focus.ts`.
-  on("command.run", { command: "statusline-focus" satisfies typeof focusCommand }, ($) => {
-    try {
-      toggleStatuslineFocus($);
-    } catch (error) {
-      $.ui.log(`statusline focus command: ${String(error)}`, { to: "debug" });
-    }
-    return {};
-  });
   // While the focus is on, the mod takes its keys: `{}` takes a key, and `next(e)` lets it go
   // on to the prompt (RES-301 point 2). While the focus is off, each key goes on. The hook
   // waits for one read and one write of the focus value before it answers (R16.8).
@@ -141,6 +130,21 @@ export function register(on: On, options: PluginOptions): void {
   on("ui.render", { component: "StatusLine" }, ($, e, next) =>
     drawStatusline($, e, () => next(e), options),
   );
+
+  // The command of the keyboard focus (SPEC-010 R15.1): it starts the focus, and its second run
+  // ends it. The answer has no text, so the transcript gets no row. This hook is there in each
+  // session, also with the switch off (task 84): Ctrl+X S is bound for each project, and the key
+  // then does nothing in place of "Unknown command". The hook hears only this command, and no
+  // key. `claude plugin validate` reads the name only as a literal; `satisfies` holds it to
+  // `focus.ts`.
+  on("command.run", { command: "statusline-focus" satisfies typeof focusCommand }, ($) => {
+    try {
+      toggleStatuslineFocus($, options);
+    } catch (error) {
+      $.ui.log(`statusline focus command: ${String(error)}`, { to: "debug" });
+    }
+    return {};
+  });
 
   // The two notes of the effort level of the model pill (SPEC-010 R2.3, R16.9): the text of the
   // `Welcome` site and the effort level of `turn.step`. Each hook passes its event on unchanged.

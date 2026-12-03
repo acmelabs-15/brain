@@ -12,16 +12,18 @@ type Handler = (
   e: Record<string, unknown>,
   next: (e: unknown) => Promise<unknown>,
 ) => unknown;
-/** `on(event, hook)` or `on(event, matcher, hook)`: the stand-in reads the first two. */
-type On = (event: string, matcherOrHook: unknown) => void;
+/** `on(event, hook)` or `on(event, matcher, hook)`. */
+type On = (event: string, matcherOrHook: unknown, hook?: Handler) => void;
 
 const { register } = (await import(REGISTER_FILE)) as {
   register: (on: On, options: Record<string, unknown>) => void;
 };
 
-/** The hooks that are there only while the switch is on (R16.14). */
+/**
+ * The hooks that are there only while the switch is on (R16.14). The `command.run` hook of the
+ * command of the keyboard focus is none of them: it is there in each session (task 84).
+ */
 const SWITCH_HOOKS = [
-  "command.run",
   "ui.key",
   "ui.scroll",
   "ui.render AbovePrompt",
@@ -61,6 +63,10 @@ type Seen = {
   notices: string[];
   /** The count of the timers that `$.clock.every` started. */
   timers: number;
+  /** Each command that `$.command.register` registered: its name, and if it is hidden. */
+  commands: { name: string; isHidden?: boolean }[];
+  /** The `command.run` hook of the command `statusline-focus`. */
+  runFocusCommand?: Handler;
 };
 
 /**
@@ -88,6 +94,12 @@ function standIn$(session: Session, seen: Seen): unknown {
       },
       after: () => never,
       now: () => never,
+    },
+    command: {
+      register: (spec: { name: string; isHidden?: boolean }) => {
+        seen.commands.push({ name: spec.name, isHidden: spec.isHidden });
+        return Promise.resolve();
+      },
     },
     process: { hookEnv: () => Promise.resolve({ CLAUDE_PLUGIN_DATA: "/data" }) },
     fs: {
@@ -121,9 +133,9 @@ async function hookedEvents(
   session: Session = {},
 ): Promise<Seen> {
   const events: string[] = [];
-  const seen: Seen = { atRegister: [], afterStart: events, notices: [], timers: 0 };
+  const seen: Seen = { atRegister: [], afterStart: events, notices: [], timers: 0, commands: [] };
   let start: Handler | undefined;
-  register((event, matcherOrHook) => {
+  register((event, matcherOrHook, hook) => {
     const site =
       typeof matcherOrHook === "object" && matcherOrHook !== null && "component" in matcherOrHook
         ? ` ${String(matcherOrHook.component)}`
@@ -131,6 +143,9 @@ async function hookedEvents(
     events.push(`${event}${site}`);
     if (event === "session.start" && typeof matcherOrHook === "function") {
       start = matcherOrHook as Handler;
+    }
+    if (event === "command.run") {
+      seen.runFocusCommand = hook;
     }
   }, options);
   seen.atRegister = [...events];
@@ -202,5 +217,41 @@ describe("the hooks that are there only while the switch is on (R16.14)", () => 
     const seen = await hookedEvents({ statusline: "on" });
     expect(seen.timers).toBe(1);
     expect(seen.notices).toEqual([]);
+  });
+});
+
+// SPEC-010 R15.1 (task 84): the setup binds Ctrl+X S in the one `keybindings.json` of the config
+// folder, so the key runs the command in each project. The command is there in each session where
+// the mod is loaded, so that Claude Code does not answer "Unknown command: /statusline-focus".
+describe("the command of the keyboard focus while the switch is off (R15.1)", () => {
+  /** A `$` that notes each name that a hook reads of it. */
+  function watched$(touched: string[]): unknown {
+    return new Proxy(
+      {},
+      {
+        get: (_target, name: string) => {
+          touched.push(name);
+          return unanswered();
+        },
+      },
+    );
+  }
+
+  test("the command is registered, hidden from the command list, and a run of it changes nothing and prints nothing", async () => {
+    const seen = await hookedEvents({ statusline: "off" });
+    expect(seen.commands).toEqual([{ name: "statusline-focus", isHidden: true }]);
+    expect(seen.atRegister).toContain("command.run");
+
+    const touched: string[] = [];
+    const answer = await seen.runFocusCommand?.(watched$(touched), {}, () => never);
+
+    // An answer with no `text` prints no row, and the hook made no call of the mods API.
+    expect(answer).toEqual({});
+    expect(touched).toEqual([]);
+  });
+
+  test("with the switch on, the command is registered and shows in the command list", async () => {
+    const seen = await hookedEvents({ statusline: "on" });
+    expect(seen.commands).toEqual([{ name: "statusline-focus", isHidden: undefined }]);
   });
 });
