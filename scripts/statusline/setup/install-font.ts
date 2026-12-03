@@ -120,16 +120,17 @@ function real(file: string): Promise<string> {
   return realpath(file).catch(() => file);
 }
 
-/** Asks the font system for the family Brain until it gives `file`, or until the timeout. */
+/** Asks the font system for the family until it gives `file`, or until the timeout. */
 export async function waitForFont(
   file: string,
   find: FontFinder,
   { timeoutMs = DEFAULT_TIMEOUT_MS, intervalMs = DEFAULT_INTERVAL_MS }: WaitOptions = {},
+  family = FAMILY,
 ): Promise<WaitAnswer> {
   const wanted = await real(file);
   const start = performance.now();
   for (;;) {
-    const seen = await find(FAMILY);
+    const seen = await find(family);
     const seenFiles = await Promise.all(seen.map(real));
     const found = seenFiles.includes(wanted);
     const waitedMs = Math.round(performance.now() - start);
@@ -168,7 +169,8 @@ export type InstallAnswer = {
   message: string;
 };
 
-async function readFont(file: string): Promise<SourceFont> {
+/** The source font in a file; a missing file stops the build with a message. */
+export async function readFont(file: string): Promise<SourceFont> {
   const source = Bun.file(file);
   if (!(await source.exists())) {
     throw new FontBuildError(`no font file at ${file}`);
@@ -176,13 +178,13 @@ async function readFont(file: string): Promise<SourceFont> {
   return readSourceFont(new Uint8Array(await source.arrayBuffer()), file);
 }
 
-/** The files of the family Brain in the folder other than Brain.ttf: the install removes them. */
-async function olderFiles(folder: string, file: string): Promise<string[]> {
+/** The files of the family in the folder other than `file`: the install removes them. */
+export async function olderFiles(folder: string, file: string, family = FAMILY): Promise<string[]> {
   const names = await readdir(folder).catch(() => []);
   const older: string[] = [];
   for (const name of names.toSorted()) {
     const other = path.join(folder, name);
-    if (other !== file && /\.(?:ttf|otf)$/iu.test(name) && (await familyOf(other)) === FAMILY) {
+    if (other !== file && /\.(?:ttf|otf)$/iu.test(name) && (await familyOf(other)) === family) {
       older.push(other);
     }
   }
