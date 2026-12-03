@@ -10,7 +10,7 @@ import type { AccountFacts } from "./account-facts";
 import { isAnswerFresh } from "./account-file";
 import type { AccountFileData } from "./account-file";
 import type { AccountValue } from "./atoms";
-import type { AccountFigures, RateLimit } from "./pills-right";
+import type { AccountCredits, AccountFigures, RateLimit } from "./pills-right";
 import { pickValue } from "./values";
 import type { OptionValues } from "./values";
 
@@ -128,6 +128,23 @@ export type AccountPillFacts = {
 };
 
 /**
+ * The amounts of the usage credits pill from the credits figures of the account value. No amounts
+ * with no amount used: the usage answer does not say that usage credits are on, or it is too old.
+ */
+function creditsAmountsOf(credits: AccountValue["credits"]): AccountCredits | undefined {
+  if (credits?.usedUsd === undefined) {
+    return undefined;
+  }
+  const { usedUsd, leftUsd, monthlyLimitUsd, autoReloadUsd } = credits;
+  return {
+    usedUsd,
+    totalUsd: usedUsd + leftUsd,
+    ...(monthlyLimitUsd === undefined ? {} : { monthlyLimitUsd }),
+    ...(autoReloadUsd === undefined ? {} : { autoReloadUsd }),
+  };
+}
+
+/**
  * The inputs of the pills from the account value, with the age limits of R6.6 at the clock of the
  * draw. The credits amounts show while the usage answer says that usage credits are on.
  *
@@ -140,7 +157,9 @@ export type AccountPillFacts = {
  * (`~/.claude/statusline.ts`), which the usage pill `7d` has too.
  */
 export function accountPillInputs(input: AccountPillFacts): AccountPillInputs {
-  const { usage, credits } = freshAccount(input.account, input.now);
+  const fresh = freshAccount(input.account, input.now);
+  const { usage } = fresh;
+  const credits = creditsAmountsOf(fresh.credits);
   const weeklyPercent =
     usage?.modelWeeklyPercent ??
     input.rateLimits.find((limit) => limit.kind === "seven_day")?.percentUsed ??
@@ -148,20 +167,7 @@ export function accountPillInputs(input: AccountPillFacts): AccountPillInputs {
   const account: AccountFigures = {
     ...(usage?.fiveHour === undefined ? {} : { fiveHour: usage.fiveHour }),
     ...(usage?.sevenDay === undefined ? {} : { sevenDay: usage.sevenDay }),
-    ...(credits?.usedUsd === undefined
-      ? {}
-      : {
-          credits: {
-            usedUsd: credits.usedUsd,
-            totalUsd: credits.usedUsd + credits.leftUsd,
-            ...(credits.monthlyLimitUsd === undefined
-              ? {}
-              : { monthlyLimitUsd: credits.monthlyLimitUsd }),
-            ...(credits.autoReloadUsd === undefined
-              ? {}
-              : { autoReloadUsd: credits.autoReloadUsd }),
-          },
-        }),
+    ...(credits === undefined ? {} : { credits }),
   };
   return {
     ...(Object.keys(account).length === 0 ? {} : { account }),
