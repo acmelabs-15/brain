@@ -384,21 +384,33 @@ export function atTurnStep(
 }
 
 /**
+ * Writes a change of the session value that an event carries, with no read: `change` gets the
+ * value as the writer's copy has it, so each field that the event does not own stays. Before the
+ * first session read wrote the value, nothing is written: that read gives the value in full. The
+ * hook does not wait for the write, which never rejects.
+ */
+function writeSession(
+  memory: ValuesMemory,
+  calls: WriterCalls,
+  change: (session: SessionValue) => SessionValue,
+): void {
+  const session = memory.writer.copy.statuslineSession;
+  if (session !== undefined) {
+    void writeState(memory.writer, calls, "statuslineSession", change(session));
+  }
+}
+
+/**
  * `session.measure` (R16.3): the event carries the context and the usage limits, the figures of
  * `$.session.usage()` after a turn of the main conversation. They go into the session value with
- * no read, and each other field stays as the writer's copy has it. Before the first session read
- * wrote the value, the event writes nothing: that read gives the same figures.
+ * no read (`writeSession`).
  */
 export function atSessionMeasure(
   memory: ValuesMemory,
   calls: WriterCalls,
   measure: UsageReading,
 ): void {
-  const session = memory.writer.copy.statuslineSession;
-  if (session !== undefined) {
-    const value = { ...session, ...usageFields(measure) };
-    void writeState(memory.writer, calls, "statuslineSession", value);
-  }
+  writeSession(memory, calls, (session) => ({ ...session, ...usageFields(measure) }));
 }
 
 /**
@@ -459,14 +471,12 @@ export async function afterSessionCompact<Result extends { readonly skip?: strin
   pass: () => Promise<Result>,
 ): Promise<Result> {
   const result = await pass();
-  const session = memory.writer.copy.statuslineSession;
   if (
-    session !== undefined &&
     compaction.agentId === undefined &&
     compaction.trigger !== "precompute" &&
     result.skip === undefined
   ) {
-    void writeState(memory.writer, calls, "statuslineSession", withNoTokens(session));
+    writeSession(memory, calls, withNoTokens);
   }
   return result;
 }
