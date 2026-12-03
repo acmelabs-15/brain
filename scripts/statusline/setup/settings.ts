@@ -455,7 +455,7 @@ function inputFromArgs(flags: string[], defaults: SettingsPaths): Input | string
   return input;
 }
 
-const COMMANDS: Record<string, (input: Input, install: Install) => Promise<unknown>> = {
+const COMMANDS: Record<string, Command> = {
   read: (input, install) => readSetup(input, install, input.dataDir),
   enable: (input, install) => setStatusline(input, install, "on"),
   disable: (input, install) => setStatusline(input, install, "off"),
@@ -467,6 +467,21 @@ const NO_INSTALL = {
 };
 /** The answers after which the setup stops: nothing was written. */
 const STOPS = new Set(["error", "no-install"]);
+
+type Command = (input: Input, install: Install) => Promise<unknown>;
+
+/** The answer of one command; a SettingsError of any step becomes the answer "error". */
+async function answerOf(run: Command, input: Input): Promise<unknown> {
+  try {
+    const install = await findInstall(await pluginList(input.pluginList), input);
+    return install ? await run(input, install) : NO_INSTALL;
+  } catch (error) {
+    if (error instanceof SettingsError) {
+      return { result: "error", file: error.file, message: error.message };
+    }
+    throw error;
+  }
+}
 
 /** Runs one command, prints its JSON answer and gives the exit code. */
 export async function main(
@@ -481,14 +496,7 @@ export async function main(
     console.log(JSON.stringify({ result: "usage", message, usage: USAGE }));
     return 2;
   }
-  const answer = await findInstall(await pluginList(input.pluginList), input)
-    .then((install) => (install ? run(input, install) : NO_INSTALL))
-    .catch((error: unknown) => {
-      if (error instanceof SettingsError) {
-        return { result: "error", file: error.file, message: error.message };
-      }
-      throw error;
-    });
+  const answer = await answerOf(run, input);
   console.log(JSON.stringify(answer, null, 2));
   return STOPS.has((answer as { result?: string }).result ?? "") ? 1 : 0;
 }

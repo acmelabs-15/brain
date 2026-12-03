@@ -56,11 +56,11 @@ const off = '{"pluginConfigs":{"brain@acmelabs":{"options":{"statusline":"off"}}
  * test runs `claude`.
  */
 async function run(
-  plugins: unknown[],
+  plugins: unknown[] | string,
   ...args: string[]
 ): Promise<{ code: number; answer: unknown }> {
   const pluginList = path.join(work, "plugin-list.json");
-  await Bun.write(pluginList, JSON.stringify(plugins));
+  await Bun.write(pluginList, typeof plugins === "string" ? plugins : JSON.stringify(plugins));
   const child = Bun.spawn(
     [
       process.execPath,
@@ -419,6 +419,13 @@ describe("the command of the setup", () => {
     expect(result.code).toBe(1);
     expect(result.answer).toMatchObject({ result: "error", file: settingsFile });
     expect(await Bun.file(settingsFile).text()).toBe("{ not json");
+  });
+
+  test("exits 1 with result error when the answer of the plugin list is not JSON", async () => {
+    const result = await run("claude: command not found", "read");
+
+    expect(result.code).toBe(1);
+    expect(result.answer).toMatchObject({ result: "error" });
   });
 
   test("exits 2 for an unknown command", async () => {
