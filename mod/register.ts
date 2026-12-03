@@ -122,10 +122,11 @@ export function register(on: On, options: PluginOptions): void {
     return next(e);
   });
   // The one `turn.step` hook: a second one with no matcher refuses the full mod, as for
-  // `session.start`. It also checks the session-end message (SPEC-010 R8.2).
+  // `session.start`. A step of the main conversation also starts the session read, which the
+  // hook does not wait for (SPEC-010 R16.3). It also checks the session-end message (R8.2).
   on("turn.step", async function* noteStep($, e, next) {
     try {
-      noteStatuslineStep(e);
+      noteStatuslineStep($, e, options);
     } catch (error) {
       $.ui.log(`statusline turn step: ${String(error)}`, { to: "debug" });
     }

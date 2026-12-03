@@ -322,6 +322,23 @@ export async function startValues(
 // the read, so the hook passes its event on at once (R16.1).
 
 /**
+ * `turn.step` (R16.3): a step of the main conversation starts the session read. The event comes
+ * before each model request, and it carries no value of the session: a read then gives the
+ * directory after a `cd` of a tool, and the token count of the request before (RES-308, run b1).
+ * The step of a sub-agent does not change the main conversation.
+ */
+export function atTurnStep(
+  memory: ValuesMemory,
+  calls: SessionReadCalls & FocusCalls,
+  options: OptionValues,
+  step: { readonly agentId?: string },
+): void {
+  if (step.agentId === undefined) {
+    void readSession(memory, calls, options);
+  }
+}
+
+/**
  * `session.state` (R16.3): at `idle` the session read starts. A turn, a command and a `!` command
  * each end with `idle`, and no other event tells a new directory (RES-308, run b2).
  */

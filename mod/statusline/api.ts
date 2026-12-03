@@ -43,7 +43,7 @@ import type { FocusCalls } from "./focus-hooks";
 import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
-import { atSessionState, readGates, readSession, startValues } from "./session-read";
+import { atSessionState, atTurnStep, readGates, readSession, startValues } from "./session-read";
 import type { StateGetCalls, ValueCalls } from "./session-read";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
@@ -604,9 +604,21 @@ export function noteStatuslineSessionState(
   atSessionState(drawState, valueCalls($), options, e);
 }
 
-/** A `turn.step` of the model: its effort is the first source of the effort level (R2.3). */
-export function noteStatuslineStep(step: TurnStep): void {
+/**
+ * A `turn.step` of the model: its effort is the first source of the effort level (R2.3), and a
+ * step of the main conversation starts the session read (R16.3). The hook does not wait for the
+ * read: the step comes before each model request. With the option `statusline` off it calls no
+ * API.
+ */
+export function noteStatuslineStep(
+  $: EngineInterface,
+  step: TurnStep,
+  options: OptionValues,
+): void {
   noteTurnStep(drawState, step);
+  if (isStatuslineOn(options)) {
+    atTurnStep(drawState, valueCalls($), options, step);
+  }
 }
 
 /** A draw of the `Welcome` site: its text names the effort before the first turn (R2.3). */

@@ -4,7 +4,8 @@ import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import { sessionAtom } from "../atoms";
 import type { SessionValue } from "../atoms";
 import { newDrawState } from "../draw";
-import { atSessionState } from "../session-read";
+import { atSessionState, atTurnStep } from "../session-read";
+import type { UsageReading } from "../session-read";
 import { ON, PROPS, ROOT, draw, readValues, standIn, typicalFacts } from "./draw-stand-in";
 import type { SessionFacts, StandInCalls } from "./draw-stand-in";
 
@@ -34,6 +35,46 @@ async function startedSession(
   }
   return { host, calls, site, sessionNow };
 }
+
+/** The figures of `$.session.usage()` of the typical session, with this token count. */
+function usageWith(tokens: number): UsageReading {
+  return { context: { tokens, window: 1_000_000 }, rateLimits: typicalFacts.rateLimits };
+}
+
+describe("turn.step (R16.3)", () => {
+  test("a step of the main conversation starts the session read, and the hook does not wait for it", async () => {
+    let usage: Promise<UsageReading> = Promise.resolve(usageWith(286_000));
+    let reads = 0;
+    const { host, calls, site, sessionNow } = await startedSession({
+      usage: () => {
+        reads += 1;
+        return usage;
+      },
+    });
+    const draws = site.trees.length;
+    const readsAtTheStart = reads;
+    // The read of the next step waits for its answer, as a slow call of Claude Code.
+    const answer = Promise.withResolvers<UsageReading>();
+    usage = answer.promise;
+
+    atTurnStep(host.memory, calls, ON, { agentId: "agent-1" });
+    await host.settle();
+    // The step of a sub-agent does not change the main conversation: no read.
+    expect(reads).toBe(readsAtTheStart);
+
+    atTurnStep(host.memory, calls, ON, {});
+    // The function gave no promise: the hook passes the step on here, and the read still runs.
+    await host.settle();
+    expect(reads).toBe(readsAtTheStart + 1);
+    expect(await sessionNow()).toMatchObject({ context: { tokens: 286_000 } });
+
+    answer.resolve(usageWith(290_000));
+    await host.settle();
+
+    expect(await sessionNow()).toMatchObject({ context: { tokens: 290_000 } });
+    expect(site.trees).toHaveLength(draws + 1);
+  });
+});
 
 describe("session.state (R16.3)", () => {
   test("at idle the session read runs: the session value has the new directory, and the site draws one time", async () => {
