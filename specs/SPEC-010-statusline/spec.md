@@ -1077,6 +1077,14 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 142 | `checks.ts` is the one stop for a platform that is not macOS. `install-font.ts` and `nerd-font.ts` have no platform guard of their own (task 74) | R11.2 |
 | 143 | The write graders of the evaluation cases count `brew install` as a write, and the dry check reads the `brew` lines of the setup text as commands (task 74) | Testing Strategy |
 | 144 | `docs/statusline.md` names the built-in guard of Claude Code as a limit that is not tested: on a Team or Enterprise plan and with managed settings, a change of the branch shows after up to 5 seconds, and no second session-end message follows a compaction (RES-307; task 35) | R16.16 |
+| 145 | The two new props of `Dialog` are named `fullscreenBand` and `bodyRow` (task 75) | R15.8 |
+| 146 | The blank row after a dialog whose body scrolls is one cell U+2800 with no color. An empty row can have no height in the tree (task 75) | R15.5 |
+| 147 | A dialog with one unit only, in a low window, has nothing to scroll: its select keeps the full width, and it has no mark. No dialog of the mod is such a dialog (task 75) | R15.5 |
+| 148 | In the full form the field `form` of the layout always has `sideBySide` on, also for a dialog with no pair. Only tests read the field (task 75) | R15.8 |
+| 149 | `fits` of the layout is `false` for a dialog that is taller than the band. A row that a mark cuts at the width does not count as a cut (task 75) | R15.8 |
+| 150 | The unit with the focus or the cursor wins over the chosen item of a single select, as in the prototype. No dialog of the mod has the two (task 75) | R15.5 |
+| 151 | A `ui.scroll` event with `by` 0 moves nothing (task 75) | R15.5 |
+| 152 | With the prop `fullscreenBand` off, the layout also gives `body` and `tallerThanBand`: `body.shown` equals `body.rows` (task 75) | R15.8 |
 
 ## Open Questions
 
@@ -1094,4 +1102,4 @@ Peter reviewed the agent's choices 49 to 102 at checkpoint 56, on 2026-12-03, in
 
 The choices 103 to 108 (task 71) and 109 to 116 (task 69) are the build's own. Peter did not review them as a list.
 
-Peter looked at the last prototype of the new dialog on 2026-12-03 and called it right (DEC-213). That confirms the values of the choices 118, 120, 122, 123, 124 and 125, and the key rule of R15.7 for the pair. The same day he approved the change of the spec for DEC-209 in the question dialog ("Approve"), with the older rules that it changes: the choices 68, 72, 79 and 80, the rule "the first form that fits" for the classic renderer and the pane only, the named exception of the replay for 29 states, EFFORT beside FAST MODE in a window of 66 rows or more, and reduced motion from the setting `prefersReducedMotion`. The choices 117, 119, 121 and 126 to 131 (the draft of task 73) 132 to 143 (task 74) and 144 (task 35) are the build's own; he did not review them as a list.
+Peter looked at the last prototype of the new dialog on 2026-12-03 and called it right (DEC-213). That confirms the values of the choices 118, 120, 122, 123, 124 and 125, and the key rule of R15.7 for the pair. The same day he approved the change of the spec for DEC-209 in the question dialog ("Approve"), with the older rules that it changes: the choices 68, 72, 79 and 80, the rule "the first form that fits" for the classic renderer and the pane only, the named exception of the replay for 29 states, EFFORT beside FAST MODE in a window of 66 rows or more, and reduced motion from the setting `prefersReducedMotion`. The choices 117, 119, 121 and 126 to 131 (the draft of task 73) 132 to 143 (task 74), 144 (task 35) and 145 to 152 (task 75) are the build's own; he did not review them as a list.

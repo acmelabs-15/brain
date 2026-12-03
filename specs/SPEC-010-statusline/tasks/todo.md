@@ -1564,16 +1564,16 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Build the new dialog of SPEC-010 R15.5 (DEC-209) as plain rows in `mod/ui`, before a site uses it. `Dialog` gets two more plain props: whether its site is the band in fullscreen rendering, and the first body row. With the first prop off it gives the forms of today, so the mod draws as before. With it on, `Dialog` always gives the full form: a dialog that fits `maxRows` whole, and each other dialog with a fixed header, a fixed footer and a body that shows a part of the rows of the controls. The task also builds the plain functions of the first body row, which the keys of task 76 and the wheel of task 78 call. The prototype in `session-8/dialog-scroll-proto/` of the scratch folder is a throwaway: take its decisions, and write the code new.
 
 **Acceptance criteria:**
-- [ ] With the new prop off, `dialogLayout` gives the rows of today for each case of `dialog.test.ts`. No test data changes, and the replay passes its 174 states with no new exception.
-- [ ] For the band in fullscreen rendering, a dialog that fits `maxRows` gives its full form whole, with no other row. At `maxRows` 23 its rows equal the rows of today's form with the blank rows, the 1.5x title and EFFORT beside FAST MODE.
-- [ ] A dialog that does not fit takes `maxRows − 1` rows, and one blank row follows it. Its header rows and its footer rows equal those of the same dialog drawn whole at the same width. Each row of the body equals a row of that dialog, from the first body row on, but for a mark and for the 3 free cells of a select. A cut is at a row edge, and the body fills each of its rows.
-- [ ] The marks are as R15.5 says: `↑` (U+2191) only with rows above the body, `↓` (U+2193) only with rows below it, each in `#7f848e` in the last cell of the content.
-- [ ] The minimum height is 14 rows for the Model dialog, 12 for the Directory dialog and 11 for the test dialog, and 1 more with a description of 2 lines. At that exact height the dialog takes each row of the band with no blank row. Below it the dialog keeps the minimum height, and the layout says that it is taller than the band.
-- [ ] Plain functions, tested at seam 1: the first body row after a key (the fewest rows that show the focused control, the chosen item or the item at the cursor whole; EFFORT and FAST MODE are in the same rows; the label of a select counts with its first item), after a wheel tick (2 rows by the sign of `by`, inside the range), and inside the range after a change of `maxRows`.
+- [x] With the new prop off, `dialogLayout` gives the rows of today for each case of `dialog.test.ts`. No test data changes, and the replay passes its 174 states with no new exception.
+- [x] For the band in fullscreen rendering, a dialog that fits `maxRows` gives its full form whole, with no other row. At `maxRows` 23 its rows equal the rows of today's form with the blank rows, the 1.5x title and EFFORT beside FAST MODE.
+- [x] A dialog that does not fit takes `maxRows − 1` rows, and one blank row follows it. Its header rows and its footer rows equal those of the same dialog drawn whole at the same width. Each row of the body equals a row of that dialog, from the first body row on, but for a mark and for the 3 free cells of a select. A cut is at a row edge, and the body fills each of its rows.
+- [x] The marks are as R15.5 says: `↑` (U+2191) only with rows above the body, `↓` (U+2193) only with rows below it, each in `#7f848e` in the last cell of the content.
+- [x] The minimum height is 14 rows for the Model dialog, 12 for the Directory dialog and 11 for the test dialog, and 1 more with a description of 2 lines. At that exact height the dialog takes each row of the band with no blank row. Below it the dialog keeps the minimum height, and the layout says that it is taller than the band.
+- [x] Plain functions, tested at seam 1: the first body row after a key (the fewest rows that show the focused control, the chosen item or the item at the cursor whole; EFFORT and FAST MODE are in the same rows; the label of a select counts with its first item), after a wheel tick (2 rows by the sign of `by`, inside the range), and inside the range after a change of `maxRows`.
 
 **Verification:**
-- [ ] `bun test mod/ui mod/statusline/__tests__/focus-golden.test.ts`; `bun run typecheck`.
-- [ ] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
+- [x] `bun test mod/ui mod/statusline/__tests__/focus-golden.test.ts`; `bun run typecheck`.
+- [x] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
 
 **Files likely touched:**
 - `mod/ui/dialog.ts`
