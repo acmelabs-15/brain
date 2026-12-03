@@ -41,7 +41,7 @@ The switch can be `on` on a Mac where the statusline font is not set up. An exam
 - At the start of the session, the mod writes one line into the transcript. The line is for you: it does not go to the model.
 
 ```text
-The Brain statusline is on for this project, but its font is not set up on this Mac. Run /setup-brain to set it up.
+brain: The Brain statusline is on for this project, but its font is not set up on this Mac. Run /setup-brain to set it up.
 ```
 
 `/setup-brain` then offers the statusline. After a yes, the setup builds the font and writes the terminal config. The switch is `on` already, so that write changes nothing. The statusline shows from the next session.
@@ -207,7 +207,7 @@ A change applies at one of two times:
 In this project, <file> sets this option to <value>. A change here goes to your user settings.
 ```
 
-To change such an option for the project, change it in that file.
+`<value>` is the value as the file has it. A value that is no text shows as JSON, such as `12` or `true`. To change such an option for the project, change it in that file.
 
 ## The keyboard focus
 
@@ -465,7 +465,7 @@ The last message of the setup says so.
 - **Anthropic does not document the two addresses of the account data.** An address can change or refuse a request with no notice. The pills then show the saved figures until they are old, and after that they act as with no account data.
 - **A Team or Enterprise plan, and a machine with managed settings: not tested.** By the docs of Claude Code, its built-in guard for mods loads there. Some hooks of the mod then do not run. A change of the branch then shows after up to 5 seconds, not after about 0.6 seconds. After a compaction, the mod does not send the session-end message a second time.
 - **A later version of Claude Code can change the statusline.** The tests run on 2.1.334. The statusline uses some behavior that the docs of Claude Code do not promise. An example is the count of rows that the statusline gets.
-- **The first moment of a session with the switch in a settings file of a project.** The mod reads the settings files of the project at the start of the session. Until that read ends, it does not note a change that Claude Code tells it. So the model pill can show the saved effort level, or `medium`, until the next change of the effort level.
+- **The first moment of a session with the switch in a settings file of a project.** The mod reads the settings files of the project at the start of the session. Until that read ends, it does not note a change that Claude Code tells it. So the model pill can show the saved effort level, or `medium`, until the next change of the effort level. It is not tested if the mod then gets the changes of git from Claude Code. Without them, a change of the branch shows after up to 5 seconds.
 - **The check of the statusline font reads a record, not the font file.** [A Mac with no statusline font](#a-mac-with-no-statusline-font) has its limits.
 - A person has not yet checked the look of the pills in iTerm2.
 
