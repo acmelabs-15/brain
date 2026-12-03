@@ -16,8 +16,8 @@ import { accountCanRunFastMode } from "./fast-mode";
 import { focusRows, focusStateOf, focusValueOf, noteDraw, noteFacts, noteNoDraw } from "./focus";
 import type { DrawFacts, FocusMemory } from "./focus";
 import type { FocusCalls } from "./focus-hooks";
-import { readRepo } from "./git";
-import type { GitCalls } from "./git";
+import { newRepoReadMemory, readRepo } from "./git";
+import type { GitCalls, RepoReadMemory } from "./git";
 import { parseFontRecord, parseNameList } from "./icons";
 import type { NameList } from "./icons";
 import { keptRead, newKeptRead } from "./kept-read";
@@ -82,6 +82,8 @@ export type DrawState = {
   readonly focus: FocusMemory;
   /** What the session read and the gate read keep between two reads (R16.1). */
   readonly reads: ReadMemory;
+  /** What the git read keeps between two reads (R16.10). */
+  readonly repo: RepoReadMemory;
   /** The effort of the last `turn.step` of the main conversation; absent before the first. */
   turnStep?: { readonly effort?: string };
   /** `props.model` of the last live `Welcome` site. */
@@ -113,7 +115,12 @@ export type WelcomeProps = { readonly model: string; readonly isLive: boolean };
 const SLOW_READ_MS = 5000;
 
 export function newDrawState(): DrawState {
-  return { writer: newStateWriter(), focus: {}, reads: newReadMemory() };
+  return {
+    writer: newStateWriter(),
+    focus: {},
+    reads: newReadMemory(),
+    repo: newRepoReadMemory(),
+  };
 }
 
 /**

@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { gitWatchPaths, readRepo } from "../git";
+import { repoAtom } from "../atoms";
+import { newDrawState } from "../draw";
+import { gitWatchPaths, readGit, readRepo } from "../git";
 import type { GitCalls, GitWorkingCopy } from "../git";
+import { ROOT as SESSION_ROOT, standIn, working as sessionCopy } from "./draw-stand-in";
 
 // SPEC-010 R2 and R2.1, RES-272 rows 2 and 3: `$.vcs.detect` gives the branch, a linked worktree
 // and a detached HEAD; `$.fs.exists` of the markers in the git dir gives an unfinished operation;
@@ -213,5 +216,77 @@ describe("the paths that the mod watches (R2.1)", () => {
 
   test("outside a git working copy there is nothing to watch", async () => {
     expect(await gitWatchPaths(calls(null), "/tmp")).toEqual([]);
+  });
+});
+
+// SPEC-010 R16.10: the git read writes the state value `statuslineRepo`, at seam 2. The stand-in
+// for the mods API has the state values, with the rules of Claude Code (R16.13). A test starts
+// the read as a hook of `api.ts` and the timer do.
+describe("the git read (R16.10)", () => {
+  test("writes the git facts of the directory of the session as the state value statuslineRepo", async () => {
+    const stand = standIn();
+
+    await readGit(newDrawState(), stand);
+
+    expect(stand.asked).toContain(`vcs.detect ${SESSION_ROOT}`);
+    expect(await stand.host.state.get(repoAtom.ref)).toEqual({
+      value: {
+        root: SESSION_ROOT,
+        mainRoot: SESSION_ROOT,
+        branch: "feat/statusline-mod",
+        revision: "0123456789abcdef0123456789abcdef01234567",
+        defaultBranch: "main",
+        remote: "git@github.com:example/brain.git",
+        markers: [],
+      },
+      version: 1,
+    });
+  });
+
+  test("outside a git working copy the value is null", async () => {
+    const stand = standIn({ detect: () => Promise.resolve(null) });
+
+    await readGit(newDrawState(), stand);
+
+    expect(await stand.host.state.get(repoAtom.ref)).toEqual({ value: null, version: 1 });
+  });
+
+  test("a read with the same facts makes no write", async () => {
+    const stand = standIn();
+    const memory = newDrawState();
+
+    await readGit(memory, stand);
+    await readGit(memory, stand);
+
+    expect(stand.asked.filter((name) => name.startsWith("vcs.detect"))).toHaveLength(2);
+    expect(stand.asked.filter((name) => name === "state.set statuslineRepo")).toHaveLength(1);
+    expect(await stand.host.state.get(repoAtom.ref)).toMatchObject({ version: 1 });
+  });
+
+  test("a classic.FileChanged in a copy of the mod that got no classic.SessionStart starts one read; two events while it runs start one more read, not two", async () => {
+    const firstAnswer = Promise.withResolvers<GitWorkingCopy>();
+    let reads = 0;
+    const stand = standIn({
+      detect: () => {
+        reads += 1;
+        return reads === 1
+          ? firstAnswer.promise
+          : Promise.resolve({ ...sessionCopy, branch: "fix/new-branch" });
+      },
+    });
+    // A new copy of the mod, as after a reload: nothing but its new memory.
+    const memory = newDrawState();
+
+    const running = readGit(memory, stand);
+    void readGit(memory, stand);
+    void readGit(memory, stand);
+    firstAnswer.resolve(sessionCopy);
+    await running;
+
+    expect(reads).toBe(2);
+    expect(await stand.host.state.get(repoAtom.ref)).toMatchObject({
+      value: { branch: "fix/new-branch" },
+      version: 2,
+    });
   });
 });

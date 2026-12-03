@@ -2,7 +2,13 @@
 // the branch, a linked worktree and a detached HEAD; `$.fs.exists` of the markers in the git dir
 // gives an unfinished operation; the first line of `head-name` or `BISECT_START` gives the branch
 // that git saved. No git process runs. `api.ts` gives the calls; a test gives a stand-in.
+// The git read (R16.10) runs these reads beside the draws and writes the state value
+// `statuslineRepo`: a draw reads that value and makes no call for git.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { writeState } from "./atoms";
+import type { RepoValue, StateWriter, WriterCalls } from "./atoms";
+import { newOneRead, startOneRead } from "./kept-read";
+import type { OneRead } from "./kept-read";
 import type { GitMarker, RepoInput } from "./pills-left";
 
 /** A working copy as `$.vcs.detect` gives it (`VcsWorkingCopy`). */
@@ -167,4 +173,49 @@ export async function readRepo(calls: GitCalls, directory: string): Promise<Repo
     markers,
     ...(savedHead === undefined ? {} : { savedHead }),
   };
+}
+
+/** The mods API calls of the git read, each as `api.ts` spells it, with the calls of the writer. */
+export type GitReadCalls = GitCalls &
+  WriterCalls & {
+    /** `$.session.cwd()`: the directory of the session. */
+    readonly cwd: () => Promise<string>;
+  };
+
+/** What the reads of the state value `statuslineRepo` keep between two reads. */
+export type RepoReadMemory = {
+  /** The git read: one at a time. */
+  readonly git: OneRead;
+};
+
+/** What a read of the state value `statuslineRepo` uses of the memory of one copy of the mod. */
+export type RepoMemory = { readonly writer: StateWriter; readonly repo: RepoReadMemory };
+
+export function newRepoReadMemory(): RepoReadMemory {
+  return { git: newOneRead() };
+}
+
+/**
+ * One git read and the write of its value: the git facts of the directory of the session, or
+ * `null` outside a git working copy. It never rejects: an error goes to the debug log, and the
+ * value stays.
+ */
+async function readAndWriteGit(memory: RepoMemory, calls: GitReadCalls): Promise<void> {
+  try {
+    const directory = await calls.cwd();
+    const facts = directory === "" ? undefined : await readRepo(calls, directory);
+    const value: RepoValue = facts ?? null;
+    await writeState(memory.writer, calls, "statuslineRepo", value);
+  } catch (error) {
+    calls.log(`statusline read of statuslineRepo: ${String(error)}`);
+  }
+}
+
+/**
+ * The git read, which writes the state value `statuslineRepo` (R16.10): one read, and one write
+ * when the value changed (R16.4). The write draws each site that read the value. A hook starts
+ * it and does not wait for it. One read runs at a time (`startOneRead`). It never rejects.
+ */
+export function readGit(memory: RepoMemory, calls: GitReadCalls): Promise<void> {
+  return startOneRead(memory.repo.git, () => readAndWriteGit(memory, calls));
 }
