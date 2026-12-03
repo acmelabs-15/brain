@@ -6,6 +6,7 @@ import {
   repoAtom,
   sessionAtom,
   writeState,
+  writeStateAfterDraw,
   writeStateAgain,
 } from "../atoms";
 import type { HostValue } from "../atoms";
@@ -102,5 +103,25 @@ describe("the writer of the state values", () => {
     expect(await calls.host.state.get(hostAtom.ref)).toEqual({ value: HOST, version: 1 });
     expect(await calls.host.state.get(repoAtom.ref)).toEqual({ value: null, version: 1 });
     expect(await calls.host.state.get(sessionAtom.ref)).toEqual({ value: undefined, version: 0 });
+  });
+
+  test("writes a value that a draw learns after the draw, and the next draw writes nothing", async () => {
+    const calls = standIn();
+    const writer = newStateWriter();
+    const site = calls.host.site(async () => {
+      const { value } = await calls.host.state.get<HostValue>(hostAtom.ref);
+      // The draw learns the value `HOST` each time.
+      writeStateAfterDraw(writer, calls, "statuslineHost", HOST);
+      return value?.version ?? "absent";
+    });
+
+    await site.draw();
+    expect(calls.asked).toEqual([]);
+
+    await calls.host.settle();
+
+    expect(site.trees).toEqual(["absent", "2.1.334"]);
+    expect(calls.asked).toEqual(["state.set statuslineHost"]);
+    expect(await calls.host.state.get(hostAtom.ref)).toEqual({ value: HOST, version: 1 });
   });
 });

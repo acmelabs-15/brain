@@ -218,6 +218,26 @@ export function writeState<Key extends StateKey>(
 }
 
 /**
+ * The write after a draw (agent's choice 76): a draw calls it for a value that it learned, because
+ * Claude Code refuses a write in a draw. The write starts through `$.clock.after(0)`, and only for
+ * a value that differs from the writer's copy. So the draw that follows the write learns the same
+ * value and starts no write: no loop of draw, write and draw (R16.4).
+ */
+export function writeStateAfterDraw<Key extends StateKey>(
+  writer: StateWriter,
+  calls: WriterCalls,
+  key: Key,
+  value: StateValues[Key],
+): void {
+  if (isSameValue(writer.copy[key], value)) {
+    return;
+  }
+  calls.after(() => {
+    void writeState(writer, calls, key, value);
+  });
+}
+
+/**
  * Writes each state value again from the writer's copy (R16.5): `/clear` removes each state value,
  * and the session keeps what the value held. A value with no copy stays absent. It resolves after
  * the first try of each write, and it never rejects.
