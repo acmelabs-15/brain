@@ -90,6 +90,30 @@ describe("the collapse of the band where the reference has no state (R15.5, DEC-
   });
 });
 
+describe("the rows that the pane of a dialog asks for (R15.5, DEC-199, agent's choice 89)", () => {
+  test("the Directory dialog takes 20 rows, fewer than the 24 rows of the prototype: its pane asks for 24 rows", async () => {
+    // The replay holds the Model dialog, which takes 26 rows and asks for 26.
+    const { pane, calls } = await drawnAfter("classic-210x60", [...OPEN, "band-toggle", "return"]);
+
+    expect(pane).toHaveLength(20);
+    expect(calls).toEqual([
+      {
+        call: "ui.open",
+        args: [
+          {
+            id: PANE_ID,
+            title: "Directory",
+            rows: 24,
+            focus: true,
+            closeOnEscape: true,
+            holdToasts: true,
+          },
+        ],
+      },
+    ]);
+  });
+});
+
 describe("a dialog in the pane when it closes in another way than with a key (R15.1, R15.5)", () => {
   /** The steps that open the Model dialog in the pane: the band collapses first. */
   const OPEN_IN_PANE: readonly Step[] = [...OPEN_MODEL, "band-toggle", "return"];
