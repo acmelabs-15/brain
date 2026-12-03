@@ -977,3 +977,5 @@ Gaps of the amendment of 2026-12-02, with the words that R15 takes from DEC-183 
 Gaps of R16, with the words that it takes from DEC-195 and the mods API: state value, atom, store value, writer's copy, session read, and the two notes of the effort level.
 
 Peter reviewed the agent's choices of the amendment at checkpoint 25, on 2026-12-02, in the question dialog: choice 34 is confirmed (DEC-189), and the choices 25 to 33, 35 to 42 and 44 to 48 stand ("They stand").
+
+Peter reviewed the agent's choices 49 to 102 at checkpoint 56, on 2026-12-03, in the question dialog: they stand ("They stand, all but 54"). Choice 54 is open and gets its own question. Choice 64 was replaced by choice 73 before. His decisions of that day change three choices: 83 (DEC-206), 31 (DEC-207) and 89 with 62, which are about the pane (DEC-204). Each choice that the new form of the dialogs changes (RES-310) comes back to him with that decision.
