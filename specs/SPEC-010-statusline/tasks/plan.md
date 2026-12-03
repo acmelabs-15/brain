@@ -148,7 +148,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 55 | `STATUSLINE.md`, the docs and the evaluation for the cuts and the focus | task | resolved | 20, 25, 39, 54 | 10dd7334 (merge of fe7f4c53); evaluation on Peter's login, with his approval: `setup/statusline-setup` and `setup/statusline-off`, 2 runs each on Opus 5.5, each grader passes, $1.50; `bun run check` on 10dd7334: 2204 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; the wave review has not run (Open questions) |
 | 56 | Checkpoint 5: the focus and the dialogs beside the frozen prototype | checkpoint | open | 25, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68 | — |
 | 57 | The stand-in with state values and a store, and the writer | task | resolved | — | cd606122 (merge of d9b8496f); `bun run check` on d9b8496f, the same tree as the merge: 2507 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning, and it lists the five new state values; the replay and the default look check pass with no change of test data; the code simplification step ran (1 change); the type file of the task worktree is of Claude Code 2.1.335; the agent's choice 86 answers its question (task 58 writes it) |
-| 58 | The focus as a state value | task | open | 57 | — |
+| 58 | The focus as a state value | task | resolved | 57 | db1b7f02 (merge of 51f14120, with the agent's merge of the head, docs only); `bun run check` on b7255312, the same tree as the merge: 2518 tests pass, 0 fail, 4 skip, and no workspace finding; the replay passes its 174 states with no new exception; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`, the focus plan: 61 checks pass in both renderers, after one run that failed and one fix (a write after a draw names the version of the draw's read); the code simplification step ran (3 changes); the agent's choices 86 and 88 answer its two questions |
 | 59 | The session value and the session read | task | open | 57, 58 | — |
 | 60 | The event hooks and the events of the session | task | open | 58, 59 | — |
 | 61 | The effort level | task | open | 58, 60 | — |
@@ -163,26 +163,25 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 58 |
-| 2 | 59 |
-| 3 | 60, 63 |
-| 4 | 61, 62 |
-| 5 | 64, 65, 68 |
-| 6 | 66 |
-| 7 | 67 |
-| 8 | 56 (checkpoint) |
-| 9 | 30 (checkpoint) |
-| 10 | 33, 35 |
-| 11 | 34 (checkpoint) |
-| 12 | 37 |
-| 13 | 38 (checkpoint) |
+| 1 | 59 |
+| 2 | 60, 63 |
+| 3 | 61, 62 |
+| 4 | 64, 65, 68 |
+| 5 | 66 |
+| 6 | 67 |
+| 7 | 56 (checkpoint) |
+| 8 | 30 (checkpoint) |
+| 9 | 33, 35 |
+| 10 | 34 (checkpoint) |
+| 11 | 37 |
+| 12 | 38 (checkpoint) |
 
-Critical path, 13 rows: 58, 59, 60, 62, 64, 66, 67, 56, 30, 33, 34, 37, 38.
+Critical path, 12 rows: 59, 60, 62, 64, 66, 67, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
-- Wave 3: `mod/statusline/api.ts` (60, 63)
-- Wave 4: `mod/statusline/api.ts` (61, 62)
-- Wave 5: `mod/statusline/api.ts` (64, 65, 68)
+- Wave 2: `mod/statusline/api.ts` (60, 63)
+- Wave 3: `mod/statusline/api.ts` (61, 62)
+- Wave 4: `mod/statusline/api.ts` (64, 65, 68)
 
 Phases that share a wave: none.
 

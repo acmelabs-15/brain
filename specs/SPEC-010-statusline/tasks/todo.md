@@ -1072,15 +1072,15 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Move the focus state into the state value `statuslineFocus` (R16.8, DEC-195). A key makes one read and one write of that value before it answers (agent's choice 79). The facts that a key and a dialog read become the field `facts` of the value: the focus command writes them, and until tasks 59 and 63 a draw writes them after the draw, at a change. The three writes that a draw makes today (`noteDraw`, `noteNoDraw`, `noteBand`) become writes after the draw (R16.4). The plain functions of `focus.ts` and `dialogs.ts` keep their inputs and results.
 
 **Acceptance criteria:**
-- [ ] The `ui.key` hook makes one `$.state.get` and one `$.state.set` with `ifVersion` before it answers; on a miss it reads and writes one more time. The actions run beside the hook, as before.
-- [ ] The draws of the statusline, the band and the pane read `statuslineFocus` and write nothing in the draw. A value that a draw learns is written through the writer, only at a change.
-- [ ] A test of the loop rule: a draw, its write, one more draw, and no further write.
-- [ ] A stand-in reload keeps the focus and a dialog in the band. A dialog in the pane closes: `session.start` calls `$.ui.close` for the pane and writes the dialog as closed, with the focus on its pill (agent's choice 80).
-- [ ] The mod calls no `$.ui.invalidate` for a change of the focus.
-- [ ] The replay passes all 174 states with no new exception. It does not compare the writes of the state value. The default look check passes.
+- [x] The `ui.key` hook makes one `$.state.get` and one `$.state.set` with `ifVersion` before it answers; on a miss it reads and writes one more time. The actions run beside the hook, as before.
+- [x] The draws of the statusline, the band and the pane read `statuslineFocus` and write nothing in the draw. A value that a draw learns is written through the writer, only at a change.
+- [x] A test of the loop rule: a draw, its write, one more draw, and no further write.
+- [x] A stand-in reload keeps the focus and a dialog in the band. A dialog in the pane closes: `session.start` calls `$.ui.close` for the pane and writes the dialog as closed, with the focus on its pill (agent's choice 80).
+- [x] The mod calls no `$.ui.invalidate` for a change of the focus.
+- [x] The replay passes all 174 states with no new exception. It does not compare the writes of the state value. The default look check passes.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate`; `bun run statusline:screen` with the focus plan in both renderers.
+- [x] `bun test mod/statusline`; `bun run validate`; `bun run statusline:screen` with the focus plan in both renderers.
 
 **Files likely touched:**
 - `mod/statusline/focus.ts`
@@ -1096,6 +1096,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** L
 
 ## Task 59: The session value and the session read
+
+**Notes from task 58:** `T58-result.md` in the build results folder has the part "The interface, for tasks 59 to 66": the writer and its calls in `api.ts` (`drawState.writer`, `writerCalls($)`, the five literal references), the write after a draw with the read of the draw (`writeStateAfterDraw(writer, calls, key, value, read)`, for each value that a hook writes too), `changeFocus` of `focus-hooks.ts`, and the field `facts`. For `facts`, tasks 59 and 63 make the facts from `statuslineSession`, `statuslineHost` and `statuslineAccount`, not in the draw: one new exported function in `focus-hooks.ts` sets `state.facts` while `state.stop` is there, and `noteDraw` then learns only `draws` and `shown`. The kept effort level is `FocusMemory.effortSet` until task 61.
 
 **Description:** Write `mod/statusline/session-read.ts`: the session read of R16.1 (the directory, the model id, the usage and the `fast` row in one read, and the model name at a new model id), and the gate read. `session.start` makes each read one time and writes `statuslineSession` and `statuslineHost`. The draw reads the two values and makes no call for them. In this task the timer of each second still starts the session read and the gate read, so each value is as fresh as before.
 

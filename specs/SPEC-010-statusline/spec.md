@@ -462,7 +462,7 @@ R16 changes how the mod gets and keeps its values. It changes what a person sees
    - **The writer's copy (agent's choice 75).** For each state value the mod keeps in memory the last value that it wrote. No draw and no key reads that copy. It has two uses:
      - A write of an equal value draws the site again too (RES-308, run s1). So the mod writes only a value that differs from its copy.
      - `/clear` removes each state value, and the session keeps what the value held (R16.5). The mod writes the value again from its copy.
-   - A hook does not read a state value to decide a write of it. A read after `next(e)` in the `session.load` hook gave the value of before the `/clear` (RES-308, run s1). The keys are the one exception (R16.8).
+   - A hook does not read a state value to decide a write of it. A read after `next(e)` in the `session.load` hook gave the value of before the `/clear` (RES-308, run s1). The exceptions are the hooks that change the focus value: the keys (R16.8), the command of the focus, a close of the pane, and the start of the focus in `session.start`. Each one reads the value and writes it with `ifVersion` **(agent's choice 88)**.
    - **A value that the mod learns in a draw** cannot be written in that draw: a `$.state.set` is refused while a render hook draws (RES-307, run s1). The mod has three such values:
      - the text of the `Welcome` site, with the effort level and the model (R16.9);
      - the collapse and the survey of the band, which close a dialog in the band (R15.5);
@@ -938,6 +938,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 84 | The mod reads `CLAUDE_CODE_EFFORT_LEVEL` one time at the start. It comes after the `Welcome` text and before the saved setting | R2.3, R16.9 |
 | 85 | After a turn with `ultrathink` the model pill keeps the effort level of that turn until the next `turn.step` or the next new `Welcome` text | R16.9 |
 | 86 | `api.ts` holds one literal reference for each state value, held to `atoms.ts` with `satisfies`, and reads it with `read($, REF)`; an absent value is `undefined`. `claude plugin validate` takes a state reference only as a literal at the call or in a const of the file of the call, and `atom(ref, initial)` needs an initial of the declared type, which has no absent member (task 57 asked; task 58 builds it). A write still draws each site that read the value, as DEC-195 asks. The three draws of the focus value read it with `$.state.get(REF)`, which also gives the version, for the write after the draw (task 58) | R16.2, R16.4 |
+| 88 | The command of the focus, a close of the pane and the start of the focus read the focus value to decide their write, as a key does. The command must know if the focus is on, also in a new copy of the mod after a reload, where the writer's copy is still empty. The reason of the rule of R16.4 is the `session.load` hook, and it does not hold for these three (task 58 asked). The number 87 is for the description of Open in Finder of task 67 | R16.4, R16.8 |
 
 ## Open Questions
 
