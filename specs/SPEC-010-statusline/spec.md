@@ -1076,6 +1076,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 141 | "Turn off" and "Put back" of `settings.ts` still run on each platform; only the Linux folder of the managed settings is gone (task 74) | R11.3 |
 | 142 | `checks.ts` is the one stop for a platform that is not macOS. `install-font.ts` and `nerd-font.ts` have no platform guard of their own (task 74) | R11.2 |
 | 143 | The write graders of the evaluation cases count `brew install` as a write, and the dry check reads the `brew` lines of the setup text as commands (task 74) | Testing Strategy |
+| 144 | `docs/statusline.md` names the built-in guard of Claude Code as a limit that is not tested: on a Team or Enterprise plan and with managed settings, a change of the branch shows after up to 5 seconds, and no second session-end message follows a compaction (RES-307; task 35) | R16.16 |
 
 ## Open Questions
 
@@ -1093,4 +1094,4 @@ Peter reviewed the agent's choices 49 to 102 at checkpoint 56, on 2026-12-03, in
 
 The choices 103 to 108 (task 71) and 109 to 116 (task 69) are the build's own. Peter did not review them as a list.
 
-Peter looked at the last prototype of the new dialog on 2026-12-03 and called it right (DEC-213). That confirms the values of the choices 118, 120, 122, 123, 124 and 125, and the key rule of R15.7 for the pair. The same day he approved the change of the spec for DEC-209 in the question dialog ("Approve"), with the older rules that it changes: the choices 68, 72, 79 and 80, the rule "the first form that fits" for the classic renderer and the pane only, the named exception of the replay for 29 states, EFFORT beside FAST MODE in a window of 66 rows or more, and reduced motion from the setting `prefersReducedMotion`. The choices 117, 119, 121 and 126 to 131 (the draft of task 73) and 132 to 143 (task 74) are the build's own; he did not review them as a list.
+Peter looked at the last prototype of the new dialog on 2026-12-03 and called it right (DEC-213). That confirms the values of the choices 118, 120, 122, 123, 124 and 125, and the key rule of R15.7 for the pair. The same day he approved the change of the spec for DEC-209 in the question dialog ("Approve"), with the older rules that it changes: the choices 68, 72, 79 and 80, the rule "the first form that fits" for the classic renderer and the pane only, the named exception of the replay for 29 states, EFFORT beside FAST MODE in a window of 66 rows or more, and reduced motion from the setting `prefersReducedMotion`. The choices 117, 119, 121 and 126 to 131 (the draft of task 73) 132 to 143 (task 74) and 144 (task 35) are the build's own; he did not review them as a list.

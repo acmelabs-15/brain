@@ -139,7 +139,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 32 | The full font `Brain Mono` | task | resolved | 08, 09, 31 | 2779ceaa (merge of 015ded8a); `bun test scripts/statusline/font`: 97 pass; Core Text loads `Brain Mono`; each code of `Brain` with the same outline, except the wider dividers U+E0D6 and U+E0D7; `bun run check`: 1684 tests, 0 fail |
 | 33 | The setup for Apple Terminal | task | superseded by 74 | 29, 30, 31, 32 | Dropped by DEC-210. It was built and merged on 2026-12-02 (a1fa6be6, 6dafaf8d, 46e05ed6); row 74 takes it out again (DEC-211) |
 | 34 | Checkpoint 4: Apple Terminal | checkpoint | superseded by 74 | 30, 31, 32, 33 | Dropped by DEC-210 |
-| 35 | The user docs, the README and the Changeset | task | open | 05, 29, 30, 74, 78 | — |
+| 35 | The user docs, the README and the Changeset | task | resolved | 05, 29, 30, 74, 78 | b3f4ffb3 (merge of 2594f037; 3 files, 147 lines in); `bun run check` on 2594f037, the same tree: 2,558 tests pass, 0 fail, 1 skip; no code changed, so no simplification step; the agent's choice 144; one line of the docs goes at checkpoint 30 (the look in iTerm2) |
 | 36 | The tests for a Team or Enterprise seat and a Console API key | task | resolved | 22, 25 | fde57697 (merge of 761d37d8); no seat and no key were given, so no test ran and no RES record exists; `docs/statusline.md`, part "Account data", marks both cases as not tested (R14); `brain check`: no finding; `bun run check` on 761d37d8, the same tree as the merge: 2259 tests pass, 0 fail |
 | 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 35, 36, 47, 53, 55, 56, 74, 75, 76, 77, 78 | — |
 | 38 | Checkpoint: the release is ready | checkpoint | open | 37 | — |
@@ -194,11 +194,10 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 4 | 78 |
 | 5 | 79 (checkpoint) |
 | 6 | 30 (checkpoint) |
-| 7 | 35 |
-| 8 | 37 |
-| 9 | 38 (checkpoint) |
+| 7 | 37 |
+| 8 | 38 (checkpoint) |
 
-Critical path, 9 rows: 75, 76, 77, 78, 79, 30, 35, 37, 38.
+Critical path, 8 rows: 75, 76, 77, 78, 79, 30, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
@@ -247,3 +246,4 @@ Phases that share a wave, each named by its checkpoint row:
 - Row 36 is closed with both cases marked as not tested (R14): Peter's kick-off prompt of 2026-12-02 gave no seat and no key. When a person with a Team or Enterprise seat or a Console API key is available, the tests of RES-284 can still run, with Peter's approval.
 - The cut of 2026-12-03 (DEC-210, DEC-211, DEC-212). Rows 33, 34 and 72 are dropped and have the status `superseded by 74`; the lines above on row 33 and on row 72 are history. Peter decided in the question dialog: the code of the cut is removed ("Remove all"); the setup asks which of Ghostty and iTerm2 it configures, checks only a picked terminal and offers its install, for macOS only (his own words, in DEC-212); and row 74 is one task ("One task"), with the edges of the rows 30, 35 and 37 to it. The inventory of the cut is `session-8/CUT-inventory-result.md` in the scratch folder.
 - The build of the new dialog (2026-12-03): the rows 75 to 78 and checkpoint 79, from the draft `session-8/build-results/T73-plan-draft.md` of the scratch folder. Peter approved the change of the spec and these rows in the question dialog. The four tasks run one after the other, because each one changes files of the task before it; one agent builds them in order, and the main session merges after each task. No two of them run as a pair. Row 75 can run beside row 74. The line above that starts with "The new dialog (DEC-209" is history.
+- Row 35 starts before checkpoint 30: Peter decided it on 2026-12-03 in the question dialog ("Start it now"), and the task runs beside the build of the new dialog. The row keeps its edges to the rows 30 and 78, so it is `in-progress` from its start. Task 78 changes the same file `docs/statusline.md`; the task that ends second merges the head. A finding of Peter's switch goes into the docs as a small change after checkpoint 30.
