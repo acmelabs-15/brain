@@ -16,9 +16,8 @@ import {
   atSessionState,
   atTurnStep,
   atWelcomeDraw,
-  readSession,
-  startValues,
-} from "../session-read";
+} from "../session-events";
+import { readGates, readSession, startValues } from "../session-read";
 import type { UsageReading } from "../session-read";
 import {
   ON,
@@ -37,7 +36,7 @@ import type { Node, SessionFacts, StandIn, StandInCalls } from "./draw-stand-in"
 // SPEC-010 R16.3 and R16.5: the events that change the session value, at seam 2 (Testing
 // Strategy). The stand-in for the mods API has the state values with the rules of Claude Code
 // (R16.13). A test raises an event as Claude Code does: it calls the function of
-// `session-read.ts` that the hook of `api.ts` calls in a session, with what the event holds.
+// `session-events.ts` that the hook of `api.ts` calls in a session, with what the event holds.
 
 /**
  * A session after its start: the session read and the gate read wrote their state values, and
@@ -145,6 +144,23 @@ describe("the note of turn.step for the effort level (R16.9)", () => {
 
     expect(await sessionNow()).toMatchObject({ effortStep: {}, effortNewer: "step" });
     expect(textOf(site.trees.at(-1) as Node)).not.toContain("max");
+  });
+
+  test("a note that comes while a gate of R1.2 is closed is not written (agent's choice 97)", async () => {
+    let setting: unknown = null;
+    const { host, calls, sessionNow } = await startedSession({
+      statusLineSetting: () => Promise.resolve(setting),
+    });
+    const before = await sessionNow();
+    // The person sets a `statusLine` command of their own, and the gate read finds it.
+    setting = { type: "command", command: "echo mine" };
+    await readGates(host.memory, calls, ON);
+
+    atTurnStep(host.memory, calls, ON, { effort: "low" });
+    await host.settle();
+
+    expect(before).toMatchObject({ directory: ROOT });
+    expect(await sessionNow()).toEqual(before);
   });
 });
 
@@ -316,6 +332,53 @@ describe("the note of the Welcome site for the effort level (R16.9)", () => {
 
     expect(before).toMatchObject({ effortStep: { level: "xhigh" }, effortNewer: "step" });
     expect(await sessionNow()).toEqual(before);
+  });
+
+  test("a reload of the mod: a note of a new text that is written before session.start took the session value stays", async () => {
+    const { host, calls, sessionNow } = await startedSession();
+    await welcomeSite(host, calls)("Fable 5.2 with low effort");
+    await host.settle();
+    // Each read of the session value has the value of its call, and answers when the test lets it.
+    const answers: (() => void)[] = [];
+    const held: StandIn = {
+      ...calls,
+      getState: {
+        ...calls.getState,
+        statuslineSession: async () => {
+          const read = await calls.getState.statuslineSession();
+          const answer = Promise.withResolvers<typeof read>();
+          answers.push(() => {
+            answer.resolve(read);
+          });
+          return answer.promise;
+        },
+      },
+    };
+
+    host.reload();
+    // The effort level changed in the reload: the site draws with a new text before
+    // `session.start` (RES-308), and the note reads the session value.
+    await welcomeSite(host, held)("Fable 5.2 with high effort");
+    await host.runTimers();
+    // `session.start` of the new copy reads the session value too, before the note wrote.
+    const started = startValues(host.memory, held, ON);
+    // The read of the note answers first, and the note writes. Then the read of the start
+    // answers, with the value of before the note.
+    answers[0]?.();
+    await host.runTimers();
+    answers[1]?.();
+    await started;
+    await host.settle();
+    // The next write from the writer's copy.
+    atSessionMeasure(host.memory, calls, usageWith(300_000));
+    await host.settle();
+
+    expect(answers).toHaveLength(2);
+    expect(await sessionNow()).toMatchObject({
+      effortWelcome: "Fable 5.2 with high effort",
+      effortNewer: "welcome",
+      context: { tokens: 300_000 },
+    });
   });
 });
 

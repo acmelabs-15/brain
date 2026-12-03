@@ -6,7 +6,8 @@ import { focusAtom } from "../atoms";
 import { dialogTree } from "../dialogs";
 import { drawBand, runFocusCommand, startFocus, takeKey } from "../focus-hooks";
 import type { BandDraw } from "../focus-hooks";
-import { atTurnStep, readSession } from "../session-read";
+import { atTurnStep } from "../session-events";
+import { readSession } from "../session-read";
 import { draw, readValues } from "./draw-stand-in";
 import type { SessionFacts } from "./draw-stand-in";
 import {

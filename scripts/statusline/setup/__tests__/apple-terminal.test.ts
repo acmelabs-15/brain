@@ -16,8 +16,15 @@ let work: string;
 let prefs: string;
 
 /**
- * A copy of the settings of Apple Terminal with three profiles. The default one is the statusline
- * profile of "Pro v1.2", from an earlier setup. "Wide" has the East Asian setting on.
+ * A profile name with characters that a shell reads: `$(...)`, a backtick, both quotes, and the
+ * `/` of a path. A person can import such a profile with a theme file.
+ */
+const SHELL_NAME = "Zsh $(id) \"q\" 'q' `b`/x";
+
+/**
+ * A copy of the settings of Apple Terminal with four profiles. The default one is the statusline
+ * profile of "Pro v1.2", from an earlier setup. "Wide" has the East Asian setting on. The last
+ * one has the name `SHELL_NAME`.
  */
 const SETTINGS = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -44,6 +51,10 @@ const SETTINGS = `<?xml version="1.0" encoding="UTF-8"?>
     <dict>
       <key>name</key><string>Wide</string>
       <key>EastAsianAmbiguousWide</key><true/>
+    </dict>
+    <key>${SHELL_NAME}</key>
+    <dict>
+      <key>name</key><string>${SHELL_NAME}</string>
     </dict>
   </dict>
 </dict>
@@ -121,10 +132,11 @@ describe.skipIf(process.platform !== "darwin")("the profiles of the person", () 
       result: "offered",
       macos: "26.0",
       // The statusline profile of an earlier setup is not a profile of the person, and as the
-      // default profile it counts as the profile that it came from.
+      // default profile it counts as the profile that it came from. `write` takes the `index`.
       profiles: [
-        { name: "Pro v1.2", isDefault: true, eastAsianAmbiguousWide: false },
-        { name: "Wide", isDefault: false, eastAsianAmbiguousWide: true },
+        { index: 1, name: "Pro v1.2", isDefault: true, eastAsianAmbiguousWide: false },
+        { index: 2, name: "Wide", isDefault: false, eastAsianAmbiguousWide: true },
+        { index: 3, name: SHELL_NAME, isDefault: false, eastAsianAmbiguousWide: false },
       ],
     });
   });
@@ -142,7 +154,13 @@ describe.skipIf(process.platform !== "darwin")("the statusline profile (R11.7)",
   }
 
   test("a write sets a throwaway profile, and a second write changes nothing", async () => {
-    const file = path.join(work, "data", "apple-terminal", "Pro v1.2 (Brain statusline).terminal");
+    // The file name has the first 12 digits of the SHA-256 of "Pro v1.2", from `shasum`.
+    const file = path.join(
+      work,
+      "data",
+      "apple-terminal",
+      "statusline-profile-e72af25cd81d.terminal",
+    );
 
     const dryRun = await write("--dry-run");
     expect(dryRun.answer.result).toBe("would-write");
@@ -182,11 +200,39 @@ describe.skipIf(process.platform !== "darwin")("the statusline profile (R11.7)",
   });
 
   test("a profile with the East Asian setting on stops the setup, and no file is written", async () => {
-    const { code, answer } = await write("--profile", "Wide");
+    const { code, answer } = await write("--profile", "2");
 
     expect(code).toBe(1);
     expect(answer).toMatchObject({ result: "stop", parent: "Wide" });
     expect(answer.message).toContain("Unicode East Asian Ambiguous characters are wide");
     expect(existsSync(path.join(work, "data"))).toBe(false);
+  });
+
+  test("write takes the index of a profile, so no command and no file name holds the name of a profile", async () => {
+    const folder = path.join(work, "data", "apple-terminal");
+    // The first 12 digits of the SHA-256 of `SHELL_NAME`, from `shasum`.
+    const file = path.join(folder, "statusline-profile-e32b1678294a.terminal");
+
+    const { code, answer } = await write("--profile", "3");
+
+    expect(code).toBe(0);
+    expect(answer).toMatchObject({
+      result: "written",
+      file,
+      profile: `${SHELL_NAME} (Brain statusline)`,
+      parent: SHELL_NAME,
+    });
+    expect(await readdir(folder)).toEqual(["statusline-profile-e32b1678294a.terminal"]);
+    // Apple Terminal reads the name of the profile from the `name` key of the file.
+    const name = Bun.spawnSync(["plutil", "-extract", "name", "raw", "-o", "-", file]);
+    expect(name.stdout.toString().trim()).toBe(`${SHELL_NAME} (Brain statusline)`);
+
+    // A name is not an index: the script stops before it reads a profile.
+    const named = await write("--profile", "Pro v1.2");
+    expect(named.code).toBe(2);
+    expect(named.answer.result).toBe("usage");
+    const absent = await write("--profile", "9");
+    expect(absent.code).toBe(1);
+    expect(absent.answer.result).toBe("error");
   });
 });

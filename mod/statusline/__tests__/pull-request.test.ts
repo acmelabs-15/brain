@@ -133,19 +133,22 @@ describe("one read of the pull request number (R7.1)", () => {
     expect(calls.ran).toHaveLength(1);
   });
 
-  test("an answer of rev-parse that is not a commit id gives no number", async () => {
+  test("an answer of rev-parse that is not a commit id is a failed read", async () => {
     const calls = standIn({ revParse: { exitCode: 0, stdout: "refs/pull/31/head\n" } });
-    expect(await readPullRequest(calls, { root: ROOT, branch: BRANCH })).toBeUndefined();
+    expect(await readPullRequest(calls, { root: ROOT, branch: BRANCH })).toBe("failed");
     expect(calls.ran).toHaveLength(1);
   });
 
-  test("a failed git command gives no number: an exit code, or a call that rejects", async () => {
+  test("a git command that fails is a failed read: an exit code, or a call that rejects", async () => {
     const exit = standIn({ lsRemote: { exitCode: 128, stdout: LS_REMOTE } });
-    expect(await readPullRequest(exit, { root: ROOT, branch: BRANCH })).toBeUndefined();
+    expect(await readPullRequest(exit, { root: ROOT, branch: BRANCH })).toBe("failed");
     const rejects = standIn({ lsRemote: new Error("timeout") });
-    expect(await readPullRequest(rejects, { root: ROOT, branch: BRANCH })).toBeUndefined();
+    expect(await readPullRequest(rejects, { root: ROOT, branch: BRANCH })).toBe("failed");
+    // Only exit 1 of `rev-parse --verify --quiet` says "not pushed".
+    const noRepo = standIn({ revParse: { exitCode: 128, stdout: "" } });
+    expect(await readPullRequest(noRepo, { root: ROOT, branch: BRANCH })).toBe("failed");
     const revParseRejects = standIn({ revParse: new Error("no git") });
-    expect(await readPullRequest(revParseRejects, { root: ROOT, branch: BRANCH })).toBeUndefined();
+    expect(await readPullRequest(revParseRejects, { root: ROOT, branch: BRANCH })).toBe("failed");
   });
 });
 
@@ -386,6 +389,72 @@ describe("the entry of the working tree in the store (R7.3, R16.6)", () => {
     expect(await it.calls.host.store.get(STORE_KEY)).toMatchObject({
       value: { [ROOT]: entryAt(NOW + 5 * 60_000) },
     });
+  });
+
+  test("a branch that is not pushed is an answer: the entry of the working tree has no number", async () => {
+    const it = session({ revParse: { exitCode: 1, stdout: "" } });
+
+    await startRepo(it.memory, it.calls, ON);
+
+    expect(await it.repoValueNow()).toEqual(FACTS);
+    expect(await it.calls.host.store.get(STORE_KEY)).toEqual({
+      value: { [ROOT]: { ...entryAt(NOW), number: null } },
+      version: 1,
+    });
+  });
+
+  test("a failed read writes no entry: the number goes in this session only, and the entry stays for each other session", async () => {
+    // The network is down for this session: `git ls-remote` fails.
+    const it = session({ lsRemote: { exitCode: 128, stdout: "" } });
+    // Another session of this working tree read 40, 5 minutes before.
+    const stored = { [ROOT]: { ...entryAt(NOW), number: 40 } };
+    await it.calls.host.store.set(STORE_KEY, stored);
+    it.calls.time = NOW + 5 * 60_000;
+
+    await startRepo(it.memory, it.calls, ON);
+
+    expect(it.ran).toHaveLength(2);
+    expect(await it.repoValueNow()).toEqual(FACTS);
+    expect(await it.calls.host.store.get(STORE_KEY)).toEqual({ value: stored, version: 1 });
+  });
+
+  test("after a failed read, a start of the read does not show the entry of before it; an entry that another session wrote after it shows", async () => {
+    // The network is down for this session. The next `rev-parse` waits for the test.
+    const laterAnswer = Promise.withResolvers<{ exitCode: number; stdout: string }>();
+    const answers: { revParse?: unknown } = {};
+    const it = session({
+      revParse: () => answers.revParse,
+      lsRemote: { exitCode: 128, stdout: "" },
+    });
+    // Another session of this working tree read 40, 5 minutes before.
+    await it.calls.host.store.set(STORE_KEY, { [ROOT]: { ...entryAt(NOW), number: 40 } });
+    it.calls.time = NOW + 5 * 60_000;
+    await startRepo(it.memory, it.calls, ON);
+    const commandsOfTheFailedRead = it.ran.length;
+
+    // The next tick of the timer, 5 minutes later: the read runs and waits for git.
+    it.calls.time = NOW + 10 * 60_000;
+    answers.revParse = laterAnswer.promise;
+    const running = readRepoPullRequest(it.memory, it.calls, ON);
+    while (it.ran.length === commandsOfTheFailedRead) {
+      await Bun.sleep(0);
+    }
+    const whileTheReadRuns = await it.repoValueNow();
+    laterAnswer.resolve({ exitCode: 128, stdout: "" });
+    await running;
+    const commandsOfBothReads = it.ran.length;
+
+    // Another session has the network: it writes its answer 1 second after that failed read.
+    const newer = { ...entryAt(NOW + 10 * 60_000 + 1000), number: 41 };
+    await it.calls.host.store.set(STORE_KEY, { [ROOT]: newer });
+    it.calls.time = NOW + 10 * 60_000 + 2000;
+    await readRepoPullRequest(it.memory, it.calls, ON);
+
+    // The number 40 did not come back for the time of the second read.
+    expect(whileTheReadRuns).toEqual(FACTS);
+    expect(await it.repoValueNow()).toEqual({ ...FACTS, pullRequest: 41 });
+    // The newer entry is younger than 5 minutes, so no git command ran for it.
+    expect(it.ran).toHaveLength(commandsOfBothReads);
   });
 
   const notUsed: [string, Partial<ReturnType<typeof entryAt>>][] = [

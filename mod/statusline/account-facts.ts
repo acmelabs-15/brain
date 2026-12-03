@@ -13,7 +13,7 @@ import type { AccountSession } from "./account";
 import type { AccountFileData } from "./account-file";
 import { isPlainObject } from "./account-file";
 import { accountValueOf } from "./account-pills";
-import { writeState } from "./atoms";
+import { takeIntoCopy, writeState } from "./atoms";
 import type { StateRead, WriterCalls } from "./atoms";
 import { accountCanRunFastMode } from "./fast-mode";
 import { writeAccountFact } from "./focus-hooks";
@@ -313,13 +313,13 @@ export function readAccount(
 
 /**
  * The start of the account value in a copy of the mod (`session.start`, R16.5). A reload of the
- * mod keeps the state value: the new copy first reads it into its writer's copy, so the account
- * read then writes only what differs. In a new session the value is absent, and the read writes
- * it. A failed read of the state value leaves the copy as it is, and one line goes to the debug
- * log. One read comes before the first round: the value then has the stored figures at once
- * (R16.6), and no pill waits for a request. The gate read starts it when it finds the gates of
- * R1.2 open (`startReads` of `session-read.ts`), so the round runs at once then. It never
- * rejects.
+ * mod keeps the state value: the new copy first reads it into its writer's copy (`takeIntoCopy`),
+ * so the account read then writes only what differs. In a new session the value is absent, and
+ * the read writes it. A failed read of the state value leaves the copy as it is, and one line
+ * goes to the debug log. One read comes before the first round: the value then has the stored
+ * figures at once (R16.6), and no pill waits for a request. The gate read starts it when it finds
+ * the gates of R1.2 open (`startReads` of `session-read.ts`), so the round runs at once then. It
+ * never rejects.
  */
 export function startAccount(
   memory: AccountReadMemory,
@@ -329,7 +329,7 @@ export function startAccount(
   return startAccountReads(memory, calls, options, async () => {
     try {
       const { value } = await calls.getState.statuslineAccount();
-      memory.writer.copy.statuslineAccount = value;
+      takeIntoCopy(memory.writer, "statuslineAccount", value);
     } catch (error) {
       calls.log(`statusline state statuslineAccount: not read, ${String(error)}`);
     }

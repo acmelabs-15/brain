@@ -5,7 +5,7 @@
 // The git read (R16.10) runs these reads beside the draws and writes the state value
 // `statuslineRepo`: a draw reads that value and makes no call for git.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { writeState } from "./atoms";
+import { takeIntoCopy, writeState } from "./atoms";
 import type { StateRead, StateWriter } from "./atoms";
 import { newOneRead, startOneRead } from "./kept-read";
 import type { OneRead } from "./kept-read";
@@ -268,9 +268,9 @@ export type RepoGetCalls = {
  * The start of the repo value in a copy of the mod (`session.start`, R16.5): the git read, and
  * then the pull request read (R7.3). A reload of the mod keeps the state value: the new copy
  * first takes it into its writer's copy, so each read then writes only what differs. A read that
- * wrote in that time has the newer value, and its copy stays. In a new session the value is
- * absent, and the git read writes it. The pull request read then takes the number of the store
- * entry of the working tree, before any git command (R16.6). It never rejects.
+ * wrote in that time has the newer value, and its copy stays (`takeIntoCopy`). In a new session
+ * the value is absent, and the git read writes it. The pull request read then takes the number of
+ * the store entry of the working tree, before any git command (R16.6). It never rejects.
  */
 export async function startRepo(
   memory: RepoMemory,
@@ -279,9 +279,7 @@ export async function startRepo(
 ): Promise<void> {
   try {
     const { value } = await calls.getState.statuslineRepo();
-    if (memory.writer.copy.statuslineRepo === undefined) {
-      memory.writer.copy.statuslineRepo = value;
-    }
+    takeIntoCopy(memory.writer, "statuslineRepo", value);
   } catch (error) {
     calls.log(`statusline state statuslineRepo: not read, ${String(error)}`);
   }
