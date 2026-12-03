@@ -173,7 +173,6 @@ describe("a config.set call of the mod itself (R16.1)", () => {
         },
       };
       const after = {
-        repaint: () => {},
         readSession: () => {
           void readSession(host.memory, calls, ON);
         },
