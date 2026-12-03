@@ -631,6 +631,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 **Note from tasks 11 and 12:** `pills-left.ts` and `pills-right.ts` each have small helpers for a switch, a label and an icon (`pickValue`, `labelValue`); move them into one shared file.
 
+**Notes from tasks 62 and 63:** (1) Three places have the rule "one read at a time, one more read after it": `startRead` of `session-read.ts`, the account read of `account-facts.ts`, and `startOneRead` of `kept-read.ts`; the first two can use `startOneRead`. (2) Three places take a state value into the writer's copy at `session.start`: `takeIntoCopy` and `takeCutIntoCopy` of `session-read.ts`, `startAccount`, and `startRepo`; one shared function in `atoms.ts` is the fix. (3) The file name `kept-read.ts` is from a read that is gone. (4) R16.2 writes `statuslineAccount: AccountPillFacts` in its code block; in the code the shape is `AccountValue`. (5) No real session ran for the `classic.FileChanged` hook with no flag (RES-307: "Not tested: either way in the built mod").
+
 **Notes from task 60:** (1) The error guard `afterPass` of `session-read.ts`, for the three hooks that give the answer of `next(e)` (`config.set`, `session.load`, `session.compact`), has no test; the `try` blocks of the other hooks in `register.ts` and `api.ts` have none too. (2) No run shows that `$.session.model()` gives the new id when `next(e)` of a `config.set` for the `model` row resolves; RES-308 has that fact for the `fast` row only. (3) A session read that runs at `session.measure` or at `session.compact` can write an older figure after the write of the event; the next read corrects it.
 
 **Note from row 87 (DEC-184):** the `mod/ui` tasks 43 to 45 do not cover this move. The helpers read the options of the pills, so they belong to the statusline, not to the shared components. Move them into `mod/statusline/values.ts`, which already holds `iconValue` and `numberValue` (SPEC-010, agent's choice 39).
@@ -1191,15 +1193,15 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R16.10. The git read and the pull request read write the state value `statuslineRepo`, and the draw reads it. The module flag `watchesGit` goes: the `classic.FileChanged` hook acts while the option `statusline` is `on`, compares no path, and starts one git read beside the draws (agent's choice 71). A read that changes nothing writes nothing. In this task the timer of each second still starts the git read each 5 seconds and the pull request read each 5 minutes; no draw starts a read.
 
 **Acceptance criteria:**
-- [ ] `watchesGit` is gone. A `classic.FileChanged` in a copy that got no `classic.SessionStart` starts one git read. Two events while a read runs start one more read, not two.
-- [ ] No draw waits for a git read after the first values are there, and no draw starts a read.
-- [ ] A git read with the same facts makes no write and no draw.
-- [ ] A new directory starts a git read. Outside a git working copy the value is `null`, and the repo pill does not show.
-- [ ] With the option `statusline` `off` the hook does nothing and names no watch path.
-- [ ] The replay and the default look check pass with no change of test data.
+- [x] `watchesGit` is gone. A `classic.FileChanged` in a copy that got no `classic.SessionStart` starts one git read. Two events while a read runs start one more read, not two.
+- [x] No draw waits for a git read after the first values are there, and no draw starts a read.
+- [x] A git read with the same facts makes no write and no draw.
+- [x] A new directory starts a git read. Outside a git working copy the value is `null`, and the repo pill does not show.
+- [x] With the option `statusline` `off` the hook does nothing and names no watch path.
+- [x] The replay and the default look check pass with no change of test data.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate`.
+- [x] `bun test mod/statusline`; `bun run validate`.
 
 **Files likely touched:**
 - `mod/statusline/api.ts`
@@ -1244,6 +1246,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 ## Task 64: The timer and the clock
 
+**Notes from task 62:** `T62-result.md` in the build results folder has the part "The interface, for tasks 64 and 65". `TICKS_PER_GIT_READ` is 5 and `TICKS_PER_PULL_REQUEST_READ` is 300, in ticks of the 1-second timer; with a period of 5 seconds they are 1 and 60. The repo pill has no text that follows the clock. This task also builds the agent's choice 94 (R16.11): while a gate of R1.2 is closed, only the gate read runs, and each other read starts at once when the gates open. Its result file says what the round of the account data does while a gate is closed, as a fact for the main session; the round itself does not change.
+
 **Notes from task 63:** `T63-result.md` in the build results folder has the part "The interface, for tasks 64 and 66", with the list "What the timer of task 64 must do for the account": (1) ask for a draw when an age limit of R6.6 passes: `accountPillInputs` of the account value in the writer's copy at the clock of the tick differs from the one of the last draw; (2) call `writeAccountRule(drawState, focusCalls($), now)` at each tick, which makes no call while its answer is the same; (3) keep the reset times of the account usage pills in the check of the clock texts. `TICKS_PER_ACCOUNT` is 60 ticks of the 1-second timer; with a period of 5 seconds it is 12. Each session read also calls `writeAccountValue`, with no call for the account.
 
 **Description:** Write R16.11 and the new R1.4. The repaint of each second goes. One timer of 5 seconds starts each read that is due: the session read, the git read and the gate read each 5 seconds; the account read and the round of the account data each minute; the pull request read each 5 minutes (agent's choice 68). At each tick the timer works out the texts that follow the clock, with no mods API call, and it calls `$.ui.invalidate("ui.render")` only when one differs from the last draw.
@@ -1270,6 +1274,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Task 65: The store: the pull request entries
+
+**Notes from task 62:** `T62-result.md` in the build results folder has the part "The interface, for tasks 64 and 65", with the place of each part of this task: the read of the entry at `session.start` is in `startRepo` of `git.ts`, after its git read; the read of the entry at a new branch is in `readAndWriteGit`, where it starts the pull request read; "no read while the entry is younger than 5 minutes" is in `readAndWritePullRequest` of `pull-request.ts`, before `readPullRequest`, and it needs `$.clock.now()` in `PullRequestReadCalls`; the write of the entry is in `readAndWritePullRequest`, after its `writeState`. The key of an entry is the root of the working tree; `pullRequestKey(repo, options)` has the working tree, the branch and the remote. `withPullRequest(repo, number)` puts a number into the value. The period of the pull request read does not move after a read at a new branch; `readAt` of the entry is for that.
 
 **Description:** Write the store value `statuslinePullRequests` of R16.6 (Peter, 2026-12-02; agent's choice 66 for the key and the fields) in `mod/statusline/store.ts`: a map from the root of a working tree to `{ branch, remote, number, readAt }`. `session.start` and a new branch read the entry of this working tree. The end of each pull request read writes it with `ifVersion`.
 

@@ -1,6 +1,6 @@
 // The stand-in for the mods API calls of the draw at the `StatusLine` site, and of the session
-// read, the gate read and the account read that give the draw its state values (SPEC-010 Testing
-// Strategy, seam 2).
+// read, the gate read, the git read and the account read that give the draw its state values
+// (SPEC-010 Testing Strategy, seam 2).
 // `draw.test.ts` and `account-pills.test.ts` use this one stand-in, so a new call of `DrawCalls`
 // needs one edit. This file is a helper, not a test file.
 import path from "node:path";
@@ -23,6 +23,7 @@ import type {
   AccountValue,
   FocusValue,
   HostValue,
+  RepoValue,
   SessionValue,
   StateAtom,
   StateKey,
@@ -30,7 +31,8 @@ import type {
 } from "../atoms";
 import { drawAtSite, newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
-import type { GitWorkingCopy } from "../git";
+import { readGit } from "../git";
+import type { GitReadCalls, GitWorkingCopy, RepoGetCalls } from "../git";
 import { parseNameList } from "../icons";
 import type { RateLimit } from "../pills-right";
 import { readGates, readSession } from "../session-read";
@@ -145,10 +147,15 @@ export const VALUE_CALLS: readonly string[] = [
 ];
 
 /**
- * Each mods API call of the stand-in: of a draw, of the session read, of the gate read and of the
- * account read.
+ * Each mods API call of the stand-in: of a draw, of the session read, of the gate read, of the
+ * git read with the pull request read, and of the account read.
  */
-export type StandInCalls = DrawCalls & SessionReadCalls & GateReadCalls & AccountReadCalls;
+export type StandInCalls = DrawCalls &
+  SessionReadCalls &
+  GateReadCalls &
+  GitReadCalls &
+  RepoGetCalls &
+  AccountReadCalls;
 
 /**
  * The stand-in: each call of `StandInCalls`, which has the calls of the writer, the name of each
@@ -211,6 +218,7 @@ export function standIn(
     getState: {
       statuslineSession: () => host.state.get<SessionValue>(sessionAtom.ref),
       statuslineHost: () => host.state.get<HostValue>(hostAtom.ref),
+      statuslineRepo: () => host.state.get<RepoValue>(repoAtom.ref),
       statuslineAccount: () => host.state.get<AccountValue>(accountAtom.ref),
     },
     readFocus: () => host.state.get<FocusValue>(focusAtom.ref),
@@ -266,15 +274,20 @@ export function standIn(
 }
 
 /**
- * The session read, the gate read and the account read, as `session.start` and the timer start
- * them beside the draws: each one writes its state value at a change (SPEC-010 R16.3).
+ * The session read, the gate read, the git read and the account read, as `session.start` and the
+ * timer start them beside the draws: each one writes its state value at a change (SPEC-010
+ * R16.3).
  */
 export async function readValues(
   calls: StandInCalls,
   state: DrawState,
   options: Record<string, unknown> = ON,
 ): Promise<void> {
-  await Promise.all([readSession(state, calls, options), readGates(state, calls, options)]);
+  await Promise.all([
+    readSession(state, calls, options),
+    readGates(state, calls, options),
+    readGit(state, calls, options),
+  ]);
   // The account value has the weekly limit of the model that the session value names.
   await readAccount(state, calls, options);
 }

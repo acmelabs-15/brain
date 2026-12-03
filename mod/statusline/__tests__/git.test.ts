@@ -1,7 +1,26 @@
 import { describe, expect, test } from "bun:test";
 
-import { gitWatchPaths, readRepo } from "../git";
+import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
+import { repoAtom } from "../atoms";
+import type { RepoValue } from "../atoms";
+import { newDrawState } from "../draw";
+import {
+  atFileChanged,
+  gitWatchPaths,
+  readGit,
+  readRepo,
+  sessionWatchPaths,
+  startRepo,
+} from "../git";
 import type { GitCalls, GitWorkingCopy } from "../git";
+import type { PullRequestRun } from "../pull-request";
+import {
+  ON,
+  ROOT as SESSION_ROOT,
+  standIn,
+  typicalFacts,
+  working as sessionCopy,
+} from "./draw-stand-in";
 
 // SPEC-010 R2 and R2.1, RES-272 rows 2 and 3: `$.vcs.detect` gives the branch, a linked worktree
 // and a detached HEAD; `$.fs.exists` of the markers in the git dir gives an unfinished operation;
@@ -213,5 +232,158 @@ describe("the paths that the mod watches (R2.1)", () => {
 
   test("outside a git working copy there is nothing to watch", async () => {
     expect(await gitWatchPaths(calls(null), "/tmp")).toEqual([]);
+  });
+});
+
+// SPEC-010 R16.10: the git read writes the state value `statuslineRepo`, at seam 2. The stand-in
+// for the mods API has the state values, with the rules of Claude Code (R16.13). A test starts
+// the read as a hook of `api.ts` and the timer do.
+describe("the git read (R16.10)", () => {
+  test("writes the git facts of the directory of the session as the state value statuslineRepo", async () => {
+    const stand = standIn();
+
+    await readGit(newDrawState(), stand, ON);
+
+    expect(stand.asked).toContain(`vcs.detect ${SESSION_ROOT}`);
+    expect(await stand.host.state.get(repoAtom.ref)).toEqual({
+      value: {
+        root: SESSION_ROOT,
+        mainRoot: SESSION_ROOT,
+        branch: "feat/statusline-mod",
+        revision: "0123456789abcdef0123456789abcdef01234567",
+        defaultBranch: "main",
+        remote: "git@github.com:example/brain.git",
+        markers: [],
+      },
+      version: 1,
+    });
+  });
+
+  test("outside a git working copy the value is null", async () => {
+    const stand = standIn({ detect: () => Promise.resolve(null) });
+
+    await readGit(newDrawState(), stand, ON);
+
+    expect(await stand.host.state.get(repoAtom.ref)).toEqual({ value: null, version: 1 });
+  });
+
+  test("a read with the same facts makes no write", async () => {
+    const stand = standIn();
+    const memory = newDrawState();
+
+    await readGit(memory, stand, ON);
+    await readGit(memory, stand, ON);
+
+    expect(stand.asked.filter((name) => name.startsWith("vcs.detect"))).toHaveLength(2);
+    expect(stand.asked.filter((name) => name === "state.set statuslineRepo")).toHaveLength(1);
+    expect(await stand.host.state.get(repoAtom.ref)).toMatchObject({ version: 1 });
+  });
+
+  test("a classic.FileChanged in a copy of the mod that got no classic.SessionStart starts one read; two events while it runs start one more read, not two", async () => {
+    const firstAnswer = Promise.withResolvers<GitWorkingCopy>();
+    let reads = 0;
+    const stand = standIn({
+      detect: () => {
+        reads += 1;
+        return reads === 1
+          ? firstAnswer.promise
+          : Promise.resolve({ ...sessionCopy, branch: "fix/new-branch" });
+      },
+    });
+    // A new copy of the mod, as after a reload: nothing but its new memory.
+    const memory = newDrawState();
+
+    atFileChanged(memory, stand, ON);
+    atFileChanged(memory, stand, ON);
+    atFileChanged(memory, stand, ON);
+    firstAnswer.resolve(sessionCopy);
+    await memory.repo.git.running;
+
+    expect(reads).toBe(2);
+    expect(await stand.host.state.get(repoAtom.ref)).toMatchObject({
+      value: { branch: "fix/new-branch" },
+      version: 2,
+    });
+  });
+});
+
+describe("the hooks of the git watch with the option statusline off (R16.10)", () => {
+  test("classic.FileChanged starts no read and makes no call", async () => {
+    const stand = standIn();
+    const memory = newDrawState();
+
+    atFileChanged(memory, stand, { statusline: "off" });
+    // The default of the option is `off`.
+    atFileChanged(memory, stand, {});
+    await memory.repo.git.running;
+
+    expect(stand.asked).toEqual([]);
+  });
+
+  test("classic.SessionStart names no watch path and makes no call; with the option on it names the paths of the directory of the session", async () => {
+    const off = standIn();
+    expect(await sessionWatchPaths(off, { statusline: "off" })).toEqual([]);
+    expect(off.asked).toEqual([]);
+
+    expect(await sessionWatchPaths(standIn(), ON)).toEqual([
+      `${SESSION_ROOT}/.git/HEAD`,
+      `${SESSION_ROOT}/.git/rebase-merge`,
+      `${SESSION_ROOT}/.git/rebase-apply`,
+      `${SESSION_ROOT}/.git/MERGE_HEAD`,
+      `${SESSION_ROOT}/.git/CHERRY_PICK_HEAD`,
+      `${SESSION_ROOT}/.git/REVERT_HEAD`,
+      `${SESSION_ROOT}/.git/BISECT_LOG`,
+    ]);
+  });
+});
+
+describe("the start of the repo value at session.start (R16.5, R7.3)", () => {
+  const pushed = sessionCopy.revision ?? "";
+  const merge = "c85118e0000000000000000000000000000000bb";
+  /** A stand-in for `$.process.run`: the made-up refs have the open pull request 31 of the branch. */
+  function gitRuns(): { readonly argvs: string[][]; readonly run: PullRequestRun } {
+    const argvs: string[][] = [];
+    return {
+      argvs,
+      run: (argv) => {
+        argvs.push([...argv]);
+        const stdout =
+          argv[1] === "rev-parse"
+            ? `${pushed}\n`
+            : `${pushed}\trefs/pull/31/head\n${merge}\trefs/pull/31/merge\n`;
+        return Promise.resolve({ exitCode: 0, stdout });
+      },
+    };
+  }
+
+  test("a new session: the git read and the pull request read each run one time", async () => {
+    const { argvs, run } = gitRuns();
+    const stand = standIn({ run });
+
+    await startRepo(newDrawState(), stand, ON);
+
+    expect(await stand.host.state.get(repoAtom.ref)).toMatchObject({
+      value: { branch: "feat/statusline-mod", pullRequest: 31 },
+      version: 2,
+    });
+    expect(stand.asked.filter((name) => name.startsWith("vcs.detect"))).toHaveLength(1);
+    expect(argvs.map((argv) => argv[1])).toEqual(["rev-parse", "ls-remote"]);
+  });
+
+  test("a reload of the mod: the new copy takes the value into its writer's copy, and each read writes only what differs", async () => {
+    const { argvs, run } = gitRuns();
+    const host = standInHost({ memory: newDrawState });
+    const stand = standIn({ run }, typicalFacts, host);
+    await startRepo(host.memory, stand, ON);
+    const before = await host.state.get<RepoValue>(repoAtom.ref);
+
+    host.reload();
+    await startRepo(host.memory, stand, ON);
+
+    // Each read ran one more time, and the facts are as they were: no write.
+    expect(stand.asked.filter((name) => name.startsWith("vcs.detect"))).toHaveLength(2);
+    expect(argvs).toHaveLength(4);
+    expect(await host.state.get(repoAtom.ref)).toEqual(before);
+    expect(host.memory.writer.copy.statuslineRepo).toEqual(before.value);
   });
 });

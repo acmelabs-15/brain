@@ -17,6 +17,8 @@ import { effortLevel, savedEffort } from "./effort";
 import type { ValueFacts } from "./focus";
 import { writeFocusFacts } from "./focus-hooks";
 import type { FocusCalls } from "./focus-hooks";
+import { readGit } from "./git";
+import type { GitReadCalls, RepoReadMemory } from "./git";
 import { isDirectoryNameLong } from "./pills-left";
 import type { RateLimit } from "./pills-right";
 import { settled } from "./settled";
@@ -28,8 +30,11 @@ export type UsageReading = {
   readonly rateLimits: readonly RateLimit[];
 };
 
-/** The mods API calls of the session read, each as `api.ts` spells it. */
-export type SessionReadCalls = {
+/**
+ * The mods API calls of the session read, each as `api.ts` spells it, with the calls of the git
+ * read, which the session read starts at a new directory.
+ */
+export type SessionReadCalls = GitReadCalls & {
   /** `$.session.cwd()`. */
   readonly cwd: () => Promise<string>;
   /** `$.session.model()`. */
@@ -107,9 +112,13 @@ export type ReadMemory = {
 
 /**
  * What a read uses of the memory of one copy of the mod: the writer of the state values, what the
- * keyboard focus keeps, what the reads keep, and what the account read keeps.
+ * keyboard focus keeps, what the reads keep, what the git read keeps, and what the account read
+ * keeps.
  */
-export type ValuesMemory = AccountReadMemory & { readonly reads: ReadMemory };
+export type ValuesMemory = AccountReadMemory & {
+  readonly reads: ReadMemory;
+  readonly repo: RepoReadMemory;
+};
 
 export function newReadMemory(): ReadMemory {
   return { running: {}, startedAgain: new Set() };
@@ -362,6 +371,25 @@ function startRead(
 }
 
 /**
+ * What one session read gives. A directory that differs from the directory of the session value
+ * starts the git read (R16.3), and the session read does not wait for it. The first directory of
+ * a copy of the mod starts none: `session.start` starts the git read itself.
+ */
+async function sessionValueAtDirectory(
+  memory: ValuesMemory,
+  calls: SessionReadCalls,
+  options: OptionValues,
+): Promise<SessionReading> {
+  const reading = await sessionReading(memory.reads, calls);
+  const before = memory.writer.copy.statuslineSession;
+  if (before !== undefined && before.directory !== reading.directory) {
+    // The git read never rejects.
+    void readGit(memory, calls, options);
+  }
+  return reading;
+}
+
+/**
  * The session read, which writes the state value `statuslineSession` (R16.1). A hook starts it
  * and does not wait for it (`startRead`). The read owns each field but the notes of the effort
  * level: it keeps those as the writer's copy has them at the time of the write, so a note that a
@@ -372,9 +400,9 @@ export function readSession(
   calls: SessionReadCalls & FocusCalls,
   options: OptionValues,
 ): Promise<void> {
-  const { writer, reads } = memory;
+  const { writer } = memory;
   return startRead(memory, calls, options, "statuslineSession", async () => {
-    const reading = await sessionReading(reads, calls);
+    const reading = await sessionValueAtDirectory(memory, calls, options);
     const notes = writer.copy.statuslineSession ?? {};
     await writeState(writer, calls, "statuslineSession", sessionValueOf(reading, notes));
   });

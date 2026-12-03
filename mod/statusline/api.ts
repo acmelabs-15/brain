@@ -37,7 +37,7 @@ import type {
   sessionAtom,
 } from "./atoms";
 import { DIALOG_PANE, PANE_MAX_ROWS } from "./dialogs";
-import { drawAtSite, forgetSlowFacts, newDrawState } from "./draw";
+import { drawAtSite, newDrawState } from "./draw";
 import type { DrawCalls } from "./draw";
 import type { focusCommand } from "./focus";
 import {
@@ -49,7 +49,9 @@ import {
   takeKey,
 } from "./focus-hooks";
 import type { FocusCalls } from "./focus-hooks";
-import { gitWatchPaths } from "./git";
+import { atFileChanged, readGit, sessionWatchPaths, startRepo } from "./git";
+import type { GitReadCalls, RepoGetCalls } from "./git";
+import { readRepoPullRequest } from "./pull-request";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
 import {
@@ -349,22 +351,50 @@ function focusCalls($: EngineInterface): FocusCalls {
 }
 
 /**
- * The reads of the session value, of the host value, of the account value (R16.2) and of the cut
- * of the key `t` (R15.6). In a draw each read subscribes the site, so a write of the value draws
- * the site again, with no `$.ui.invalidate` (R16.1). The start of a copy of the mod takes each
- * value into the writer's copy with them (R16.5).
+ * The reads of the session value, of the host value, of the repo value, of the account value
+ * (R16.2) and of the cut of the key `t` (R15.6). In a draw each read subscribes the site, so a
+ * write of the value draws the site again, with no `$.ui.invalidate` (R16.1). The start of a
+ * copy of the mod takes each value into the writer's copy with them (R16.5).
  */
-function stateGetCalls($: EngineInterface): StateGetCalls & AccountGetCalls & CutReadCalls {
+function stateGetCalls(
+  $: EngineInterface,
+): StateGetCalls & RepoGetCalls & AccountGetCalls & CutReadCalls {
   return {
     getState: {
       statuslineSession: () => $.state.get(SESSION),
       statuslineHost: () => $.state.get(HOST),
+      statuslineRepo: () => $.state.get(REPO),
       statuslineAccount: () => $.state.get(ACCOUNT),
     },
     sessionDirectoryCut: async () => {
       const { value } = await $.state.get(SESSION_DIRECTORY_CUT);
       return value;
     },
+  };
+}
+
+/**
+ * The mods API calls of the git read and of the pull request read (R2, R2.1, R7, R16.10), with
+ * the read of their state value and the calls of the writer. Each call is spelled at its call
+ * site. `session.start`, the hooks of the git watch, a new directory and the timer start the two
+ * reads.
+ */
+function repoCalls($: EngineInterface): GitReadCalls & RepoGetCalls {
+  return {
+    ...writerCalls($),
+    ...stateGetCalls($),
+    cwd: () => $.session.cwd(),
+    detect: (path) => $.vcs.detect({ path }),
+    // A path that does not exist rejects; `git.ts` takes that as no path.
+    kind: async (path) => {
+      const stat = await $.fs.stat(path);
+      return stat.kind;
+    },
+    exists: (path) => $.fs.exists(path),
+    // A git file of one line: a path or a branch. The working tree is not trusted (task 15 review).
+    read: (path) => $.fs.read(path, { length: 1024 }),
+    // The pull request read of R7: `git rev-parse` and `git ls-remote`, no shell (DEC-127).
+    run: (argv, init) => $.process.run(argv, init),
   };
 }
 
@@ -396,9 +426,10 @@ function accountReadCalls($: EngineInterface): AccountReadCalls & AccountGetCall
  */
 function valueCalls($: EngineInterface): ValueCalls {
   return {
+    // The session read starts the git read at a new directory (R16.3).
+    ...repoCalls($),
     ...focusCalls($),
     ...stateGetCalls($),
-    cwd: () => $.session.cwd(),
     model: () => $.session.model(),
     usage: () => $.session.usage(),
     fastMode: async () => {
@@ -429,9 +460,9 @@ function valueCalls($: EngineInterface): ValueCalls {
 }
 
 /**
- * The mods API calls of a draw (R2, R2.1, R5.5, R16.1). Each call is spelled at its call site.
- * For the session, for the account and for the gates of R1.2 a draw has only the reads of their
- * state values.
+ * The mods API calls of a draw (R2, R5.5, R16.1). Each call is spelled at its call site. For
+ * the session, for the account, for the gates of R1.2 and for git a draw has only the reads of
+ * their state values.
  */
 function drawCalls($: EngineInterface): DrawCalls {
   return {
@@ -439,17 +470,6 @@ function drawCalls($: EngineInterface): DrawCalls {
     ...stateGetCalls($),
     nameListText: () => $.fs.read(`${$.plugin.root}/mod/statusline/data/nerd-font-names.txt`),
     fontRecordText: () => fontRecordText($),
-    detect: (path) => $.vcs.detect({ path }),
-    // A path that does not exist rejects; `git.ts` takes that as no path.
-    kind: async (path) => {
-      const stat = await $.fs.stat(path);
-      return stat.kind;
-    },
-    exists: (path) => $.fs.exists(path),
-    // A git file of one line: a path or a branch. The working tree is not trusted (task 15 review).
-    read: (path) => $.fs.read(path, { length: 1024 }),
-    // The pull request read of R7: `git rev-parse` and `git ls-remote`, no shell (DEC-127).
-    run: (argv, init) => $.process.run(argv, init),
     now: () => $.clock.now(),
     log: (text) => {
       $.ui.log(text, { to: "debug" });
@@ -609,11 +629,12 @@ export async function takeStatuslineKey(
 
 /**
  * The start of the statusline feature, from the one `session.start` hook: the command of the
- * keyboard focus (R15.1), the start of the focus value (R16.8), the session read, the gate read
- * and the account read with the write of their state values (R16.5), and one 1-second timer. The
- * timer repaints the site, starts the session read each second and the gate read each 5 seconds,
- * and each minute it runs the account round and then starts the account read (R1.4, R6, R9.6).
- * It never rejects: an error goes to the debug log.
+ * keyboard focus (R15.1), the start of the focus value (R16.8), the session read, the gate read,
+ * the git read and the account read with the write of their state values (R16.5), the pull
+ * request read (R7.3), and one 1-second timer. The timer repaints the site, starts the session
+ * read each second, the gate read and the git read each 5 seconds and the pull request read each
+ * 5 minutes, and each minute it runs the account round and then starts the account read (R1.4,
+ * R6, R9.6). It never rejects: an error goes to the debug log.
  */
 export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
   // The register call never rejects, and the timer does not wait for it.
@@ -623,6 +644,8 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
     void startFocus(drawState, focusHookCalls($));
     // Each read runs one time and writes its state value (R16.5). It never rejects.
     void startValues(drawState, valueCalls($), options);
+    // The git read, and then the pull request read (R7.3, R16.10). It never rejects.
+    void startRepo(drawState, repoCalls($), options);
     void startAccount(drawState, accountReadCalls($), options);
   }
   try {
@@ -638,6 +661,12 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
         },
         readGates: () => {
           void readGates(drawState, valueCalls($), options);
+        },
+        readGit: () => {
+          void readGit(drawState, repoCalls($), options);
+        },
+        readPullRequest: () => {
+          void readRepoPullRequest(drawState, repoCalls($), options);
         },
         readAccount: () => {
           void readAccount(drawState, accountReadCalls($), options);
@@ -832,13 +861,11 @@ export async function noteStatuslineCompaction(
   return result;
 }
 
-/** Whether this copy of the mod watches git files: it named some in `watchPaths`. */
-let watchesGit = false;
-
 /**
- * The answer to `classic.SessionStart` (R2.1): what `next(e)` gives, with `HEAD` and the markers
- * of the directory of the session added to `watchPaths`. Nothing is added while the option
- * `statusline` is off. An error goes to the debug log, and the answer of `next(e)` stays.
+ * The answer to `classic.SessionStart` (R2.1, R16.10): what `next(e)` gives, with `HEAD` and the
+ * markers of the directory of the session added to `watchPaths`, each time the hook runs. Nothing
+ * is added while the option `statusline` is off (`sessionWatchPaths`). An error goes to the debug
+ * log, and the answer of `next(e)` stays.
  */
 export async function watchStatuslineGit(
   $: EngineInterface,
@@ -846,16 +873,11 @@ export async function watchStatuslineGit(
   pass: () => Promise<ClassicResultOf["classic.SessionStart"]>,
 ): Promise<ClassicResultOf["classic.SessionStart"]> {
   const result = await pass();
-  if (!isStatuslineOn(options)) {
-    return result;
-  }
   try {
-    const paths = await gitWatchPaths(drawCalls($), await $.session.cwd());
-    if (paths.length === 0) {
-      return result;
-    }
-    watchesGit = true;
-    return { ...result, watchPaths: [...(result.watchPaths ?? []), ...paths] };
+    const paths = await sessionWatchPaths(repoCalls($), options);
+    return paths.length === 0
+      ? result
+      : { ...result, watchPaths: [...(result.watchPaths ?? []), ...paths] };
   } catch (error) {
     $.ui.log(`statusline watch: ${String(error)}`, { to: "debug" });
     return result;
@@ -863,14 +885,11 @@ export async function watchStatuslineGit(
 }
 
 /**
- * A watched file changed (`classic.FileChanged`): the next draw reads git again, and the site
- * repaints now (R2.1). The path is not compared, because Claude Code can write it in another form;
- * a change of a file that another plugin watches costs one more read.
+ * A watched file changed (`classic.FileChanged`, R2.1, R16.10): while the option `statusline` is
+ * on, one git read starts beside the draws, and its write draws the site when the facts changed
+ * (`atFileChanged`). The hook keeps no flag, so it acts in each copy of the mod, also after a
+ * reload.
  */
-export function noteStatuslineFileChanged($: EngineInterface): void {
-  if (!watchesGit) {
-    return;
-  }
-  forgetSlowFacts(drawState);
-  $.ui.invalidate("ui.render");
+export function noteStatuslineFileChanged($: EngineInterface, options: OptionValues): void {
+  atFileChanged(drawState, repoCalls($), options);
 }
