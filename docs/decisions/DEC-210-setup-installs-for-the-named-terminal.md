@@ -29,3 +29,5 @@ What he decided:
 - This changes DEC-149 and DEC-201 (no search, so no terminal question by a count), DEC-208 (the workflow that it changed is deleted; the federation rule of the repo stays unused) and the rules of SPEC-010 R11 and R14 that name kitty, Apple Terminal and Linux.
 - With the workflow gone, the expired secret `ANTHROPIC_API_KEY` of the repo has no reader. Peter can delete it.
 - The process gets lighter by the same decision: one test for each behavior, one repo check for each task, one look by Peter for each feature; no rehearsed tool set for a checkpoint, no run on his login and no evaluation run with a real model unless he asks.
+- Changed by DEC-211 on 2026-12-03: the code of the cut is removed, not kept unused. The cut also takes the full font `Brain Mono` and the workflow `.github/workflows/statusline-setup.yml`, which this record does not name.
+- Changed by DEC-212 on 2026-12-03: point 4 gets its rule. The setup asks which of Ghostty and iTerm2 it configures, checks only a picked terminal, and offers to install one that is not there (macOS only).

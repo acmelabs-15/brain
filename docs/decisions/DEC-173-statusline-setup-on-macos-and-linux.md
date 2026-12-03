@@ -22,3 +22,4 @@ Each test and each research record of the statusline is for macOS, and the mod i
 - The plan needs a Linux test: the setup steps that need no screen run in the CI of this repo on Ubuntu; the look of the pills in Ghostty and kitty on Linux needs a Linux desktop, which the plan must find, with Peter's approval at that time.
 - Windows gets no setup in the first version. The setup tells a Windows user that it supports macOS and Linux, and enables nothing.
 - The first release comes later than a release for macOS only.
+- Changed by DEC-210 on 2026-12-03: Linux is not supported. DEC-211 removes the Linux setup code and its workflow, and the setup stops on each platform that is not macOS. The mod keeps running on Linux for the tests on GitHub.

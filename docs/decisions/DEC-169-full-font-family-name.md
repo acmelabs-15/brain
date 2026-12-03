@@ -17,3 +17,6 @@ Apple Terminal uses one font for each profile, so the font build makes a second,
 ## Considered Options
 - `Brain Terminal`. Not chosen: it does not say that the font has letters.
 - `Brain Code`. Not chosen.
+
+## Consequences
+- Changed by DEC-211 on 2026-12-03: the full font `Brain Mono` is removed from the font build, because Apple Terminal is not supported (DEC-210).

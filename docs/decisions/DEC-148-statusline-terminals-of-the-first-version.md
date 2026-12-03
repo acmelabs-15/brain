@@ -25,3 +25,4 @@ The statusline needs a terminal that can map a range of character codes to the s
 - Peter cannot check the look in kitty and iTerm2 from his daily use. The plan has a checkpoint where he looks at the pills in each of the three terminals.
 - The first release comes later than a release for Ghostty only.
 - In each other terminal the setup does not enable the statusline (DEC-131).
+- Changed by DEC-210 on 2026-12-03: kitty is not supported. The supported terminals are Ghostty and iTerm2. DEC-211 removes the kitty lines of the config writer.

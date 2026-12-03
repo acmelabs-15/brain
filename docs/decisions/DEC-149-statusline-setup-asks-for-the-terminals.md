@@ -23,3 +23,4 @@ His words: "in the setup-brain skill progressively loaded content we create for 
 - The option `statusline` is one switch for the person, not one for each terminal (DEC-131). A person who enables the statusline and then uses a terminal that is not set up sees wrong glyphs there. The spec says what the setup tells the person about that.
 - Changed by DEC-201 on 2026-12-02: when the setup finds only one supported terminal, it asks no terminal question. It names that terminal in the plan question, and a no there stops the setup.
 - Changed by DEC-210 on 2026-12-03: the setup does not look which terminals are installed, and the supported terminals are Ghostty and iTerm2 only.
+- Changed by DEC-212 on 2026-12-03: the setup asks the terminal question in each run, for Ghostty and iTerm2 only. It checks only a picked terminal, and offers to install one that is not there.

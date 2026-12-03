@@ -33,3 +33,4 @@ Peter decided on 2026-12-01: the first version supports Apple Terminal. The font
 - The profile setting "Unicode East Asian Ambiguous characters are wide" must be off, or each divider, round end and icon is two cells wide (RES-287, part 3).
 - The test files are in `~/Dev/ACMElabs/brain-statusline-scratch/session-3/row59/test/`. The commands in RES-287 name a temporary folder; the steps use this folder in its place.
 - The first release comes later than a release for three terminals.
+- Changed by DEC-210 on 2026-12-03: Apple Terminal is not supported. DEC-211 removes its setup script, its evaluation cases and the full font `Brain Mono`.
