@@ -36,6 +36,8 @@ export type SessionReadCalls = {
   readonly fastMode: () => Promise<boolean | undefined>;
   /** `$.settings.read({ key: "modelSettings" })`, for the saved effort level of the model. */
   readonly savedSettings: () => Promise<unknown>;
+  /** `$.env.get("CLAUDE_CODE_EFFORT_LEVEL")`: the effort level that the variable sets (R2.3). */
+  readonly effortVariable: () => Promise<string | undefined>;
   /** `modelLabel` of `$.session.usage({ breakdown: "summary" })`. */
   readonly modelLabel: () => Promise<string | undefined>;
 };
@@ -92,6 +94,11 @@ export type ReadMemory = {
   modelName?: { readonly id: string | undefined; readonly name: string };
   /** The facts of the process, read one time for each copy of the mod (R16.3). */
   processFacts?: Promise<ProcessFacts>;
+  /**
+   * The variable `CLAUDE_CODE_EFFORT_LEVEL`, read one time for each copy of the mod (R2.3,
+   * agent's choice 84): it is fixed for a process. `undefined` inside with no variable.
+   */
+  effortVariable?: Promise<string | undefined>;
 };
 
 /**
@@ -152,7 +159,7 @@ type EffortNotes = Pick<SessionValue, "effortStep" | "effortWelcome" | "effortNe
  * level. A fact that the read could not get is `undefined`.
  */
 type SessionReading = Pick<SessionValue, "directory" | "context" | "usageLimits"> & {
-  readonly [Key in "modelId" | "modelName" | "effortSaved" | "fast"]?:
+  readonly [Key in "modelId" | "modelName" | "effortVariable" | "effortSaved" | "fast"]?:
     | SessionValue[Key]
     | undefined;
 };
@@ -163,7 +170,7 @@ type SessionReading = Pick<SessionValue, "directory" | "context" | "usageLimits"
  * no key.
  */
 function sessionValueOf(reading: SessionReading, notes: EffortNotes): SessionValue {
-  const { modelId, modelName, effortSaved, fast } = reading;
+  const { modelId, modelName, effortVariable, effortSaved, fast } = reading;
   const { effortStep, effortWelcome, effortNewer } = notes;
   return {
     directory: reading.directory,
@@ -172,6 +179,7 @@ function sessionValueOf(reading: SessionReading, notes: EffortNotes): SessionVal
     ...(effortStep === undefined ? {} : { effortStep }),
     ...(effortWelcome === undefined ? {} : { effortWelcome }),
     ...(effortNewer === undefined ? {} : { effortNewer }),
+    ...(effortVariable === undefined ? {} : { effortVariable }),
     ...(effortSaved === undefined ? {} : { effortSaved }),
     ...(fast === undefined ? {} : { fast }),
     context: reading.context,
@@ -183,19 +191,23 @@ function sessionValueOf(reading: SessionReading, notes: EffortNotes): SessionVal
  * One session read (R16.1, agent's choice 67): the directory, the model id, the usage and the
  * `fast` row in one read, with the saved effort setting of the model, and the model name at a new
  * model id. A failed read of the directory fails the session read. Each other fact that cannot be
- * read is left out, and the pills still draw.
+ * read is left out, and the pills still draw. The variable `CLAUDE_CODE_EFFORT_LEVEL` is read
+ * one time, with the first session read of this copy of the mod (R2.3, agent's choice 84).
  */
 async function sessionReading(reads: ReadMemory, calls: SessionReadCalls): Promise<SessionReading> {
-  const [directory, modelId, usage, fast, savedSettings] = await Promise.all([
+  reads.effortVariable ??= settled(calls.effortVariable, undefined);
+  const [directory, modelId, usage, fast, savedSettings, effortVariable] = await Promise.all([
     calls.cwd(),
     settled(calls.model, undefined),
     settled(calls.usage, NO_USAGE),
     settled(calls.fastMode, undefined),
     settled(calls.savedSettings, undefined),
+    reads.effortVariable,
   ]);
   const modelName = await modelNameOf(reads, calls, modelId);
   const effortSaved = savedEffort(savedSettings, modelId);
-  return { directory, modelId, modelName, effortSaved, fast, ...usageFields(usage) };
+  const reading = { directory, modelId, modelName, effortVariable, effortSaved, fast };
+  return { ...reading, ...usageFields(usage) };
 }
 
 /** The version of Claude Code, the platform and the switch of the test dialog. */

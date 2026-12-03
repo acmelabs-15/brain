@@ -239,6 +239,26 @@ describe("the note of the Welcome site for the effort level (R16.9)", () => {
     expect(pills()).not.toContain("xhigh");
   });
 
+  test("with the variable CLAUDE_CODE_EFFORT_LEVEL the Welcome text names no effort level: the model pill shows the effort level of the variable, which the mod reads one time (agent's choice 84)", async () => {
+    const { host, calls, site } = await startedSession(
+      {},
+      { ...typicalFacts, effortVariable: "low" },
+    );
+    const variableReads = (): number =>
+      calls.asked.filter((name) => name === "env.get CLAUDE_CODE_EFFORT_LEVEL").length;
+
+    // The text at the start of a session with the variable (RES-307, run e1). The new text
+    // starts one more session read.
+    await welcomeSite(host, calls)("Fable 5.2");
+    await host.settle();
+
+    const pills = textOf(site.trees.at(-1) as Node);
+    expect(pills).toContain("low");
+    // The saved effort level of the stand-in is `max`: the variable comes before it.
+    expect(pills).not.toContain("max");
+    expect(variableReads()).toBe(1);
+  });
+
   test("a session read that lands between the draw and its write stays, with the note", async () => {
     let directory = ROOT;
     const { host, calls, sessionNow } = await startedSession({

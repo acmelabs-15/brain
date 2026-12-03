@@ -385,6 +385,8 @@ function valueCalls($: EngineInterface): ValueCalls {
       return row === undefined ? undefined : row.value === true;
     },
     savedSettings: () => $.settings.read({ key: "modelSettings" }),
+    // `$.env.get` takes a literal name, so `claude plugin validate` lists it (R2.3).
+    effortVariable: () => $.env.get("CLAUDE_CODE_EFFORT_LEVEL"),
     modelLabel: async () => {
       const usage = await $.session.usage({ breakdown: "summary" });
       return usage.context.breakdown?.modelLabel;
