@@ -5,12 +5,12 @@ import { focusStandIn } from "../../../scripts/statusline/golden/focus-stand-in"
 import { hintCells } from "../../ui/hints";
 import type { HintName } from "../../ui/hints";
 import { newDrawState } from "../draw";
-import type { DrawCalls, DrawState, SiteProps } from "../draw";
+import type { DrawState, SiteProps } from "../draw";
 import { focusKey, focusStateOf } from "../focus";
 import type { FocusState } from "../focus";
 import { runFocusCommand, takeKey } from "../focus-hooks";
-import { NOW, draw, standIn, typicalFacts, working } from "./draw-stand-in";
-import type { Node, SessionFacts, StandIn } from "./draw-stand-in";
+import { NOW, draw, readAndDraw, standIn, typicalFacts, working } from "./draw-stand-in";
+import type { Node, SessionFacts, StandIn, StandInCalls } from "./draw-stand-in";
 
 // SPEC-010 R15.4, R15.6 and R15.7: the hint row of the focused pill, and the keys `c`, `t` and
 // `f`. The rows are the rows that the mod returns with the stand-in for the mods API (Testing
@@ -39,7 +39,7 @@ function session(change: Session = {}, facts: SessionFacts = typicalFacts): Stan
   const project = `${ROOT}/${change.directory ?? "proj"}`;
   const [modelId, modelLabel] = change.model ?? ["claude-opus-5-5", "Opus 5.5"];
   const { fastRow = false } = change;
-  const calls: Partial<DrawCalls> = {
+  const calls: Partial<StandInCalls> = {
     cwd: () => Promise.resolve(project),
     model: () => Promise.resolve(modelId),
     modelLabel: () => Promise.resolve(modelLabel),
@@ -89,8 +89,9 @@ function noRepaint(): void {
 }
 
 /**
- * The tree that the mod draws after the steps, from the first draw of a session. Each step runs
- * the function of `focus-hooks.ts` that its hook calls, on the focus value of the session.
+ * The tree that the mod draws after the steps, from the first draw of a session, which comes
+ * after the session read and the gate read. Each step runs the function of `focus-hooks.ts` that
+ * its hook calls, on the focus value of the session.
  */
 async function drawAfter(
   calls: StandIn,
@@ -101,7 +102,7 @@ async function drawAfter(
   const { options = ON, props = WIDE } = draws;
   const recorder = focusStandIn({ model: "opus", fastRow: true, directory: "/work/proj" });
   const hooks = { ...calls, ...recorder };
-  await draw(calls, options, props, state);
+  await readAndDraw(calls, options, props, state);
   await calls.host.settle();
   for (const step of steps) {
     await (step === "statusline-focus"

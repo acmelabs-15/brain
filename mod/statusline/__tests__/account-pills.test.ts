@@ -4,7 +4,7 @@ import type { AccountFacts } from "../account-facts";
 import type { AccountFileData, UsageFigures } from "../account-file";
 import { accountPillInputs } from "../account-pills";
 import { newDrawState, noteAccountRound } from "../draw";
-import type { DrawCalls, DrawState, SiteProps } from "../draw";
+import type { DrawState, SiteProps } from "../draw";
 import { statuslineRows } from "../layout";
 import { leftPills } from "../pills-left";
 import { rightPills } from "../pills-right";
@@ -19,13 +19,13 @@ import {
   PROPS,
   RESET_5H,
   RESET_7D,
-  draw as drawAt,
+  readAndDraw as drawAt,
   elements,
   names,
   standIn as sharedStandIn,
   textOf,
 } from "./draw-stand-in";
-import type { Node, SessionFacts, StandIn } from "./draw-stand-in";
+import type { Node, SessionFacts, StandIn, StandInCalls } from "./draw-stand-in";
 
 // SPEC-010 R6.4, R6.6 and R6.7 (DEC-157): what the pills get from the account data. The figures
 // are made up. The first part tests the plain functions (Testing Strategy, seam 1); the second
@@ -216,7 +216,7 @@ const fastSession: SessionFacts = { ...session, fast: true, rateLimits: [] };
  * The stand-in of the draw for the facts of a session, outside a git repo and with no saved
  * effort level: the tree of a case then has only the parts that the case names.
  */
-function standIn(facts: SessionFacts, change: Partial<DrawCalls> = {}): StandIn {
+function standIn(facts: SessionFacts, change: Partial<StandInCalls> = {}): StandIn {
   return sharedStandIn(
     {
       cwd: () => Promise.resolve(DIRECTORY),
@@ -228,9 +228,9 @@ function standIn(facts: SessionFacts, change: Partial<DrawCalls> = {}): StandIn 
   );
 }
 
-/** One draw in the wide terminal. */
+/** The two reads of a session, then one draw in the wide terminal. */
 function draw(
-  calls: DrawCalls,
+  calls: StandInCalls,
   options: Record<string, unknown> = ON,
   state: DrawState = newDrawState(),
 ): Promise<Node> {

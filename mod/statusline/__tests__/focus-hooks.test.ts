@@ -5,7 +5,7 @@ import { focusAtom } from "../atoms";
 import { dialogTree } from "../dialogs";
 import { drawBand, runFocusCommand, startFocus, takeKey } from "../focus-hooks";
 import type { BandDraw } from "../focus-hooks";
-import { draw } from "./draw-stand-in";
+import { draw, readValues } from "./draw-stand-in";
 import {
   REFERENCE_OPTIONS,
   SCREENS,
@@ -241,6 +241,7 @@ describe("a key and the focus value (R16.8, agent's choice 79)", () => {
 describe("a draw and the focus value (R16.4)", () => {
   test("the loop rule: a draw of the statusline, its write, one more draw, and no further write", async () => {
     const mod = newMod();
+    await readValues(mod.calls, mod.host.memory);
 
     await mod.sites.statusline.draw();
     const writesInTheDraw = focusWrites(mod);

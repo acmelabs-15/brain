@@ -22,13 +22,13 @@ import type { ActionCalls } from "../actions";
 import { DIALOG_PANE, dialogProps, dialogTree } from "../dialogs";
 import type { DialogSite } from "../dialogs";
 import { newDrawState } from "../draw";
-import type { DrawCalls, DrawState, SiteProps } from "../draw";
+import type { DrawState, SiteProps } from "../draw";
 import { focusStateOf } from "../focus";
 import type { FocusState } from "../focus";
 import { drawBand, drawPane, paneClosed, runFocusCommand, takeKey } from "../focus-hooks";
 import type { FocusCalls } from "../focus-hooks";
-import { draw, standIn, typicalFacts, working } from "./draw-stand-in";
-import type { Node, StandIn } from "./draw-stand-in";
+import { draw, readValues, standIn, typicalFacts, working } from "./draw-stand-in";
+import type { Node, StandIn, StandInCalls } from "./draw-stand-in";
 
 /** The folder that holds the directory of a session: a state of the reference has the name only. */
 export const ROOT = "/work";
@@ -40,7 +40,7 @@ export const ROOT = "/work";
 function session(
   directory: string,
   branch: string,
-  change: Partial<DrawCalls>,
+  change: Partial<StandInCalls>,
   host: StandInHost<unknown>,
 ): StandIn {
   const project = `${ROOT}/${directory}`;
@@ -65,7 +65,7 @@ function session(
 type RunSession = {
   readonly directory: string;
   readonly branch: string;
-  readonly calls?: Partial<DrawCalls>;
+  readonly calls?: Partial<StandInCalls>;
 };
 
 /** A session whose `$.config.list()` has no `fast` row: the answer has no value. */
@@ -98,7 +98,7 @@ export type Run = keyof typeof RUNS;
 export type Session = {
   readonly run?: Run;
   /** The calls of the draw that answer in another way than in the reference. */
-  readonly calls?: Partial<DrawCalls>;
+  readonly calls?: Partial<StandInCalls>;
   /** The calls of the actions that answer in another way than the recorder. */
   readonly actions?: Partial<ActionCalls>;
 };
@@ -265,8 +265,8 @@ export type Mod = {
 };
 
 /**
- * A session of a run of the reference at a screen, before its first draw: the band is not
- * collapsed and has no survey.
+ * A session of a run of the reference at a screen, before its first read and its first draw: the
+ * band is not collapsed and has no survey, and no state value is there.
  */
 export function newMod(screen = "full-210x60", change: Session = {}): Mod {
   const { statusline, band: bandSite, pane } = SCREENS[screen] as (typeof SCREENS)[string];
@@ -304,9 +304,13 @@ export function newMod(screen = "full-210x60", change: Session = {}): Mod {
   return mod;
 }
 
-/** A session after its first draw of the statusline and the write that follows it. */
+/**
+ * A session after its start: the session read and the gate read wrote their state values, as at
+ * `session.start`, and the statusline drew one time, with the write that follows that draw.
+ */
 export async function startedMod(screen?: string, change?: Session): Promise<Mod> {
   const mod = newMod(screen, change);
+  await readValues(mod.calls, mod.host.memory);
   await mod.sites.statusline.draw();
   await mod.host.settle();
   return mod;

@@ -43,7 +43,7 @@ import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
 import { readGates, readSession, startValues } from "./session-read";
-import type { ValueCalls } from "./session-read";
+import type { ValueCalls, ValueReadCalls } from "./session-read";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
 import type { TreeElements } from "./tree";
@@ -319,6 +319,19 @@ function focusCalls($: EngineInterface): FocusCalls {
 }
 
 /**
+ * The reads of the session value and of the host value (R16.2). In a draw each read subscribes
+ * the site, so a write of the value draws the site again, with no `$.ui.invalidate` (R16.1).
+ */
+function valueReadCalls($: EngineInterface): ValueReadCalls {
+  return {
+    getState: {
+      statuslineSession: () => $.state.get(SESSION),
+      statuslineHost: () => $.state.get(HOST),
+    },
+  };
+}
+
+/**
  * The mods API calls of the session read and of the gate read, with the read of each of their
  * state values and the calls of the writer (R16.1, R16.3). Each call is spelled at its call site.
  * `session.start` and the timer start the reads; no draw makes one of these calls.
@@ -326,10 +339,7 @@ function focusCalls($: EngineInterface): FocusCalls {
 function valueCalls($: EngineInterface): ValueCalls {
   return {
     ...writerCalls($),
-    getState: {
-      statuslineSession: () => $.state.get(SESSION),
-      statuslineHost: () => $.state.get(HOST),
-    },
+    ...valueReadCalls($),
     cwd: () => $.session.cwd(),
     model: () => $.session.model(),
     usage: () => $.session.usage(),
@@ -358,11 +368,14 @@ function valueCalls($: EngineInterface): ValueCalls {
   };
 }
 
-/** The mods API calls of a draw (R1.2, R2, R2.1, R5.5). Each call is spelled at its call site. */
+/**
+ * The mods API calls of a draw (R2, R2.1, R5.5, R16.1). Each call is spelled at its call site.
+ * For the session and for the gates of R1.2 a draw has only the reads of their state values.
+ */
 function drawCalls($: EngineInterface): DrawCalls {
   return {
-    ...valueCalls($),
     ...focusCalls($),
+    ...valueReadCalls($),
     sessionDirectoryCut: async () => {
       const { value } = await $.state.get(SESSION_DIRECTORY_CUT);
       return value;
