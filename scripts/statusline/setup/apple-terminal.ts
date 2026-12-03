@@ -4,7 +4,7 @@
  *
  *   bun scripts/statusline/setup/apple-terminal.ts profiles [--prefs <plist>]
  *   bun scripts/statusline/setup/apple-terminal.ts font <terminal.ttf> <icons.ttf> [--timeout <seconds>] [--dry-run]
- *   bun scripts/statusline/setup/apple-terminal.ts write [--profile <name>] [--data-dir <dir>] [--prefs <plist>] [--dry-run]
+ *   bun scripts/statusline/setup/apple-terminal.ts write [--profile <index>] [--data-dir <dir>] [--prefs <plist>] [--dry-run]
  *
  * The gate: Apple Terminal shows 24-bit colors from macOS 26 (RES-287 part 2), so on an older
  * macOS, and on another platform, each command answers "not-offered" and does nothing more. The
@@ -12,12 +12,17 @@
  *
  * The way (DEC-160, after the test of RES-296): a new profile through a profile file. Apple
  * Terminal has one font for each profile and no map from a code range to a font, so the profile
- * gets the full font Brain Mono. write makes "<name> (Brain statusline).terminal" in the data
- * folder of the plugin: a copy of the person's profile with that font at size 16, the line spacing
- * 0.8333 and the character spacing 1, the values of test D. The setup then runs `open` on the
- * file, and Apple Terminal adds the profile to its own settings and opens a window with it, with
- * no click and no dialog (RES-296). This script never writes the settings of Apple Terminal and
- * never starts it. The person's profile stays as it is.
+ * gets the full font Brain Mono. write makes the profile "<name> (Brain statusline)" as a profile
+ * file in the data folder of the plugin: a copy of the person's profile with that font at size
+ * 16, the line spacing 0.8333 and the character spacing 1, the values of test D. The setup then
+ * runs `open` on the file, and Apple Terminal adds the profile to its own settings and opens a
+ * window with it, with no click and no dialog (RES-296). This script never writes the settings of
+ * Apple Terminal and never starts it. The person's profile stays as it is.
+ *
+ * The name of a profile is free text of a person, and it can come from a theme file that the
+ * person imported. So no command of the setup holds it: write takes the `index` of the profile
+ * from the answer of profiles, and the name of the profile file has only digits of a hash of the
+ * name. Apple Terminal reads the name of the profile from the `name` key of the file.
  *
  * The other ways of RES-287 part 4, and why not:
  * - `defaults write`: only while Apple Terminal is closed, and the person can run the setup in it.
@@ -26,8 +31,8 @@
  * - The person's own profile: a change of its font cannot be taken back with one step.
  *
  * Each command prints one JSON answer.
- * - profiles: { result: "offered", macos, profiles: [{ name, isDefault, eastAsianAmbiguousWide }] }.
- *   A profile that an earlier setup made is not in the list.
+ * - profiles: { result: "offered", macos, profiles: [{ index, name, isDefault,
+ *   eastAsianAmbiguousWide }] }. A profile that an earlier setup made is not in the list.
  * - font: { result: "installed" | "would-install" | "timeout", file, removed, seen, waitedMs,
  *   message }. It builds BrainMono.ttf into the font folder of the person and waits until Core
  *   Text gives it.
@@ -110,6 +115,8 @@ function gate(macos: string | null): Answer | null {
 
 /** A profile of the person in the settings of Apple Terminal. */
 export type TerminalProfile = {
+  /** The place of the profile in the list of `profiles`, from 1: `write --profile` takes it. */
+  index: number;
   name: string;
   /** The profile of new windows ("Default Window Settings"). */
   isDefault: boolean;
@@ -121,6 +128,17 @@ export type TerminalProfile = {
 const STATUSLINE_PROFILE = " (Brain statusline)";
 /** The folder of the profile files in the data folder of the plugin. */
 const PROFILE_FOLDER = "apple-terminal";
+
+/**
+ * The name of the profile file of the statusline profile of a profile of the person: one file for
+ * each profile, with the first 12 digits of the SHA-256 of its name. The name of a profile is free
+ * text, and the setup puts the path of this file into an `open` command, so the file name holds
+ * no part of it.
+ */
+function profileFileName(parent: string): string {
+  const digits = new Bun.CryptoHasher("sha256").update(parent).digest("hex").slice(0, 12);
+  return `statusline-profile-${digits}.terminal`;
+}
 
 /** A settings file that the script cannot read, or a profile that does not exist. */
 export class AppleTerminalError extends Error {
@@ -160,9 +178,9 @@ async function automation(script: string, ...args: string[]): Promise<string | n
 }
 
 /**
- * The profiles of the person in a settings file of Apple Terminal, sorted by name. A profile that
- * an earlier setup made is not in the list; as the default profile it counts as the profile that
- * it came from.
+ * The profiles of the person in a settings file of Apple Terminal, sorted by name, each with its
+ * index in that order. A profile that an earlier setup made is not in the list; as the default
+ * profile it counts as the profile that it came from.
  */
 export async function readProfiles(prefs: string): Promise<TerminalProfile[]> {
   const read = JSON.parse((await automation(READ_PROFILES, prefs)) ?? "null") as {
@@ -176,13 +194,14 @@ export async function readProfiles(prefs: string): Promise<TerminalProfile[]> {
   }
   return read.profiles
     .filter(({ name }) => !name.endsWith(STATUSLINE_PROFILE))
-    .map((profile) => ({
+    .toSorted((a, b) => a.name.localeCompare(b.name))
+    .map((profile, place) => ({
+      index: place + 1,
       ...profile,
       isDefault: [profile.name, `${profile.name}${STATUSLINE_PROFILE}`].includes(
         read.defaultName ?? "",
       ),
-    }))
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+    }));
 }
 
 /**
@@ -271,7 +290,7 @@ export async function writeStatuslineProfile(
   options: { dryRun?: boolean; now?: Date } = {},
 ): Promise<ProfileResult> {
   const profile = `${parent.name}${STATUSLINE_PROFILE}`;
-  const file = path.join(folder, `${profile.replaceAll("/", "-")}.terminal`);
+  const file = path.join(folder, profileFileName(parent.name));
   const text = await automation(
     BUILD_PROFILE,
     prefs,
@@ -362,13 +381,14 @@ export async function installFullFont(input: FullFontInput): Promise<FullFontAns
 }
 
 const USAGE =
-  "bun scripts/statusline/setup/apple-terminal.ts profiles [--prefs <plist>] | font <terminal.ttf> <icons.ttf> [--timeout <seconds>] [--dry-run] | write [--profile <name>] [--data-dir <dir>] [--prefs <plist>] [--dry-run]";
+  "bun scripts/statusline/setup/apple-terminal.ts profiles [--prefs <plist>] | font <terminal.ttf> <icons.ttf> [--timeout <seconds>] [--dry-run] | write [--profile <index>] [--data-dir <dir>] [--prefs <plist>] [--dry-run]";
 
 type Flags = {
   /** The two font files of the font command. */
   files: string[];
   prefs: string;
-  profile: string | null;
+  /** The index of a profile in the answer of profiles; null for the default profile. */
+  profile: number | null;
   dataFolder: string | undefined;
   timeoutMs: number | undefined;
   dryRun: boolean;
@@ -399,7 +419,11 @@ function parseFlags(args: string[], system: System): Flags | string {
       return `unknown flag or flag with no value: ${flag}`;
     }
     if (flag === "--profile") {
-      flags.profile = value;
+      // A number only: the name of a profile is free text and must not come through a shell.
+      if (!/^[1-9]\d*$/u.test(value)) {
+        return "--profile takes the index of a profile in the answer of profiles, a number from 1";
+      }
+      flags.profile = Number(value);
     } else if (flag === "--prefs") {
       flags.prefs = path.resolve(value);
     } else if (flag === "--data-dir") {
@@ -429,12 +453,12 @@ async function fontAnswer(flags: Flags, system: System): Promise<Answer> {
 /** The answer of the write command: the profile file of the default profile or of --profile. */
 async function writeAnswer(flags: Flags, profiles: TerminalProfile[]): Promise<Answer> {
   const parent = profiles.find((found) =>
-    flags.profile === null ? found.isDefault : found.name === flags.profile,
+    flags.profile === null ? found.isDefault : found.index === flags.profile,
   );
   if (!parent) {
-    throw new AppleTerminalError(
-      `no profile ${flags.profile ?? "marked as the default"} of the person in ${flags.prefs}`,
-    );
+    const which =
+      flags.profile === null ? "marked as the default" : `with the index ${flags.profile}`;
+    throw new AppleTerminalError(`no profile ${which} of the person in ${flags.prefs}`);
   }
   if (parent.eastAsianAmbiguousWide) {
     // Unicode gives each private-use code the width "Ambiguous", so with this setting each pill

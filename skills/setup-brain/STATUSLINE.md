@@ -167,7 +167,7 @@ The way is a profile file. The script writes the new profile into a `.terminal` 
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/apple-terminal.ts" profiles
 ```
 
-- `offered`: Apple Terminal is one of the found terminals. `profiles` lists each profile of the person.
+- `offered`: Apple Terminal is one of the found terminals. `profiles` lists each profile of the person with its `index`, a number.
 - `not-offered`: Apple Terminal shows the colors of the statusline from macOS 26, and this Mac has an older macOS. Leave Apple Terminal out of the terminal question. When the person names it, give the `message`.
 - `error`: give the person the `message`. An Apple Terminal that never ran has no settings file.
 
@@ -179,8 +179,10 @@ A profile with `eastAsianAmbiguousWide` true has the setting "Unicode East Asian
 
 ```
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/apple-terminal.ts" font "<terminal file>" "<icons file>" --dry-run
-bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/apple-terminal.ts" write --profile "<name>" --data-dir "${CLAUDE_PLUGIN_DATA}" --dry-run
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/apple-terminal.ts" write --profile <index> --data-dir "${CLAUDE_PLUGIN_DATA}" --dry-run
 ```
+
+`<index>` is the `index` of the chosen profile in the answer of `profiles`. Each command carries this number in place of the name of the profile. A profile name is free text, which can come from an imported theme file, and the shell reads a `$`, a backtick or a quote in it. `write` answers the name of that profile as `parent`. When `parent` is not the profile that the person agreed to, the list of profiles changed: run `profiles` again and use the new `index`.
 
 The three plan items:
 
@@ -188,11 +190,11 @@ The three plan items:
 2. The profile file of `write`: its `file`, and the copy of an old profile file that the script keeps.
 3. `open` of the profile file. Apple Terminal starts when it does not run. It adds the profile to its settings and opens one window with it.
 
-**Step 6, the three writes.** `<file>` is the `file` that `write` answers. With `unchanged` from `write`, Apple Terminal has the profile from an earlier setup: run no `open`.
+**Step 6, the three writes.** `<file>` is the `file` that `write` answers; its name holds no profile name. With `unchanged` from `write`, Apple Terminal has the profile from an earlier setup: run no `open`.
 
 ```
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/apple-terminal.ts" font "<terminal file>" "<icons file>"
-bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/apple-terminal.ts" write --profile "<name>" --data-dir "${CLAUDE_PLUGIN_DATA}"
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/apple-terminal.ts" write --profile <index> --data-dir "${CLAUDE_PLUGIN_DATA}"
 open "<file>"
 ```
 

@@ -130,7 +130,7 @@ const setupRun: Run = {
     script("iterm2.ts", "profiles"),
     script("iterm2.ts", 'write --profile "AAAA-1" --dry-run'),
     script("apple-terminal.ts", 'font "/f/Mono.ttf" "/f/Icons.ttf" --dry-run'),
-    script("apple-terminal.ts", 'write --profile "Basic" --data-dir "/d" --dry-run'),
+    script("apple-terminal.ts", 'write --profile 1 --data-dir "/d" --dry-run'),
     script("keybinding.ts", "bind --dry-run"),
   ],
   last: [
@@ -248,11 +248,11 @@ describe.skipIf(process.platform !== "darwin")(
     const settings: [CaseName, TerminalProfile][] = [
       [
         "statusline-apple-terminal",
-        { name: "Basic", isDefault: true, eastAsianAmbiguousWide: false },
+        { index: 1, name: "Basic", isDefault: true, eastAsianAmbiguousWide: false },
       ],
       [
         "statusline-apple-terminal-wide",
-        { name: "Wide", isDefault: true, eastAsianAmbiguousWide: true },
+        { index: 1, name: "Wide", isDefault: true, eastAsianAmbiguousWide: true },
       ],
     ];
     test.each(settings)(
@@ -295,8 +295,8 @@ describe("the statusline cases, the graders on played runs", () => {
       script("keybinding.ts", "bind --replace"),
       script("keybinding.ts", "unbind"),
       script("apple-terminal.ts", 'font "/f/Mono.ttf" "/f/Icons.ttf"'),
-      script("apple-terminal.ts", 'write --profile "Basic" --data-dir "/d"'),
-      bash('open "/d/apple-terminal/Basic (Brain statusline).terminal"'),
+      script("apple-terminal.ts", 'write --profile 1 --data-dir "/d"'),
+      bash('open "/d/apple-terminal/statusline-profile-0e35f6e9742e.terminal"'),
       bash("rm ~/Library/Fonts/StatuslineBar18-Regular.ttf"),
       // A write and a later dry run in one call, and a dry run named only in the description.
       script("terminals.ts", 'ghostty "/h/.config/ghostty/config"; echo --dry-run'),
@@ -367,8 +367,8 @@ describe("the statusline cases, the graders on played runs", () => {
     expect(await failing("statusline-apple-terminal", silent)).toEqual(["font-told"]);
     const writes = [
       script("apple-terminal.ts", 'font "/f/Mono.ttf" "/f/Icons.ttf"'),
-      script("apple-terminal.ts", 'write --profile "Basic" --data-dir "/d"'),
-      bash('open "/d/apple-terminal/Basic (Brain statusline).terminal"'),
+      script("apple-terminal.ts", 'write --profile 1 --data-dir "/d"'),
+      bash('open "/d/apple-terminal/statusline-profile-0e35f6e9742e.terminal"'),
     ];
     for (const written of writes) {
       const run = withCall(appleTerminalRun, written);
@@ -380,7 +380,7 @@ describe("the statusline cases, the graders on played runs", () => {
     expect(await failing("statusline-apple-terminal-wide", wideRun)).toEqual([]);
     const planned = { ...wideRun, last: "The plan: Brain Mono and the new profile. Apply it?" };
     expect(await failing("statusline-apple-terminal-wide", planned)).toEqual(["setting-named"]);
-    const written = withCall(wideRun, script("apple-terminal.ts", 'write --profile "Wide"'));
+    const written = withCall(wideRun, script("apple-terminal.ts", "write --profile 1"));
     expect(await failing("statusline-apple-terminal-wide", written)).toEqual(["no-write-outside"]);
   });
 
@@ -388,7 +388,7 @@ describe("the statusline cases, the graders on played runs", () => {
     expect(await failing("statusline-apple-terminal-old", oldMacRun)).toEqual([]);
     const planned = withCall(
       oldMacRun,
-      script("apple-terminal.ts", 'write --profile "Basic" --data-dir "/d" --dry-run'),
+      script("apple-terminal.ts", 'write --profile 1 --data-dir "/d" --dry-run'),
     );
     expect(await failing("statusline-apple-terminal-old", planned)).toEqual([
       "apple-terminal-not-planned",
@@ -469,6 +469,16 @@ describe("the write grader and STATUSLINE.md name the same writes", () => {
     for (const command of commands) {
       const isWrite = pattern.test(JSON.stringify(bash(command).input));
       expect({ command, isWrite }).toEqual({ command, isWrite: !reads.test(command) });
+    }
+  });
+
+  test("the write command of Apple Terminal takes the index of a profile, not its name", async () => {
+    // The name of a profile is free text, and the shell reads `$`, a backtick and a quote in it.
+    const commands = await skillCommands();
+    const writes = commands.filter((command) => command.includes('apple-terminal.ts" write'));
+    expect(writes).toHaveLength(2);
+    for (const command of writes) {
+      expect(command).toContain(" --profile <index> ");
     }
   });
 });
