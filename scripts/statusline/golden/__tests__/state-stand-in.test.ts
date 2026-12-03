@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { standInHost } from "../state-stand-in";
+import type { StandInHost, StandInSite } from "../state-stand-in";
 
 // The stand-in for the state values and the store of the mods API (SPEC-010 R16.13): the rules of
 // Claude Code that R16 rests on (RES-307 and RES-308). The two state values that the mod has
@@ -44,5 +45,55 @@ describe("the state values of the stand-in", () => {
       isSet: true,
       version: 2,
     });
+  });
+});
+
+/** A site whose render hook reads the cut and gives it as its tree, or `absent`. */
+function cutSite(host: StandInHost): StandInSite<string> {
+  return host.site(async () => {
+    const { value } = await host.state.get<string>(CUT);
+    return value ?? "absent";
+  });
+}
+
+describe("a draw of the stand-in", () => {
+  test("a write is refused while a draw runs, and it lands after the draw", async () => {
+    const host = standInHost();
+    const site = host.site(async () => {
+      await host.state.set(CUT, "on");
+      return "tree";
+    });
+
+    await expect(site.draw()).rejects.toThrow(
+      "state.set: denied: it was made while ui.render is being dispatched",
+    );
+    expect(await host.state.get(CUT)).toEqual({ value: undefined, version: 0 });
+
+    expect(await host.state.set(CUT, "on")).toEqual({ isSet: true, version: 1 });
+  });
+
+  test("a write of a value that a draw read runs that draw again, also for an equal value", async () => {
+    const host = standInHost();
+    const site = cutSite(host);
+    await site.draw();
+
+    await host.state.set(CUT, "on");
+    await host.settle();
+    expect(site.trees).toEqual(["absent", "on"]);
+
+    await host.state.set(CUT, "on");
+    await host.settle();
+    expect(site.trees).toEqual(["absent", "on", "on"]);
+  });
+
+  test("a write of a value that the draw did not read runs no draw", async () => {
+    const host = standInHost();
+    const site = cutSite(host);
+    await site.draw();
+
+    await host.state.set(FLAG, "open", { lasts: "transcript" });
+    await host.settle();
+
+    expect(site.trees).toEqual(["absent"]);
   });
 });

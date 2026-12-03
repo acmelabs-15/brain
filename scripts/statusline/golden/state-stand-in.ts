@@ -2,6 +2,7 @@
 // R16 rests on (R16.13; RES-307, "State values, atoms and the store"; RES-308, "State values and
 // the store after DEC-195"). The stand-in of the draw and the stand-in of the focus reference
 // each have one, so a test of a hook, of a draw and of the replay runs on the same rules.
+import { AsyncLocalStorage } from "node:async_hooks";
 
 /** The address of a state value, as `$.state.get` and `$.state.set` take it. */
 export type StateAddress = { readonly plugin: string; readonly key: string };
@@ -26,10 +27,34 @@ export type StandInState = {
   ) => Promise<WriteResult>;
 };
 
+/** One site of the mod, with its render hook. */
+export type StandInSite<Tree> = {
+  /** Claude Code draws the site: one run of the render hook. */
+  readonly draw: () => Promise<Tree>;
+  /** The tree of each draw, oldest first. */
+  readonly trees: readonly Tree[];
+};
+
 /** The stand-in for Claude Code as the host of the mod. */
 export type StandInHost = {
+  /**
+   * `$.state`. A `get` that a draw makes notes its value for the site of that draw. A `set` is
+   * refused while a draw runs. A `set` that lands asks for a new draw of each site whose last
+   * draw read the value, also for an equal value; `settle` runs that draw.
+   */
   readonly state: StandInState;
+  /** A site of the mod: `render` is its render hook, with the calls of this stand-in. */
+  readonly site: <Tree>(render: () => Promise<Tree>) => StandInSite<Tree>;
+  /** Runs each draw that a write asked for, until no write asks for one. */
+  readonly settle: () => Promise<void>;
 };
+
+/** The error text of Claude Code for a `$.state.set` while a render hook draws (RES-307, run s1). */
+const REFUSED =
+  "state.set: denied: it was made while ui.render is being dispatched, and drawing is pure (a render hook reads state and returns a tree; write from a handler such as onPress, or from another event) (host check)";
+
+/** The most rounds of `settle`: a draw that always causes a new draw fails a test, with no hang. */
+const MOST_ROUNDS = 20;
 
 /**
  * Values by name, each with a version that goes up by one at each write. A value is kept as JSON
@@ -57,13 +82,65 @@ function versionedValues() {
 
 const nameOf = (ref: StateAddress): string => `${ref.plugin}.${ref.key}`;
 
+/** What the host keeps of a site: the values that its last draw read, and a draw that is due. */
+type Site = { reads: Set<string>; isDue: boolean };
+
 export function standInHost(): StandInHost {
   const stateValues = versionedValues();
+  /** Each site with its draw. */
+  const sites = new Map<Site, () => Promise<unknown>>();
+  // The values that the draw of this call chain read; no store outside a draw.
+  const readsOfDraw = new AsyncLocalStorage<Set<string>>();
+  let drawsRunning = 0;
+
   return {
     state: {
-      get: (ref) => Promise.resolve(stateValues.read(nameOf(ref))),
-      set: (ref, value, options) =>
-        Promise.resolve(stateValues.write(nameOf(ref), value, options?.ifVersion)),
+      get: (ref) => {
+        readsOfDraw.getStore()?.add(nameOf(ref));
+        return Promise.resolve(stateValues.read(nameOf(ref)));
+      },
+      set: (ref, value, options) => {
+        if (drawsRunning > 0) {
+          return Promise.reject(new Error(REFUSED));
+        }
+        const result = stateValues.write(nameOf(ref), value, options?.ifVersion);
+        if (result.isSet) {
+          for (const site of sites.keys()) {
+            site.isDue ||= site.reads.has(nameOf(ref));
+          }
+        }
+        return Promise.resolve(result);
+      },
+    },
+    site<Tree>(render: () => Promise<Tree>): StandInSite<Tree> {
+      const trees: Tree[] = [];
+      const site: Site = { reads: new Set(), isDue: false };
+      async function draw(): Promise<Tree> {
+        site.isDue = false;
+        site.reads = new Set();
+        drawsRunning += 1;
+        try {
+          const tree = await readsOfDraw.run(site.reads, render);
+          trees.push(tree);
+          return tree;
+        } finally {
+          drawsRunning -= 1;
+        }
+      }
+      sites.set(site, draw);
+      return { draw, trees };
+    },
+    async settle() {
+      for (let round = 0; round < MOST_ROUNDS; round += 1) {
+        const due = [...sites].filter(([site]) => site.isDue);
+        if (due.length === 0) {
+          return;
+        }
+        for (const [, draw] of due) {
+          await draw();
+        }
+      }
+      throw new Error("the stand-in did not settle: each draw caused a new draw");
     },
   };
 }
