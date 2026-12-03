@@ -19,6 +19,7 @@ import {
 import type {
   FocusValue,
   HostValue,
+  RepoValue,
   SessionValue,
   StateAtom,
   StateKey,
@@ -26,7 +27,7 @@ import type {
 } from "../atoms";
 import { drawAtSite, newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
-import type { GitWorkingCopy } from "../git";
+import type { GitReadCalls, GitWorkingCopy, RepoGetCalls } from "../git";
 import { parseNameList } from "../icons";
 import type { RateLimit } from "../pills-right";
 import { readGates, readSession } from "../session-read";
@@ -134,8 +135,15 @@ export const VALUE_CALLS: readonly string[] = [
   "env.get BRAIN_STATUSLINE_TEST_DIALOG",
 ];
 
-/** Each mods API call of the stand-in: of a draw, of the session read and of the gate read. */
-export type StandInCalls = DrawCalls & SessionReadCalls & GateReadCalls;
+/**
+ * Each mods API call of the stand-in: of a draw, of the session read, of the gate read, and of
+ * the git read with the pull request read.
+ */
+export type StandInCalls = DrawCalls &
+  SessionReadCalls &
+  GateReadCalls &
+  GitReadCalls &
+  RepoGetCalls;
 
 /**
  * The stand-in: each call of `StandInCalls`, which has the calls of the writer, the name of each
@@ -198,6 +206,7 @@ export function standIn(
     getState: {
       statuslineSession: () => host.state.get<SessionValue>(sessionAtom.ref),
       statuslineHost: () => host.state.get<HostValue>(hostAtom.ref),
+      statuslineRepo: () => host.state.get<RepoValue>(repoAtom.ref),
     },
     readFocus: () => host.state.get<FocusValue>(focusAtom.ref),
     statusLineSetting: answer("settings.read statusLine", () => null),

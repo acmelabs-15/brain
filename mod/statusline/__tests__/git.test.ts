@@ -1,10 +1,19 @@
 import { describe, expect, test } from "bun:test";
 
+import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import { repoAtom } from "../atoms";
+import type { RepoValue } from "../atoms";
 import { newDrawState } from "../draw";
-import { gitWatchPaths, readGit, readRepo } from "../git";
+import { gitWatchPaths, readGit, readRepo, startRepo } from "../git";
 import type { GitCalls, GitWorkingCopy } from "../git";
-import { ON, ROOT as SESSION_ROOT, standIn, working as sessionCopy } from "./draw-stand-in";
+import type { PullRequestRun } from "../pull-request";
+import {
+  ON,
+  ROOT as SESSION_ROOT,
+  standIn,
+  typicalFacts,
+  working as sessionCopy,
+} from "./draw-stand-in";
 
 // SPEC-010 R2 and R2.1, RES-272 rows 2 and 3: `$.vcs.detect` gives the branch, a linked worktree
 // and a detached HEAD; `$.fs.exists` of the markers in the git dir gives an unfinished operation;
@@ -288,5 +297,56 @@ describe("the git read (R16.10)", () => {
       value: { branch: "fix/new-branch" },
       version: 2,
     });
+  });
+});
+
+describe("the start of the repo value at session.start (R16.5, R7.3)", () => {
+  const pushed = sessionCopy.revision ?? "";
+  const merge = "c85118e0000000000000000000000000000000bb";
+  /** A stand-in for `$.process.run`: the made-up refs have the open pull request 31 of the branch. */
+  function gitRuns(): { readonly argvs: string[][]; readonly run: PullRequestRun } {
+    const argvs: string[][] = [];
+    return {
+      argvs,
+      run: (argv) => {
+        argvs.push([...argv]);
+        const stdout =
+          argv[1] === "rev-parse"
+            ? `${pushed}\n`
+            : `${pushed}\trefs/pull/31/head\n${merge}\trefs/pull/31/merge\n`;
+        return Promise.resolve({ exitCode: 0, stdout });
+      },
+    };
+  }
+
+  test("a new session: the git read and the pull request read each run one time", async () => {
+    const { argvs, run } = gitRuns();
+    const stand = standIn({ run });
+
+    await startRepo(newDrawState(), stand, ON);
+
+    expect(await stand.host.state.get(repoAtom.ref)).toMatchObject({
+      value: { branch: "feat/statusline-mod", pullRequest: 31 },
+      version: 2,
+    });
+    expect(stand.asked.filter((name) => name.startsWith("vcs.detect"))).toHaveLength(1);
+    expect(argvs.map((argv) => argv[1])).toEqual(["rev-parse", "ls-remote"]);
+  });
+
+  test("a reload of the mod: the new copy takes the value into its writer's copy, and each read writes only what differs", async () => {
+    const { argvs, run } = gitRuns();
+    const host = standInHost({ memory: newDrawState });
+    const stand = standIn({ run }, typicalFacts, host);
+    await startRepo(host.memory, stand, ON);
+    const before = await host.state.get<RepoValue>(repoAtom.ref);
+
+    host.reload();
+    await startRepo(host.memory, stand, ON);
+
+    // Each read ran one more time, and the facts are as they were: no write.
+    expect(stand.asked.filter((name) => name.startsWith("vcs.detect"))).toHaveLength(2);
+    expect(argvs).toHaveLength(4);
+    expect(await host.state.get(repoAtom.ref)).toEqual(before);
+    expect(host.memory.writer.copy.statuslineRepo).toEqual(before.value);
   });
 });

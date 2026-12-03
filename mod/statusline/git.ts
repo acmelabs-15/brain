@@ -6,7 +6,7 @@
 // `statuslineRepo`: a draw reads that value and makes no call for git.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { writeState } from "./atoms";
-import type { RepoValue, StateWriter } from "./atoms";
+import type { RepoValue, StateRead, StateWriter } from "./atoms";
 import { newOneRead, startOneRead } from "./kept-read";
 import type { OneRead } from "./kept-read";
 import type { GitMarker, RepoInput } from "./pills-left";
@@ -263,4 +263,39 @@ export function readGit(
   options: OptionValues,
 ): Promise<void> {
   return startOneRead(memory.repo.git, () => readAndWriteGit(memory, calls, options));
+}
+
+/** The read of the state value `statuslineRepo`, as `api.ts` spells it. */
+export type RepoGetCalls = {
+  readonly getState: {
+    /**
+     * `$.state.get` of the value: absent at version 0 while it is not written. In a draw the call
+     * subscribes the site of the draw.
+     */
+    readonly statuslineRepo: () => Promise<StateRead<"statuslineRepo">>;
+  };
+};
+
+/**
+ * The start of the repo value in a copy of the mod (`session.start`, R16.5): the git read, and
+ * then the pull request read (R7.3). A reload of the mod keeps the state value: the new copy
+ * first takes it into its writer's copy, so each read then writes only what differs. A read that
+ * wrote in that time has the newer value, and its copy stays. In a new session the value is
+ * absent, and the git read writes it. It never rejects.
+ */
+export async function startRepo(
+  memory: RepoMemory,
+  calls: GitReadCalls & RepoGetCalls,
+  options: OptionValues,
+): Promise<void> {
+  try {
+    const { value } = await calls.getState.statuslineRepo();
+    if (memory.writer.copy.statuslineRepo === undefined) {
+      memory.writer.copy.statuslineRepo = value;
+    }
+  } catch (error) {
+    calls.log(`statusline state statuslineRepo: not read, ${String(error)}`);
+  }
+  await readGit(memory, calls, options);
+  await readRepoPullRequest(memory, calls, options);
 }
