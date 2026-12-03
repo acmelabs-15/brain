@@ -261,6 +261,27 @@ describe("a dialog that does not fit the band in fullscreen rendering (R15.5, DE
       expect(rows.slice(5, 11).map((row) => row.at(-5))).toEqual(expected);
     },
   );
+
+  test("the Directory dialog in a band of 15 rows: each item leaves the last 3 cells of the content free, and is the item of a dialog that is 3 columns less wide", () => {
+    const props = directoryDialog("full-160x44", 1);
+    const lessWide = drawnInBand({ ...props, columns: props.columns - 3 }, 20);
+    const rows = drawnInBand(props, 15, 2);
+
+    // An item starts after the line of the panel and 2 cells of padding. The content ends 4
+    // cells before the end of its row, and the item ends 3 cells before that.
+    const itemEnd = props.columns - 7;
+    expect(rows.slice(5, 11).map((row) => row.slice(0, itemEnd))).toEqual(
+      lessWide.slice(7, 13).map((row) => row.slice(0, itemEnd)),
+    );
+    // The rows 6 to 9 of the dialog have no mark. A blank cell after a shape is U+2800 (R15.9).
+    const freeCells = rows
+      .slice(6, 10)
+      .flatMap((row) => row.slice(itemEnd, itemEnd + 3))
+      .map((cell) =>
+        "char" in cell ? { ...cell, char: cell.char.replace("\u{2800}", " ") } : cell,
+      );
+    expect(freeCells).toEqual(Array.from({ length: 12 }, () => ({ char: " ", bg: "#2f3239" })));
+  });
 });
 
 /** The bytes of the pixels of each picture of the tree of a dialog. */

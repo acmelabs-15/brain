@@ -159,6 +159,11 @@ const SIDE_BY_SIDE_GAP = 2;
 const PANEL_ROWS = 2;
 /** The marks of the body (R15.5, agent's choice 118): rows are above the body, or below it. */
 const MARKS = { above: "\u{2191}", below: "\u{2193}" } as const;
+/**
+ * The last cells of the content that an item of a select leaves free while the body scrolls, so
+ * that a mark is not on an item box (agent's choice 119).
+ */
+const MARK_CELLS = 3;
 
 /** The 1.5x cells of a title, or `undefined` for a title that has none. */
 function largeTitleOf(title: string): TitleCells | undefined {
@@ -252,7 +257,7 @@ function withOneCursor(children: readonly DialogChild[]): DialogChild[] {
 /** What a child needs from its dialog. */
 type ChildFrame = {
   readonly form: DialogForm;
-  /** The cells of the content of the dialog. */
+  /** The cells of a select: those of the content of the dialog, or fewer while its body scrolls. */
   readonly width: number;
   /** The cells of the label column of the one-row form: the longest label and 2 cells. */
   readonly labelWidth: number;
@@ -301,11 +306,19 @@ type DialogParts = {
   readonly footer: UiCell[][];
 };
 
-/** The three parts of a dialog in a form, for a content of `width` cells. */
-function partsOf(props: DialogProps, form: DialogForm, width: number): DialogParts {
+/**
+ * The three parts of a dialog in a form, for a content of `width` cells. A select is as wide as
+ * the content, or `selectWidth` cells.
+ */
+function partsOf(
+  props: DialogProps,
+  form: DialogForm,
+  width: number,
+  selectWidth = width,
+): DialogParts {
   const children = withOneCursor(props.children);
   const labels = segmentControlsOf(children).map((control) => [...control.label].length);
-  const frame = { form, width, labelWidth: Math.max(0, ...labels) + 2 };
+  const frame = { form, width: selectWidth, labelWidth: Math.max(0, ...labels) + 2 };
   const blankRow = form.blankRows ? [[]] : [];
   return {
     header: [
@@ -419,17 +432,17 @@ function withMarks(
  * - Each other dialog has three parts. The header and the footer do not move. The body between
  *   them shows the rows of the controls from the first body row on, and it fills each of its
  *   rows. So a control can show in part: the cut is at a row edge. A mark at the right edge of
- *   the body says that rows are above it, or below it.
+ *   the body says that rows are above it, or below it, and a select is `MARK_CELLS` less wide.
  * - A dialog whose body scrolls takes `maxRows - 1` rows, and one blank row follows it. Claude
  *   Code raises `ui.scroll` only for a tree that is taller than the band, and the blank row is
  *   where its row "n more" then shows (RES-310).
  */
 function fullFormLayout(props: DialogProps, width: number): DialogLayout {
-  const parts = partsOf(props, FULL_FORM, width);
-  if (rowCount(parts) <= props.maxRows) {
-    return wholeLayout(props, FULL_FORM, parts, width);
+  const whole = partsOf(props, FULL_FORM, width);
+  if (rowCount(whole) <= props.maxRows) {
+    return wholeLayout(props, FULL_FORM, whole, width);
   }
-  const { header, controls, footer } = parts;
+  const { header, controls, footer } = partsOf(props, FULL_FORM, width, width - MARK_CELLS);
   const body = {
     rows: controls.length,
     shown: props.maxRows - 1 - PANEL_ROWS - header.length - footer.length,
