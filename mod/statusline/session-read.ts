@@ -2,8 +2,9 @@
 // `statuslineSession`, the values that Claude Code owns, and `statuslineHost`, the gates of R1.2
 // and the facts of the process. They run beside the draws: a draw of the statusline reads the two
 // state values and makes no call for them. Each read also makes the facts that the keys and the
-// dialogs of the keyboard focus read from the two values (R16.8). `api.ts` gives the mods API
-// calls; a test gives a stand-in.
+// dialogs of the keyboard focus read from the two values (R16.8). The file also has what each
+// event of the session does with the session value (R16.3, R16.5): it starts the session read,
+// or it writes what the event carries. `api.ts` gives the mods API calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import type { CutSwitch } from "./actions";
 import { writeState, writeStateAgain } from "./atoms";
@@ -428,6 +429,27 @@ export function atSessionState(
   }
 }
 
+/**
+ * The answer of `pass` (`next(e)`), unchanged, and then what the mod does with it (`note`). An
+ * error of the mod goes to the debug log, and the hook still gives the answer: one error of a
+ * hook stops the full mod (DEC-164). A rejection of `pass` is the answer of Claude Code, and it
+ * goes on to the caller.
+ */
+async function afterPass<Result>(
+  calls: Pick<WriterCalls, "log">,
+  event: string,
+  pass: () => Promise<Result>,
+  note: (result: Result) => void,
+): Promise<Result> {
+  const result = await pass();
+  try {
+    note(result);
+  } catch (error) {
+    calls.log(`statusline ${event}: ${String(error)}`);
+  }
+  return result;
+}
+
 /** The rows of `/config` whose value the session value holds: fast mode, and the model. */
 const SESSION_ROWS: ReadonlySet<string> = new Set(["fast", "model"]);
 
@@ -437,18 +459,18 @@ const SESSION_ROWS: ReadonlySet<string> = new Set(["fast", "model"]);
  * (RES-308, run a1). The event comes for a change by the person, not for the mod's own
  * `$.config.set`, which `runActions` follows with its own read.
  */
-export async function afterConfigSet<Result>(
+export function afterConfigSet<Result>(
   memory: ValuesMemory,
   calls: SessionReadCalls & FocusCalls,
   options: OptionValues,
   row: { readonly key: string },
   pass: () => Promise<Result>,
 ): Promise<Result> {
-  const result = await pass();
-  if (SESSION_ROWS.has(row.key)) {
-    void readSession(memory, calls, options);
-  }
-  return result;
+  return afterPass(calls, "config.set", pass, () => {
+    if (SESSION_ROWS.has(row.key)) {
+      void readSession(memory, calls, options);
+    }
+  });
 }
 
 /** The session value with no token count, as Claude Code has none until its next response. */
@@ -464,21 +486,21 @@ function withNoTokens(session: SessionValue): SessionValue {
  * installs nothing, a skip leaves the conversation as it is, and the compaction of a sub-agent
  * does not change the main conversation.
  */
-export async function afterSessionCompact<Result extends { readonly skip?: string }>(
+export function afterSessionCompact<Result extends { readonly skip?: string }>(
   memory: ValuesMemory,
   calls: WriterCalls,
   compaction: { readonly trigger: string; readonly agentId?: string },
   pass: () => Promise<Result>,
 ): Promise<Result> {
-  const result = await pass();
-  if (
-    compaction.agentId === undefined &&
-    compaction.trigger !== "precompute" &&
-    result.skip === undefined
-  ) {
-    writeSession(memory, calls, withNoTokens);
-  }
-  return result;
+  return afterPass(calls, "session.compact", pass, (result) => {
+    if (
+      compaction.agentId === undefined &&
+      compaction.trigger !== "precompute" &&
+      result.skip === undefined
+    ) {
+      writeSession(memory, calls, withNoTokens);
+    }
+  });
 }
 
 /**
@@ -495,23 +517,23 @@ export async function afterSessionCompact<Result extends { readonly skip?: strin
  * - The session read starts, and corrects the context.
  * Until the writes land, a draw gives the rows of its last draw (`drawAtSite`).
  */
-export async function afterSessionLoad<Result extends { readonly skip?: string }>(
+export function afterSessionLoad<Result extends { readonly skip?: string }>(
   memory: ValuesMemory,
   calls: SessionReadCalls & FocusCalls,
   options: OptionValues,
   load: { readonly id?: string; readonly messages?: readonly unknown[] },
   pass: () => Promise<Result>,
 ): Promise<Result> {
-  const result = await pass();
-  if (result.skip !== undefined) {
-    return result;
-  }
-  const { writer } = memory;
-  const session = writer.copy.statuslineSession;
-  if (session !== undefined && load.id === undefined && load.messages?.length === 0) {
-    writer.copy.statuslineSession = withNoTokens(session);
-  }
-  void writeStateAgain(writer, calls);
-  void readSession(memory, calls, options);
-  return result;
+  return afterPass(calls, "session.load", pass, (result) => {
+    if (result.skip !== undefined) {
+      return;
+    }
+    const { writer } = memory;
+    const session = writer.copy.statuslineSession;
+    if (session !== undefined && load.id === undefined && load.messages?.length === 0) {
+      writer.copy.statuslineSession = withNoTokens(session);
+    }
+    void writeStateAgain(writer, calls);
+    void readSession(memory, calls, options);
+  });
 }

@@ -773,8 +773,8 @@ async function contextTokens($: EngineInterface): Promise<number | undefined> {
  * (`afterSessionCompact`), and the session-end message is ready again when critical comes again.
  * `precompute` installs nothing, and a skip leaves the conversation as it is. For the flag the
  * token count is read before the compaction: until the next answer the figures can stay those.
- * An error of the flag goes to the debug log. With a switch off the mod makes no call for its
- * part: with the option `statusline` off it calls no API.
+ * An error of the flag goes to the debug log. With the option `statusline` off the mod calls no
+ * API, and with the session-end message off it makes no call for the flag.
  */
 export async function noteStatuslineCompaction(
   $: EngineInterface,
