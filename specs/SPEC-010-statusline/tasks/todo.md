@@ -1255,16 +1255,16 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R16.11 and the new R1.4. The repaint of each second goes. One timer of 5 seconds starts each read that is due: the session read, the git read and the gate read each 5 seconds; the account read and the round of the account data each minute; the pull request read each 5 minutes (agent's choice 68). At each tick the timer works out the texts that follow the clock, with no mods API call, and it calls `$.ui.invalidate("ui.render")` only when one differs from the last draw.
 
 **Acceptance criteria:**
-- [ ] A tick with no changed value and no changed clock text asks for no draw and writes no state value.
-- [ ] A tick at which the time to a reset shows another minute, or an age limit of R6.6 passed, calls `$.ui.invalidate` one time.
-- [ ] Each read runs at its period, with a stand-in clock: 5 seconds, 1 minute, 5 minutes. No read starts from a draw.
-- [ ] The mod calls `$.ui.invalidate` at no other place.
-- [ ] A start that runs again stops the timer of the start before it (R9.6).
-- [ ] The test of success criterion 7 passes: the rates of R6.3 hold with 4 sessions.
-- [ ] The replay and the default look check pass with no change of test data.
+- [x] A tick with no changed value and no changed clock text asks for no draw and writes no state value.
+- [x] A tick at which the time to a reset shows another minute, or an age limit of R6.6 passed, calls `$.ui.invalidate` one time.
+- [x] Each read runs at its period, with a stand-in clock: 5 seconds, 1 minute, 5 minutes. No read starts from a draw.
+- [x] The mod calls `$.ui.invalidate` at no other place.
+- [x] A start that runs again stops the timer of the start before it (R9.6).
+- [x] The test of success criterion 7 passes: the rates of R6.3 hold with 4 sessions.
+- [x] The replay and the default look check pass with no change of test data.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run statusline:screen`.
+- [x] `bun test mod/statusline`; `bun run statusline:screen`.
 
 **Files likely touched:**
 - `mod/statusline/start.ts`
@@ -1303,6 +1303,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 ## Task 66: The store: the account data moves
 
+**Notes from task 64:** `T64-result.md` in the build results folder has the part "The interface, for tasks 66 and 67". The round is `accountRound` of `api.ts`, started by `runAccount` of `start.ts` at the start and each 12th tick, and the read of the shared data is `sharedAccountData`; the timer needs no change for the store. This task also builds the agent's choice 98 (R16.11): the round does not run while a gate of R1.2 is closed (`isGateClosed(host)` of `version-gate.ts`, with the host value of the writer's copy), and it runs at once when the gates open (`startReads` of `session-read.ts` is the place of the opening).
+
 **Notes from task 65:** `T65-result.md` in the build results folder has the part "The interface, for task 66": the exports of `mod/statusline/store.ts` (`StoredCalls<Value>`, `StoreCalls`, `changeStored`); a new store value adds its key to `StoreCalls.store`, and `api.ts` and the draw stand-in then need the two calls of that key; `changeStored` is a read, a change and a write with `ifVersion`, 5 writes at most; the claim of R6.5 (`ifVersion: 0`, one try, no second write) is not `changeStored`, so this task calls `set` of its `StoredCalls` directly for a claim; how `api.ts` spells `$.store.get(key, { isVersioned: true })` and `$.store.set(key, value, options)`; and how a test makes two stand-in sessions on one store.
 
 **Notes from task 63:** `T63-result.md` in the build results folder has the part "The interface, for tasks 64 and 66". The account read gets the shared data from one call, `AccountFactCalls.accountData`, which is `sharedAccountData($)` in `api.ts`; the move to the store changes that function and the round. "`session.start` writes a stored value into its atom" is `startAccount`: its read gets the data and writes the value, so no second path is necessary. `readAccountFacts` reads no shared data for a session that takes no part (`takesPartInAccountData`); that rule stays in one place.
@@ -1333,6 +1335,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Task 67: The screen test, the docs and the Changeset
+
+**Notes from task 64:** `T64-result.md` in the build results folder has the part "What a screen test plan must wait for after a typed command": a value that an event tells shows after its write, and the waits of today, 1500 ms, are enough; a value that no event tells needs the next tick, up to 5 seconds and the read, so use `waitFor` with a timeout of 10 seconds or more; a text that follows the clock is up to 5 seconds late. The docs say what the timer of 5 seconds does, and that only the gate read runs while a gate of R1.2 is closed (agent's choices 94, 97 and 98).
 
 **Notes from task 61:** `T61-result.md` in the build results folder has the part "For task 67: what a screen test plan can type": wait for the model pill, which shows `medium` with no pick and no saved effort level; type `/effort high` and Enter at idle; read `high` in the effort segment of the model pill, and one second is enough. The command saves `high` in the settings of the throwaway config folder. With `CLAUDE_CODE_EFFORT_LEVEL` in the session the pill shows that level. No real session ran for the effort level before this task, so this plan is its first run in Claude Code.
 

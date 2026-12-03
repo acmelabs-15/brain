@@ -154,7 +154,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 61 | The effort level | task | resolved | 58, 60 | 182ef7c0 (merge of 0fc0049a, which holds the merges of the head with tasks 63 and 62); `bun run check` on 0fc0049a: 2577 tests pass, 0 fail; the merge adds docs only, and the workspace check passes on it; `bun run validate`: accepted with one approved warning, with `CLAUDE_CODE_EFFORT_LEVEL` in its list; the replay passes its 174 states with the one new named exception of R16.9, the 9 states `main` 32, 34 and 37; two runs of each long command, the second one after the merge of the head with task 62, because the tree was new; the code simplification step ran (1 change); the agent's choice 95 answers its question; no real session ran |
 | 62 | Git and the pull request number as a state value | task | resolved | 59, 60 | ead8470f (merge of cd559acb, which holds the merge of the head with task 63); `bun run check` on cd559acb, the same tree as the merge: 2571 tests pass, 0 fail, 4 skip, and no workspace finding; `bun run validate`: accepted with one approved warning; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (2 changes; `keptRead` goes with its tests); the agent's choice 94 answers its question, and task 64 builds it; no real session ran for the file watch with no flag |
 | 63 | The account value | task | resolved | 58, 59 | 56faee3f (merge of 822edd8d, which holds the merge of the head with tasks 60 and 33); `bun run check` on 822edd8d: 2569 tests pass, 0 fail; the merge adds docs only, and the workspace check passes on it; `bun run validate`: accepted with one approved warning; the replay and the default look check pass with no change of test data; two runs of each long command, the second one after the merge of the head, because the tree was new; the code simplification step ran (2 changes); the agent's choice 93 answers its three questions |
-| 64 | The timer and the clock | task | open | 59, 62, 63 | — |
+| 64 | The timer and the clock | task | resolved | 59, 62, 63 | 8d90d4fe (merge of 4984ba08, which holds the merge of the head with tasks 61 and 65); `bun run check` on 4984ba08, the same tree as the merge: 2592 tests pass, 0 fail, 4 skip, and no workspace finding; `bun run statusline:screen`: pass, 139 PASS lines, 20 sessions, with no changed wait of a plan; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (1 change); the one `$.ui.invalidate` call of the mod is in the check of the clock; the agent's choice 94 is built, and the choices 97 and 98 answer its question and its finding |
 | 65 | The store: the pull request entries | task | resolved | 62 | 1d7bf266 (merge of bec6a8f6, which holds the merge of the head with task 61); `bun run check` on bec6a8f6, the same tree as the merge: 2586 tests pass, 0 fail, 4 skip, and no workspace finding; `bun run validate`: accepted with one approved warning, and it lists `$.store.get` and `$.store.set`; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (3 changes); the agent's choice 96 answers its question; no real session ran with the store |
 | 66 | The store: the account data moves | task | open | 63, 64, 65 | — |
 | 67 | The screen test, the docs and the Changeset | task | open | 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68 | — |
@@ -163,17 +163,16 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 64 |
-| 2 | 66 |
-| 3 | 67 |
-| 4 | 56 (checkpoint) |
-| 5 | 30 (checkpoint) |
-| 6 | 33, 35 |
-| 7 | 34 (checkpoint) |
-| 8 | 37 |
-| 9 | 38 (checkpoint) |
+| 1 | 66 |
+| 2 | 67 |
+| 3 | 56 (checkpoint) |
+| 4 | 30 (checkpoint) |
+| 5 | 33, 35 |
+| 6 | 34 (checkpoint) |
+| 7 | 37 |
+| 8 | 38 (checkpoint) |
 
-Critical path, 9 rows: 64, 66, 67, 56, 30, 33, 34, 37, 38.
+Critical path, 8 rows: 66, 67, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
