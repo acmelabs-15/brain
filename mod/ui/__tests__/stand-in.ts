@@ -58,13 +58,16 @@ export function picturesOf(row: Node): Record<string, unknown>[] {
   return children.filter((child: Node) => child.type === "Image").map((child: Node) => child.props);
 }
 
-/** The rows of a column of a tree, top to bottom. */
+/**
+ * The rows of a column of a tree that show with no pointer over it, top to bottom. A `Box` with
+ * `display: "none"` is no such row: the screen shows it only with the pointer over its hover scope.
+ */
 export function rowNodes(column: Node): Node[] {
   const { flexDirection, children } = column.props;
   if (column.type !== "Box" || flexDirection !== "column" || !Array.isArray(children)) {
     throw new Error(`the tree is no column Box: ${column.type}`);
   }
-  return children as Node[];
+  return (children as Node[]).filter((row) => row.props.display !== "none");
 }
 
 /** The cells that each row of a column of a tree draws. */
