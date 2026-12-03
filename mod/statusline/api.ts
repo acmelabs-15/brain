@@ -52,7 +52,7 @@ import type { FocusCalls, KeyCalls } from "./focus-hooks";
 import { atFileChanged, readGit, sessionWatchPaths } from "./git";
 import type { GitReadCalls, RepoGetCalls } from "./git";
 import { readRepoPullRequest } from "./pull-request";
-import { optionsNow, readScope } from "./scope";
+import { optionsNow, startScope } from "./scope";
 import type { ScopeCalls } from "./scope";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
@@ -427,8 +427,9 @@ function gateCalls($: EngineInterface, options: OptionValues): ValueCalls & Gate
 
 /**
  * The mods API calls of the scope read (R9.5, DEC-215): the key `pluginConfigs` in the merge of
- * Claude Code, in the project settings and in the local settings. Each call is spelled at its
- * call site. `session.start` starts the read, or a draw of the `StatusLine` site that comes first.
+ * Claude Code, in the project settings and in the local settings, and the record of the font
+ * build for the font check (R1.7). Each call is spelled at its call site. `session.start` starts
+ * the read, or a draw of the `StatusLine` site that comes first.
  */
 function scopeCalls($: EngineInterface): ScopeCalls {
   return {
@@ -437,6 +438,7 @@ function scopeCalls($: EngineInterface): ScopeCalls {
       project: () => $.settings.read({ source: "project", key: "pluginConfigs" }),
       local: () => $.settings.read({ source: "local", key: "pluginConfigs" }),
     },
+    fontRecordText: () => fontRecordText($),
     log: (text) => {
       $.ui.log(text, { to: "debug" });
     },
@@ -454,7 +456,6 @@ function drawCalls($: EngineInterface): DrawCalls {
     ...stateGetCalls($),
     ...scopeCalls($),
     nameListText: () => $.fs.read(`${$.plugin.root}/mod/statusline/data/nerd-font-names.txt`),
-    fontRecordText: () => fontRecordText($),
     now: () => $.clock.now(),
     log: (text) => {
       $.ui.log(text, { to: "debug" });
@@ -671,16 +672,20 @@ export async function takeStatuslineKey(
  * starts the pull request read (R1.4, R6, R9.6, R16.11). It waits for no read, and no read
  * rejects: an error goes to the debug log.
  * The scope read comes first, and the start waits for it (R9.5): `registered` are the `options`
- * of `register`, and each part of the start gets the options at the scope. It answers whether
+ * of `register`, and each part of the start gets the options at the scope, after the font check
+ * (R1.7). `isInteractive` of the event says that a person is at the prompt. It answers whether
  * the switch `statusline` is on at the scope: the `session.start` hook then registers the hooks
  * of the keyboard focus (R16.14).
  */
 export async function startStatusline(
   $: EngineInterface,
   registered: OptionValues,
+  isInteractive: boolean,
 ): Promise<boolean> {
-  // The scope read never rejects.
-  const { options } = await readScope(drawState, scopeCalls($), registered);
+  // The scope read never rejects. Where the switch is on and the statusline font is not set up,
+  // the options have the switch off, and one line tells the person (R1.7).
+  const calls = { ...scopeCalls($), notice: (text: string) => $.ui.log(text) };
+  const { options } = await startScope(drawState, calls, registered, isInteractive);
   const isOn = isStatuslineOn(options);
   // The register call never rejects, and the timer does not wait for it.
   void registerFocusCommand($, options);

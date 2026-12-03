@@ -128,7 +128,7 @@ export function register(on: On, options: PluginOptions): void {
       // start of the session does not wait for them. With the switch on at the scope, the hooks
       // of `onWhileSwitchOn` are registered here, and never in `register` (R16.14). This catch
       // guards a throw (DEC-164): Claude Code 2.1.334 refuses `on` in a hook.
-      if (await startStatusline($, options)) {
+      if (await startStatusline($, options, e.isInteractive)) {
         onWhileSwitchOn(on, options);
       }
     } catch (error) {

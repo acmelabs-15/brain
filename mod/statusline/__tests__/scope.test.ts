@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { newDrawState } from "../draw";
-import { optionsNow, readScope } from "../scope";
+import { optionsNow, readScope, startScope } from "../scope";
 import {
   ENGINE,
   ON,
@@ -175,5 +175,71 @@ describe("a value of a project or local entry that the mod cannot use (R9.5, age
     expect(calls.asked.filter((name) => name.startsWith("log "))).toEqual([
       "log statusline scope: not read, Error: refused",
     ]);
+  });
+});
+
+// The line of SPEC-010 R1.7, as the spec has it.
+const FONT_LINE =
+  "The Brain statusline is on for this project, but its font is not set up on this Mac. Run /setup-brain to set it up.";
+
+/** The lines that `session.start` wrote for the person, with `$.ui.log`. */
+function notices(calls: { readonly asked: readonly string[] }): string[] {
+  return calls.asked.filter((name) => name.startsWith("notice "));
+}
+
+describe("the font check (R1.7, DEC-217)", () => {
+  /** A session with no record of the font build, and the switch on in the project entry. */
+  const noFont: SessionFacts = {
+    ...sessionWith({ project: entry({ statusline: "on" }) }),
+    fontRecord: null,
+  };
+
+  test("with the switch on at the scope and no record, the options of the copy have the switch off, and the mod draws nothing", async () => {
+    const calls = standIn({}, noFont);
+    const state = newDrawState();
+
+    const scope = await readScope(state, calls, REGISTERED);
+
+    expect(scope.options.statusline).toBe("off");
+    expect(await readAndDraw(calls, REGISTERED, PROPS, state)).toBe(ENGINE);
+  });
+
+  test("session.start then writes the line of R1.7 one time", async () => {
+    const calls = standIn({}, noFont);
+    await startScope(newDrawState(), calls, REGISTERED, true);
+    expect(notices(calls)).toEqual([`notice ${FONT_LINE}`]);
+  });
+
+  test("the line does not come with the switch off", async () => {
+    const calls = standIn({}, { ...typicalFacts, fontRecord: null });
+    await startScope(newDrawState(), calls, REGISTERED, true);
+    expect(notices(calls)).toEqual([]);
+  });
+
+  test("the line does not come with a record, and the mod draws", async () => {
+    const calls = standIn({}, { ...noFont, fontRecord: "{}" });
+    const state = newDrawState();
+    await startScope(state, calls, REGISTERED, true);
+    expect(notices(calls)).toEqual([]);
+    expect(textOf(await readAndDraw(calls, REGISTERED, PROPS, state))).toContain("ctx");
+  });
+
+  test("the line does not come where no person is at the prompt", async () => {
+    const calls = standIn({}, noFont);
+    const scope = await startScope(newDrawState(), calls, REGISTERED, false);
+    expect(notices(calls)).toEqual([]);
+    expect(scope.options.statusline).toBe("off");
+  });
+
+  test("the scope read and the icons share one read of the record", async () => {
+    const calls = standIn();
+    const state = newDrawState();
+
+    await startScope(state, calls, ON, true);
+    await readAndDraw(calls, ON, PROPS, state);
+    await draw(calls, ON, PROPS, state);
+
+    expect(calls.asked.filter((name) => name === "fs.read font record")).toHaveLength(1);
+    expect(calls.asked).toContain("fs.read names");
   });
 });

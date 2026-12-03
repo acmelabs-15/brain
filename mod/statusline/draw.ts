@@ -23,7 +23,7 @@ import type { Cell } from "./layout";
 import { leftPills } from "./pills-left";
 import { rightPills } from "./pills-right";
 import { readScope } from "./scope";
-import type { ScopeCalls, ScopeMemory } from "./scope";
+import type { Scope, ScopeCalls, ScopeMemory } from "./scope";
 import { newReadMemory } from "./session-read";
 import type { CutReadCalls, ReadMemory, StateGetCalls } from "./session-read";
 import { settled } from "./settled";
@@ -53,8 +53,6 @@ export type SiteProps = {
 export type DrawCalls = {
   /** The text of the name list of the plugin (R5.5). */
   readonly nameListText: () => Promise<string>;
-  /** The text of `statusline-font.json` of the font build (R10.6), or `undefined` with none. */
-  readonly fontRecordText: () => Promise<string | undefined>;
   /** `$.clock.now()`. */
   readonly now: () => Promise<number>;
   /** `$.ui.log(text, { to: "debug" })`. */
@@ -109,16 +107,16 @@ export function newDrawState(): DrawState {
 
 const NO_ICONS: Icons = { names: parseNameList("") };
 
-/** The name list and the font record; `undefined` when the name list cannot be read. */
-async function loadIcons(calls: DrawCalls): Promise<Icons | undefined> {
-  const [namesText, recordText] = await Promise.all([
-    settled(calls.nameListText, undefined),
-    settled(calls.fontRecordText, undefined),
-  ]);
+/**
+ * The name list and the font record; `undefined` when the name list cannot be read. The text of
+ * the record comes from the scope read, which read it for the font check (R1.7).
+ */
+async function loadIcons(calls: DrawCalls, fontRecord?: string): Promise<Icons | undefined> {
+  const namesText = await settled(calls.nameListText, undefined);
   if (namesText === undefined) {
     return undefined;
   }
-  const fontCodes = parseFontRecord(recordText);
+  const fontCodes = parseFontRecord(fontRecord);
   return { names: parseNameList(namesText), ...(fontCodes === undefined ? {} : { fontCodes }) };
 }
 
@@ -126,8 +124,8 @@ async function loadIcons(calls: DrawCalls): Promise<Icons | undefined> {
  * The name list and the font record, read once (R5.5). After a failed read of the list the draw
  * shows no icons, and the next draw reads it again.
  */
-async function icons(state: DrawState, calls: DrawCalls): Promise<Icons> {
-  state.icons ??= loadIcons(calls);
+async function icons(state: DrawState, calls: DrawCalls, fontRecord?: string): Promise<Icons> {
+  state.icons ??= loadIcons(calls, fontRecord);
   const loaded = await state.icons;
   if (loaded === undefined) {
     state.icons = undefined;
@@ -152,9 +150,10 @@ type NoRows = "gate" | "absent";
 async function drawRows(
   state: DrawState,
   calls: DrawCalls,
-  options: OptionValues,
+  scope: Scope,
   props: SiteProps,
 ): Promise<Drawn | NoRows> {
+  const { options } = scope;
   const [{ value: session }, { value: host }, { value: repo }, { value: account }, now] =
     await Promise.all([
       calls.getState.statuslineSession(),
@@ -172,7 +171,7 @@ async function drawRows(
   }
   const { directory, modelId } = session;
   const [icon, sessionCut] = await Promise.all([
-    icons(state, calls),
+    icons(state, calls, scope.fontRecord),
     settled(calls.sessionDirectoryCut, undefined),
   ]);
   // The value `off` of the session holds the fixed cut of the directory name off (R15.6, DEC-206).
@@ -224,14 +223,14 @@ async function drawRows(
 async function rowsAtSite(
   state: DrawState,
   calls: DrawCalls,
-  options: OptionValues,
+  scope: Scope,
   props: SiteProps,
 ): Promise<Drawn | NoRows> {
   if (props.text !== null || props.isManaged) {
     return "gate";
   }
   try {
-    return await drawRows(state, calls, options, props);
+    return await drawRows(state, calls, scope, props);
   } catch (error) {
     calls.log(`statusline draw: ${String(error)}`);
     return "gate";
@@ -265,17 +264,14 @@ export async function drawAtSite<Tree>(input: {
 }): Promise<Tree> {
   const { state, calls, props, elements, pass } = input;
   // The scope read never rejects.
-  const { options } = await readScope(state, calls, input.options);
-  if (!isStatuslineOn(options)) {
+  const scope = await readScope(state, calls, input.options);
+  if (!isStatuslineOn(scope.options)) {
     return pass();
   }
   let read: StateRead<"statuslineFocus">;
   let drawn: Drawn | NoRows;
   try {
-    [read, drawn] = await Promise.all([
-      calls.readFocus(),
-      rowsAtSite(state, calls, options, props),
-    ]);
+    [read, drawn] = await Promise.all([calls.readFocus(), rowsAtSite(state, calls, scope, props)]);
   } catch (error) {
     calls.log(`statusline draw: ${String(error)}`);
     return pass();

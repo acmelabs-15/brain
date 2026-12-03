@@ -1,9 +1,13 @@
 // The scope read (SPEC-010 R9.5, DEC-215): the option values at the scope of the plugin. Claude
 // Code gives `register` the values of the user settings, of `--settings` and of the managed
 // settings, and leaves out an entry of the project settings and of the local settings. So the mod
-// reads the key `pluginConfigs` itself, one time for each copy of the mod. `api.ts` gives the
-// mods API calls; a test gives a stand-in.
+// reads the key `pluginConfigs` itself, one time for each copy of the mod. The scope read also
+// makes the font check (R1.7, DEC-217): where the statusline font is not set up, the options of
+// the copy have the switch `statusline` off. `api.ts` gives the mods API calls; a test gives a
+// stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { settled } from "./settled";
+import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
 
 /** The mods API calls of the scope read, each as `api.ts` spells it. */
@@ -17,14 +21,35 @@ export type ScopeCalls = {
     /** With the source `local`: `.claude/settings.local.json` of the project. */
     readonly local: () => Promise<unknown>;
   };
+  /**
+   * The text of `statusline-font.json`, the record of the font build in the plugin data folder
+   * (R10.6), or `undefined` with none.
+   */
+  readonly fontRecordText: () => Promise<string | undefined>;
   /** `$.ui.log(text, { to: "debug" })`. */
   readonly log: (text: string) => void;
 };
 
+/** The calls of the scope read at `session.start`, with the line for the person. */
+export type ScopeStartCalls = ScopeCalls & {
+  /** `$.ui.log(text)`: one line in the transcript, which is not sent to the model. */
+  readonly notice: (text: string) => void;
+};
+
 /** What the scope read gives one copy of the mod. */
 export type Scope = {
-  /** The option values of this copy of the mod: the values at the scope. */
+  /** The option values of this copy of the mod: the values at the scope, after the font check. */
   readonly options: OptionValues;
+  /**
+   * The switch is on at the scope, and the statusline font is not set up on this Mac (R1.7): the
+   * options have the switch off.
+   */
+  readonly fontMissing: boolean;
+  /**
+   * The text of the record of the font build, for the icons (R5.4). Absent with no record, and
+   * with the switch off at the scope: the mod then draws no icon.
+   */
+  readonly fontRecord?: string;
 };
 
 /**
@@ -39,6 +64,10 @@ export type ScopeMemory = {
     ended?: Scope;
   };
 };
+
+/** The line that `session.start` writes where the switch is on and the font is not set up (R1.7). */
+export const FONT_NOT_SET_UP =
+  "The Brain statusline is on for this project, but its font is not set up on this Mac. Run /setup-brain to set it up.";
 
 /**
  * The ids of the plugin in `pluginConfigs`: the id of the release, and the id of a plugin that
@@ -70,24 +99,42 @@ function entryOptions(pluginConfigs: unknown): OptionValues {
 }
 
 /**
- * One scope read (agent's choices 179, 180): three reads at one time. The values are the entry of
- * the plugin in the merge of Claude Code, over the `options` of `register`: so the order is the
- * order of Claude Code, and a managed value still wins. A wrong value stays as it is: the value
- * rules of `values.ts` give its default. When a read fails, the options are those of `register`,
- * and one line goes to the debug log. It never rejects.
+ * The option values at the scope (agent's choices 179, 180): three reads at one time. The values
+ * are the entry of the plugin in the merge of Claude Code, over the `options` of `register`: so
+ * the order is the order of Claude Code, and a managed value still wins. A wrong value stays as
+ * it is: the value rules of `values.ts` give its default. When a read fails, the options are
+ * those of `register`, and one line goes to the debug log. It never rejects.
  */
-async function scopeOf(calls: ScopeCalls, registered: OptionValues): Promise<Scope> {
+async function optionsAtScope(calls: ScopeCalls, registered: OptionValues): Promise<OptionValues> {
   try {
     const [merged] = await Promise.all([
       calls.pluginConfigs.merged(),
       calls.pluginConfigs.project(),
       calls.pluginConfigs.local(),
     ]);
-    return { options: { ...registered, ...entryOptions(merged) } };
+    return { ...registered, ...entryOptions(merged) };
   } catch (error) {
     calls.log(`statusline scope: not read, ${String(error)}`);
-    return { options: registered };
+    return registered;
   }
+}
+
+/**
+ * One scope read: the option values at the scope, then the font check (R1.7, agent's choices 197
+ * to 199). The statusline font is set up when the record of the font build is in the plugin data
+ * folder: the setup writes it when it installs the font. With the switch on and no record, the
+ * options of the copy have the switch off, so each rule for `off` holds. A read of the record
+ * that fails counts as no record. With the switch off the record is not read. It never rejects.
+ */
+async function scopeOf(calls: ScopeCalls, registered: OptionValues): Promise<Scope> {
+  const options = await optionsAtScope(calls, registered);
+  if (!isStatuslineOn(options)) {
+    return { options, fontMissing: false };
+  }
+  const fontRecord = await settled(calls.fontRecordText, undefined);
+  return fontRecord === undefined
+    ? { options: { ...options, statusline: "off" }, fontMissing: true }
+    : { options, fontMissing: false, fontRecord };
 }
 
 /**
@@ -119,6 +166,29 @@ export function readScope(
     memory.scope = { registered, read: scopeIntoMemory(memory, calls, registered) };
   }
   return memory.scope.read;
+}
+
+/**
+ * The scope of this copy of the mod at `session.start` (`readScope`), with the warning of R1.7
+ * (agent's choices 200, 201): where the switch is on at the scope, the font is not set up and a
+ * person is at the prompt, one line tells the person to run `/setup-brain`. The line comes one
+ * time for each start of the mod. It never rejects.
+ */
+export async function startScope(
+  memory: ScopeMemory,
+  calls: ScopeStartCalls,
+  registered: OptionValues,
+  isInteractive: boolean,
+): Promise<Scope> {
+  const scope = await readScope(memory, calls, registered);
+  if (scope.fontMissing && isInteractive) {
+    try {
+      calls.notice(FONT_NOT_SET_UP);
+    } catch (error) {
+      calls.log(`statusline scope: no line for the font, ${String(error)}`);
+    }
+  }
+  return scope;
 }
 
 /**

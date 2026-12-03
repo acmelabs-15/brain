@@ -27,7 +27,7 @@ import type { GitReadCalls, GitWorkingCopy, RepoGetCalls } from "../git";
 import { parseNameList } from "../icons";
 import type { RateLimit } from "../pills-right";
 import { readScope } from "../scope";
-import type { ScopeCalls } from "../scope";
+import type { ScopeStartCalls } from "../scope";
 import { readGates, readSession } from "../session-read";
 import type { GateReadCalls, SessionReadCalls } from "../session-read";
 import { readAccountData } from "../store";
@@ -203,7 +203,7 @@ export const DRAW_CALLS: readonly string[] = [
  * git read with the pull request read, and of the account read.
  */
 export type StandInCalls = DrawCalls &
-  ScopeCalls &
+  ScopeStartCalls &
   SessionReadCalls &
   GateReadCalls &
   GitReadCalls &
@@ -420,6 +420,10 @@ export function standIn(
     now: answer("clock.now", () => calls.time),
     log: (text) => {
       asked.push(`log ${text}`);
+    },
+    // `$.ui.log(text)`: a line for the person, in the transcript.
+    notice: (text) => {
+      asked.push(`notice ${text}`);
     },
     ...change,
   };
