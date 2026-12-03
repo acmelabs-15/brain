@@ -1,5 +1,5 @@
 {
-  "description": "The wheel under the pointer, in fullscreen rendering only (SPEC-010 R15.5, DEC-209 point 6). The band of this screen has 15 rows, so the Directory dialog has a body of 6 rows of its 12, and one blank row follows it. Claude Code raises `ui.scroll` only for a tree that is taller than the band. So the tree of the dialog gets one more row only while the pointer is over the dialog, and only then the row `↓ 2 more` of Claude Code shows under the dialog. One wheel tick down moves the body 2 rows: `Open in Finder`, the title of the first item, leaves the body, and `Open in Cursor`, the title of the second item, stays. The mod takes the event, so the row of Claude Code still reads `↓ 2 more`. The dialog covers the rows 23 to 36 of the screen, so the pointer and the wheel are at row 31. Esc closes the dialog: no step applies an item, so nothing opens and nothing goes to the clipboard.",
+  "description": "The wheel under the pointer, in fullscreen rendering only (SPEC-010 R15.5, DEC-209 point 6). The band of this screen has 15 rows, so the Directory dialog has a body of 6 rows of its 12, and one blank row follows it. Claude Code raises `ui.scroll` only for a tree that is taller than the band. So the tree of the dialog gets one more row only while the pointer is over the dialog, and only then the row `↓ 2 more` of Claude Code shows under the dialog. One wheel tick down moves the body 2 rows: the title of the first item leaves the body, and the description of the second item, `Opens the directory as a project in Cursor.`, comes into it. The first item is `Open in Finder` on macOS and `Open in file manager` on Linux, where CI runs; its description starts with `Shows the directory in` on both. The mod takes the event, so the row of Claude Code still reads `↓ 2 more`. The dialog covers the rows 23 to 36 of the screen, so the pointer and the wheel are at row 31. Esc closes the dialog: no step applies an item, so nothing opens and nothing goes to the clipboard.",
   "cols": 160,
   "rows": 44,
   "renderers": ["fullscreen"],
@@ -15,16 +15,20 @@
     { "wait": 1500 },
     { "keys": "\r" },
     { "wait": 1500 },
-    { "snap": "no-pointer", "holds": ["Open in Finder"], "lacks": ["↓ 2 more"] },
+    {
+      "snap": "no-pointer",
+      "holds": ["Shows the directory in"],
+      "lacks": ["Opens the directory as a project in Cursor.", "↓ 2 more"]
+    },
     { "mouse": "move", "col": 40, "row": 31 },
     { "wait": 1000 },
-    { "snap": "pointer", "holds": ["Open in Finder", "↓ 2 more"] },
+    { "snap": "pointer", "holds": ["Shows the directory in", "↓ 2 more"] },
     { "mouse": "down", "col": 40, "row": 31 },
     { "wait": 1500 },
     {
       "snap": "wheel",
-      "holds": ["Open in Cursor", "↓ 2 more"],
-      "lacks": ["Open in Finder"]
+      "holds": ["Opens the directory as a project in Cursor.", "↓ 2 more"],
+      "lacks": ["Open in Finder", "Open in file manager"]
     },
     { "keys": "\u001b" },
     { "wait": 1000 }
