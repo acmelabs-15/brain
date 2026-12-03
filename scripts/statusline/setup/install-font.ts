@@ -3,7 +3,7 @@
  * skills/setup-brain starts this script after the person says yes, with the two files of one style
  * that `nerd-font.ts` found or downloaded.
  *
- *   bun scripts/statusline/setup/install-font.ts install <terminal.ttf> <icons.ttf> [--data-dir <dir>] [--timeout <seconds>] [--dry-run]
+ *   bun scripts/statusline/setup/install-font.ts install <terminal.ttf> <icons.ttf> [--data-dir <dir>] [--iterm2] [--timeout <seconds>] [--dry-run]
  *   bun scripts/statusline/setup/install-font.ts wait [--timeout <seconds>] [--dry-run]
  *
  * install builds the statusline font `Brain` (R10) into the font folder of the person on macOS,
@@ -14,9 +14,18 @@
  * (R11.6, RES-291 A2): a Ghostty window that looks for the font too early keeps "not found" for
  * its lifetime.
  *
+ * With --iterm2, the person picked iTerm2 (R11.5, DEC-219). iTerm2 takes the two round ends of a
+ * pill from the font of the `terminal` file, and it finds a font only when macOS has it. So after
+ * Brain, install asks the font system for the family of that file. With no file of the family, as
+ * after a download of the setup, it copies the `terminal` file into the font folder and waits
+ * until the font system gives it. A file of that name that is there already stays as it is. The
+ * answer says what happened in nerdFont: { result: "present" | "installed" | "timeout" |
+ * "would-install", file }. With no --iterm2, nerdFont is null and no such file is written.
+ *
  * wait does only the last step, for the file Brain.ttf in the font folder.
  *
- * The answer of install: { result, file, infoFile, removed, seen, waitedMs, nerdFonts, message }.
+ * The answer of install: { result, file, infoFile, removed, seen, waitedMs, nerdFonts, nerdFont,
+ * message }.
  * result is "installed", "would-install" (--dry-run: the build runs in memory
  * and nothing is written) or "timeout" (the font system does not give the new file; the setup must
  * not change a terminal config). seen lists the files that the font system gave for Brain at the
@@ -24,7 +33,7 @@
  * "installed", "would-install" and "found"; 1 for "timeout" and for "error" (the build or a write
  * stopped); 2 for a usage error.
  */
-import { readdir, realpath } from "node:fs/promises";
+import { constants, copyFile, readdir, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -119,6 +128,18 @@ export type InstallInput = WaitOptions & {
   dataFolder: string;
   find: FontFinder;
   dryRun?: boolean;
+  /** The person picked iTerm2, which takes the round ends of a pill from the `terminal` file. */
+  iterm2?: boolean;
+};
+/**
+ * What the install did with the `terminal` file of the Nerd Font, for iTerm2 (DEC-219):
+ * "present" (the font system has the font; nothing written), "installed" (the file is in the font
+ * folder and the font system gives it), "timeout" (the file is there, and the font system does not
+ * give it yet) or "would-install" (--dry-run; nothing written).
+ */
+export type NerdFontAnswer = {
+  result: "present" | "installed" | "timeout" | "would-install";
+  file: string;
 };
 export type InstallAnswer = {
   result: "installed" | "would-install" | "timeout";
@@ -130,6 +151,8 @@ export type InstallAnswer = {
   waitedMs: number;
   /** The Nerd Fonts release of the icons. */
   nerdFonts: string;
+  /** Null when iTerm2 is not picked, and after a timeout of the font Brain. */
+  nerdFont: NerdFontAnswer | null;
   message: string;
 };
 
@@ -155,7 +178,36 @@ export async function olderFiles(folder: string, file: string, family = FAMILY):
   return older;
 }
 
-/** Builds and installs the font Brain, then waits until the font system gives it (R11.6). */
+/**
+ * Installs the `terminal` file of the Nerd Font for iTerm2 (R11.5, DEC-219). iTerm2 finds a font
+ * only when macOS has it, and a download of the setup is in no font folder. So when the font
+ * system has no file of the family, the file goes into the font folder, and the install waits
+ * until the font system gives it. A file of that name that is there already stays as it is.
+ */
+async function installNerdFont(input: InstallInput): Promise<NerdFontAnswer> {
+  const { terminal, fontFolder, find, dryRun, timeoutMs, intervalMs } = input;
+  const family = (await familyOf(terminal)) ?? "";
+  const [present] = await find(family);
+  if (present !== undefined) {
+    return { result: "present", file: present };
+  }
+  const file = path.join(fontFolder, path.basename(terminal));
+  if (dryRun) {
+    return { result: "would-install", file };
+  }
+  await copyFile(terminal, file, constants.COPYFILE_EXCL).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "EEXIST") {
+      throw error;
+    }
+  });
+  const wait = await waitForFont(file, find, { timeoutMs, intervalMs }, family);
+  return { result: wait.found ? "installed" : "timeout", file };
+}
+
+/**
+ * Builds and installs the font Brain, then waits until the font system gives it (R11.6). With
+ * iTerm2 picked, it then installs the `terminal` file of the Nerd Font where the Mac lacks it.
+ */
 export async function installFont(input: InstallInput): Promise<InstallAnswer> {
   const { fontFolder, dataFolder, dryRun } = input;
   const built = buildStatuslineFontWithIcons({
@@ -176,6 +228,7 @@ export async function installFont(input: InstallInput): Promise<InstallAnswer> {
       removed: await olderFiles(fontFolder, file),
       seen: [],
       waitedMs: 0,
+      nerdFont: input.iterm2 ? await installNerdFont(input) : null,
       message: `The setup would write ${file} and wait until the system finds the font ${FAMILY}.`,
     };
   }
@@ -198,6 +251,7 @@ export async function installFont(input: InstallInput): Promise<InstallAnswer> {
     removed: saved.removed,
     seen: wait.seen,
     waitedMs: wait.waitedMs,
+    nerdFont: input.iterm2 && wait.found ? await installNerdFont(input) : null,
     message: wait.found
       ? `The system finds the font ${FAMILY} at ${saved.file}.`
       : `The system does not give the font ${FAMILY} at ${saved.file} after ${seconds} seconds, so the setup does not change a terminal config.`,
@@ -207,23 +261,32 @@ export async function installFont(input: InstallInput): Promise<InstallAnswer> {
 // -------------------------------------------------------------------------------- command --
 
 const USAGE =
-  "bun scripts/statusline/setup/install-font.ts install <terminal.ttf> <icons.ttf> [--data-dir <dir>] [--timeout <seconds>] [--dry-run] | wait [--timeout <seconds>] [--dry-run]";
+  "bun scripts/statusline/setup/install-font.ts install <terminal.ttf> <icons.ttf> [--data-dir <dir>] [--iterm2] [--timeout <seconds>] [--dry-run] | wait [--timeout <seconds>] [--dry-run]";
 
 type Command =
-  | { name: "install"; terminal: string; icons: string; dataFolder: string; dryRun: boolean }
+  | {
+      name: "install";
+      terminal: string;
+      icons: string;
+      dataFolder: string;
+      dryRun: boolean;
+      iterm2: boolean;
+    }
   | { name: "wait" };
 type Parsed = { command: Command; timeoutMs: number };
 
-type Args = { files: string[]; flags: Record<string, string>; dryRun: boolean };
+type Args = { files: string[]; flags: Record<string, string>; dryRun: boolean; iterm2: boolean };
 
 /** The files and the flags of the command line, or a usage message. */
 function splitArgs(args: string[]): Args | string {
-  const split: Args = { files: [], flags: {}, dryRun: false };
+  const split: Args = { files: [], flags: {}, dryRun: false, iterm2: false };
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] as string;
     const value = args[index + 1];
     if (arg === "--dry-run") {
       split.dryRun = true;
+    } else if (arg === "--iterm2") {
+      split.iterm2 = true;
     } else if ((arg === "--data-dir" || arg === "--timeout") && value !== undefined) {
       split.flags[arg] = value;
       index += 1;
@@ -245,7 +308,7 @@ function parseArgs(
   if (typeof split === "string") {
     return split;
   }
-  const { files, flags, dryRun } = split;
+  const { files, flags, dryRun, iterm2 } = split;
   const seconds = Number(flags["--timeout"] ?? DEFAULT_TIMEOUT_MS / 1000);
   if (!Number.isFinite(seconds) || seconds < 0) {
     return `the timeout is not a number of seconds: ${flags["--timeout"]}`;
@@ -253,7 +316,7 @@ function parseArgs(
   const timeoutMs = seconds * 1000;
   if (name === "wait") {
     // wait writes nothing, so --dry-run changes nothing; it is accepted as in each setup script.
-    return files.length === 0 && !flags["--data-dir"]
+    return files.length === 0 && !flags["--data-dir"] && !iterm2
       ? { command: { name }, timeoutMs }
       : "wait takes only --timeout and --dry-run";
   }
@@ -275,6 +338,7 @@ function parseArgs(
       icons: path.resolve(icons),
       dataFolder: path.resolve(dataFolder),
       dryRun,
+      iterm2,
     },
     timeoutMs,
   };
