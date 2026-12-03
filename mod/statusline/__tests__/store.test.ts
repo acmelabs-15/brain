@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import { writePullRequestEntry } from "../store";
-import type { PullRequestEntry } from "../store";
+import type { PullRequestEntry, StoreCalls } from "../store";
 import { NOW, ROOT, standIn, typicalFacts } from "./draw-stand-in";
 
 // SPEC-010 R16.6 (DEC-196), at seam 2: the store value `statuslinePullRequests`, on the store of
@@ -34,5 +34,37 @@ describe("the store value statuslinePullRequests (R16.6)", () => {
       value: { "/kept": kept, [ROOT]: entryAt(NOW) },
       version: 2,
     });
+  });
+
+  test("two sessions that write at one time: the write with the older version reads the value again and writes again", async () => {
+    const first = standInHost();
+    const second = standInHost({ store: first.store });
+    const { get, set } = standIn({}, typicalFacts, first).store.statuslinePullRequests;
+    const other = standIn({}, typicalFacts, second);
+    let reads = 0;
+    // The second session writes after the first read of the first session, before its write.
+    const calls: StoreCalls = {
+      store: {
+        statuslinePullRequests: {
+          set,
+          get: async () => {
+            const read = await get();
+            reads += 1;
+            if (reads === 1) {
+              await writePullRequestEntry(other, "/Users/peter/Dev/other", entryAt(NOW - 1000));
+            }
+            return read;
+          },
+        },
+      },
+    };
+
+    await writePullRequestEntry(calls, ROOT, entryAt(NOW));
+
+    expect(await first.store.get(KEY)).toEqual({
+      value: { "/Users/peter/Dev/other": entryAt(NOW - 1000), [ROOT]: entryAt(NOW) },
+      version: 2,
+    });
+    expect(reads).toBe(2);
   });
 });

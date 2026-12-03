@@ -40,22 +40,44 @@ export type StoreCalls = {
   readonly store: { readonly statuslinePullRequests: StoredCalls<PullRequestEntries> };
 };
 
+/** The most writes of one change: the first one, and one more after each write that missed. */
+const WRITES_AT_MOST = 5;
+
+/**
+ * One change of a store value: a read, the change, and a write with `ifVersion`. A write of
+ * another session in that time makes the write miss. The value is then read again, changed again
+ * and written again, `WRITES_AT_MOST` times in all. It gives false when no write landed.
+ */
+export async function changeStored<Value>(
+  calls: StoredCalls<Value>,
+  change: (held: unknown) => Value,
+): Promise<boolean> {
+  for (let writes = 0; writes < WRITES_AT_MOST; writes += 1) {
+    const { value, version } = await calls.get();
+    const { isSet } = await calls.set(change(value), { ifVersion: version });
+    if (isSet) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** An entry that is older goes at the next write (R16.6). */
 const ENTRY_KEPT_MS = 24 * 60 * 60_000;
 
 /**
  * Writes the entry of a working tree at the end of a pull request read (R16.6). Each entry that
- * is more than 24 hours older than this one goes.
+ * is more than 24 hours older than this one goes. It gives false when no write landed.
  */
-export async function writePullRequestEntry(
+export function writePullRequestEntry(
   calls: StoreCalls,
   root: string,
   entry: PullRequestEntry,
-): Promise<void> {
-  const stored = calls.store.statuslinePullRequests;
-  const { value, version } = await stored.get();
-  const kept = Object.entries((value ?? {}) as PullRequestEntries).filter(
-    ([, old]) => entry.readAt - old.readAt <= ENTRY_KEPT_MS,
-  );
-  await stored.set({ ...Object.fromEntries(kept), [root]: entry }, { ifVersion: version });
+): Promise<boolean> {
+  return changeStored(calls.store.statuslinePullRequests, (held) => {
+    const kept = Object.entries((held ?? {}) as PullRequestEntries).filter(
+      ([, old]) => entry.readAt - old.readAt <= ENTRY_KEPT_MS,
+    );
+    return { ...Object.fromEntries(kept), [root]: entry };
+  });
 }
