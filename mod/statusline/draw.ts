@@ -9,9 +9,8 @@ import { accountFacts, markStale, newAccountFactsState } from "./account-facts";
 import type { AccountFactCalls, AccountFactsState } from "./account-facts";
 import { accountPillInputs } from "./account-pills";
 import { newStateWriter, writeStateAfterDraw } from "./atoms";
-import type { SessionValue, StateRead, StateWriter } from "./atoms";
+import type { StateRead, StateWriter } from "./atoms";
 import { effortLevel } from "./effort";
-import type { EffortFields } from "./effort";
 import { accountCanRunFastMode } from "./fast-mode";
 import { focusRows, focusStateOf, focusValueOf, noteDraw, noteFacts, noteNoDraw } from "./focus";
 import type { DrawFacts, FocusMemory } from "./focus";
@@ -82,8 +81,6 @@ export type DrawState = {
   readonly focus: FocusMemory;
   /** What the session read and the gate read keep between two reads (R16.1). */
   readonly reads: ReadMemory;
-  /** `props.model` of the last live `Welcome` site. */
-  welcomeText?: string;
   /** The name list and the font record; `undefined` inside after a failed read of the list. */
   icons?: Promise<Icons | undefined>;
   slow?: SlowRead;
@@ -101,21 +98,11 @@ export type DrawState = {
 /** The slow facts of one directory: the last answer and a read that runs. */
 type SlowRead = KeptRead<SlowFacts> & { readonly directory: string };
 
-/** The props of the `Welcome` site that the effort chain reads. */
-export type WelcomeProps = { readonly model: string; readonly isLive: boolean };
-
 // The git state is read each 5 seconds (R2.1, agent's choice 3).
 const SLOW_READ_MS = 5000;
 
 export function newDrawState(): DrawState {
   return { writer: newStateWriter(), focus: {}, reads: newReadMemory() };
-}
-
-/** The text of a live `Welcome` site: the first source of the effort chain (R2.3). */
-export function noteWelcome(state: DrawState, props: WelcomeProps): void {
-  if (props.isLive) {
-    state.welcomeText = props.model;
-  }
 }
 
 /**
@@ -190,15 +177,6 @@ async function icons(state: DrawState, calls: DrawCalls): Promise<Icons> {
 }
 
 /**
- * The effort fields at a draw (R2.3): those of the session value, with the `Welcome` text that
- * the memory holds.
- */
-function effortFieldsOf(state: DrawState, session: SessionValue): EffortFields {
-  const { welcomeText } = state;
-  return welcomeText === undefined ? session : { ...session, effortWelcome: welcomeText };
-}
-
-/**
  * The git facts with the pull request number of the branch, when a read gave one (R7). The call
  * comes after the gates of R1.2, so a draw that gives `next(e)` starts no read.
  */
@@ -266,7 +244,7 @@ async function drawRows(
   });
   const repo = withPullRequest(state, calls, { repo: slow.repo, options, now });
   // The model pill shows this effort level, and the Model dialog opens with it (R16.9).
-  const effort = effortLevel(effortFieldsOf(state, session));
+  const effort = effortLevel(session);
   const left = leftPills({
     directory,
     ...(repo === undefined ? {} : { repo }),

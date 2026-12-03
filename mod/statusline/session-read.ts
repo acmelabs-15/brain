@@ -431,6 +431,64 @@ function writeSession(
   }
 }
 
+/** A note of the effort level, as its hook gives it: the fields of the session value that it sets. */
+type EffortNote =
+  | { readonly effortStep: { readonly level?: string }; readonly effortNewer: "step" }
+  | { readonly effortWelcome: string; readonly effortNewer: "welcome" };
+
+/** The mods API calls of a note of the effort level: it can need the first session value. */
+type NoteCalls = SessionReadCalls & StateGetCalls & FocusCalls;
+
+/**
+ * The session value of the writer's copy, for a note of a hook. A note can come before
+ * `session.start` filled the copy: after a reload the `Welcome` site draws 5 to 8 ms before that
+ * event (RES-308). The copy then takes the value that Claude Code holds, which a reload keeps. A
+ * new session has no value: the note waits for the session read that runs, or starts one. It
+ * gives `undefined` when that read failed.
+ */
+async function sessionForNote(
+  memory: ValuesMemory,
+  calls: NoteCalls,
+  options: OptionValues,
+): Promise<SessionValue | undefined> {
+  const { writer, reads } = memory;
+  if (writer.copy.statuslineSession === undefined) {
+    const held = await settled(calls.getState.statuslineSession, undefined);
+    writer.copy.statuslineSession ??= held?.value;
+  }
+  if (writer.copy.statuslineSession === undefined) {
+    await (reads.running.statuslineSession ?? readSession(memory, calls, options));
+  }
+  return writer.copy.statuslineSession;
+}
+
+/**
+ * Writes a note of the effort level into the session value (R16.9), with no read. Each other
+ * field stays as the writer's copy has it at the time of the write, so a write of the session
+ * read that came first is not lost. A `Welcome` text that is the text of the note before is no
+ * new note (agent's choice 69): nothing is written then, and it gives false. It never rejects.
+ */
+async function noteEffort(
+  memory: ValuesMemory,
+  calls: NoteCalls,
+  options: OptionValues,
+  note: EffortNote,
+): Promise<boolean> {
+  try {
+    const session = await sessionForNote(memory, calls, options);
+    const isTextOfBefore = "effortWelcome" in note && note.effortWelcome === session?.effortWelcome;
+    if (session === undefined || isTextOfBefore) {
+      return false;
+    }
+    const next = sessionValueOf(session, { ...session, ...note });
+    await writeState(memory.writer, calls, "statuslineSession", next);
+    return true;
+  } catch (error) {
+    calls.log(`statusline effort note: ${String(error)}`);
+    return false;
+  }
+}
+
 /** The fields of a `turn.step` event that the mod reads. */
 export type TurnStep = {
   /** `e.effort`: the effort level of the request; absent on a model with no effort (RES-272). */
@@ -444,11 +502,11 @@ export type TurnStep = {
  * session value as the newer note, and starts the session read. The event comes before each
  * model request, and it carries no other value of the session: a read then gives the directory
  * after a `cd` of a tool, and the token count of the request before (RES-308, run b1). The step
- * of a sub-agent does not change the main conversation.
+ * of a sub-agent does not change the main conversation. The hook waits for neither.
  */
 export function atTurnStep(
   memory: ValuesMemory,
-  calls: SessionReadCalls & FocusCalls,
+  calls: NoteCalls,
   options: OptionValues,
   step: TurnStep,
 ): void {
@@ -456,10 +514,51 @@ export function atTurnStep(
     return;
   }
   const effortStep = typeof step.effort === "string" ? { level: step.effort } : {};
-  writeSession(memory, calls, (session) =>
-    sessionValueOf(session, { ...session, effortStep, effortNewer: "step" }),
-  );
+  void noteEffort(memory, calls, options, { effortStep, effortNewer: "step" });
   void readSession(memory, calls, options);
+}
+
+/** The props of the `Welcome` site that the mod reads. */
+export type WelcomeProps = {
+  /** The text of the site, such as `Haiku 5.5 with low effort` (RES-272). */
+  readonly model: string;
+  /** False for a copy of the header in the transcript: it is not the session's. */
+  readonly isLive: boolean;
+};
+
+/**
+ * The note of a text of the live `Welcome` site, after the draw. A new text can also name a new
+ * model, so the session read starts then (R16.3). It never rejects.
+ */
+async function noteWelcomeText(
+  memory: ValuesMemory,
+  calls: NoteCalls,
+  options: OptionValues,
+  text: string,
+): Promise<void> {
+  if (await noteEffort(memory, calls, options, { effortWelcome: text, effortNewer: "welcome" })) {
+    await readSession(memory, calls, options);
+  }
+}
+
+/**
+ * A draw of the `Welcome` site (R16.3, R16.9): a new text of the live site is the newer note of
+ * the effort level. Claude Code draws the site again at each change of the effort level that it
+ * holds, and for other causes with the same text (RES-307). A render hook cannot write a state
+ * value, so the write starts through `$.clock.after(0)`, after the draw (R16.4). The write makes
+ * its value then, from the writer's copy of that time (`noteEffort`).
+ */
+export function atWelcomeDraw(
+  memory: ValuesMemory,
+  calls: NoteCalls,
+  options: OptionValues,
+  welcome: WelcomeProps,
+): void {
+  if (welcome.isLive) {
+    calls.after(() => {
+      void noteWelcomeText(memory, calls, options, welcome.model);
+    });
+  }
 }
 
 /**

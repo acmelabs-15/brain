@@ -35,8 +35,8 @@ import type {
   sessionAtom,
 } from "./atoms";
 import { DIALOG_PANE, PANE_MAX_ROWS } from "./dialogs";
-import { drawAtSite, forgetSlowFacts, newDrawState, noteAccountRound, noteWelcome } from "./draw";
-import type { DrawCalls, WelcomeProps } from "./draw";
+import { drawAtSite, forgetSlowFacts, newDrawState, noteAccountRound } from "./draw";
+import type { DrawCalls } from "./draw";
 import type { focusCommand } from "./focus";
 import {
   drawBand,
@@ -57,11 +57,18 @@ import {
   atSessionMeasure,
   atSessionState,
   atTurnStep,
+  atWelcomeDraw,
   readGates,
   readSession,
   startValues,
 } from "./session-read";
-import type { CutReadCalls, StateGetCalls, TurnStep, ValueCalls } from "./session-read";
+import type {
+  CutReadCalls,
+  StateGetCalls,
+  TurnStep,
+  ValueCalls,
+  WelcomeProps,
+} from "./session-read";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
 import type { TreeElements } from "./tree";
@@ -179,8 +186,8 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
 }
 
 /**
- * What this copy of the mod keeps in its memory: the effort sources, the reads, the writer of the
- * state values, and what the keyboard focus keeps beside its state value.
+ * What this copy of the mod keeps in its memory: the reads, the writer of the state values, and
+ * what the keyboard focus keeps beside its state value.
  */
 const drawState = newDrawState();
 
@@ -696,9 +703,19 @@ export function noteStatuslineMeasure(
   }
 }
 
-/** A draw of the `Welcome` site: its text names the effort before the first turn (R2.3). */
-export function noteStatuslineWelcome(props: WelcomeProps): void {
-  noteWelcome(drawState, props);
+/**
+ * A draw of the `Welcome` site: a new text of the live site is the newer note of the effort level
+ * (R16.9). The hook writes nothing in the draw: the write goes after it, and for a new text the
+ * session read starts (`atWelcomeDraw`). With the option `statusline` off it calls no API.
+ */
+export function noteStatuslineWelcome(
+  $: EngineInterface,
+  props: WelcomeProps,
+  options: OptionValues,
+): void {
+  if (isStatuslineOn(options)) {
+    atWelcomeDraw(drawState, valueCalls($), options, props);
+  }
 }
 
 /** The flag of the session-end message (R8.4). `claude plugin validate` lists it. */

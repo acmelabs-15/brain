@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { forgetSlowFacts, newDrawState, noteWelcome } from "../draw";
+import { forgetSlowFacts, newDrawState } from "../draw";
 import type { SiteProps } from "../draw";
 import { statuslineRows } from "../layout";
 import { leftPills } from "../pills-left";
@@ -312,26 +312,13 @@ describe("the reads of the inputs (R2, R2.1)", () => {
   });
 });
 
-describe("the effort chain before the first turn (R2.3, DEC-151, DEC-187)", () => {
-  test("the Welcome text gives the effort level", async () => {
-    const state = newDrawState();
-    noteWelcome(state, { model: "Fable 5.2 with xhigh effort", isLive: true });
-    expect(textOf(await readAndDraw(standIn(), ON, PROPS, state))).toContain("xhigh");
-  });
-
-  test("a copy of the header (isLive false) is not the session's", async () => {
-    const state = newDrawState();
-    noteWelcome(state, { model: "Fable 5.2 with xhigh effort", isLive: false });
-    const text = textOf(await readAndDraw(standIn(), ON, PROPS, state));
-    expect(text).not.toContain("xhigh");
-    expect(text).toContain("max");
-  });
-
-  test("with no Welcome text the saved setting of the model gives the effort level", async () => {
+// `session-events.test.ts` has the two notes of the effort level, which their hooks write.
+describe("the effort level of a session with no note (R2.3, DEC-151, DEC-187)", () => {
+  test("the saved setting of the model gives the effort level", async () => {
     expect(textOf(await readAndDraw(standIn()))).toContain("max");
   });
 
-  test("with no Welcome text and no saved effort level the model pill shows medium", async () => {
+  test("with no saved effort level the model pill shows medium", async () => {
     for (const savedSettings of [undefined, {}, { "claude-haiku-5-5": { effortLevel: "low" } }]) {
       const calls = standIn({ savedSettings: () => Promise.resolve(savedSettings) });
       expect(textOf(await readAndDraw(calls))).toContain("medium");
