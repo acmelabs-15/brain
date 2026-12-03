@@ -12,13 +12,19 @@
  * A plan:
  *   { cols, rows, renderers: ["fullscreen", "classic"], mods: ["site-mod"], site?: {...},
  *     focusKey?: true, settings?: {...}, env?: {...}, steps: [...],
- *     cases?: [{ name, settings?, env?, steps? }] }
+ *     projectSettings?: {...}, localSettings?: {...}, fontRecord?: false,
+ *     cases?: [{ name, settings?, env?, steps?, projectSettings?, localSettings?, fontRecord? }] }
  *
  * `focusKey` binds the focus key of the statusline, Ctrl+X S, in the throwaway config folder of
  * each session, with the write of the statusline setup (`setup/keybinding.ts`).
  *
  * `settings` go over the settings of the session: `pluginConfigs["brain@inline"].options` holds
- * the options of the Brain plugin, which `--plugin-dir` loads as `brain@inline`. A plan with
+ * the options of the Brain plugin, which `--plugin-dir` loads as `brain@inline`.
+ * `projectSettings` is the file `.claude/settings.json` of the throwaway project, and
+ * `localSettings` is its file `.claude/settings.local.json`; with no value the project has no such
+ * file (SPEC-010 R9.5). Each session has a record of the font build with no list of codes in its
+ * plugin data folder, so that the font check of the mod passes; `fontRecord: false` leaves the
+ * record out (R1.7). A plan with
  * `cases` runs each case as its own sessions; a case merges its settings and variables over the
  * plan's. A plan cannot set the variables of the harness or a setting that can give a login, a
  * key or other variables (`planCases` in lib.ts). The steps, as the type `Step` of lib.ts:
@@ -228,6 +234,9 @@ async function runSession(
     settings: testCase.settings,
     env: testCase.env,
     focusKey: testCase.focusKey,
+    projectSettings: testCase.projectSettings,
+    localSettings: testCase.localSettings,
+    fontRecord: testCase.fontRecord,
   });
   try {
     for (const step of stepsFor(testCase.steps, renderer)) {

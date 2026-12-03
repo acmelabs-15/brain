@@ -5,6 +5,7 @@ import type { On, PluginOptions } from "claude-code";
 
 import {
   checkStatuslineSessionEnd,
+  describeStatuslineConfigRow,
   drawStatusline,
   drawStatuslineBand,
   drawStatuslinePane,
@@ -23,21 +24,113 @@ import {
   toggleStatuslineFocus,
   watchStatuslineGit,
 } from "./statusline/api";
-import { describeStatuslineRow } from "./statusline/config-rows";
 import type { DIALOG_PANE } from "./statusline/dialogs";
 import type { focusCommand } from "./statusline/focus";
-import { isStatuslineOn } from "./statusline/values";
+
+/**
+ * The hooks that are there only while the switch `statusline` is on at the scope (SPEC-010 R15.1
+ * to R15.6, R16.14, agent's choice 185): the keyboard focus of the statusline with its dialogs,
+ * and the events of the session. The `session.start` hook calls this function after the scope
+ * read, so the switch can be in a project or local settings file, which `register` does not get.
+ * A `ui.key` hook hears each key at the prompt: with the switch off, the mod hears none.
+ */
+function onWhileSwitchOn(on: On, options: PluginOptions): void {
+  // The command starts the focus, and its second run ends it. The answer has no text, so the
+  // transcript gets no row. `claude plugin validate` reads the name only as a literal;
+  // `satisfies` holds it to `focus.ts`.
+  on("command.run", { command: "statusline-focus" satisfies typeof focusCommand }, ($) => {
+    try {
+      toggleStatuslineFocus($);
+    } catch (error) {
+      $.ui.log(`statusline focus command: ${String(error)}`, { to: "debug" });
+    }
+    return {};
+  });
+  // While the focus is on, the mod takes its keys: `{}` takes a key, and `next(e)` lets it go
+  // on to the prompt (RES-301 point 2). While the focus is off, each key goes on. The hook
+  // waits for one read and one write of the focus value before it answers (R16.8).
+  on("ui.key", async ($, e, next) => {
+    try {
+      if (await takeStatuslineKey($, e, options)) {
+        return {};
+      }
+    } catch (error) {
+      $.ui.log(`statusline key: ${String(error)}`, { to: "debug" });
+    }
+    return next(e);
+  });
+  // Enter on a focused pill opens its dialog in the band above the prompt (SPEC-010 R15.5,
+  // DEC-183). While no dialog is open, the hook gives `next(e)`. One case differs: while the
+  // focus is on and the band is collapsed, it gives one row, so that the band can expand
+  // (DEC-192).
+  on("ui.render", { component: "AbovePrompt" }, ($, e, next) =>
+    drawStatuslineBand($, e, () => next(e)),
+  );
+  // The wheel over a dialog in the band moves the body of the dialog (SPEC-010 R15.5, DEC-209).
+  // `{}` takes the event, so Claude Code does not scroll the band. The hook passes each other
+  // event on: of a pane, of a band with no such dialog, and of a dialog that is taller than the
+  // band. It waits for one read and one write of the focus value before it answers (R16.8).
+  on("ui.scroll", async ($, e, next) => {
+    try {
+      if (await scrollStatuslineBand($, e)) {
+        return {};
+      }
+    } catch (error) {
+      $.ui.log(`statusline scroll: ${String(error)}`, { to: "debug" });
+    }
+    return next(e);
+  });
+  // While the band is collapsed, or a survey holds it, the dialog opens in a pane, and this
+  // hook draws it there. `claude plugin validate` reads the id only as a literal; `satisfies`
+  // holds it to `dialogs.ts`.
+  on(
+    "ui.render",
+    { component: "Pane", requestId: "brain-statusline-dialog" satisfies typeof DIALOG_PANE },
+    ($, e, next) => drawStatuslinePane($, e, () => next(e)),
+  );
+  // The ✕ mark of that pane closes its dialog. The hook only notes the close and passes it on.
+  on("ui.close", { id: "brain-statusline-dialog" satisfies typeof DIALOG_PANE }, ($, e, next) => {
+    try {
+      noteStatuslinePaneClosed($, e);
+    } catch (error) {
+      $.ui.log(`statusline pane close: ${String(error)}`, { to: "debug" });
+    }
+    return next(e);
+  });
+  // The events of the session that tell a change of a value of Claude Code (SPEC-010 R16.3,
+  // R16.14). Each hook starts the session read, does not wait for it, and passes its event on.
+  // `session.state`: a turn, a command and a `!` command each end with `idle`.
+  on("session.state", ($, e, next) => {
+    try {
+      noteStatuslineSessionState($, e, options);
+    } catch (error) {
+      $.ui.log(`statusline session state: ${String(error)}`, { to: "debug" });
+    }
+    return next(e);
+  });
+  // `config.set`: a change of the `fast` row or of the `model` row by the person. The read
+  // starts after `next(e)` resolved, when the row has its new value.
+  on("config.set", ($, e, next) => noteStatuslineConfigSet($, e, () => next(e), options));
+  // `session.load`: a swap of the conversation, such as `/clear`, which removes each state
+  // value. After `next(e)` resolved, the mod writes each value again from its copy, and the
+  // session read corrects the context (R16.5).
+  on("session.load", ($, e, next) => noteStatuslineSessionLoad($, e, () => next(e), options));
+}
 
 export function register(on: On, options: PluginOptions): void {
   // The one `session.start` hook: a second one with no matcher refuses the full mod (RES-288).
   // Each feature adds a call of its start function here, each call in its own `try`, because
   // one error stops the full mod (DEC-164). SPEC-010 "Code Style" shows the form.
-  on("session.start", ($, e, next) => {
+  on("session.start", async ($, e, next) => {
     try {
-      // The statusline starts its one timer and its reads; the account data asks in the
-      // background, so the start of the session does not wait. This catch guards a throw
-      // (DEC-164).
-      startStatusline($, options);
+      // The statusline makes its scope read, which this hook waits for (SPEC-010 R9.5). Then it
+      // starts its one timer and its reads; the account data asks in the background, so the
+      // start of the session does not wait for them. With the switch on at the scope, the hooks
+      // of `onWhileSwitchOn` are registered here, and never in `register` (R16.14). This catch
+      // guards a throw (DEC-164): Claude Code 2.1.334 refuses `on` in a hook.
+      if (await startStatusline($, options, e.isInteractive)) {
+        onWhileSwitchOn(on, options);
+      }
     } catch (error) {
       $.ui.log(`statusline start: ${String(error)}`, { to: "debug" });
     }
@@ -48,93 +141,6 @@ export function register(on: On, options: PluginOptions): void {
   on("ui.render", { component: "StatusLine" }, ($, e, next) =>
     drawStatusline($, e, () => next(e), options),
   );
-
-  // The keyboard focus of the statusline and its dialogs (SPEC-010 R15.1 to R15.6). Their hooks
-  // are there only while the option `statusline` is on: a `ui.key` hook hears each key at the
-  // prompt, and with the option off the mod hears none. A change of the option reloads the mod,
-  // and this function runs again (R9.6).
-  if (isStatuslineOn(options)) {
-    // The command starts the focus, and its second run ends it. The answer has no text, so the
-    // transcript gets no row. `claude plugin validate` reads the name only as a literal;
-    // `satisfies` holds it to `focus.ts`.
-    on("command.run", { command: "statusline-focus" satisfies typeof focusCommand }, ($) => {
-      try {
-        toggleStatuslineFocus($);
-      } catch (error) {
-        $.ui.log(`statusline focus command: ${String(error)}`, { to: "debug" });
-      }
-      return {};
-    });
-    // While the focus is on, the mod takes its keys: `{}` takes a key, and `next(e)` lets it go
-    // on to the prompt (RES-301 point 2). While the focus is off, each key goes on. The hook
-    // waits for one read and one write of the focus value before it answers (R16.8).
-    on("ui.key", async ($, e, next) => {
-      try {
-        if (await takeStatuslineKey($, e, options)) {
-          return {};
-        }
-      } catch (error) {
-        $.ui.log(`statusline key: ${String(error)}`, { to: "debug" });
-      }
-      return next(e);
-    });
-    // Enter on a focused pill opens its dialog in the band above the prompt (SPEC-010 R15.5,
-    // DEC-183). While no dialog is open, the hook gives `next(e)`. One case differs: while the
-    // focus is on and the band is collapsed, it gives one row, so that the band can expand
-    // (DEC-192).
-    on("ui.render", { component: "AbovePrompt" }, ($, e, next) =>
-      drawStatuslineBand($, e, () => next(e)),
-    );
-    // The wheel over a dialog in the band moves the body of the dialog (SPEC-010 R15.5, DEC-209).
-    // `{}` takes the event, so Claude Code does not scroll the band. The hook passes each other
-    // event on: of a pane, of a band with no such dialog, and of a dialog that is taller than the
-    // band. It waits for one read and one write of the focus value before it answers (R16.8).
-    on("ui.scroll", async ($, e, next) => {
-      try {
-        if (await scrollStatuslineBand($, e)) {
-          return {};
-        }
-      } catch (error) {
-        $.ui.log(`statusline scroll: ${String(error)}`, { to: "debug" });
-      }
-      return next(e);
-    });
-    // While the band is collapsed, or a survey holds it, the dialog opens in a pane, and this
-    // hook draws it there. `claude plugin validate` reads the id only as a literal; `satisfies`
-    // holds it to `dialogs.ts`.
-    on(
-      "ui.render",
-      { component: "Pane", requestId: "brain-statusline-dialog" satisfies typeof DIALOG_PANE },
-      ($, e, next) => drawStatuslinePane($, e, () => next(e)),
-    );
-    // The ✕ mark of that pane closes its dialog. The hook only notes the close and passes it on.
-    on("ui.close", { id: "brain-statusline-dialog" satisfies typeof DIALOG_PANE }, ($, e, next) => {
-      try {
-        noteStatuslinePaneClosed($, e);
-      } catch (error) {
-        $.ui.log(`statusline pane close: ${String(error)}`, { to: "debug" });
-      }
-      return next(e);
-    });
-    // The events of the session that tell a change of a value of Claude Code (SPEC-010 R16.3,
-    // R16.14). Each hook starts the session read, does not wait for it, and passes its event on.
-    // `session.state`: a turn, a command and a `!` command each end with `idle`.
-    on("session.state", ($, e, next) => {
-      try {
-        noteStatuslineSessionState($, e, options);
-      } catch (error) {
-        $.ui.log(`statusline session state: ${String(error)}`, { to: "debug" });
-      }
-      return next(e);
-    });
-    // `config.set`: a change of the `fast` row or of the `model` row by the person. The read
-    // starts after `next(e)` resolved, when the row has its new value.
-    on("config.set", ($, e, next) => noteStatuslineConfigSet($, e, () => next(e), options));
-    // `session.load`: a swap of the conversation, such as `/clear`, which removes each state
-    // value. After `next(e)` resolved, the mod writes each value again from its copy, and the
-    // session read corrects the context (R16.5).
-    on("session.load", ($, e, next) => noteStatuslineSessionLoad($, e, () => next(e), options));
-  }
 
   // The two notes of the effort level of the model pill (SPEC-010 R2.3, R16.9): the text of the
   // `Welcome` site and the effort level of `turn.step`. Each hook passes its event on unchanged.
@@ -184,11 +190,12 @@ export function register(on: On, options: PluginOptions): void {
   });
 
   // `/config` hides the detail rows of the statusline while `statuslineAllOptions` is `off`
-  // (SPEC-010 R9.7, DEC-152). An error passes the row through.
+  // (SPEC-010 R9.7, DEC-152). A row whose option the project settings or the local settings set
+  // gets one sentence in its help text (R9.8). An error passes the row through.
   on("config.describe", ($, e, next) => {
     let row = e;
     try {
-      row = describeStatuslineRow($.plugin.name, e, options);
+      row = describeStatuslineConfigRow($, e, options);
     } catch (error) {
       $.ui.log(`statusline config row: ${String(error)}`, { to: "debug" });
     }

@@ -26,6 +26,8 @@ import { readGit } from "../git";
 import type { GitReadCalls, GitWorkingCopy, RepoGetCalls } from "../git";
 import { parseNameList } from "../icons";
 import type { RateLimit } from "../pills-right";
+import { readScope } from "../scope";
+import type { ScopeStartCalls } from "../scope";
 import { readGates, readSession } from "../session-read";
 import type { GateReadCalls, SessionReadCalls } from "../session-read";
 import { readAccountData } from "../store";
@@ -103,6 +105,22 @@ export type SessionFacts = {
    * (SPEC-010 R15.5, agent's choice 126).
    */
   readonly reducedMotion?: boolean;
+  /**
+   * The value of the key `pluginConfigs` in the user settings, in the project settings and in the
+   * local settings; absent with no such key (SPEC-010 R9.5). The `options` of `register` hold the
+   * values of the user settings too: a test gives them to the draw.
+   */
+  readonly pluginConfigs?: {
+    readonly user?: unknown;
+    readonly project?: unknown;
+    readonly local?: unknown;
+  };
+  /**
+   * The text of the record of the font build, `statusline-font.json`; `null` with no record: the
+   * statusline font is not set up (SPEC-010 R1.7). With no fact, the session has a record with no
+   * list of codes, as each session of the screen test (agent's choice 202).
+   */
+  readonly fontRecord?: string | null;
 };
 
 /** The typical session: a person with no login and no account data, not in fast mode. */
@@ -148,9 +166,22 @@ export const VALUE_CALLS: readonly string[] = [
 ];
 
 /**
+ * The names that the stand-in logs for the calls of the scope read (SPEC-010 R9.5, R1.7): the
+ * three reads of `pluginConfigs`, and the record of the font build while the switch is on. One
+ * copy of the mod makes them one time.
+ */
+export const SCOPE_CALLS: readonly string[] = [
+  "settings.read pluginConfigs",
+  "settings.read pluginConfigs project",
+  "settings.read pluginConfigs local",
+  "fs.read font record",
+];
+
+/**
  * The names that the stand-in logs for the calls that a draw can make (SPEC-010 R16.1, R16.13):
- * one read for each of its state values, and `$.clock.now()`. Two more are part of a draw:
- * - the name list and the font record, read one time for each copy of the mod (R16.3);
+ * one read for each of its state values, and `$.clock.now()`. Three more are part of a draw:
+ * - the scope read, when the draw comes before `session.start` (R9.5);
+ * - the name list, read one time for each copy of the mod (R16.3);
  * - `$.ui.resolve`, which gives the elements. `api.ts` makes that call, and the stand-in has
  *   none for it.
  */
@@ -162,8 +193,8 @@ export const DRAW_CALLS: readonly string[] = [
   "state.get statuslineFocus",
   "state.get statuslineSessionDirectoryCut",
   "clock.now",
+  ...SCOPE_CALLS,
   "fs.read names",
-  "fs.read font record",
   "ui.resolve",
 ];
 
@@ -172,6 +203,7 @@ export const DRAW_CALLS: readonly string[] = [
  * git read with the pull request read, and of the account read.
  */
 export type StandInCalls = DrawCalls &
+  ScopeStartCalls &
   SessionReadCalls &
   GateReadCalls &
   GitReadCalls &
@@ -193,6 +225,28 @@ export type StandIn = StandInCalls & {
   facts: SessionFacts;
   readonly host: StandInHost<unknown>;
 };
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The merge of Claude Code for one key of two settings files (RES-317, P1): two objects merge key
+ * by key, and each other value of the higher file takes the place of the lower one.
+ */
+function mergeOver(lower: unknown, higher: unknown): unknown {
+  if (higher === undefined) {
+    return lower;
+  }
+  if (!isPlainObject(lower) || !isPlainObject(higher)) {
+    return higher;
+  }
+  const merged: Record<string, unknown> = { ...lower };
+  for (const [key, value] of Object.entries(higher)) {
+    merged[key] = mergeOver(merged[key], value);
+  }
+  return merged;
+}
 
 /**
  * A stand-in for each mods API call of the draw and of the three reads, with the answers of a
@@ -277,6 +331,7 @@ export function standIn(
       statuslinePullRequests: storeValue("statuslinePullRequests"),
       statuslineAccount: storeValue("statuslineAccount"),
     },
+    // The setting `statusLine` of the managed settings: no value with no managed command.
     statusLineSetting: answer("settings.read statusLine", () => null),
     reducedMotionSetting: answer(
       "settings.read prefersReducedMotion",
@@ -309,10 +364,22 @@ export function standIn(
     })),
     effortVariable: answer("env.get CLAUDE_CODE_EFFORT_LEVEL", () => calls.facts.effortVariable),
     nameListText: answer("fs.read names", () => namesText),
-    fontRecordText: () => {
-      asked.push("fs.read font record");
-      return Promise.reject(new Error("no font record"));
+    // `$.settings.read({ key: "pluginConfigs" })`: the merge of Claude Code, and one source.
+    pluginConfigs: {
+      merged: answer("settings.read pluginConfigs", () => {
+        const { user, project, local } = calls.facts.pluginConfigs ?? {};
+        return mergeOver(mergeOver(user, project), local);
+      }),
+      project: answer(
+        "settings.read pluginConfigs project",
+        () => calls.facts.pluginConfigs?.project,
+      ),
+      local: answer("settings.read pluginConfigs local", () => calls.facts.pluginConfigs?.local),
     },
+    // A record with no list of codes: each code counts as present (R5.4).
+    fontRecordText: answer("fs.read font record", () =>
+      calls.facts.fontRecord === null ? undefined : (calls.facts.fontRecord ?? "{}"),
+    ),
     detect: (directory) => {
       asked.push(`vcs.detect ${directory}`);
       return Promise.resolve(working);
@@ -354,6 +421,10 @@ export function standIn(
     now: answer("clock.now", () => calls.time),
     log: (text) => {
       asked.push(`log ${text}`);
+    },
+    // `$.ui.log(text)`: a line for the person, in the transcript.
+    notice: (text) => {
+      asked.push(`notice ${text}`);
     },
     ...change,
   };
@@ -397,8 +468,10 @@ export function draw(
 }
 
 /**
- * The three reads, then one draw at the site: what a session does at a tick of its timer. The
- * draw then has the values of the session as the stand-in answers now.
+ * The scope read and the three reads, then one draw at the site: what a session does at its start
+ * and at a tick of its timer. `options` are the `options` of `register`; the reads get the
+ * options at the scope, as `api.ts` gives them (SPEC-010 R9.5). The draw then has the values of
+ * the session as the stand-in answers now.
  */
 export async function readAndDraw(
   calls: StandInCalls,
@@ -406,7 +479,8 @@ export async function readAndDraw(
   props: SiteProps = PROPS,
   state: DrawState = newDrawState(),
 ): Promise<Node> {
-  await readValues(calls, state, options);
+  const scope = await readScope(state, calls, options);
+  await readValues(calls, state, scope.options);
   return draw(calls, options, props, state);
 }
 

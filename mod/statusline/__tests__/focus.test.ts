@@ -156,12 +156,12 @@ describe("a key with Ctrl or Meta while the focus is on (R15.3, DEC-205)", () =>
 describe("the focus while the mod does not draw (R1.2, agent's choice 41)", () => {
   // The `StatusLine` site of the reference at its screen of 210 by 60.
   const PROPS = SCREENS["full-210x60"]?.statusline as SiteProps;
-  // A `statusLine` command that prints nothing gives the text "": the mod then gives `next(e)`.
-  const COMMAND_SET: SiteProps = { ...PROPS, text: "" };
+  // A `statusLine` command of the managed settings: the mod then gives `next(e)`.
+  const MANAGED_COMMAND: SiteProps = { ...PROPS, isManaged: true };
 
   test("the command does nothing after a draw that gave next(e)", async () => {
     const mod = await startedMod();
-    mod.statuslineProps = COMMAND_SET;
+    mod.statuslineProps = MANAGED_COMMAND;
 
     expect(await mod.sites.statusline.draw()).toBe(ENGINE);
     await mod.host.settle();
@@ -173,7 +173,7 @@ describe("the focus while the mod does not draw (R1.2, agent's choice 41)", () =
   test("a draw that gives next(e) ends the focus, so the mod takes no key", async () => {
     const mod = await startedMod();
     await take(mod, ["statusline-focus"]);
-    mod.statuslineProps = COMMAND_SET;
+    mod.statuslineProps = MANAGED_COMMAND;
 
     expect(await mod.sites.statusline.draw()).toBe(ENGINE);
     await mod.host.settle();

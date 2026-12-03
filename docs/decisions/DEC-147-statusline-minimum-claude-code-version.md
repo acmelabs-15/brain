@@ -21,3 +21,4 @@ The `StatusLine` site, where the mod draws, is new in Claude Code 2.1.333, and t
 - The Brain plugin as a whole, with its skills, needs Claude Code 2.1.271, because its manifest has picks (DEC-134). The README names the two versions.
 - The spec says how the mod and the setup read the version of Claude Code.
 - A later Claude Code version can change behavior that no document promises: the row limit of the site (DEC-140) and the display text for the effort level (RES-272). The spec names 2.1.334 as the tested version.
+- Changed by DEC-218 on 2026-12-03: the minimum version is 2.1.335, because 2.1.334 does not let a hook of `session.start` register a hook.

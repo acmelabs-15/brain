@@ -262,7 +262,7 @@ describe("a binding of ctrl+x s to another action", () => {
   const stashFile = chatFile(`        "ctrl+x s": "chat:stash",
         "ctrl+e": "chat:externalEditor"`);
 
-  test("is named, and the write changes nothing without replace", async () => {
+  test("is named, and the write changes nothing", async () => {
     await Bun.write(file, stashFile);
 
     const plan = await bindFocusKey(file, { dryRun: true });
@@ -276,44 +276,18 @@ describe("a binding of ctrl+x s to another action", () => {
     expect(await readdir(path.dirname(file))).toEqual(["keybindings.json"]);
   });
 
-  test("changes in its place with replace, after a copy of the old file", async () => {
-    await Bun.write(file, stashFile);
-
-    const plan = await bindFocusKey(file, { replace: true, dryRun: true });
-    const first = await bindFocusKey(file, { replace: true, now: firstWrite });
-    const second = await bindFocusKey(file, { replace: true, now: secondWrite });
-
-    expect(plan.result).toBe("would-write");
-    expect(plan.other).toEqual([{ context: "Chat", keys: "ctrl+x s", action: "chat:stash" }]);
-    expect(first.result).toBe("written");
-    expect(first.other).toEqual([{ context: "Chat", keys: "ctrl+x s", action: "chat:stash" }]);
-    expect(await Bun.file(first.backup ?? "").text()).toBe(stashFile);
-    expect(second.result).toBe("unchanged");
-    expect(second.other).toEqual([]);
-    expect(await Bun.file(file).text()).toBe(
-      chatFile(`        "ctrl+x s": "command:statusline-focus",
-        "ctrl+e": "chat:externalEditor"`),
-    );
-  });
-
-  test("is found in another spelling of the keys, and replace writes the keys of the setup", async () => {
-    await Bun.write(
-      file,
-      chatFile(`        "ctrl+e": "chat:externalEditor",
-        "Control+X  S": "command:compact"`),
-    );
+  test("is found in another spelling of the keys", async () => {
+    const spelled = chatFile(`        "ctrl+e": "chat:externalEditor",
+        "Control+X  S": "command:compact"`);
+    await Bun.write(file, spelled);
 
     const answer = await bindFocusKey(file, { now: firstWrite });
-    await bindFocusKey(file, { replace: true, now: firstWrite });
 
     expect(answer.result).toBe("bound-to-other");
     expect(answer.other).toEqual([
       { context: "Chat", keys: "Control+X  S", action: "command:compact" },
     ]);
-    expect(await Bun.file(file).text()).toBe(
-      chatFile(`        "ctrl+e": "chat:externalEditor",
-        "ctrl+x s": "command:statusline-focus"`),
-    );
+    expect(await Bun.file(file).text()).toBe(spelled);
   });
 
   test("is named when the action is null, which takes the keys from each action", async () => {
@@ -323,54 +297,6 @@ describe("a binding of ctrl+x s to another action", () => {
 
     expect(answer.result).toBe("bound-to-other");
     expect(answer.other).toEqual([{ context: "Chat", keys: "ctrl+x s", action: null }]);
-  });
-
-  test("goes from each Chat block with replace, and the first place gets the binding of the setup", async () => {
-    const twoBlocks = `{
-  "bindings": [
-    {
-      "context": "Chat",
-      "bindings": {
-        "ctrl+e": "chat:externalEditor",
-        "ctrl+x s": "chat:stash"
-      }
-    },
-    {
-      "context": "Chat",
-      "bindings": {
-        "CTRL+X S": "command:compact",
-        "meta+g": "command:compact"
-      }
-    }
-  ]
-}
-`;
-    await Bun.write(file, twoBlocks);
-
-    const answer = await bindFocusKey(file, { replace: true, now: firstWrite });
-
-    expect(answer.other).toEqual([
-      { context: "Chat", keys: "ctrl+x s", action: "chat:stash" },
-      { context: "Chat", keys: "CTRL+X S", action: "command:compact" },
-    ]);
-    expect(await Bun.file(file).text()).toBe(`{
-  "bindings": [
-    {
-      "context": "Chat",
-      "bindings": {
-        "ctrl+e": "chat:externalEditor",
-        "ctrl+x s": "command:statusline-focus"
-      }
-    },
-    {
-      "context": "Chat",
-      "bindings": {
-        "meta+g": "command:compact"
-      }
-    }
-  ]
-}
-`);
   });
 });
 
@@ -764,7 +690,7 @@ describe("a keybindings file that the setup cannot read stays as it is", () => {
     await Bun.write(file, content);
     const bytes = Buffer.from(content);
 
-    await expect(bindFocusKey(file, { replace: true, now: firstWrite })).rejects.toThrow(message);
+    await expect(bindFocusKey(file, { now: firstWrite })).rejects.toThrow(message);
     expect(Buffer.from(await Bun.file(file).arrayBuffer())).toEqual(bytes);
     await expect(unbindFocusKey(file, { now: firstWrite })).rejects.toThrow(message);
     expect(Buffer.from(await Bun.file(file).arrayBuffer())).toEqual(bytes);
@@ -849,7 +775,7 @@ describe("the command of the setup", () => {
     expect(answer.file).toBe(path.join(work, "home", ".claude", "keybindings.json"));
   });
 
-  test("exits 1 and writes nothing for a binding to another action, and 0 with --replace", async () => {
+  test("exits 1 and writes nothing for a binding to another action", async () => {
     const stashFile = chatFile(`        "ctrl+x s": "chat:stash"`);
     await Bun.write(file, stashFile);
 
@@ -859,12 +785,6 @@ describe("the command of the setup", () => {
       { context: "Chat", keys: "ctrl+x s", action: "chat:stash" },
     ]);
     expect(await Bun.file(file).text()).toBe(stashFile);
-
-    const replaced = await run(["bind", "--replace"]);
-    expect([replaced.code, replaced.answer.result]).toEqual([0, "written"]);
-    expect(await Bun.file(file).text()).toBe(
-      chatFile(`        "ctrl+x s": "command:statusline-focus"`),
-    );
   });
 
   test("exits 1 with the file name for a keybindings file with a comment", async () => {
@@ -880,13 +800,13 @@ describe("the command of the setup", () => {
     expect(await Bun.file(file).text()).toBe(commented);
   });
 
-  test("exits 2 for an unknown command, an unknown flag, and --replace with unbind", async () => {
+  test("exits 2 for an unknown command and an unknown flag, such as --replace", async () => {
     await Bun.write(file, personFileWithTheFocusKey);
 
     const results = [
       await run(["remove"]),
       await run([]),
-      await run(["bind", "--force"]),
+      await run(["bind", "--replace"]),
       await run(["unbind", "--replace"]),
     ];
 

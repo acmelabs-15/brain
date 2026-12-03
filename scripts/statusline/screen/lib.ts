@@ -100,8 +100,25 @@ export function mouseSequence(event: MouseStep["mouse"], at: ScreenPlace): strin
 /** The time after each write of a mouse step, so that Claude Code gets each wheel tick alone. */
 const MOUSE_TICK_MS = 100;
 
+/**
+ * The files of a session beside its user settings: the two settings files of the project, and
+ * the record of the font build (SPEC-010 R9.5, R1.7).
+ */
+export type SessionFiles = {
+  /** The file `.claude/settings.json` of the project. With no value, the project has none. */
+  projectSettings?: Settings;
+  /** The file `.claude/settings.local.json` of the project. With no value, the project has none. */
+  localSettings?: Settings;
+  /**
+   * False leaves out the record of the font build, so the statusline font is not set up in the
+   * session. With no value, the plugin data folder of the session has a record with no list of
+   * codes, as after the statusline setup (agent's choice 202).
+   */
+  fontRecord?: boolean;
+};
+
 /** One set of sessions of a plan: one session for each renderer. */
-export type Case = {
+export type Case = SessionFiles & {
   name: string;
   renderers: Renderer[];
   settings: Settings;
@@ -111,7 +128,7 @@ export type Case = {
   focusKey: boolean;
 };
 
-export type Plan = {
+export type Plan = SessionFiles & {
   description: string;
   cols: number;
   rows: number;
@@ -126,7 +143,12 @@ export type Plan = {
   settings?: Settings;
   env?: Record<string, string>;
   steps?: Step[];
-  cases?: { name: string; settings?: Settings; env?: Record<string, string>; steps?: Step[] }[];
+  cases?: (SessionFiles & {
+    name: string;
+    settings?: Settings;
+    env?: Record<string, string>;
+    steps?: Step[];
+  })[];
 };
 
 /**
@@ -407,7 +429,7 @@ function colorOf(cell: IBufferCell, which: "fg" | "bg"): string {
   return cell.isBgDefault() ? "default" : `pal${cell.getBgColor()}`;
 }
 
-export type SessionOptions = {
+export type SessionOptions = SessionFiles & {
   /** The throwaway folder of the session: home, config folder, project and mod copies. */
   work: string;
   renderer: Renderer;
@@ -476,6 +498,8 @@ function isolationErrors(testCase: Case): string[] {
     .map((key) => `the plan sets ${key}, which the harness sets to keep the session isolated`);
   const settings = [
     testCase.settings,
+    testCase.projectSettings ?? {},
+    testCase.localSettings ?? {},
     ...testCase.steps.flatMap((s) => ("settings" in s ? [s.settings] : [])),
   ];
   for (const key of isolationSettings) {
@@ -491,10 +515,18 @@ function isolationErrors(testCase: Case): string[] {
   return errors;
 }
 
+/** A settings file of the project: `patch` over `base`, or none when the two are absent. */
+function mergeOptional(base?: Settings, patch?: Settings): Settings | undefined {
+  return base === undefined && patch === undefined
+    ? undefined
+    : mergeSettings(base ?? {}, patch ?? {});
+}
+
 /**
  * The cases of a plan. A plan with no `cases` is one case. A case merges its settings and its
- * variables over the plan's, and its steps replace the plan's. It throws when the plan has an
- * empty list of cases, or when a case could end the isolation of its sessions.
+ * variables over the plan's, and its steps replace the plan's. The two settings files of the
+ * project merge in the same way, and `fontRecord` of a case replaces the plan's. It throws when
+ * the plan has an empty list of cases, or when a case could end the isolation of its sessions.
  */
 export function planCases(name: string, plan: Plan): Case[] {
   const base: Case = {
@@ -504,6 +536,9 @@ export function planCases(name: string, plan: Plan): Case[] {
     env: plan.env ?? {},
     steps: plan.steps ?? [],
     focusKey: plan.focusKey ?? false,
+    projectSettings: plan.projectSettings,
+    localSettings: plan.localSettings,
+    fontRecord: plan.fontRecord,
   };
   if (plan.cases?.length === 0) {
     throw new Error(`${name}: no case in the list of cases`);
@@ -515,6 +550,9 @@ export function planCases(name: string, plan: Plan): Case[] {
     env: { ...base.env, ...c.env },
     steps: c.steps ?? base.steps,
     focusKey: base.focusKey,
+    projectSettings: mergeOptional(base.projectSettings, c.projectSettings),
+    localSettings: mergeOptional(base.localSettings, c.localSettings),
+    fontRecord: c.fontRecord ?? base.fontRecord,
   })) ?? [base];
   for (const testCase of cases) {
     const errors = isolationErrors(testCase);
@@ -531,15 +569,27 @@ export function settingsFile(work: string): string {
 }
 
 /**
+ * The record of the font build in the throwaway config folder of a session: the file that the
+ * font check of the mod reads (SPEC-010 R1.7). `--plugin-dir` loads the Brain plugin as
+ * `brain@inline`, and its plugin data folder is `plugins/data/brain-inline` of the config folder.
+ */
+export function fontRecordFile(work: string): string {
+  return path.join(work, "config", "plugins", "data", "brain-inline", "statusline-font.json");
+}
+
+/**
  * Makes the throwaway home, config folder and project of a session. Returns the project. With
  * `focusKey` it binds the focus key of the statusline in that config folder, as the statusline
- * setup does for a person (SPEC-010 R11.8).
+ * setup does for a person (SPEC-010 R11.8). It writes a record of the font build with no list of
+ * codes, as the setup does when it installs the font, unless `files.fontRecord` is false. It
+ * writes each settings file of the project that `files` has.
  */
 export async function prepareWork(
   work: string,
   renderer: Renderer,
   settings: Settings = {},
   focusKey = false,
+  files: SessionFiles = {},
 ): Promise<string> {
   const project = path.join(work, "project");
   const config = path.join(work, "config");
@@ -557,6 +607,21 @@ export async function prepareWork(
   await writeFile(path.join(config, ".claude.json"), JSON.stringify(globalConfig));
   if (focusKey) {
     await bindFocusKey(keybindingsFile({ CLAUDE_CONFIG_DIR: config }));
+  }
+  if (files.fontRecord !== false) {
+    const record = fontRecordFile(work);
+    await mkdir(path.dirname(record), { recursive: true });
+    await writeFile(record, "{}\n");
+  }
+  const projectFiles = [
+    ["settings.json", files.projectSettings],
+    ["settings.local.json", files.localSettings],
+  ] as const;
+  for (const [name, content] of projectFiles) {
+    if (content !== undefined) {
+      await mkdir(path.join(project, ".claude"), { recursive: true });
+      await writeFile(path.join(project, ".claude", name), `${JSON.stringify(content)}\n`);
+    }
   }
   return real;
 }
@@ -579,6 +644,7 @@ export async function startSession(options: SessionOptions) {
     options.renderer,
     options.settings,
     options.focusKey,
+    options,
   );
   const env = { ...screenEnv(options.work, options.renderer, options.baseUrl), ...options.env };
   const term = new Terminal({
