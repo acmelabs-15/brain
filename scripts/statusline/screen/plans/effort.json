@@ -1,0 +1,26 @@
+{
+  "description": "A typed `/effort high` at idle shows on the model pill in the next second, in both renderers (SPEC-010 R16.9, R16.12). The session has no pick and no saved effort level, so the effort segment of the model pill first shows `medium`. Claude Code draws its `Welcome` site again with the new effort level, the mod notes that text, and the write of the note draws the statusline. No turn runs and no timer tick is necessary. The effort segment starts with the divider U+E0D7, so `{U+E0D7} high` is a text of the model pill only: Claude Code draws a row of its own with the effort level, which the plan does not read. The command saves `high` in the settings of the throwaway config folder.",
+  "cols": 120,
+  "rows": 30,
+  "renderers": ["fullscreen", "classic"],
+  "mods": [],
+  "settings": { "pluginConfigs": { "brain@inline": { "options": { "statusline": "on" } } } },
+  "steps": [
+    { "waitFor": "ctx", "timeoutMs": 30000 },
+    { "wait": 2500 },
+    {
+      "snap": "before",
+      "pills": { "texts": ["project", "medium", "ctx"] },
+      "lacks": ["{U+E0D7} high"]
+    },
+    { "keys": "/effort high" },
+    { "wait": 1500 },
+    { "keys": "\r" },
+    { "wait": 1000 },
+    {
+      "snap": "after",
+      "pills": { "texts": ["project", "high", "ctx"] },
+      "lacks": ["{U+E0D7} medium"]
+    }
+  ]
+}
