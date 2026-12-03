@@ -2,13 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import { GLYPH_SETS } from "../../../../mod/ui/glyphs";
 import { glyphFactsOf, glyphHashSets, glyphSha256 } from "../../golden/focus-glyphs";
+import { FROZEN_GOLDEN } from "../../golden/import-focus";
 import { buildStatuslineFont, statuslineGlyphs } from "../build";
 import { buildFullFont } from "../full-font";
-import { codeText, readSourceFont, writeFont } from "../tables";
-import type { Glyph, SourceFont } from "../tables";
+import { boxOf, codeText, readSourceFont, writeFont } from "../tables";
+import type { Box, Glyph, SourceFont } from "../tables";
 import {
   UI_LETTER_SETS,
   UI_SHAPE_SETS,
@@ -91,8 +93,8 @@ describe("the code table of the glyph sets (R15.8, R15.9)", () => {
 });
 
 // A small Mono source built inside the test: the capital F and the letter "e", no U+00B7 and
-// no other letter.
-function smallTerminal(): SourceFont {
+// no other letter. `more` adds characters, each with the same square.
+function smallTerminal(more: number[] = []): SourceFont {
   const square = [
     [
       { x: 100, y: 0, on: true },
@@ -105,6 +107,7 @@ function smallTerminal(): SourceFont {
     { cp: null, contours: [], advance: 1200 },
     { cp: 0x46, contours: square, advance: 1200 },
     { cp: 0x65, contours: square, advance: 1200 },
+    ...more.map((cp) => ({ cp, contours: square, advance: 1200 })),
   ];
   const metrics = {
     unitsPerEm: 2000,
@@ -136,6 +139,63 @@ describe("a terminal style that lacks a glyph that the glyph sets read", () => {
   });
 });
 
+// The frame of the shapes is x 6 to 1193.5. One pixel of the reference setup is 62.5 units, and
+// the cell of Ghostty there has its pixel lines at x 6.25 and y -500 (RES-309). An overlap is
+// the pixel column beside the cell, with its edges on whole units inside it: x -56 to 6 at the
+// left, x 1194 to 1256 at the right. The descent of the terminal style is -572.
+describe("the overlap of the shapes that meet a neighbor cell (DEC-202, RES-309)", () => {
+  // The shapes of the four sets depend on the width of the cell only, so the small source with a
+  // mid dot draws them as the real source does.
+  const boxes = new Map(
+    uiShapeGlyphs(smallTerminal([0xb7])).map((glyph) => [glyph.cp, boxOf(glyph.contours)]),
+  );
+  const boxAt = (code: number): Box => boxes.get(code) ?? { xMin: 0, yMin: 0, xMax: 0, yMax: 0 };
+  const acrossOf = (code: number): number[] => [boxAt(code).xMin, boxAt(code).xMax];
+
+  test("the middle piece of each row of the four sets runs 1 px past each side of its cell", () => {
+    // The top line and the bottom line of a segment control, the two rows of the chip, of the
+    // filled item box and of the item outline.
+    const middles = [0x14_94, 0x14_95, 0x14_ac, 0x14_ad, 0x14_be, 0x14_c3, 0x14_c8, 0x14_cd];
+    expect(middles.map((code) => acrossOf(code))).toEqual(middles.map(() => [-56, 1256]));
+  });
+
+  test("a piece of a left end runs 1 px past its right side, and its mirror image past its left side", () => {
+    // The top corner of the segment outline, of the chip, of the filled item box and of the item
+    // outline: the left one, then the right one.
+    expect([0x14_90, 0x14_ae, 0x14_ba, 0x14_c4].map((code) => boxAt(code).xMax)).toEqual([
+      1256, 1256, 1256, 1256,
+    ]);
+    expect([0x14_91, 0x14_af, 0x14_bb, 0x14_c5].map((code) => boxAt(code).xMin)).toEqual([
+      -56, -56, -56, -56,
+    ]);
+  });
+
+  test("the cell next to a corner runs 1 px past both of its sides", () => {
+    // The top row of the segment outline, of the chip, of the filled item box and of the outline.
+    const nexts = [0x14_9c, 0x14_a4, 0x14_bc, 0x14_c6];
+    expect(nexts.map((code) => acrossOf(code))).toEqual(nexts.map(() => [-56, 1256]));
+  });
+
+  test("each piece of a fill runs to y -625, lower than the descent; a piece of a line keeps y -506", () => {
+    const chip = [0x14_a4, 0x14_a5, 0x14_a6, 0x14_a7, 0x14_ac, 0x14_ad, 0x14_ae, 0x14_af, 0x14_b0];
+    const filledItemBox = [0x14_ba, 0x14_bb, 0x14_bc, 0x14_bd, 0x14_be, 0x14_bf, 0x14_c0, 0x14_c3];
+    for (const code of [...chip, 0x14_b1, ...filledItemBox, 0x14_c1, 0x14_c2]) {
+      expect({ code: codeText(code), bottom: boxAt(code).yMin }).toEqual({
+        code: codeText(code),
+        bottom: -625,
+      });
+    }
+    // The side line of an outline, and the corner of an item outline with its side line.
+    expect([0x14_96, 0x14_97, 0x14_c4].map((code) => boxAt(code).yMin)).toEqual([-506, -506, -506]);
+  });
+
+  test("the part outside a bottom corner of a fill runs 1 px past the outer side of its cell", () => {
+    // The chip, then the filled item box: the left corner, then the right corner.
+    expect([0x14_b0, 0x14_bf].map((code) => boxAt(code).xMin)).toEqual([-56, -56]);
+    expect([0x14_b1, 0x14_c0].map((code) => boxAt(code).xMax)).toEqual([1256, 1256]);
+  });
+});
+
 // The real source: Google Sans Code Nerd Font, Mono for the metrics and the letters, the normal
 // file for the icons (R10.2). The frozen font comes from the SemiBold files of Nerd Fonts 3.5.1,
 // so the hashes hold for that source. CI has no Nerd Font, so this part runs only where it is
@@ -149,6 +209,8 @@ function installed(file: string): string | undefined {
 }
 const MONO = installed("GoogleSansCodeNerdFontMono-SemiBold.ttf");
 const ICONS = installed("GoogleSansCodeNerdFont-SemiBold.ttf");
+/** The font of the frozen prototype: on Peter's machine only. */
+const FROZEN_FONT = path.join(FROZEN_GOLDEN, "../font/BrainR89.ttf");
 
 /** Each code of the sets `names` whose glyph in `font` does not have the hash of the font golden. */
 function wrongGlyphs(font: SourceFont, names: string[]): { checked: number; wrong: string[] } {
@@ -196,6 +258,26 @@ describe.skipIf(!(MONO && ICONS))(
         wrong: [],
       });
     });
+
+    // DEC-202: the reference setup draws each pixel as before, because the body of a moved shape
+    // is the glyph of the frozen font, and the overlap is added contours.
+    test.skipIf(!existsSync(FROZEN_FONT))(
+      "each of the 46 moved shapes starts with the outline of the frozen font at its plane-16 code",
+      async () => {
+        const brain = readSourceFont(
+          buildStatuslineFont({ ...(await sources()), copies: [] }),
+          "Brain.ttf",
+        );
+        const frozen = await readInstalled(FROZEN_FONT, "BrainR89.ttf");
+        const moved = MOVED_SET_NAMES.flatMap((name) => [...(GLYPH_SETS[name] ?? [])]);
+        const wrong = moved.filter((code) => {
+          const body = frozen.outline(code + 0xf_fc_00).contours;
+          const built = brain.outline(code).contours.slice(0, body.length);
+          return body.length === 0 || !isDeepStrictEqual(built, body);
+        });
+        expect(wrong.map((code) => codeText(code))).toEqual([]);
+      },
+    );
 
     test("Brain Mono holds each glyph of the 19 glyph sets, with the same hash (R10.5)", async () => {
       const { terminal, icons } = await sources();
