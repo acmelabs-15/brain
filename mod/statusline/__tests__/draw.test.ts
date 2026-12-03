@@ -14,6 +14,7 @@ import { readRepoPullRequest } from "../pull-request";
 import { readGates, readSession } from "../session-read";
 import { statuslineTree } from "../tree";
 import {
+  DRAW_CALLS,
   ENGINE,
   NOW,
   ON,
@@ -21,7 +22,6 @@ import {
   RESET_5H,
   RESET_7D,
   ROOT,
-  VALUE_CALLS,
   draw,
   elements,
   names,
@@ -166,7 +166,7 @@ describe("the gates of R1.2: each one that fails gives next(e)", () => {
 });
 
 describe("the state values of a draw (R16.1, R16.5)", () => {
-  test("a draw makes no call of the session read and of the gate read: it reads their state values", async () => {
+  test("a draw makes no call but the clock and the reads of its state values, with the name list and the font record of its first draw (R16.13)", async () => {
     const calls = standIn();
     const state = newDrawState();
     await readValues(calls, state);
@@ -178,7 +178,13 @@ describe("the state values of a draw (R16.1, R16.5)", () => {
     expect(first).toEqual(expectedTree());
     expect(second).toEqual(first);
     const askedInTheDraws = calls.asked.slice(callsOfTheReads);
-    expect(askedInTheDraws.filter((name) => VALUE_CALLS.includes(name))).toEqual([]);
+    // The stand-in logs each call, so a new call in a draw is in this list.
+    expect(askedInTheDraws.filter((name) => !DRAW_CALLS.includes(name))).toEqual([]);
+    // Each draw read its state values and the clock.
+    expect(askedInTheDraws.filter((name) => name === "state.get statuslineSession")).toHaveLength(
+      2,
+    );
+    expect(askedInTheDraws.filter((name) => name === "clock.now")).toHaveLength(2);
   });
 
   test("with no session value or no host value the draw gives next(e) while it has no last draw", async () => {

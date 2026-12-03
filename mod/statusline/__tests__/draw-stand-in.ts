@@ -10,7 +10,6 @@ import type { StandInHost } from "../../../scripts/statusline/golden/state-stand
 import { readAccount } from "../account-facts";
 import type { AccountReadCalls } from "../account-facts";
 import type { AccountFileData } from "../account-file";
-import type { CutSwitch } from "../actions";
 import {
   accountAtom,
   directoryCutAtom,
@@ -19,16 +18,7 @@ import {
   repoAtom,
   sessionAtom,
 } from "../atoms";
-import type {
-  AccountValue,
-  FocusValue,
-  HostValue,
-  RepoValue,
-  SessionValue,
-  StateAtom,
-  StateKey,
-  StateValues,
-} from "../atoms";
+import type { StateAtom, StateKey, StateValues } from "../atoms";
 import { drawAtSite, newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
 import { readGit } from "../git";
@@ -151,6 +141,26 @@ export const VALUE_CALLS: readonly string[] = [
 ];
 
 /**
+ * The names that the stand-in logs for the calls that a draw can make (SPEC-010 R16.1, R16.13):
+ * one read for each of its state values, and `$.clock.now()`. Two more are part of a draw:
+ * - the name list and the font record, read one time for each copy of the mod (R16.3);
+ * - `$.ui.resolve`, which gives the elements. `api.ts` makes that call, and the stand-in has
+ *   none for it.
+ */
+export const DRAW_CALLS: readonly string[] = [
+  "state.get statuslineSession",
+  "state.get statuslineHost",
+  "state.get statuslineRepo",
+  "state.get statuslineAccount",
+  "state.get statuslineFocus",
+  "state.get statuslineSessionDirectoryCut",
+  "clock.now",
+  "fs.read names",
+  "fs.read font record",
+  "ui.resolve",
+];
+
+/**
  * Each mods API call of the stand-in: of a draw, of the session read, of the gate read, of the
  * git read with the pull request read, and of the account read.
  */
@@ -163,10 +173,11 @@ export type StandInCalls = DrawCalls &
 
 /**
  * The stand-in: each call of `StandInCalls`, which has the calls of the writer, the name of each
- * call that ran in `asked`, the clock time in `time`, and the facts of the session in `facts`. A
- * test can change `time` and `facts` between two draws. `host` has the state values and the
- * store, with the rules of Claude Code (SPEC-010 R16.13): a draw reads its state values there,
- * and the calls of the writer write there.
+ * call that ran in `asked`, the clock time in `time`, and the facts of the session in `facts`.
+ * Each call of the stand-in but `after` logs its name, so a test can tell each call that a draw
+ * made. A test can change `time` and `facts` between two draws. `host` has the state values and
+ * the store, with the rules of Claude Code (SPEC-010 R16.13): a draw reads its state values
+ * there, and the calls of the writer write there.
  */
 export type StandIn = StandInCalls & {
   readonly asked: string[];
@@ -191,6 +202,34 @@ export function standIn(
     return () => {
       asked.push(name);
       return Promise.resolve(value());
+    };
+  }
+  /** `$.state.get` of one state value, in the state values of the host. */
+  function getState<Key extends StateKey>(
+    atom: StateAtom<Key>,
+  ): () => Promise<{ readonly value: StateValues[Key] | undefined; readonly version: number }> {
+    return () => {
+      asked.push(`state.get ${atom.ref.key}`);
+      return host.state.get<StateValues[Key]>(atom.ref);
+    };
+  }
+  /** `$.store.get` and `$.store.set` of one store value, in the store of the host. */
+  function storeValue(key: string): {
+    readonly get: <Value>() => ReturnType<typeof host.store.get<Value>>;
+    readonly set: (
+      value: unknown,
+      options?: { readonly ifVersion: number },
+    ) => ReturnType<typeof host.store.set>;
+  } {
+    return {
+      get: () => {
+        asked.push(`store.get ${key}`);
+        return host.store.get(key);
+      },
+      set: (value, options) => {
+        asked.push(`store.set ${key}`);
+        return host.store.set(key, value, options);
+      },
     };
   }
   /** `$.state.set` of one state value, in the state values of the host. */
@@ -218,23 +257,19 @@ export function standIn(
       statuslineFocus: setState(focusAtom),
       statuslineSessionDirectoryCut: setState(directoryCutAtom),
     },
+    // Not in `asked`: a draw starts its write after the draw with it (R16.4), and the tests of
+    // the writer count the writes.
     after: (fn) => host.after(0, fn),
     getState: {
-      statuslineSession: () => host.state.get<SessionValue>(sessionAtom.ref),
-      statuslineHost: () => host.state.get<HostValue>(hostAtom.ref),
-      statuslineRepo: () => host.state.get<RepoValue>(repoAtom.ref),
-      statuslineAccount: () => host.state.get<AccountValue>(accountAtom.ref),
+      statuslineSession: getState(sessionAtom),
+      statuslineHost: getState(hostAtom),
+      statuslineRepo: getState(repoAtom),
+      statuslineAccount: getState(accountAtom),
     },
-    readFocus: () => host.state.get<FocusValue>(focusAtom.ref),
+    readFocus: getState(focusAtom),
     store: {
-      statuslinePullRequests: {
-        get: () => host.store.get("statuslinePullRequests"),
-        set: (value, options) => host.store.set("statuslinePullRequests", value, options),
-      },
-      statuslineAccount: {
-        get: () => host.store.get("statuslineAccount"),
-        set: (value, options) => host.store.set("statuslineAccount", value, options),
-      },
+      statuslinePullRequests: storeValue("statuslinePullRequests"),
+      statuslineAccount: storeValue("statuslineAccount"),
     },
     statusLineSetting: answer("settings.read statusLine", () => null),
     isScreenReader: answer("session.info", () => false),
@@ -255,7 +290,7 @@ export function standIn(
     fastMode: answer("config.list", () => calls.facts.fast),
     // The fact of a test, else the state value of the host, which the writer writes.
     sessionDirectoryCut: async () => {
-      const { value } = await host.state.get<CutSwitch>(directoryCutAtom.ref);
+      const { value } = await getState(directoryCutAtom)();
       return calls.facts.sessionDirectoryCut ?? value;
     },
     // Not `medium`, so that a test can tell the saved effort level from the last step (DEC-187).
@@ -264,30 +299,52 @@ export function standIn(
     })),
     effortVariable: answer("env.get CLAUDE_CODE_EFFORT_LEVEL", () => calls.facts.effortVariable),
     nameListText: answer("fs.read names", () => namesText),
-    fontRecordText: () => Promise.reject(new Error("no font record")),
+    fontRecordText: () => {
+      asked.push("fs.read font record");
+      return Promise.reject(new Error("no font record"));
+    },
     detect: (directory) => {
       asked.push(`vcs.detect ${directory}`);
       return Promise.resolve(working);
     },
-    kind: (file) => Promise.resolve(file === `${ROOT}/.git` ? "dir" : undefined),
-    exists: () => Promise.resolve(false),
-    read: (file) => Promise.reject(new Error(`no file ${file}`)),
+    kind: (file) => {
+      asked.push(`fs.stat ${file}`);
+      return Promise.resolve(file === `${ROOT}/.git` ? "dir" : undefined);
+    },
+    exists: (file) => {
+      asked.push(`fs.exists ${file}`);
+      return Promise.resolve(false);
+    },
+    read: (file) => {
+      asked.push(`fs.read ${file}`);
+      return Promise.reject(new Error(`no file ${file}`));
+    },
     // No git process in the stand-in: the pull request read fails and shows no number (R7.4).
-    run: () => Promise.reject(new Error("no git in the stand-in")),
+    run: () => {
+      asked.push("process.run");
+      return Promise.reject(new Error("no git in the stand-in"));
+    },
     tokenVariableSet: answer("env.get token variables", () => calls.facts.tokenVariableSet),
     hasLogin: answer("session.authorize", () => calls.facts.hasLogin),
     configText: answer("fs.read .claude.json", () => calls.facts.config),
     // The fact of a test, else the store value of the host, which a round of the account data
-    // writes.
+    // writes. The store read logs its own name.
     accountData: () => {
+      if (calls.facts.data === undefined) {
+        return readAccountData(calls);
+      }
       asked.push("store.get statuslineAccount");
-      return calls.facts.data === undefined
-        ? readAccountData(calls)
-        : Promise.resolve(calls.facts.data);
+      return Promise.resolve(calls.facts.data);
     },
     // No round of the account data in the stand-in: a test of the round gives its own.
-    round: () => Promise.resolve(),
-    now: () => Promise.resolve(calls.time),
+    round: () => {
+      asked.push("account round");
+      return Promise.resolve();
+    },
+    now: () => {
+      asked.push("clock.now");
+      return Promise.resolve(calls.time);
+    },
     log: (text) => {
       asked.push(`log ${text}`);
     },
