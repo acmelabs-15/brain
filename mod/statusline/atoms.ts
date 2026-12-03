@@ -1,0 +1,171 @@
+// The state values of the statusline (SPEC-010 R16.2, DEC-195): the five values that R16 adds, each
+// as an atom. `types/index.d.ts` declares the same shapes for Claude Code. `api.ts` makes the mods
+// API calls with the atoms; a test gives a stand-in.
+// Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import type { FocusState } from "./focus";
+import type { RepoInput } from "./pills-left";
+import type { AccountUsage, RateLimit } from "./pills-right";
+
+/** The values that Claude Code owns (R16.2). A field with `?` is absent while the mod does not know it. */
+export type SessionValue = {
+  /** `$.session.cwd()`. */
+  readonly directory: string;
+  /** `$.session.model()`. */
+  readonly modelId?: string;
+  /** `modelLabel` of `$.session.usage({ breakdown: "summary" })`. */
+  readonly modelName?: string;
+  /** The last `turn.step` of the main conversation (R16.9). */
+  readonly effortStep?: { readonly level?: string };
+  /** The last text of the live `Welcome` site (R16.9). */
+  readonly effortWelcome?: string;
+  /** The newer one of the two notes of the effort level. */
+  readonly effortNewer?: "step" | "welcome";
+  /** `CLAUDE_CODE_EFFORT_LEVEL`, read at the start. */
+  readonly effortVariable?: string;
+  /** The saved setting of this model. */
+  readonly effortSaved?: string;
+  /** Fast mode is on; absent with no `fast` row. */
+  readonly fast?: boolean;
+  readonly context: { readonly tokens?: number; readonly window: number };
+  readonly usageLimits: readonly RateLimit[];
+};
+
+/** The git facts of R2 and the pull request number, or `null` outside a git working copy. */
+export type RepoValue = RepoInput | null;
+
+/**
+ * Only what the account pills draw (R16.7, agent's choice 81). Each plugin can read the value, so
+ * it holds no token, no handle, no account id and no organization id.
+ */
+export type AccountValue = {
+  /** The usage credits pill shows: the rule of R2.6 for the login. */
+  readonly creditsPillShows: boolean;
+  /** Usage credits are off (R2.6). */
+  readonly creditsOff: boolean;
+  /** The figures of the last usage answer; absent with no answer. */
+  readonly usage?: {
+    /** The time of the answer, in milliseconds since 1970, for the age limit of R6.6. */
+    readonly answeredAt: number;
+    readonly fiveHour?: AccountUsage;
+    readonly sevenDay?: AccountUsage;
+    /** The used share of the weekly limit of the model of the session alone (R6.4). */
+    readonly modelWeeklyPercent?: number;
+    /** The used share of the weekly limit for all models (R6.4). */
+    readonly allModelsWeeklyPercent?: number;
+  };
+  /** The amounts of the usage credits pill, in US dollars; absent with no amounts. */
+  readonly credits?: {
+    /** The time of the credits answer, in milliseconds since 1970 (R6.6). */
+    readonly answeredAt: number;
+    readonly usedUsd: number;
+    readonly leftUsd: number;
+    readonly monthlyLimitUsd?: number;
+    readonly autoReloadUsd?: number;
+  };
+};
+
+/** The two gates of R1.2 that the mod reads, and three facts that are fixed for a process. */
+export type HostValue = {
+  /** The settings name a `statusLine` command. */
+  readonly commandSet: boolean;
+  readonly isScreenReader: boolean;
+  /** The version of Claude Code. */
+  readonly version?: string;
+  /** `platform` of `$.session.info()`. */
+  readonly platform?: string;
+  /** The session has `BRAIN_STATUSLINE_TEST_DIALOG=1` (agent's choice 44). */
+  readonly testDialog: boolean;
+};
+
+/** The keyboard focus of R15 (R16.8): the focus state of `focus.ts` as JSON. */
+export type FocusValue = Readonly<Omit<FocusState, "effortSet">>;
+
+/** The five state values that R16 adds, each under its key of `plugin: "brain"`. */
+export type StateValues = {
+  readonly statuslineSession: SessionValue;
+  readonly statuslineRepo: RepoValue;
+  readonly statuslineAccount: AccountValue;
+  readonly statuslineHost: HostValue;
+  readonly statuslineFocus: FocusValue;
+};
+
+export type StateKey = keyof StateValues;
+
+/**
+ * A state value as an atom: plain data, as `atom(ref, initial)` of the mods API builds it, so
+ * `read($, atom)` takes it. The initial is `undefined`: a value that is not written reads as
+ * absent (R16.2). `plugin` and `key` are literals, so `claude plugin validate` lists each call.
+ */
+export type StateAtom<Key extends StateKey> = {
+  readonly ref: { readonly plugin: "brain"; readonly key: Key };
+  readonly initial: StateValues[Key] | undefined;
+};
+
+export const sessionAtom: StateAtom<"statuslineSession"> = {
+  ref: { plugin: "brain", key: "statuslineSession" },
+  initial: undefined,
+};
+
+export const repoAtom: StateAtom<"statuslineRepo"> = {
+  ref: { plugin: "brain", key: "statuslineRepo" },
+  initial: undefined,
+};
+
+export const accountAtom: StateAtom<"statuslineAccount"> = {
+  ref: { plugin: "brain", key: "statuslineAccount" },
+  initial: undefined,
+};
+
+export const hostAtom: StateAtom<"statuslineHost"> = {
+  ref: { plugin: "brain", key: "statuslineHost" },
+  initial: undefined,
+};
+
+export const focusAtom: StateAtom<"statuslineFocus"> = {
+  ref: { plugin: "brain", key: "statuslineFocus" },
+  initial: undefined,
+};
+
+/** The mods API calls of the writer, each as `api.ts` spells it. */
+export type WriterCalls = {
+  /** `$.state.set` of each state value, with no `ifVersion`. */
+  readonly setState: {
+    readonly [Key in StateKey]: (value: StateValues[Key]) => Promise<unknown>;
+  };
+};
+
+/**
+ * The writer of the state values in one copy of the mod (R16.4). A write of an equal value draws
+ * the site again too (RES-308, run s1), so the writer keeps a copy of each value and writes only a
+ * value that differs from it (agent's choice 75). No draw and no key reads the copy.
+ */
+export type StateWriter = {
+  /** The writer's copy: the last value that the mod wrote to each state value. */
+  readonly copy: { -readonly [Key in StateKey]?: StateValues[Key] };
+};
+
+export function newStateWriter(): StateWriter {
+  return { copy: {} };
+}
+
+/**
+ * Two values are the same JSON text. Claude Code keeps a value as JSON, so a field that is
+ * `undefined` is the same as an absent field.
+ */
+function isSameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Writes a state value when it differs from the writer's copy. */
+export async function writeState<Key extends StateKey>(
+  writer: StateWriter,
+  calls: WriterCalls,
+  key: Key,
+  value: StateValues[Key],
+): Promise<void> {
+  if (isSameValue(writer.copy[key], value)) {
+    return;
+  }
+  writer.copy[key] = value;
+  await calls.setState[key](value);
+}

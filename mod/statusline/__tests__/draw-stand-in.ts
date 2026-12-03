@@ -3,7 +3,11 @@
 // call of `DrawCalls` needs one edit. This file is a helper, not a test file.
 import path from "node:path";
 
+import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
+import type { StandInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import type { AccountFileData } from "../account-file";
+import { accountAtom, focusAtom, hostAtom, repoAtom, sessionAtom } from "../atoms";
+import type { WriterCalls } from "../atoms";
 import { drawAtSite, newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
 import type { GitWorkingCopy } from "../git";
@@ -94,19 +98,28 @@ export const ACCOUNT_CALLS: readonly string[] = [
 ];
 
 /**
- * The stand-in: each call of `DrawCalls`, the name of each call that ran in `asked`, the clock
- * time in `time`, and the facts of the session in `facts`. A test can change `time` and `facts`
- * between two draws.
+ * The stand-in: each call of `DrawCalls` and of `WriterCalls`, the name of each call that ran in
+ * `asked`, the clock time in `time`, and the facts of the session in `facts`. A test can change
+ * `time` and `facts` between two draws. `host` has the state values and the store, with the rules
+ * of Claude Code (SPEC-010 R16.13): the calls of the writer write there.
  */
-export type StandIn = DrawCalls & { readonly asked: string[]; time: number; facts: SessionFacts };
+export type StandIn = DrawCalls &
+  WriterCalls & {
+    readonly asked: string[];
+    time: number;
+    facts: SessionFacts;
+    readonly host: StandInHost<unknown>;
+  };
 
 /**
  * A stand-in for each mods API call of the draw, with the answers of a typical session in a git
- * repo. `change` replaces a call; a call that `change` gives logs only what it logs itself.
+ * repo. `change` replaces a call; a call that `change` gives logs only what it logs itself. `host`
+ * is the session of Claude Code; with none, the stand-in has a new one.
  */
 export function standIn(
   change: Partial<DrawCalls> = {},
   facts: SessionFacts = typicalFacts,
+  host: StandInHost<unknown> = standInHost(),
 ): StandIn {
   const asked: string[] = [];
   function answer<T>(name: string, value: () => T): () => Promise<T> {
@@ -119,6 +132,14 @@ export function standIn(
     asked,
     time: NOW,
     facts,
+    host,
+    setState: {
+      statuslineSession: (value) => host.state.set(sessionAtom.ref, value),
+      statuslineRepo: (value) => host.state.set(repoAtom.ref, value),
+      statuslineAccount: (value) => host.state.set(accountAtom.ref, value),
+      statuslineHost: (value) => host.state.set(hostAtom.ref, value),
+      statuslineFocus: (value) => host.state.set(focusAtom.ref, value),
+    },
     statusLineSetting: answer("settings.read statusLine", () => null),
     isScreenReader: answer("session.info", () => false),
     // The focus reference ran on macOS. A test of the Linux items gives its own answer.
