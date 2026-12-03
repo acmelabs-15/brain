@@ -15,9 +15,13 @@
  *                entries    each statusLine entry with its scope and file, the highest scope first
  *                fontSetUp  true when statusline-font.json, the record of the font build, is in
  *                           the folder of --data-dir (R1.7); null with no --data-dir
- *   enable     sets only pluginConfigs["brain@acmelabs"].options.statusline to "on" (DEC-153)
+ *   enable     sets only pluginConfigs["brain@acmelabs"].options.statusline to "on", in the
+ *              settings file of the install scope (DEC-153, DEC-215)
  *   disable    sets the same option to "off"
- *              enable and disable answer { result: "set" | "unchanged", file, value }
+ *              enable and disable answer { result: "set" | "unchanged", file, value, reformatted,
+ *              switch }. switch is the switch at the scope after the write, as in read. When its
+ *              value is not the written value, the higher file switch.file still sets the other
+ *              value.
  * Exit 0 after a write or no change; exit 1 with nothing written for result "no-install" (Brain
  * has no install for this project) and for result "error" (a settings file is not a JSON object,
  * or the installs cannot be read); exit 2 for a usage error.
@@ -35,8 +39,12 @@
  *
  * The script moves, changes and removes no statusLine entry (DEC-216): it only reads them.
  *
- * A write keeps each other key and value and the key order. The bytes stay the same when the file
- * has the form of JSON.stringify with its own indent; else the answer says `reformatted: true`.
+ * A write changes only the settings file of the install scope (R11.8): settings.json of the config
+ * folder for a user or managed install, .claude/settings.json of the project for a project
+ * install, .claude/settings.local.json for a local install. It makes the folder and the file when
+ * they are absent. It keeps each other key and value and the key order. The bytes stay the same
+ * when the file has the form of JSON.stringify with its own indent; else the answer says
+ * `reformatted: true`.
  */
 import { chmod, mkdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -74,9 +82,12 @@ export type ReadAnswer = {
 };
 export type SwitchResult = {
   result: "set" | "unchanged";
+  /** The settings file of the install scope. */
   file: string;
   value: SwitchValue;
   reformatted: boolean;
+  /** The switch at the scope after the write. A higher file can still set the other value. */
+  switch: SwitchAtScope;
 };
 
 export const PLUGIN_ID = "brain@acmelabs";
@@ -378,26 +389,35 @@ function objectAt(parent: JsonObject, key: string, file: string): JsonObject {
 }
 
 /**
- * Sets only pluginConfigs["brain@acmelabs"].options.statusline in the user settings (DEC-153).
- * Each other option keeps no stored value, so its default stays live.
+ * Sets only pluginConfigs["brain@acmelabs"].options.statusline, in the settings file of the
+ * install (DEC-153, DEC-215). Each other option keeps no stored value, so its default stays live.
+ * The answer has the switch at the scope after the write: a higher file can still set the other
+ * value.
  */
 export async function setStatusline(
   paths: SettingsPaths,
+  { file }: Install,
   value: SwitchValue,
 ): Promise<SwitchResult> {
-  const file = userSettingsFile(paths);
   const settings = await readSettings(file);
   const root = settings?.value ?? {};
-  const reformatted = settings !== null && isReformatted(root, settings.text);
+  // Before objectAt adds a key to `root`.
+  const differs = settings !== null && isReformatted(root, settings.text);
   const pluginConfigs = objectAt(root, "pluginConfigs", file);
   const plugin = objectAt(pluginConfigs, PLUGIN_ID, file);
   const options = objectAt(plugin, "options", file);
-  if (settings && options[SWITCH_OPTION] === value) {
-    return { result: "unchanged", file, value, reformatted: false };
+  const unchanged = settings !== null && options[SWITCH_OPTION] === value;
+  if (!unchanged) {
+    options[SWITCH_OPTION] = value;
+    await writeAtomic(file, format(root, settings?.text ?? null));
   }
-  options[SWITCH_OPTION] = value;
-  await writeAtomic(file, format(root, settings?.text ?? null));
-  return { result: "set", file, value, reformatted };
+  return {
+    result: unchanged ? "unchanged" : "set",
+    file,
+    value,
+    reformatted: differs && !unchanged,
+    switch: switchOf(await scopedSources(paths)),
+  };
 }
 
 const USAGE =
@@ -434,8 +454,8 @@ function inputFromArgs(flags: string[], defaults: SettingsPaths): Input | string
 
 const COMMANDS: Record<string, (input: Input, install: Install) => Promise<unknown>> = {
   read: (input, install) => readSetup(input, install, input.dataDir),
-  enable: (input) => setStatusline(input, "on"),
-  disable: (input) => setStatusline(input, "off"),
+  enable: (input, install) => setStatusline(input, install, "on"),
+  disable: (input, install) => setStatusline(input, install, "off"),
 };
 
 const NO_INSTALL = {

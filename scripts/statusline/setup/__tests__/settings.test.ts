@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmod, lstat, mkdir, mkdtemp, rm, stat, symlink } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, readdir, rm, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { setStatusline, statusLineEntries } from "../settings";
-import type { SettingsPaths } from "../settings";
+import type { Install, SettingsPaths } from "../settings";
 
 // Each test has a throwaway config folder, project folder and managed folder. No test reads or
 // writes the real ~/.claude.
@@ -42,6 +42,14 @@ function install(scope: string, projectPath?: string): Record<string, unknown> {
     ...(projectPath === undefined ? {} : { projectPath }),
   };
 }
+
+function userInstall(): Install {
+  return { scope: "user", file: path.join(paths.configDir, "settings.json") };
+}
+
+/** A settings file that sets only the switch of the statusline. */
+const on = '{"pluginConfigs":{"brain@acmelabs":{"options":{"statusline":"on"}}}}';
+const off = '{"pluginConfigs":{"brain@acmelabs":{"options":{"statusline":"off"}}}}';
 
 /**
  * Runs the script with `plugins` as the answer of `claude plugin list --json`, given as a file. No
@@ -154,7 +162,7 @@ describe("a write of the user settings", () => {
     await Bun.write(settingsFile, userSettingsText);
     await chmod(settingsFile, 0o600);
 
-    await setStatusline(paths, "on");
+    await setStatusline(paths, userInstall(), "on");
 
     const settingsStat = await stat(settingsFile);
     expect(settingsStat.mode % 0o1000).toBe(0o600);
@@ -166,7 +174,7 @@ describe("a write of the user settings", () => {
     await Bun.write(target, userSettingsText);
     await symlink(target, settingsFile);
 
-    await setStatusline(paths, "on");
+    await setStatusline(paths, userInstall(), "on");
 
     const link = await lstat(settingsFile);
     expect(link.isSymbolicLink()).toBe(true);
@@ -192,9 +200,15 @@ describe("the statusline switch of the user settings", () => {
     const settingsFile = path.join(paths.configDir, "settings.json");
     await Bun.write(settingsFile, userSettingsText);
 
-    const answer = await setStatusline(paths, "on");
+    const answer = await setStatusline(paths, userInstall(), "on");
 
-    expect(answer).toEqual({ result: "set", file: settingsFile, value: "on", reformatted: false });
+    expect(answer).toEqual({
+      result: "set",
+      file: settingsFile,
+      value: "on",
+      reformatted: false,
+      switch: { value: "on", file: settingsFile },
+    });
     const after = JSON.parse(await Bun.file(settingsFile).text());
     expect(after.pluginConfigs).toEqual({
       "flightdeck@claude-flightdeck": { options: { motion: "on" } },
@@ -211,7 +225,7 @@ describe("the statusline switch of the user settings", () => {
       '{\n    "pluginConfigs": {\n        "brain@acmelabs": {\n            "options": {\n                "statusline": "on",\n                "statuslineAllOptions": "on"\n            }\n        }\n    }\n}\n',
     );
 
-    await setStatusline(paths, "off");
+    await setStatusline(paths, userInstall(), "off");
 
     expect(await Bun.file(settingsFile).text()).toBe(
       '{\n    "pluginConfigs": {\n        "brain@acmelabs": {\n            "options": {\n                "statusline": "off",\n                "statuslineAllOptions": "on"\n            }\n        }\n    }\n}\n',
@@ -219,7 +233,7 @@ describe("the statusline switch of the user settings", () => {
   });
 
   test("creates the user settings file when there is none", async () => {
-    const answer = await setStatusline(paths, "on");
+    const answer = await setStatusline(paths, userInstall(), "on");
 
     expect(answer.result).toBe("set");
     expect(await Bun.file(path.join(paths.configDir, "settings.json")).text()).toBe(
@@ -232,7 +246,7 @@ describe("the statusline switch of the user settings", () => {
     const text = '{"pluginConfigs":{"brain@acmelabs":{"options":{"statusline":"off"}}}}';
     await Bun.write(settingsFile, text);
 
-    const answer = await setStatusline(paths, "off");
+    const answer = await setStatusline(paths, userInstall(), "off");
 
     expect(answer.result).toBe("unchanged");
     expect(await Bun.file(settingsFile).text()).toBe(text);
@@ -285,12 +299,44 @@ describe("read: the install scope of the plugin and its settings file", () => {
   });
 });
 
-describe("read: the switch and the font", () => {
-  const on = JSON.stringify({
-    pluginConfigs: { "brain@acmelabs": { options: { statusline: "on" } } },
-  });
-  const off = on.replace('"on"', '"off"');
+describe("the statusline switch of a project install", () => {
+  test("goes into .claude/settings.json of the project, and no file of the config folder changes", async () => {
+    await Bun.write(path.join(paths.configDir, "settings.json"), userSettingsText);
+    paths.projectDir = path.join(work, "new-project");
+    const projectFile = path.join(paths.projectDir, ".claude", "settings.json");
 
+    const enable = await run([install("project", paths.projectDir)], "enable");
+
+    expect(enable).toMatchObject({ code: 0, answer: { result: "set", file: projectFile } });
+    expect(await Bun.file(projectFile).text()).toBe(
+      '{\n  "pluginConfigs": {\n    "brain@acmelabs": {\n      "options": {\n        "statusline": "on"\n      }\n    }\n  }\n}\n',
+    );
+    expect(await readdir(paths.configDir)).toEqual(["settings.json"]);
+    expect(await Bun.file(path.join(paths.configDir, "settings.json")).text()).toBe(
+      userSettingsText,
+    );
+  });
+
+  test("disable names a higher file that still sets on", async () => {
+    const projectFile = path.join(paths.projectDir, ".claude", "settings.json");
+    const localFile = path.join(paths.projectDir, ".claude", "settings.local.json");
+    await Bun.write(projectFile, on);
+    await Bun.write(localFile, on);
+
+    const disable = await run([install("project", paths.projectDir)], "disable");
+
+    expect(disable.answer).toMatchObject({
+      result: "set",
+      file: projectFile,
+      value: "off",
+      switch: { value: "on", file: localFile },
+    });
+    expect(JSON.parse(await Bun.file(projectFile).text())).toEqual(JSON.parse(off));
+    expect(await Bun.file(localFile).text()).toBe(on);
+  });
+});
+
+describe("read: the switch and the font", () => {
   test("gives the value of the switch at the scope, with the highest file that sets it", async () => {
     const localFile = path.join(paths.projectDir, ".claude", "settings.local.json");
     await Bun.write(path.join(paths.configDir, "settings.json"), on);
@@ -344,12 +390,14 @@ describe("the command of the setup", () => {
       file: settingsFile,
       value: "on",
       reformatted: false,
+      switch: { value: "on", file: settingsFile },
     });
     expect(disable.answer).toEqual({
       result: "set",
       file: settingsFile,
       value: "off",
       reformatted: false,
+      switch: { value: "off", file: settingsFile },
     });
     const end = JSON.parse(await Bun.file(settingsFile).text());
     expect(end.statusLine).toEqual(JSON.parse(userSettingsText).statusLine);
