@@ -44,7 +44,7 @@ A hint row under the pills shows the keys of the pill with the focus. Each hint 
 | Model pill | `enter` open, `f` fast mode, `esc` close, `ctrl+x s` toggle |
 
 - `c` copies the path of the directory.
-- `t` turns the fixed cut of the directory name on or off, for this session only. `settings.json` does not change. The hint shows while the directory name takes more cells than its cut length.
+- `t` turns the fixed cut of the directory name on or off, for this session only. `settings.json` does not change. The choice stays through `/clear` and through a reload of the mod, and it ends with the process of Claude Code. The hint shows while the directory name takes more cells than its cut length.
 - `f` turns fast mode on or off. The hint shows while all of these hold:
   - Claude Code lists fast mode in `/config`.
   - The model of the session is not Haiku.
@@ -92,12 +92,12 @@ The **Model dialog** has three segment controls. Left and Right change the value
 | EFFORT | low, medium, high, xhigh, max |
 | FAST MODE | on, off |
 
-- The dialog opens with the model, the effort level and fast mode of the session. A model that is none of the four opens with Opus 5.5.
+- The dialog opens with the model, the effort level and fast mode of the session. The effort level is the one that the model pill shows. A model that is none of the four opens with Opus 5.5.
 - FAST MODE shows only while Claude Code lists fast mode in `/config`. It is disabled while Haiku 5.5 is chosen, and Up and Down skip it.
 - FAST MODE is also disabled while fast mode is off and the account cannot run fast mode: its usage credits are off, no usage credits are left, or its monthly limit is reached. With no account data, the account counts as able to run fast mode. While fast mode is on, this rule does not disable FAST MODE, so you can change it to off.
 - Enter changes only a value that differs from the session's value, in this order: the model, the effort level, fast mode.
 - A new model is also the default model for new sessions.
-- A new effort level applies when the session is idle. It adds one line to the transcript and becomes the default effort level of that model, except `max`.
+- A new effort level applies when the session is idle. It adds one line to the transcript and becomes the default effort level of that model, except `max`. The model pill shows the new effort level when it applies.
 - Enter changes no fast mode while FAST MODE is disabled.
 
 ## Name cuts
@@ -106,6 +106,40 @@ Two cuts keep a long name short. Each cut shows the first cells of the name and 
 
 - **The fixed cut** applies to the directory name, the repo name and the branch name. Each name has a switch and a length in cells, by default `on` and 20. The options are `statuslineDirectoryCut`, `statuslineRepoCut` and `statuslineRepoBranchCut`, each with its `CutLength` option, in [Options](#options).
 - **The width cut** applies when a row is too wide after the other steps of the layout. It cuts the branch name, and then the directory name, to 8 cells and `…`. A name of 9 cells or fewer stays as it is. The repo name has no width cut.
+
+## When a pill shows a change
+
+A pill draws again when its value changes. Claude Code tells the mod most changes, and the pill then shows the change at once. For each other change, the mod reads its values on a timer.
+
+| Change | When the pill shows it |
+|---|---|
+| The effort level, after `/effort`, the effort slider, the `/model` picker or a model change | At once, also while a turn runs. |
+| The effort level, after Enter in the Model dialog | At once while the session is idle. While a turn runs, at the end of the turn: Claude Code changes the effort level only then. |
+| The model, fast mode and the context | At once, when Claude Code tells the mod the change. A change that Claude Code makes itself, such as a fallback model, is not verified: it can take up to 5 seconds. |
+| The branch, and the start or the end of a merge, a rebase, a cherry-pick, a revert or a bisect | About 0.6 seconds after the change, in the directory where the session started. In another directory, after up to 5 seconds. |
+| A change that Claude Code does not tell the mod | After 5 seconds at most, and the time of the read. |
+| A text that follows the clock, such as the time until a usage limit starts again | At most 5 seconds late. |
+
+The timer starts these reads:
+
+- Each 5 seconds: the values of the session, the git facts, and the two conditions that stop the statusline, which are a `statusLine` command and screen reader mode.
+- Each minute: the account data.
+- Each 5 minutes: the pull request number.
+
+A read draws the pills again only when it finds a new value.
+
+The model pill shows the effort level that the session uses, not the effort level that a command asked for:
+
+- With a limit of the effort level in the settings, the pill shows the effort level that Claude Code set.
+- While `CLAUDE_CODE_EFFORT_LEVEL` is set, the pill shows the effort level of that variable.
+- After a turn with `ultrathink`, the pill keeps the effort level of that turn until the next turn starts or the effort level changes.
+- In a new session with no chosen and no saved effort level, the pill shows `medium` until the first turn. Before that turn, Claude Code does not tell the mod the default effort level of the model. So `medium` can be wrong for a model with another default.
+
+Three cases have their own rules:
+
+- **`/clear`.** The pills stay. The session keeps its directory, its model, its effort level and fast mode, and the pills show them. The context pill shows the context of the new conversation. The choice of the key `t` stays too.
+- **A reload of the mod.** A change of an option reloads the mod, and the pills show the new option at once. The focus and a dialog in the band stay. A dialog in a pane closes, and the focus stays on its pill.
+- **While the mod draws no statusline.** With `statusline` set to `off`, the mod starts no timer and makes no read. With `on`, the mod draws no statusline while a `statusLine` command is set, in screen reader mode, and on Claude Code before 2.1.334. In that time it makes one read each 5 seconds, of the two conditions. It makes no other read, it runs no git command, and it asks no address of the account data. When the conditions permit the statusline again, each read starts at once.
 
 ## Account data
 
@@ -117,7 +151,8 @@ https://api.anthropic.com/api/oauth/organizations/<org>/prepaid/credits
 ```
 
 - The mod asks the usage address one time each 30 minutes and the credits address one time each 5 minutes. After an answer with status 429, it waits 1 hour before it asks that address again.
-- All sessions of one config folder share the saved figures and the time of the last request to each address. So they share these rates. The mod keeps this data in the store of the plugin, which Claude Code keeps in the config folder.
+- All sessions of one config folder share the saved figures and the time of the last request to each address. So they share these rates. The mod keeps this data in the store of the plugin, which Claude Code keeps in the config folder. [The data that the mod keeps](#the-data-that-the-mod-keeps) says what the store holds.
+- While a `statusLine` command is set, in screen reader mode and on Claude Code before 2.1.334, the mod draws no statusline and asks no address.
 - Before, the mod kept this data in the file `statusline-account.json` in the data folder of the plugin. The mod does not read or write that file now, and you can remove it.
 - The mod never sees the token of the login. Claude Code adds it to the request.
 - A session with no login gets no account data. While `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set, the mod asks no address.
@@ -130,6 +165,51 @@ Two cases of the account data are not tested, because no person with such a seat
 - **A Console API key: not tested.** A session with an API key has no login, so the mod asks no address and has no account data. The usage credits pill does not show.
 
 In both cases, with no account data, the usage pills show only the data of Claude Code, and in fast mode no usage pill shows. The progress icon of the model pill shows the 7-day limit of Claude Code, or the robot icon when Claude Code gives no limit. An administrator of a Team or Enterprise plan can also set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`: the mod then asks no address. With `allowManagedModsOnly` set, the mod does not run, and no statusline shows.
+
+## The data that the mod keeps
+
+The mod keeps its values in two places of Claude Code. A store value stays over sessions. A state value is for one session.
+
+### The two store values
+
+Claude Code keeps the store of the plugin in the config folder. One store is for all projects and all working trees.
+
+| Store value | What it holds | Which sessions use it |
+|---|---|---|
+| `statuslineAccount` | For each of the two addresses of the [account data](#account-data): the time of the last request, the time until which the mod waits after a status 429, and the time and the figures of the last answer. | All sessions of one config folder, in each project. |
+| `statuslinePullRequests` | One entry for each working tree, by the path of its root: the branch, the URL of the remote `origin`, the number of the open pull request or the fact that there is none, and the time of the read. | Each session of that working tree. |
+
+- The store value `statuslineAccount` holds no token and no login handle of Claude Code, no account id and no organization id.
+- A session that takes no part in the account data reads and writes no store value `statuslineAccount`. That is a session with no login, a session with `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` set, and a session with `statuslineAccountData` set to `off`.
+- A new session shows the pull request number of the entry at once, when the entry has the branch and the remote of the session.
+- All sessions of one working tree together run one `git ls-remote` each 5 minutes. One session reads, and each other session takes the number of the entry. So a session that does not read can show an old number for up to 10 minutes.
+- An entry that is older than 24 hours goes when a session writes an entry.
+- The entry holds the URL of `origin` as git gives it. A URL with a password or a token in it stays in the store as it is.
+- The mods API gives the store of a plugin to that plugin only. The store is a file in the config folder. It is not tested if a plugin that reads files can read that file.
+
+### The state values that another plugin can read
+
+Each plugin in a session can read each state value of the statusline through the mods API. The values are under the plugin name `brain`.
+
+| State value | What it holds |
+|---|---|
+| `statuslineSession` | The directory of the session, the model, the effort level, fast mode, the tokens of the context and the size of the context window, and the usage limits that Claude Code gives, with their reset times. |
+| `statuslineRepo` | The git facts of the working tree: its root, the branch, the commit, the default branch, the URL of the remote `origin`, a merge or a rebase that is not finished, and the pull request number. |
+| `statuslineAccount` | The account figures that the pills draw. The list below has each one. |
+| `statuslineHost` | If a `statusLine` command is set, if screen reader mode is on, the version of Claude Code, the platform, and the switch of a test dialog. |
+| `statuslineFocus` | The keyboard focus: the pill with the focus, the open dialog with its chosen values, and the facts that the keys use, such as the directory and the model. |
+| `statuslineSessionDirectoryCut` | The choice of the key `t`: `on` or `off`. |
+| `statuslineSessionEnd` | If the mod sent the session-end message. |
+
+The state value `statuslineAccount` holds only what the pills draw:
+
+- For the usage pills `5h` and `7d`: the share used and the reset time.
+- The share used of the weekly limit of the model of the session, and of the weekly limit for all models.
+- For the usage credits pill: the amount left, the auto reload amount, the amount used this month and the monthly limit, in US dollars.
+- The time of each answer.
+- Two facts: the usage credits pill shows, and usage credits are off.
+
+It holds no token and no login handle of Claude Code, no account id and no organization id. In a session with no account data it holds the two facts and no figures. Each other state value holds what a plugin can also get from Claude Code, or what the statusline shows.
 
 ## Statusline shapes in other scripts
 
