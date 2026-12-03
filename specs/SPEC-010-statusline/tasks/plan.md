@@ -182,24 +182,22 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 75 | The full form of `Dialog`, with a header, a body and a footer (DEC-209) | task | resolved | 73 | d55b6771 (merge of eeb5dde9; 6 files, 615 lines in, 61 out); on eeb5dde9, the same tree: `bun run check`: 2,601 tests pass, 0 fail, 1 skip; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: pass, 166 PASS lines, 0 FAIL lines; the replay passes its 174 states with no new exception; the command `/brain:code-simplify` ran, 3 commits; the agent's choices 145 to 152 |
 | 76 | The new dialog in the band: the full form at each window height, and Up and Down scroll the body | task | resolved | 73, 75 | 735c2708 (merge of 80dfdab6; 13 files, 408 lines in, 65 out); on 80dfdab6, the same tree: `bun run check`: 2,610 tests pass, 0 fail, 1 skip; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: pass, 176 PASS lines, 0 FAIL lines; the replay passes its 174 states with one new named exception for the 29 states at 160 by 44 in fullscreen rendering (DEC-209), and no golden file changed; the command `/brain:code-simplify` ran, 1 commit; the agent's choices 153 to 160 |
 | 77 | The move of the body: row by row, reduced motion, and the measure of its cost | task | resolved | 73, 76 | 1eaddf09 (merge of 6d7d255c; 15 files, 517 lines in, 72 out); on f9bb296c: `bun run check`: 2,618 tests pass, 0 fail, 1 skip; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: pass, 176 PASS lines, 0 FAIL lines; 6d7d255c came after these runs and adds only the declaration of `bodyTarget` in `types/index.d.ts`, with the type check, the lint and the format check on it; the measure, one dry run at 160 by 44, Down on MODEL, 6 rows: 183 ms from the key to the last frame (bound 300 ms), 32 to 36 ms between two frames, 2.5 to 4.2 ms for the band hook of a frame, 3 draws of the statusline, the slowest key 7.5 ms (bound 50 ms); the settings reference of Claude Code has the key `prefersReducedMotion`; the command `/brain:code-simplify` ran, 1 commit; the agent's choices 161 to 169 |
-| 78 | The wheel, the low window, and the docs of the new dialog | task | in-progress | 73, 74, 77 | — |
+| 78 | The wheel, the low window, and the docs of the new dialog | task | resolved | 73, 74, 77 | b7cb1115 (merge of e9f0dc63; 19 files, 488 lines in, 29 out); on e9f0dc63, the same tree: `bun run check`: 2,628 tests pass, 0 fail, 1 skip; `bun run validate`: accepted with one approved warning, and one new note of a kind that six other hooks have, "gating hook without .catch: ui.scroll"; `bun run statusline:screen`: pass, 193 PASS lines, 0 FAIL lines, on Claude Code 2.1.335; the CI screen test on Ubuntu, on a temporary branch: run 47156092865 on b7cb1115 failed 3 checks on each leg, which looked for the macOS item "Open in Finder" (one of the focus plan of task 76, two of the wheel plan), 604941cf gives the two plans texts that macOS and Linux both show, and run 47157596608 on 604941cf passes on 2.1.334 and on latest (2.1.335), 195 PASS lines and 0 FAIL lines each; the Mac log of e9f0dc63 shows each new text at its snap, with no new Mac run; the replay passes its 174 states with no new exception, and no test data changed; the command `/brain:code-simplify` ran, 1 commit; a second agent built the task, after the first one stopped with one test and no commit; the agent's choices 170 to 178 |
 | 79 | Checkpoint 6: Peter's look at the new dialog | checkpoint | open | 75, 76, 77, 78 | — |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 78 |
-| 2 | 79 (checkpoint) |
-| 3 | 30 (checkpoint) |
-| 4 | 37 |
-| 5 | 38 (checkpoint) |
+| 1 | 79 (checkpoint) |
+| 2 | 30 (checkpoint) |
+| 3 | 37 |
+| 4 | 38 (checkpoint) |
 
-Critical path, 5 rows: 78, 79, 30, 37, 38.
+Critical path, 4 rows: 79, 30, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
-Phases that share a wave, each named by its checkpoint row:
-- 30 and 79: wave 1
+Phases that share a wave: none.
 
 ## Risks
 | Risk | Impact | Mitigation |

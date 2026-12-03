@@ -1637,17 +1637,17 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** The mouse wheel moves the body of a dialog while the pointer is over it (SPEC-010 R15.5, R16.14; DEC-209, points 4, 6 and 9). The tree of a dialog whose body scrolls gets one more blank row that shows only with the pointer over the dialog, so that Claude Code raises `ui.scroll` only then. A new `ui.scroll` hook moves the body 2 rows for each event. In a low window, where the dialog is taller than the band, the hook passes each event on, and the wheel scrolls the band of Claude Code. Two plans of the screen test show what only Claude Code can show. The docs for people get the new dialog.
 
 **Acceptance criteria:**
-- [ ] First: `bun run validate` with the new `ui.scroll` hook is accepted with one approved warning. A new warning goes to Peter with `docs/maintainers/changes.md` before the task goes on.
-- [ ] The tree of a dialog whose body scrolls has the row of the pointer after its blank row (`hover` of a `Box`, with `display`). A dialog at its exact minimum height and a dialog that is taller than the band have no such row.
-- [ ] A `ui.scroll` event of the band for a dialog whose body scrolls moves the body 2 rows by the sign of `by`, inside its range. The focus and the chosen item stay, a move ends, and the hook takes the event. For a pane, for a band with no such dialog and for a dialog that is taller than the band, the hook passes the event on and writes nothing. The hook is there only while the option `statusline` is `on`.
-- [ ] The screen test has two new plans, in fullscreen rendering only, and the harness gets a step for a pointer move and for a wheel tick. At 160 by 44: the row "↓ 2 more" shows only while the pointer is over the dialog, and a wheel tick moves the body. At 160 by 30: the dialog shows its header and 2 rows of its body with "↓ 7 more", and 8 wheel ticks get to the hint row. No step applies a dialog.
-- [ ] `docs/statusline.md`: the line "in the first form that fits the band" and the keys of a dialog say the new dialog, with the wheel, EFFORT beside FAST MODE, the minimum height and the low window. The known limits get the limits of R15.13 and lose the line of the small band. The lines of the state values name the new fields. A Changeset names the change for a person.
-- [ ] The replay and the default look check pass with no new exception and no change of test data.
+- [x] First: `bun run validate` with the new `ui.scroll` hook is accepted with one approved warning. A new warning goes to Peter with `docs/maintainers/changes.md` before the task goes on.
+- [x] The tree of a dialog whose body scrolls has the row of the pointer after its blank row (`hover` of a `Box`, with `display`). A dialog at its exact minimum height and a dialog that is taller than the band have no such row.
+- [x] A `ui.scroll` event of the band for a dialog whose body scrolls moves the body 2 rows by the sign of `by`, inside its range. The focus and the chosen item stay, a move ends, and the hook takes the event. For a pane, for a band with no such dialog and for a dialog that is taller than the band, the hook passes the event on and writes nothing. The hook is there only while the option `statusline` is `on`.
+- [x] The screen test has two new plans, in fullscreen rendering only, and the harness gets a step for a pointer move and for a wheel tick. At 160 by 44: the row "↓ 2 more" shows only while the pointer is over the dialog, and a wheel tick moves the body. At 160 by 30: the dialog shows its header and 2 rows of its body with "↓ 7 more", and 8 wheel ticks get to the hint row. No step applies a dialog.
+- [x] `docs/statusline.md`: the line "in the first form that fits the band" and the keys of a dialog say the new dialog, with the wheel, EFFORT beside FAST MODE, the minimum height and the low window. The known limits get the limits of R15.13 and lose the line of the small band. The lines of the state values name the new fields. A Changeset names the change for a person.
+- [x] The replay and the default look check pass with no new exception and no change of test data.
 
 **Verification:**
-- [ ] `bun test mod/statusline mod/ui scripts/statusline/screen`; `bun run typecheck`.
-- [ ] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
-- [ ] By the main session: one run of the screen test in CI on a temporary branch, because CI runs Claude Code 2.1.334 and each probe of the wheel ran on 2.1.335.
+- [x] `bun test mod/statusline mod/ui scripts/statusline/screen`; `bun run typecheck`.
+- [x] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
+- [x] By the main session: one run of the screen test in CI on a temporary branch, because CI runs Claude Code 2.1.334 and each probe of the wheel ran on 2.1.335.
 
 **Files likely touched:**
 - `mod/register.ts`, `mod/statusline/api.ts`, `mod/statusline/focus-hooks.ts`, `mod/ui/dialog.ts`
