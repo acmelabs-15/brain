@@ -425,15 +425,8 @@ async function fontAnswer(flags: Flags, system: System): Promise<Answer> {
   return { code: answer.result === "timeout" ? 1 : 0, answer };
 }
 
-/** The answer of one command on a machine that the gate lets pass. */
-async function run(command: string, flags: Flags, system: System): Promise<Answer> {
-  if (command === "font") {
-    return fontAnswer(flags, system);
-  }
-  const profiles = await readProfiles(flags.prefs);
-  if (command === "profiles") {
-    return { code: 0, answer: { result: "offered", macos: system.macos, profiles } };
-  }
+/** The answer of the write command: the profile file of the default profile or of --profile. */
+async function writeAnswer(flags: Flags, profiles: TerminalProfile[]): Promise<Answer> {
   const parent = profiles.find((found) =>
     flags.profile === null ? found.isDefault : found.name === flags.profile,
   );
@@ -458,8 +451,20 @@ async function run(command: string, flags: Flags, system: System): Promise<Answe
     throw new AppleTerminalError("write needs --data-dir or CLAUDE_PLUGIN_DATA");
   }
   const folder = path.join(flags.dataFolder, PROFILE_FOLDER);
-  const answer = await writeStatuslineProfile(flags.prefs, parent, folder, flags);
-  return { code: 0, answer };
+  const { prefs, dryRun } = flags;
+  return { code: 0, answer: await writeStatuslineProfile(prefs, parent, folder, { dryRun }) };
+}
+
+/** The answer of one command on a machine that the gate lets pass. */
+async function run(command: string, flags: Flags, system: System): Promise<Answer> {
+  if (command === "font") {
+    return fontAnswer(flags, system);
+  }
+  const profiles = await readProfiles(flags.prefs);
+  if (command === "write") {
+    return writeAnswer(flags, profiles);
+  }
+  return { code: 0, answer: { result: "offered", macos: system.macos, profiles } };
 }
 
 /** The answer of one command and its exit code. */
