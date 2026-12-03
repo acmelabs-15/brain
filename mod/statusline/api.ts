@@ -23,8 +23,6 @@ import { askAccountData, configFilePath, isAccountDataOn, isLogin, isVariableSet
 import type { AccountCalls, AccountEnvironment } from "./account";
 import { readAccount } from "./account-facts";
 import type { AccountGetCalls, AccountReadCalls } from "./account-facts";
-import type { AccountFile, AccountFileData } from "./account-file";
-import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
 import type { ActionCalls } from "./actions";
 import { writeState } from "./atoms";
 import type {
@@ -76,6 +74,7 @@ import type {
 } from "./session-read";
 import { checkClock, statuslineStarter } from "./start";
 import type { AccountRound, ClockCalls } from "./start";
+import { readAccountData } from "./store";
 import type { StoreCalls } from "./store";
 import type { TreeElements } from "./tree";
 import { isStatuslineOn } from "./values";
@@ -90,38 +89,6 @@ async function claudeCodeVersion($: EngineInterface): Promise<string | undefined
   } catch {
     return undefined;
   }
-}
-
-/**
- * The shared account file of R6.5, `statusline-account.json` in `CLAUDE_PLUGIN_DATA`, which only
- * `$.process.hookEnv()` gives (RES-295). `undefined` below 2.1.334 (R1.2, agent's choice 23) and
- * when the data folder is not known: the mod then writes no file and asks no address. It makes two
- * API calls, so the start function opens the file once and keeps it. The file keeps no contents
- * in memory, so each read goes to the disk, and a start that runs again reads it again (R9.6).
- */
-export async function openAccountFile($: EngineInterface): Promise<AccountFile | undefined> {
-  if (!meetsVersionGate(await claudeCodeVersion($))) {
-    return undefined;
-  }
-  let env: Record<string, string>;
-  try {
-    env = await $.process.hookEnv();
-  } catch {
-    return undefined;
-  }
-  const path = accountFilePath(env.CLAUDE_PLUGIN_DATA);
-  if (path === undefined) {
-    return undefined;
-  }
-  // `claude plugin validate` refuses `$.fs` as a value: each call is spelled at its call site.
-  return accountFileAt(
-    {
-      stat: (file) => $.fs.stat(file),
-      read: (file) => $.fs.read(file),
-      write: (file, data, options) => $.fs.write(file, data, options),
-    },
-    path,
-  );
 }
 
 /**
@@ -166,16 +133,6 @@ async function accountEnvironment($: EngineInterface): Promise<AccountEnvironmen
   };
 }
 
-/** The mods API calls of one round of the account data. */
-function accountCalls($: EngineInterface): AccountCalls {
-  return {
-    environment: () => accountEnvironment($),
-    authorize: () => $.session.authorize(),
-    readText: (path) => $.fs.read(path),
-    fetch: (url, init) => $.http.fetch(url, { ...init, headers: { ...init.headers } }),
-  };
-}
-
 /** The version of the plugin from its `plugin.json`, for the client name, or unknown. */
 async function pluginVersion($: EngineInterface): Promise<string | undefined> {
   try {
@@ -192,31 +149,61 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
 }
 
 /**
+ * The mods API calls of the two store values (R16.6): the pull request entries and the shared
+ * account data. Each call is spelled at its call site, with its key as a literal. A read gives
+ * the version that a write names as `ifVersion`.
+ */
+function storeCalls($: EngineInterface): StoreCalls {
+  return {
+    store: {
+      statuslinePullRequests: {
+        get: () => $.store.get("statuslinePullRequests", { isVersioned: true }),
+        set: (value, options) => $.store.set("statuslinePullRequests", value, options),
+      },
+      statuslineAccount: {
+        get: () => $.store.get("statuslineAccount", { isVersioned: true }),
+        set: (value, options) => $.store.set("statuslineAccount", value, options),
+      },
+    },
+  };
+}
+
+/**
+ * The mods API calls of one round of the account data, with those of the store value
+ * `statuslineAccount`, which holds the shared account data (R6.5).
+ */
+function accountCalls($: EngineInterface): AccountCalls & StoreCalls {
+  return {
+    ...storeCalls($),
+    environment: () => accountEnvironment($),
+    authorize: () => $.session.authorize(),
+    readText: (path) => $.fs.read(path),
+    fetch: (url, init) => $.http.fetch(url, { ...init, headers: { ...init.headers } }),
+    pluginVersion: () => pluginVersion($),
+  };
+}
+
+/**
  * What this copy of the mod keeps in its memory: the reads, the writer of the state values, and
  * what the keyboard focus keeps beside its state value.
  */
 const drawState = newDrawState();
 
 /**
- * The round of the account data (R6), or `undefined` while a switch is off, below the version gate
- * and with no data folder. A round asks an address only when the shared file says that it is due.
- * The options are fixed for one copy of the mod: a change reloads the mod and runs the start
- * again, which opens the file again (R9.6). So a switch read here holds for each round.
- * After each round the start function starts the account read, which reads the shared file again
+ * The round of the account data (R6), or `undefined` while a switch is off and below the version
+ * gate (R1.2, agent's choice 23). A round asks an address only when the shared account data says
+ * that it is due. The options are fixed for one copy of the mod: a change reloads the mod and
+ * runs the start again (R9.6). So a switch read here holds for each round.
+ * After each round the start function starts the account read, which reads the store value again
  * and writes the account value, so a new answer shows at once (R16.3).
  */
 async function accountRound($: EngineInterface, options: OptionValues): Promise<AccountRound> {
-  if (!isAccountDataOn(options)) {
-    return undefined;
-  }
-  const file = await openAccountFile($);
-  if (file === undefined) {
+  if (!isAccountDataOn(options) || !meetsVersionGate(await claudeCodeVersion($))) {
     return undefined;
   }
   const calls = accountCalls($);
-  const version = await pluginVersion($);
   return async () => {
-    await askAccountData({ calls, file, options, version, now: await $.clock.now() });
+    await askAccountData({ calls, options, now: await $.clock.now() });
   };
 }
 
@@ -257,17 +244,6 @@ async function configText($: EngineInterface): Promise<string> {
     throw new Error("no config folder of Claude Code");
   }
   return $.fs.read(path);
-}
-
-/**
- * The data of the shared account file for the pills (R6.5), or `undefined` with no file: below
- * the version gate and with no data folder. The account read reads it once a minute, so each
- * read opens the file again (4 API calls) and this file keeps no second state. The draw applies
- * the age limits of R6.6 to the account value.
- */
-async function sharedAccountData($: EngineInterface): Promise<AccountFileData | undefined> {
-  const file = await openAccountFile($);
-  return file === undefined ? undefined : readAccountData(file);
 }
 
 /** The text of a file, or `undefined` when the file does not exist. */
@@ -363,26 +339,6 @@ function stateGetCalls(
 }
 
 /**
- * The mods API calls of the two store values (R16.6): the pull request entries and the shared
- * account data. Each call is spelled at its call site, with its key as a literal. A read gives
- * the version that a write names as `ifVersion`.
- */
-function storeCalls($: EngineInterface): StoreCalls {
-  return {
-    store: {
-      statuslinePullRequests: {
-        get: () => $.store.get("statuslinePullRequests", { isVersioned: true }),
-        set: (value, options) => $.store.set("statuslinePullRequests", value, options),
-      },
-      statuslineAccount: {
-        get: () => $.store.get("statuslineAccount", { isVersioned: true }),
-        set: (value, options) => $.store.set("statuslineAccount", value, options),
-      },
-    },
-  };
-}
-
-/**
  * The mods API calls of the git read and of the pull request read (R2, R2.1, R7, R16.10), with
  * the read of their state value, the calls of the writer and the calls of the store value
  * `statuslinePullRequests` (R16.6). Each call is spelled at its call site. `session.start`, the
@@ -426,7 +382,8 @@ function accountReadCalls($: EngineInterface): AccountReadCalls & AccountGetCall
     // The read gets only the answer of the login rule (DEC-157): the handle is dropped here.
     hasLogin: async () => isLogin(await $.session.authorize()),
     configText: () => configText($),
-    accountData: () => sharedAccountData($),
+    // The shared account data of R6.5: one read of the store value.
+    accountData: () => readAccountData(storeCalls($)),
   };
 }
 

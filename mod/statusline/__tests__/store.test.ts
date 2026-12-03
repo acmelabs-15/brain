@@ -190,6 +190,17 @@ function every(step: number, until: number): number[] {
   return Array.from({ length: Math.ceil(until / step) }, (_, index) => index * step);
 }
 
+const noLock = (): Promise<never> => Promise.reject(new Error("the store lock timed out"));
+
+describe("the store value statuslineAccount: a store that does not answer (R16.6)", () => {
+  test("a store that rejects each call gives no claim, so no request, and no error", async () => {
+    const { store } = standIn();
+    const calls = { store: { ...store, statuslineAccount: { get: noLock, set: noLock } } };
+
+    expect(await claimAsk(calls, "usage", NOW)).toBe(false);
+  });
+});
+
 describe("4 sessions of one config folder share the rates on the store (R6.3, success criterion 7)", () => {
   test("the usage address gets one request each 30 minutes and the credits address one each 5", async () => {
     const requests = await runSessions(4, 180, answers);

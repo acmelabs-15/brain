@@ -1,7 +1,7 @@
 // The account read (SPEC-010 R2.6, R6, R16.3, R16.7, DEC-157, DEC-188). It reads the account
 // facts: whether a token variable is set, whether the person has a login, the key
-// `cachedExtraUsageDisabledReason` of the config file of Claude Code, and the data of the shared
-// account file. It writes the state value `statuslineAccount`, which holds only what the account
+// `cachedExtraUsageDisabledReason` of the config file of Claude Code, and the shared account data
+// of the store (R16.6). It writes the state value `statuslineAccount`, which holds only what the account
 // pills draw (`accountValueOf` of `account-pills.ts`). The facts change slowly, so the read runs
 // at `session.start` and each minute, after the round of the account data of this session,
 // beside the draws: a draw reads the state value and makes no call for the account. `api.ts`
@@ -43,7 +43,10 @@ export type AccountFactCalls = {
   readonly hasLogin: () => Promise<boolean>;
   /** The text of the config file of Claude Code, `.claude.json` (R2.6). */
   readonly configText: () => Promise<string>;
-  /** The data of the shared account file (R6.5), or `undefined` with no file. */
+  /**
+   * The shared account data (R6.5): one read of the store value `statuslineAccount`. `undefined`
+   * when the store did not answer.
+   */
   readonly accountData: () => Promise<AccountFileData | undefined>;
 };
 
@@ -56,8 +59,8 @@ export type AccountFacts = AccountSession & {
   /** `cachedExtraUsageDisabledReason` of the config file; absent when the key is absent. */
   readonly extraUsageDisabledReason?: string | null;
   /**
-   * The data of the shared account file; absent with no file, and for a session that takes no
-   * part in the account data.
+   * The shared account data; absent when the store did not answer, and for a session that takes
+   * no part in the account data.
    */
   readonly data?: AccountFileData;
 };
@@ -76,8 +79,8 @@ function withLogin(tokenVariableSet: boolean): AccountSession {
  * - Variables that cannot be read count as a token variable, and a failed `authorize` counts as
  *   no login: the session then takes no part in the account data.
  * - A person with no login gets no usage credits pill and no account data (DEC-157), so the mod
- *   then reads no file.
- * - It reads the config file only for the usage credits pill, and the shared file only while the
+ *   then reads no file and no store value.
+ * - It reads the config file only for the usage credits pill, and the store value only while the
  *   session takes part in the account data (`takesPartInAccountData`). A session with a token
  *   variable takes no part (DEC-188): it keeps its usage credits pill, with no amounts.
  * - A config file that cannot be read keeps the answer of `previous`, the read before, so a file
@@ -252,9 +255,9 @@ function startAccountReads(
  * the account facts, and one write when the value changed (R16.4). The write draws each site
  * that read the value; no draw makes a call for the account. The start function starts it each
  * minute (`start.ts`): at the end of the round of the account data of this session, when the
- * shared account file can hold a new answer, and with no round alone. A start while a read runs
- * gives one more read after that one, because the running read can have the file of before. A
- * hook does not wait for it.
+ * store can hold a new answer, and with no round alone. A start while a read runs gives one more
+ * read after that one, because the running read can have the data of before. A hook does not
+ * wait for it.
  */
 export function readAccount(
   memory: AccountReadMemory,

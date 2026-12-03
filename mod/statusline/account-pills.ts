@@ -15,7 +15,7 @@ import type { AccountCredits, AccountFigures, RateLimit } from "./pills-right";
 import { pickValue } from "./values";
 import type { OptionValues } from "./values";
 
-/** The usage figures of the account value, from the usage answer of the shared account file. */
+/** The usage figures of the account value, from the usage answer of the shared account data. */
 function usageValueOf(data: AccountFileData, modelId?: string): AccountValue["usage"] {
   const { answeredAt, figures } = data.usage;
   if (answeredAt === undefined || figures === undefined) {
@@ -34,7 +34,7 @@ function usageValueOf(data: AccountFileData, modelId?: string): AccountValue["us
 }
 
 /**
- * The credits figures of the account value, from the credits answer of the shared account file.
+ * The credits figures of the account value, from the credits answer of the shared account data.
  * The amount used and the monthly limit are the amounts of the job (`accountCredits`), which also
  * needs the usage answer.
  */
@@ -61,8 +61,8 @@ function creditsValueOf(data: AccountFileData): AccountValue["credits"] {
  * The rule of `takesPartInAccountData` holds here for each reader of the value: a session with no
  * login, with a token variable or with the option `statuslineAccountData` `off` has the value of
  * "no account data" (R6.7), the two facts with `creditsOff` false and no figures, also while the
- * shared file holds new figures. The config file and the shared file can belong to another
- * account then. Such a session keeps its usage credits pill by the config file (DEC-188).
+ * store holds new figures. The config file and the stored figures can belong to another account
+ * then. Such a session keeps its usage credits pill by the config file (DEC-188).
  *
  * `modelId` is the model of the session: the value holds the weekly limit of that model alone
  * (R6.4), not the limit of each model.
