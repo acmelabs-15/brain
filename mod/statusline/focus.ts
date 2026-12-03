@@ -608,10 +608,10 @@ export function focusRows(state: Readonly<FocusState>, rows: Cell[][], site: Foc
     return rows;
   }
   const dim = rows.map((row) => row.map((cell) => (cell.pill === focus ? cell : dimCell(cell))));
-  const at = dim.findIndex((row) => row.some((cell) => cell.pill === focus));
+  const showsFocus = dim.some((row) => row.some((cell) => cell.pill === focus));
   // While a dialog is open, the pill hints can do nothing: the dialog has the keys and its own
   // hint row, so the hint row of the pill does not show (R15.4).
-  if (state.dialog !== undefined || state.facts === undefined || at === -1) {
+  if (state.dialog !== undefined || state.facts === undefined || !showsFocus) {
     return dim;
   }
   const hints = hintCells({ hints: pillHints(focus, state.facts) });
@@ -619,7 +619,8 @@ export function focusRows(state: Readonly<FocusState>, rows: Cell[][], site: Foc
   const lastPillRow = dim.findLastIndex((row) => !isEmptyRow(row));
   for (const form of ["roomy", "tight"] as const) {
     const withHints = withHintRow(dim, lastPillRow, hintRow, form);
-    while (withHints.length > site.maxRows && isEmptyRow(withHints.at(-1) ?? dim[at] ?? [])) {
+    // The pill row of the focus is never an empty row, so the rows always keep a last row.
+    while (withHints.length > site.maxRows && isEmptyRow(withHints.at(-1) ?? [])) {
       withHints.pop();
     }
     if (withHints.length <= site.maxRows) {
