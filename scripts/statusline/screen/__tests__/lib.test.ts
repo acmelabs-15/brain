@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { rm } from "node:fs/promises";
+import path from "node:path";
 
 import type { Cell, Renderer, Step } from "../lib";
 import {
@@ -7,10 +9,13 @@ import {
   checkSite,
   compareCells,
   countRows,
+  fontRecordFile,
+  makeWork,
   mergeSettings,
   modelRequests,
   mouseSequence,
   planCases,
+  prepareWork,
   promptText,
   runsOf,
   stepsFor,
@@ -358,6 +363,32 @@ describe("the cases of a plan", () => {
     ).toThrow("apiKeyHelper");
   });
 
+  test("a case merges the two settings files of the project over the plan's, and can have no font record (SPEC-010 R9.5, R1.7)", () => {
+    const on = { pluginConfigs: { "brain@inline": { options: { statusline: "on" } } } };
+    const off = { pluginConfigs: { "brain@inline": { options: { statusline: "off" } } } };
+    const cases = planCases("scope", {
+      ...plan,
+      projectSettings: on,
+      cases: [
+        { name: "local-off", localSettings: off },
+        { name: "no-font", projectSettings: off, fontRecord: false },
+      ],
+    });
+    expect(cases.map((c) => [c.name, c.projectSettings, c.localSettings, c.fontRecord])).toEqual([
+      ["scope-local-off", on, off, undefined],
+      ["scope-no-font", off, undefined, false],
+    ]);
+  });
+
+  test("a setting of a project file that can end the isolation is an error", () => {
+    expect(() => planCases("p", { ...plan, projectSettings: { env: { HOME: "/" } } })).toThrow(
+      "p: the plan sets the setting env, which can end the isolation of the session",
+    );
+    expect(() =>
+      planCases("p", { ...plan, cases: [{ name: "c", localSettings: { apiKeyHelper: "x" } }] }),
+    ).toThrow("apiKeyHelper");
+  });
+
   test("a command other than git is an error", () => {
     expect(() => planCases("p", { ...plan, steps: [{ run: ["curl", "https://x"] }] })).toThrow(
       "p: the step run takes git only, not curl",
@@ -434,5 +465,52 @@ describe("the text of the prompt", () => {
   test("is empty for a prompt with no text, and absent when no row is a prompt", () => {
     expect(promptText(["❯\u{A0}"])).toBe("");
     expect(promptText(["  an answer"])).toBeUndefined();
+  });
+});
+
+describe("the files of a session that the harness writes (SPEC-010 R9.5, R1.7)", () => {
+  const on = { pluginConfigs: { "brain@inline": { options: { statusline: "on" } } } };
+  const off = { pluginConfigs: { "brain@inline": { options: { statusline: "off" } } } };
+
+  test("each session has a record of the font build with no list of codes, in the plugin data folder of brain@inline", async () => {
+    const work = await makeWork();
+    try {
+      await prepareWork(work, "classic");
+      expect(fontRecordFile(work)).toBe(
+        path.join(work, "config/plugins/data/brain-inline/statusline-font.json"),
+      );
+      expect(await Bun.file(fontRecordFile(work)).json()).toEqual({});
+    } finally {
+      await rm(work, { recursive: true, force: true });
+    }
+  });
+
+  test("a case with no font record has none, and the two settings files of the project hold the settings of the case", async () => {
+    const work = await makeWork();
+    try {
+      const project = await prepareWork(work, "classic", {}, false, {
+        projectSettings: on,
+        localSettings: off,
+        fontRecord: false,
+      });
+      expect(await Bun.file(fontRecordFile(work)).exists()).toBe(false);
+      expect(await Bun.file(path.join(project, ".claude/settings.json")).json()).toEqual(on);
+      expect(await Bun.file(path.join(project, ".claude/settings.local.json")).json()).toEqual(off);
+    } finally {
+      await rm(work, { recursive: true, force: true });
+    }
+  });
+
+  test("a case with no settings of the project has no settings file in the project", async () => {
+    const work = await makeWork();
+    try {
+      const project = await prepareWork(work, "classic");
+      expect(await Bun.file(path.join(project, ".claude/settings.json")).exists()).toBe(false);
+      expect(await Bun.file(path.join(project, ".claude/settings.local.json")).exists()).toBe(
+        false,
+      );
+    } finally {
+      await rm(work, { recursive: true, force: true });
+    }
   });
 });

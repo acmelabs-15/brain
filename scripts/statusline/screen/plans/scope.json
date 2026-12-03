@@ -1,0 +1,34 @@
+{
+  "description": "The mod reads the options at the scope of the plugin (SPEC-010 R9.5, DEC-215). The user settings of each session do not set the switch statusline. In the case local-on, only the file .claude/settings.local.json of the project has the switch on, and the mod draws the pills. In the case local-off, the file .claude/settings.json of the project has the switch on and the local file has it off: the local file wins, and no glyph of the statusline shows.",
+  "cols": 120,
+  "rows": 30,
+  "renderers": ["fullscreen", "classic"],
+  "mods": [],
+  "cases": [
+    {
+      "name": "local-on",
+      "localSettings": {
+        "pluginConfigs": { "brain@inline": { "options": { "statusline": "on" } } }
+      },
+      "steps": [
+        { "waitFor": "ctx", "timeoutMs": 30000 },
+        { "wait": 2500 },
+        { "snap": "idle", "pills": { "texts": ["project", "ctx"] } }
+      ]
+    },
+    {
+      "name": "local-off",
+      "projectSettings": {
+        "pluginConfigs": { "brain@inline": { "options": { "statusline": "on" } } }
+      },
+      "localSettings": {
+        "pluginConfigs": { "brain@inline": { "options": { "statusline": "off" } } }
+      },
+      "steps": [
+        { "waitFor": "❯", "timeoutMs": 30000 },
+        { "wait": 3000 },
+        { "snap": "idle", "pills": false }
+      ]
+    }
+  ]
+}
