@@ -1,5 +1,5 @@
 {
-  "description": "A change of an option while the session runs reloads the Brain mod: each frame keeps the pill row, the new value shows, and the start runs again, so its new timer repaints a change of git with no key (SPEC-010 R9.6, RES-288, RES-290). The proof rests on three facts of 2.1.334: a reload stops the timer of the old copy; the project had no git at the start, so no watched git file repaints; and Claude Code does not repaint the site with no change of its props (RES-285).",
+  "description": "A change of an option while the session runs reloads the Brain mod: each frame keeps the pill row, the new value shows, and the start runs again, so its new timer starts the git read, and a change of git shows with no key (SPEC-010 R9.6, RES-288, RES-290). The proof rests on three facts of 2.1.334: a reload stops the timer of the old copy; the project had no git at the start, so no watched git file starts a read; and Claude Code does not repaint the site with no change of its props (RES-285).",
   "cols": 120,
   "rows": 30,
   "renderers": ["fullscreen", "classic"],
