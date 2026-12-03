@@ -1045,16 +1045,16 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Give the two stand-ins for the mods API state values and a store, with the rules of Claude Code that SPEC-010 R16.13 names. Write `mod/statusline/atoms.ts`: the five new state values of R16.2 as atoms, the writer's copy of each one (agent's choice 75), and the write after a draw (agent's choice 76). Declare the five values in `types/index.d.ts`. No hook uses the writer in this task, so the mod acts as before.
 
 **Acceptance criteria:**
-- [ ] The stand-in has a version for each state value; a write with a wrong `ifVersion` gives `isSet: false`; a value that is not written reads as absent at version 0.
-- [ ] The stand-in refuses a write while one of its draws runs, and it runs a draw again after a write of a value that the draw read, also for an equal value.
-- [ ] A stand-in `/clear` removes each state value with no `lasts`. A stand-in reload keeps each one and gives the mod a new memory.
-- [ ] The stand-in store has a version for each key, and it stays through a stand-in session end.
-- [ ] The writer writes only a value that differs from its copy. After a refusal it writes again through `$.clock.after(0)`, 5 times at most, and then writes one line to the debug log. It can write each value again from its copy.
-- [ ] `types/index.d.ts` declares `statuslineSession`, `statuslineRepo`, `statuslineAccount`, `statuslineHost` and `statuslineFocus` with the shapes of R16.2, and each call names `plugin` and `key` as literals.
-- [ ] The replay and the default look check pass with no change of test data.
+- [x] The stand-in has a version for each state value; a write with a wrong `ifVersion` gives `isSet: false`; a value that is not written reads as absent at version 0.
+- [x] The stand-in refuses a write while one of its draws runs, and it runs a draw again after a write of a value that the draw read, also for an equal value.
+- [x] A stand-in `/clear` removes each state value with no `lasts`. A stand-in reload keeps each one and gives the mod a new memory.
+- [x] The stand-in store has a version for each key, and it stays through a stand-in session end.
+- [x] The writer writes only a value that differs from its copy. After a refusal it writes again through `$.clock.after(0)`, 5 times at most, and then writes one line to the debug log. It can write each value again from its copy.
+- [x] `types/index.d.ts` declares `statuslineSession`, `statuslineRepo`, `statuslineAccount`, `statuslineHost` and `statuslineFocus` with the shapes of R16.2, and each call names `plugin` and `key` as literals.
+- [x] The replay and the default look check pass with no change of test data.
 
 **Verification:**
-- [ ] `bun test mod/statusline scripts/statusline/golden`; `bun run typecheck`; `bun run validate`, which lists the five new state values.
+- [x] `bun test mod/statusline scripts/statusline/golden`; `bun run typecheck`; `bun run validate`, which lists the five new state values.
 
 **Files likely touched:**
 - `mod/statusline/atoms.ts` (new)
@@ -1066,6 +1066,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Task 58: The focus as a state value
+
+**Notes from task 57:** `T57-result.md` in the build results folder has the part "The interface, for tasks 58 to 66": the exports of `atoms.ts`, how a hook writes through the writer, how a draw starts a write after the draw, and the stand-in host of `scripts/statusline/golden/state-stand-in.ts` (a draw, `/clear`, a reload, a second session on one store). `claude plugin validate` takes a state reference only as a literal at the call or in a const of the file of the call. So `api.ts` holds one literal reference for each state value, held to `atoms.ts` with `satisfies`, and reads it with `read($, REF)`; an absent value is `undefined`. This task writes that as the agent's choice 86 and corrects the sentence of R16.2 that says "an atom". The description of Open in Finder of task 67 is then the agent's choice 87.
 
 **Description:** Move the focus state into the state value `statuslineFocus` (R16.8, DEC-195). A key makes one read and one write of that value before it answers (agent's choice 79). The facts that a key and a dialog read become the field `facts` of the value: the focus command writes them, and until tasks 59 and 63 a draw writes them after the draw, at a change. The three writes that a draw makes today (`noteDraw`, `noteNoDraw`, `noteBand`) become writes after the draw (R16.4). The plain functions of `focus.ts` and `dialogs.ts` keep their inputs and results.
 
