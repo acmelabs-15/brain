@@ -160,12 +160,12 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 67 | The screen test, the docs and the Changeset | task | resolved | 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68 | 1ff09f11 (merge of 59fa7910); `bun run check` on 59fa7910: 2579 tests pass, 0 fail; the merge adds docs of the plan only, and the workspace check passes on it; `bun run validate`: accepted with one approved warning; `bun run statusline:screen` on 2.1.335: pass, 10 plans, 23 sessions, 166 PASS lines, with the new plans `effort.json` and `clear.json` in both renderers; CI run https://github.com/acmelabs-15/brain/actions/runs/47047038656 on 1ff09f11 with one temporary trigger commit: success on both legs, 2.1.334 and latest; each long command ran one time; the command `/brain:code-simplify` ran and found nothing to change; two points for the review: the URL of `origin` with a credential in the store entry and the state value, and the option text of `statuslinePullRequest` |
 | 68 | Three differences from the reference: the plain text name, the pane rows and a pane that fails | task | resolved | 58 | 65731453 (merge of f1098e6a); `bun run check` on f1098e6a: 2523 tests pass, 0 fail, 4 skip; the merge adds docs only, and the workspace check passes on it; the replay passes its 174 states with one new named exception, the rows of the `ui.open` call (DEC-199); `bun run validate`: accepted with one approved warning; `bun run statusline:screen` with `focus.json` and the new `focus-pane.json`: pass, 3 sessions, and the inline pane of the classic renderer shows all 26 rows of the Model dialog; each long command ran one time; the code simplification step ran and found nothing to change; the agent's choices 87 and 89 |
 | 69 | The dialog shapes on codes that Ghostty does not constrain | task | in-progress | 46, 53 | — |
-| 70 | The hint row under the last pill row | task | in-progress | 49, 53 | — |
+| 70 | The hint row under the last pill row | task | resolved | 49, 53 | 5773505e (merge of b5ccb8b3); `bun run check` on b5ccb8b3: 2586 tests pass, 0 fail, 4 skip; the merge adds no change of another task, so the merged tree is the tree of the task; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: pass, 166 PASS lines, 0 FAIL lines; the replay passes its 174 states with no new exception, because no golden state has two pill rows; the code simplification step ran (1 commit); `T70-result.md`. Peter's look in a narrow window is a line of checkpoint 56 |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 69, 70 |
+| 1 | 69 |
 | 2 | 56 (checkpoint) |
 | 3 | 30 (checkpoint) |
 | 4 | 33, 35 |
@@ -175,9 +175,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 
 Critical path, 7 rows: 69, 56, 30, 33, 34, 37, 38.
 
-Files that more than one task in a wave touches:
-- Wave 1: `scripts/statusline/golden/` (69, 70)
-- Wave 1: `specs/SPEC-010-statusline/spec.md` (69, 70)
+Files that more than one task in a wave touches: none.
 
 Phases that share a wave: none.
 

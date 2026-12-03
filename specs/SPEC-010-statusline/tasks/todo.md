@@ -1044,6 +1044,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - [ ] With Peter's approval at that time: Open in Finder, Open in Cursor and Copy path on his Mac; a model change, an effort change and, as R14 says, fast mode on his login.
 - [x] One session on Peter's login shows whether the built-in guard loads (R16.16). Answered with no new run: the debug logs of the two approved login runs of RES-305 (checkpoint 25, Claude Code 2.1.334) each say "cc-plugin-sec-default@builtin not seated: no managed settings and not a Team or Enterprise organization (max)", and the machine has no managed settings file and no `managed-mcp.json`. So the guard does not load for Peter, and the `classic.*` hooks and the `session.compact` hook of the mod run. `GUARD-prep-result.md` in `session-6/` of the scratch folder has the log paths.
 - [ ] The second attached surface (the fix round of the focus phase, F1). Peter decided on 2026-12-02 in the question dialog ("Also the login run"): the dry probe runs again (`bun attach-probe.ts attach render` in `session-6/surface-check` of the scratch folder), and one run on his login joins a second surface with Remote Control, with his approval at that time and about 5 minutes of him with his phone or a browser. The run can end with "no surface attached". `SURFACE-prep-result.md` in `session-6/` has the facts and the full list of the run.
+- [ ] Peter looks at the two fixes of his look of 2026-12-03, with the test font built again: the dialogs on a 1x screen and on a 2x screen, beside the frozen prototype (task 69, DEC-202), and the hint row under the last pill row in a narrow window (task 70, DEC-203).
 - [ ] Peter sees the agent's choices 45 to 85 of the spec.
 - [ ] Review with Peter before the release phase.
 
@@ -1429,18 +1430,18 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Build DEC-203. In a narrow window the pills take two rows, and the hint row of the keyboard focus shows after the first pill row (R15.4, the prototype's `focusRows`). Put the hint row under the last pill row. The full layout is pill row, empty row, pill row, empty row, hint row, empty row. When `maxRows` does not hold it, the empty row after the hint row goes first, then the empty row above the hint row; the empty row between the two pill rows stays. So 5 rows give pill row, empty row, pill row, empty row, hint row, and 4 rows give pill row, empty row, pill row, hint row. The layout with one pill row does not change.
 
 **Acceptance criteria:**
-- [ ] With two pill rows and the focus on, the rows are as DEC-203 says for `maxRows` 5 and 4. The hint row is aligned to the left edge, as before.
-- [ ] With two pill rows, the focus on and `maxRows` under 4, the layout follows the same order of dropped rows, and no pill row is lost before the hint row; a case that DEC-203 does not cover is a question in the result file, with a recommendation, and the build keeps the layout of today for it.
-- [ ] With one pill row, each case of R15.4 is as before, and with the focus off the rows are as R2.6 says.
-- [ ] While a dialog is open in the band, the hint row does not show, as before (R15.4).
-- [ ] The replay passes its 174 states. Each golden state with two pill rows and the focus is in one named exception (DEC-203), with the count of those states in the result file; the golden files do not change, and the other named exceptions stay.
-- [ ] The default look check (R13) passes with no change of test data.
-- [ ] SPEC-010 R15.4 says the new rule with the mark (DEC-203), and R2.6 agrees with it.
+- [x] With two pill rows and the focus on, the rows are as DEC-203 says for `maxRows` 5 and 4. The hint row is aligned to the left edge, as before.
+- [x] With two pill rows, the focus on and `maxRows` under 4, the layout follows the same order of dropped rows, and no pill row is lost before the hint row; a case that DEC-203 does not cover is a question in the result file, with a recommendation, and the build keeps the layout of today for it.
+- [x] With one pill row, each case of R15.4 is as before, and with the focus off the rows are as R2.6 says.
+- [x] While a dialog is open in the band, the hint row does not show, as before (R15.4).
+- [x] The replay passes its 174 states. Each golden state with two pill rows and the focus is in one named exception (DEC-203), with the count of those states in the result file; the golden files do not change, and the other named exceptions stay.
+- [x] The default look check (R13) passes with no change of test data.
+- [x] SPEC-010 R15.4 says the new rule with the mark (DEC-203), and R4.6, the rows rule, agrees with it with no change (the block said R2.6 by mistake).
 
 **Verification:**
-- [ ] `bun test mod/statusline scripts/statusline/golden`; `bun run typecheck`.
-- [ ] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
-- [ ] Not by the task: Peter's look in a narrow window.
+- [x] `bun test mod/statusline scripts/statusline/golden`; `bun run typecheck`.
+- [x] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
+- [x] Not by the task: Peter's look in a narrow window. It is a line of checkpoint 56.
 
 **Files likely touched:**
 - `mod/statusline/focus.ts`
