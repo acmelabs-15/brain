@@ -99,6 +99,10 @@ Peter cut the rest of the work on 2026-12-03 (DEC-210, DEC-211, DEC-212). The su
 - DEC-210: The rest of the statusline work is cut to what Peter uses
 - DEC-211: The code of the cut terminals and of Linux is removed, not kept unused
 - DEC-212: The statusline setup asks which of Ghostty and iTerm2 it configures, and offers to install a picked terminal that is not there
+- DEC-214: The statusline ships in a new plugin version, and the setup is tested in a throwaway project before the release
+- DEC-215: The statusline options are read and written at the scope where the plugin is installed
+- DEC-216: Setup-brain ends with the offer of the statusline, and its questions are short
+- DEC-217: A project install has its switch in the shared project settings, and the mod stays off where the font is not set up
 
 ## Tasks
 This table holds the only status of each task; its block in `todo.md` holds the detail. A resolved row's result is the commit SHA, then the verification command and its outcome.
@@ -134,14 +138,14 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 27 | The terminal config for Ghostty, kitty and iTerm2 | task | resolved | 06 | acaa9653 (merge of b8868778); `bun test scripts/statusline/setup`: 46 pass; `bun run check`: 1304 tests, 0 fail; the Ghostty writer on a copy of Peter's config: 3 old lines out, 3 `Brain` lines in |
 | 28 | The settings: the switch and the old `statusLine` command | task | resolved | 01 | a7682894 (merge of 0a28130e); `bun test scripts/statusline/setup`: 20 pass; `bun run check` on a7682894: 1180 tests, 0 fail |
 | 29 | `STATUSLINE.md` and the changes of setup-brain | task | resolved | 05, 09, 26, 27, 28 | af65c71b (merge of e7c073c5); evaluation on Peter's login (37 runs, $11.90): statusline-setup and statusline-restore 3 of 3 pass with the new skill and fail with the old one, no repo setup reads STATUSLINE.md, statusline-option 3 of 3 and statusline-named 3 of 3 after the fixes; migrate-08 stops on a sandbox git fault (note in task 37); `bun run check`: 1895 tests, 0 fail; `bun run validate`: accepted with one approved warning |
-| 30 | Checkpoint 3: the setup and Peter's switch, in Ghostty and iTerm2 | checkpoint | open | 25, 26, 27, 28, 29, 56, 73, 74, 75, 76, 77, 78, 79 | — |
+| 30 | Checkpoint 3: the setup and Peter's switch, in Ghostty and iTerm2 | checkpoint | open | 25, 26, 27, 28, 29, 56, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82 | — |
 | 31 | The Apple Terminal test (DEC-176) | task | resolved | — | 22aff322 (merge of bf3888e8): RES-296; profile D passes (line spacing 0.8333), A, B and C fail; cleanup checked; `brain check`: no finding |
 | 32 | The full font `Brain Mono` | task | resolved | 08, 09, 31 | 2779ceaa (merge of 015ded8a); `bun test scripts/statusline/font`: 97 pass; Core Text loads `Brain Mono`; each code of `Brain` with the same outline, except the wider dividers U+E0D6 and U+E0D7; `bun run check`: 1684 tests, 0 fail |
 | 33 | The setup for Apple Terminal | task | superseded by 74 | 29, 30, 31, 32 | Dropped by DEC-210. It was built and merged on 2026-12-02 (a1fa6be6, 6dafaf8d, 46e05ed6); row 74 takes it out again (DEC-211) |
 | 34 | Checkpoint 4: Apple Terminal | checkpoint | superseded by 74 | 30, 31, 32, 33 | Dropped by DEC-210 |
 | 35 | The user docs, the README and the Changeset | task | resolved | 05, 29, 30, 74, 78 | b3f4ffb3 (merge of 2594f037; 3 files, 147 lines in); `bun run check` on 2594f037, the same tree: 2,558 tests pass, 0 fail, 1 skip; no code changed, so no simplification step; the agent's choice 144; one line of the docs goes at checkpoint 30 (the look in iTerm2) |
 | 36 | The tests for a Team or Enterprise seat and a Console API key | task | resolved | 22, 25 | fde57697 (merge of 761d37d8); no seat and no key were given, so no test ran and no RES record exists; `docs/statusline.md`, part "Account data", marks both cases as not tested (R14); `brain check`: no finding; `bun run check` on 761d37d8, the same tree as the merge: 2259 tests pass, 0 fail |
-| 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 35, 36, 47, 53, 55, 56, 74, 75, 76, 77, 78 | — |
+| 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 35, 36, 47, 53, 55, 56, 74, 75, 76, 77, 78, 80, 81, 82 | — |
 | 38 | Checkpoint: the release is ready | checkpoint | open | 37 | — |
 | 39 | The six cut options in the option table | task | resolved | 04, 05, 17, 20 | 4019f86c (merge of ef94e107); 85 options (34 picks, 39 free texts, 12 numbers); `bun run check` on 4019f86c: 1904 tests pass, 0 fail, 4 skip, "every output matches the option table"; `bun run validate`: accepted with one approved warning; `/config` screen plan on the branch: 5 rows off and 85 on, in both renderers |
 | 40 | The fixed cut and the mark `…` in the pills and the layout | task | resolved | 13, 20, 39 | e3542f04 (merge of dacc94a7); `bun test mod/statusline`: 682 pass on the branch, the default look test included; `bun run check` on e3542f04: 2027 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning |
@@ -184,15 +188,19 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 77 | The move of the body: row by row, reduced motion, and the measure of its cost | task | resolved | 73, 76 | 1eaddf09 (merge of 6d7d255c; 15 files, 517 lines in, 72 out); on f9bb296c: `bun run check`: 2,618 tests pass, 0 fail, 1 skip; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: pass, 176 PASS lines, 0 FAIL lines; 6d7d255c came after these runs and adds only the declaration of `bodyTarget` in `types/index.d.ts`, with the type check, the lint and the format check on it; the measure, one dry run at 160 by 44, Down on MODEL, 6 rows: 183 ms from the key to the last frame (bound 300 ms), 32 to 36 ms between two frames, 2.5 to 4.2 ms for the band hook of a frame, 3 draws of the statusline, the slowest key 7.5 ms (bound 50 ms); the settings reference of Claude Code has the key `prefersReducedMotion`; the command `/brain:code-simplify` ran, 1 commit; the agent's choices 161 to 169 |
 | 78 | The wheel, the low window, and the docs of the new dialog | task | resolved | 73, 74, 77 | b7cb1115 (merge of e9f0dc63; 19 files, 488 lines in, 29 out); on e9f0dc63, the same tree: `bun run check`: 2,628 tests pass, 0 fail, 1 skip; `bun run validate`: accepted with one approved warning, and one new note of a kind that six other hooks have, "gating hook without .catch: ui.scroll"; `bun run statusline:screen`: pass, 193 PASS lines, 0 FAIL lines, on Claude Code 2.1.335; the CI screen test on Ubuntu, on a temporary branch: run 47156092865 on b7cb1115 failed 3 checks on each leg, which looked for the macOS item "Open in Finder" (one of the focus plan of task 76, two of the wheel plan), 604941cf gives the two plans texts that macOS and Linux both show, and run 47157596608 on 604941cf passes on 2.1.334 and on latest (2.1.335), 195 PASS lines and 0 FAIL lines each; the Mac log of e9f0dc63 shows each new text at its snap, with no new Mac run; the replay passes its 174 states with no new exception, and no test data changed; the command `/brain:code-simplify` ran, 1 commit; a second agent built the task, after the first one stopped with one test and no commit; the agent's choices 170 to 178 |
 | 79 | Checkpoint 6: Peter's look at the new dialog | checkpoint | resolved | 75, 76, 77, 78 | Peter's yes on 2026-12-03, in the question dialog: "It is right", after his look at the built mod of 0100ae1e in three Ghostty windows of 44, 30 and 60 rows, in fullscreen rendering with the test font; he asked for no change, so no decision record; the figures of the measure of task 77 were in the question; the checks of row 78 count: after them the tree changed only by the two screen plans of 604941cf, which passed the CI run 47157596608 and the tests of the screen harness |
+| 80 | The mod reads the options at the scope of the plugin, checks the font and draws over a `statusLine` command (DEC-215, DEC-216, DEC-217) | task | in-progress | — | — |
+| 81 | The setup flow of DEC-216: the offer, the short questions and the switch at the install scope | task | in-progress | — | — |
+| 82 | The docs, the Changeset and the evaluation case texts for the scope and the offer | task | in-progress | — | — |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 30 (checkpoint) |
-| 2 | 37 |
-| 3 | 38 (checkpoint) |
+| 1 | 80, 81, 82 |
+| 2 | 30 (checkpoint) |
+| 3 | 37 |
+| 4 | 38 (checkpoint) |
 
-Critical path, 3 rows: 30, 37, 38.
+Critical path, 4 rows: 80, 30, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
@@ -216,6 +224,10 @@ Phases that share a wave: none.
 | A golden state depends on a prototype detail that the build does not have, such as the logged calls | medium | The import removes the log text, and the stand-in records the calls (R15.11). A remaining difference goes to Peter as a decision (DEC-185). |
 | A frame of a move, as a write of a state value, is too slow or not even | medium | Task 77 measures one move. The agent's choice 128 names the other way: one write for each key, and `$.ui.invalidate` for each frame. |
 | The `ui.scroll` hook or `hover` adds a warning of `claude plugin validate` | medium | Task 78 runs `bun run validate`. A new warning goes to Peter. |
+| `claude plugin validate` refuses or warns about a hook that `session.start` registers | high | It is the first criterion of task 80. With a refusal, each hook is registered in `register` and checks the switch; Peter decides, because the `ui.key` hook then hears each key. |
+| A draw that waits for the scope read shows the rows late at a start | low | The first `session.start` is awaited before the first prompt (RES-317). The screen plan `scope` shows the pills. |
+| Peter's looks at the built mod with `--plugin-dir` have no record in the plugin data folder of `brain@inline`, so the mod stays off there | medium | The main session writes a record into that folder for a look, as the screen harness does, or runs the setup with that data folder. |
+| The CI runs Claude Code 2.1.334, and RES-317 ran on 2.1.335 | medium | One run of the screen test in CI on a temporary branch, by the main session, as for task 78. |
 | The wheel under the pointer does not work on Claude Code 2.1.334, the CI version; each probe ran on 2.1.335 | medium | The two new plans of the screen test run on both versions. A failure on 2.1.334 goes to Peter. |
 | The setting key of reduced motion is no key of Claude Code | low | Task 77 checks the settings docs first. The agent's choice 126 has the rule for a missing key. |
 

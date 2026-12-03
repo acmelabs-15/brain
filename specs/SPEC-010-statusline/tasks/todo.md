@@ -531,7 +531,10 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Checkpoint 30: The setup and Peter's switch, in Ghostty and iTerm2
 - [ ] `bun run check` and `bun run validate` pass on the merged head. The run of the last merged task counts while the tree is the same (DEC-210).
 - **Changed by DEC-214 on 2026-12-03:** the setup runs in a throwaway project before the release, on the plugin of the branch with the name `brain@acmelabs`. The config folder of Claude Code, a copy of Peter's `statusLine` command and a copy of his Ghostty config are throwaway; the font file `Brain.ttf` and one new iTerm2 profile are real. Peter's own switch comes with the release (checkpoint 38), so his script and job stay until then.
-- [ ] Peter runs the setup in that project, as a person does: it asks which of Ghostty and iTerm2 it configures (DEC-212), keeps the copy of his `statusLine` command, builds `Brain`, writes the config and enables the statusline (DEC-126, DEC-128).
+- **Changed by DEC-215, DEC-216 and DEC-217 on 2026-12-03:** the plugin is installed in the throwaway project with `--scope project`. Peter runs `/setup-brain` there and answers its questions: the offer, the question for his own statusline, the terminal question.
+- [ ] Before the setup, with the switch `on` in `.claude/settings.json` of the project by hand, a session there shows no pill and the line that names `/setup-brain`.
+- [ ] The setup writes the switch into `.claude/settings.json` of the project and changes no user setting. Its last message lists each file that changed. The copy of Peter's `statusLine` command stays in the throwaway user settings.
+- [ ] In a new session in that project the Brain statusline shows, over his command. In a session in another throwaway project his own statusline shows.
 - [ ] Peter looks at the pills and at the new dialog in Ghostty and in iTerm2, after the setup and after a restart (DEC-148, DEC-158). In iTerm2 he also checks the dividers U+E0D6 and U+E0D7: the statusline profile of task 27 keeps the parent's "Use built-in Powerline glyphs", and iTerm2 draws those codes itself when it is on.
 - [ ] After his look in iTerm2, the line "A person has not yet checked the look of the pills in iTerm2" goes from `docs/statusline.md` (task 35).
 
@@ -1668,3 +1671,74 @@ Each task follows the spec's rules: a failing test first where code changes (tes
   - A window of 60 rows: each dialog shows whole.
 - [x] The figures of the measure of task 77 are in the checkpoint message.
 - [x] Each change that Peter asks for at the look is in a decision record. The values of the prototype stand already (DEC-213).
+
+## Task 80: The mod reads the options at the scope of the plugin, checks the font and draws over a `statusLine` command
+
+**Description:** Brain is installed for a project, so the switch of the statusline can be in `.claude/settings.json` or `.claude/settings.local.json` of the project, which Claude Code does not give to `register` (SPEC-010 R9.5, R9.6, R9.8; DEC-215; RES-317). The mod makes the scope read one time for each copy: three reads at one time, started by `session.start` or by a draw that comes first. The values are the entry of the plugin in the merge of Claude Code, over the `options` of `register`. The hooks that are there only while the switch is `on` move from `register` into `session.start`, after the read (R16.14, choice 185). A person's own `statusLine` command is no gate any more: the mod draws over it, and only a command of the managed settings stops the draw (R1.2, R1.3; DEC-216). `/config` gets one sentence for an option that a project or local file sets. The scope read also makes the font check (R1.7; DEC-217): with no record of the font build in the plugin data folder, the options of the copy have `statusline` `off`, and `session.start` writes one line that names `/setup-brain`. The docs are task 82.
+
+**Acceptance criteria:**
+- [ ] First: `bun run validate` with the hooks that `session.start` registers is accepted with one approved warning. A new warning goes to Peter with `docs/maintainers/changes.md` before the task goes on.
+- [ ] The scope read. With `statusline` `on` only in the project entry, or only in the local entry, the mod draws. The local entry wins over the project entry, and the project entry over the user value. Another option of the project entry, such as a label, shows too. The entry `brain@inline` wins over `brain@acmelabs`. One copy of the mod makes the three reads one time, for `session.start` and many draws.
+- [ ] A wrong value of a project or local entry gives the default and stops nothing. An entry that is no object counts as absent. A read that fails gives the `options` of `register` and one line in the debug log.
+- [ ] The font check. With the switch `on` at the scope and no record `statusline-font.json`, the mod draws nothing, starts no timer and no read, and `session.start` writes the line of R1.7 one time with `$.ui.log`. The line does not come with the switch `off`, with a record, or with `isInteractive` `false`. The scope read and the icons share one read of the record. The stand-in gives a record with no list of codes as its default answer.
+- [ ] The hooks. With the switch `off` at the scope, or with no record, the mod has no hook for `command.run`, `ui.key`, `ui.scroll`, the band, the pane, `ui.close`, `session.state`, `config.set` and `session.load`. With `on`, from the user settings or from a project entry, each one is there after `session.start`. The replay passes its 174 states with no new exception.
+- [ ] Over a command. With `props.text` that is not `null` and no managed command, the mod draws its rows; with no rows yet it gives an empty `Box`. With `props.isManaged`, or with a `statusLine` setting of the source `policy`, the hook gives `next(e)`, and only the gate read runs.
+- [ ] `/config`. A row whose option the local entry or the project entry sets gets the sentence of R9.8 at the end of its help text, with the higher file and its value. Each other row and the hide rule stay as they are.
+- [ ] The screen test. In the plan `gates`, the case `command` shows the pills, and no row holds the output of the command. A new plan `scope` has two cases: the switch only in `.claude/settings.local.json` shows the pills; `on` in the project file and `off` in the local file shows none. The harness gets one plan field for each of the two project files. It writes a record with no list of codes into the plugin data folder of each session; one case of `gates` has the switch `on` and no record, and shows no pill and the line of R1.7. The focus plans pass unchanged.
+
+**Verification:**
+- [ ] `bun test mod/statusline scripts/statusline/screen`; `bun run typecheck`; `bun run lint`; `bun run format:check`.
+- [ ] The simplification step runs with the command `/brain:code-simplify`, by the shared brief.
+- [ ] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
+
+**Files likely touched:**
+- `mod/register.ts`, `mod/statusline/api.ts`, `mod/statusline/scope.ts` (new), `mod/statusline/draw.ts`, `mod/statusline/session-read.ts`, `mod/statusline/config-rows.ts`
+- `mod/statusline/__tests__/scope.test.ts` (new), `draw.test.ts`, `session-read.test.ts`, `config-rows.test.ts`, the stand-in (`on` inside `session.start`, the settings reads by source, the record as its default)
+- `scripts/statusline/screen/lib.ts`, `scripts/statusline/screen/plans/gates.json`, `scripts/statusline/screen/plans/scope.json` (new)
+
+**Scope:** L
+
+## Task 81: The setup flow of DEC-216: the offer, the short questions and the switch at the install scope
+
+**Description:** `/setup-brain` ends with one question that offers the statusline (SPEC-010 R11; DEC-216). After a yes the setup asks at most one question for a statusline of the person's own, the terminal question, and one question for each app to install. Then it runs each step with no more question, and its last message lists each file that changed. The plan question, the branch "put the old statusline back" and the move of a `statusLine` command go. The settings script finds the install scope from `claude plugin list --json` and writes the switch into the settings file of that scope (R11.8; DEC-215). The evaluation case texts are task 82.
+
+**Acceptance criteria:**
+- [ ] `settings.ts read` gives the install scope with its settings file, the value of the switch at the scope with the file that sets it, each `statusLine` entry with its scope, and if the record `statusline-font.json` is in the plugin data folder that the command names (R11.1; DEC-217). The tests give the answer of `claude plugin list --json` as a file: a user install; a project install of this project; a project install of another project, which does not count; a local and a project install, where local decides; a managed install, which gives the user settings; no install, which stops.
+- [ ] `settings.ts enable` and `disable` write only `pluginConfigs["brain@acmelabs"].options.statusline` into the file of the install scope. They make `.claude/` and the file when they are absent and keep each other key. With a project install, no file in the config folder changes. `disable` names a higher file that still sets `on`.
+- [ ] Gone with their tests: `move-out`, `move-back`, the file `brain-statusline-previous.json` and `previous` in `settings.ts`; `bind --replace` in `keybinding.ts`. `bind` with another action on the keys answers `bound-to-other` and writes nothing.
+- [ ] `skills/setup-brain/SKILL.md` ends with the offer, by the conditions of R11.1: the switch is not `on`, or the font is not set up. Its description names no old statusline. `skills/setup-brain/STATUSLINE.md` holds the flow of R11 with the exact text of each question. It has no plan question and no part "Put back". "Turn off" and "Build again" ask no question. The last message lists what R11.9 lists.
+- [ ] One repo test reads the two files: each question text of R11 is there, each `settings.ts` and `keybinding.ts` command that the text names exists, and the words `move-out`, `move-back` and `--replace` are not there.
+
+**Verification:**
+- [ ] `bun test scripts/statusline/setup`; `bun run typecheck`; `bun run lint`; `bun run format:check`.
+- [ ] The simplification step runs with the command `/brain:code-simplify`, by the shared brief.
+- [ ] At the end, one time each: `bun run check`, `bun run validate`. No evaluation run with a real model (DEC-210).
+
+**Files likely touched:**
+- `scripts/statusline/setup/settings.ts`, `scripts/statusline/setup/__tests__/settings.test.ts`
+- `scripts/statusline/setup/keybinding.ts`, `scripts/statusline/setup/__tests__/keybinding.test.ts`
+- `skills/setup-brain/STATUSLINE.md`, `skills/setup-brain/SKILL.md`, one new test file for the two texts
+
+**Scope:** M
+
+## Task 82: The docs, the Changeset and the evaluation case texts for the scope and the offer
+
+**Description:** The docs for people say the three decisions (SPEC-010 R12.4; DEC-214, DEC-215, DEC-216). `docs/statusline.md` says where the switch is, that each option follows the scope, that a change of a project or local file applies at the next session, and what `/config` shows. Its part on a `statusLine` command says that the mod draws over the command and that nothing moves. Its setup part says the offer and the questions. The definition of the option `statusline` changes in the option table, and the generator writes it to each place. The cases of the setup evaluation get the new flow as text; no case runs (DEC-210).
+
+**Acceptance criteria:**
+- [ ] `docs/statusline.md`: the part "The move from a `statusLine` command" becomes the part on a command of the person's own: the mod draws over it where the statusline is on, the command still runs, and a managed command stops the mod. The setup part has the offer, each question, and the settings file for each install scope, with the risk of the shared project file. A new part has the order of the scopes, the next-session rule and the sentence in `/config`. The docs say the font check: with the switch `on` and no font on this Mac the mod stays off, it writes one line, and `/setup-brain` sets the font up (R1.7; DEC-217). They name its known limits. No line says that the setup moves or keeps a command, or that a `statusLine` command stops the mod.
+- [ ] The definition of the option `statusline` says the new rule, with the font check, and `bun run statusline:options -- --check` passes: `.claude-plugin/plugin.json`, `skills/setup-brain/statusline/OPTIONS.md` and the option part of `docs/statusline.md`. The repo test of R12.3 passes.
+- [ ] The README part of the statusline says the offer and the scope, and no move. A Changeset names the three changes for a person.
+- [ ] `evals/setup/`: the case `statusline-restore` is gone. The case `statusline-setup` has the flow of R11 in its prompt, its scaffold and its graders: one yes, the terminal question, no plan question, and the settings file of the install scope. The case `statusline-off` has the switch at the install scope and the rule of the binding. The checks that read the cases pass.
+
+**Verification:**
+- [ ] `bun test scripts/statusline/options`; `bun run statusline:options -- --check`; `bun run format:check`.
+- [ ] No code changes but one text of the option table, so the simplification step with `/brain:code-simplify` has nothing to read; the result file says so.
+- [ ] At the end, one time each: `bun run check`, `bun run validate`.
+
+**Files likely touched:**
+- `docs/statusline.md`, `README.md`, `.changeset/`
+- `mod/statusline/options.ts` (one definition), `.claude-plugin/plugin.json`, `skills/setup-brain/statusline/OPTIONS.md`
+- `evals/setup/statusline-setup/`, `evals/setup/statusline-off/`, `evals/setup/statusline-restore/` (removed)
+
+**Scope:** M
