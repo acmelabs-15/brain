@@ -40,7 +40,7 @@ async function terminalBandDraw(mod: Mod, isCollapsed: boolean) {
 /** The same for the band of another surface, such as the desktop app. */
 async function desktopBandDraw(mod: Mod, isCollapsed: boolean) {
   const props = bandOf("desktop", isCollapsed);
-  const tree = await drawBand(mod.host.memory, mod.calls, mod.repaint, props, () => uiElements);
+  const tree = await drawBand(mod.host.memory, mod.calls, props, () => uiElements);
   await mod.host.settle();
   return tree;
 }
@@ -341,6 +341,24 @@ describe("a reload of the mod (R16.8, agent's choice 80)", () => {
       before: { hasDialog: true, paneOpen: true },
       after: { dialog: undefined, stop: "model", paneOpen: false },
       lastCall: { call: "ui.close", args: [{ id: PANE_ID }] },
+    });
+  });
+});
+
+describe("a change of the focus and $.ui.invalidate (R16.1)", () => {
+  test("no change of the focus asks for a draw of the site: the write of the value draws it", async () => {
+    const mod = await startedMod();
+
+    // The focus starts and moves, the Model dialog opens in the band, the band collapses, the
+    // dialog opens in the pane, the person closes the pane, and Esc ends the focus.
+    await take(mod, [...OPEN_MODEL, "band-toggle", "return", "pane-close", "escape"]);
+    const afterTheFocus = mod.repaints;
+    // The key `f` changes fast mode, which the draw still reads with a call.
+    await take(mod, ["statusline-focus", "right", "f"]);
+
+    expect({ afterTheFocus, afterTheAction: mod.repaints }).toEqual({
+      afterTheFocus: 0,
+      afterTheAction: 1,
     });
   });
 });

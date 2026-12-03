@@ -192,9 +192,10 @@ async function accountRound($: EngineInterface, options: OptionValues): Promise<
 const starter = statuslineStarter();
 
 /**
- * The site draws again now: the timer, and a change of the keyboard focus, which then shows at
- * once (RES-301 point 3). The timer runs outside each hook, and a key that the mod takes must
- * stay taken, so an error here goes to the debug log (DEC-164).
+ * The site draws again now: the timer, and an action of a key that changed a value of the
+ * session, which then shows at once. No change of the keyboard focus calls it: a write of the
+ * focus value draws each site that read it (R16.1). The timer runs outside each hook, and a key
+ * that the mod takes must stay taken, so an error here goes to the debug log (DEC-164).
  */
 function repaint($: EngineInterface): void {
   try {
@@ -432,9 +433,9 @@ function actionCalls($: EngineInterface): ActionCalls {
 }
 
 // The hooks of the keyboard focus (R15.1, R15.3, R15.5). Each one gives the memory of this copy
-// of the mod, its mods API calls and `repaint` to a plain function of `focus-hooks.ts`, which
-// holds what the hook does. The statusline has one focus state with one dialog state, in the
-// state value `statuslineFocus` (R16.8).
+// of the mod and its mods API calls to a plain function of `focus-hooks.ts`, which holds what
+// the hook does. The statusline has one focus state with one dialog state, in the state value
+// `statuslineFocus` (R16.8).
 
 /** The calls of a hook that changes the focus and runs the actions of the change. */
 function focusCalls($: EngineInterface): ActionCalls & FocusValueCalls {
@@ -455,22 +456,14 @@ export async function drawStatuslineBand(
   try {
     const { isCollapsed, hasSurvey, bodyColumns, maxRows } = e.props;
     const band = { surface: e.surface, isCollapsed, hasSurvey, columns: bodyColumns, maxRows };
-    tree = await drawBand(
-      drawState,
-      focusDrawCalls($),
-      () => {
-        repaint($);
-      },
-      band,
-      () => {
-        // `drawBand` asks only on the terminal. The check gives `Image` its type.
-        if (e.surface !== "terminal") {
-          throw new Error(`no Image on the surface ${e.surface}`);
-        }
-        const { Box, Text, Image } = $.ui.resolve(e);
-        return { Box, Text, Image };
-      },
-    );
+    tree = await drawBand(drawState, focusDrawCalls($), band, () => {
+      // `drawBand` asks only on the terminal. The check gives `Image` its type.
+      if (e.surface !== "terminal") {
+        throw new Error(`no Image on the surface ${e.surface}`);
+      }
+      const { Box, Text, Image } = $.ui.resolve(e);
+      return { Box, Text, Image };
+    });
   } catch (error) {
     $.ui.log(`statusline band: ${String(error)}`, { to: "debug" });
   }
@@ -501,15 +494,8 @@ export async function drawStatuslinePane(
       columns: e.props.bodyColumns,
       maxRows: PANE_MAX_ROWS,
     } as const;
-    tree = await drawPane(
-      drawState,
-      { ...focusDrawCalls($), ...actionCalls($) },
-      () => {
-        repaint($);
-      },
-      site,
-      { Box, Text, Image },
-    );
+    const calls = { ...focusDrawCalls($), ...actionCalls($) };
+    tree = await drawPane(drawState, calls, site, { Box, Text, Image });
   } catch (error) {
     $.ui.log(`statusline dialog pane: ${String(error)}`, { to: "debug" });
   }
@@ -519,22 +505,13 @@ export async function drawStatuslinePane(
 /** A run of the command of the keyboard focus (R15.1, `runFocusCommand`). */
 export function toggleStatuslineFocus($: EngineInterface): void {
   // The run never rejects.
-  void runFocusCommand(drawState, focusCalls($), () => {
-    repaint($);
-  });
+  void runFocusCommand(drawState, focusCalls($));
 }
 
 /** A pane closes (`ui.close`): a close by the person closes the dialog in it (`paneClosed`). */
 export function noteStatuslinePaneClosed($: EngineInterface, e: PaneCloseInput): void {
   // The note never rejects.
-  void paneClosed(
-    drawState,
-    focusValueCalls($),
-    () => {
-      repaint($);
-    },
-    e,
-  );
+  void paneClosed(drawState, focusValueCalls($), e);
 }
 
 /**

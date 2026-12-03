@@ -29,7 +29,11 @@ import {
 } from "./focus";
 import type { BandFacts, FocusMemory, FocusState } from "./focus";
 
-/** Draws the site again now, so that a change of the focus shows at once. It does not throw. */
+/**
+ * Draws the site again now (`$.ui.invalidate`), so that a value of the session that an action
+ * changed shows at once. It does not throw. No change of the focus calls it: a write of the focus
+ * value draws each site that read the value (R16.1).
+ */
 export type Repaint = () => void;
 
 /** What the hooks and the draws of the focus use of the memory of one copy of the mod. */
@@ -107,10 +111,12 @@ async function changeFocus<Result>(
 
 /**
  * Runs the actions of a key or of a dialog in their order (R15.6, R15.7): each call ends before
- * the next one starts (DEC-189). Then it draws the site again, so that a new value shows at
- * once. A failed action draws nothing and writes one line to the debug log (agent's choice 33),
- * and the next action runs. The memory hears each action whose call worked. The first call starts
- * before this function gives its promise. It never rejects.
+ * the next one starts (DEC-189). A failed action draws nothing and writes one line to the debug
+ * log (agent's choice 33), and the next action runs. The memory hears each action whose call
+ * worked. The first call starts before this function gives its promise. It never rejects.
+ * After an action that is no call of the pane, the site draws again, so that a new value of the
+ * session shows at once: the draw still reads fast mode and the model with a call. A call of
+ * the pane follows a change of the focus, whose write draws each site.
  */
 export async function runActions(
   memory: FocusMemory,
@@ -127,7 +133,9 @@ export async function runActions(
   } catch (error) {
     calls.log(`statusline action: ${String(error)}`);
   }
-  repaint();
+  if (actions.some((action) => action.call !== "ui.open" && action.call !== "ui.close")) {
+    repaint();
+  }
 }
 
 /** What the mod does with a key at the prompt. */
@@ -157,39 +165,20 @@ export async function takeKey(
     result?.actions === undefined
       ? Promise.resolve()
       : runActions(memory.focus, calls, repaint, result.actions);
-  if (result?.changed === true) {
-    repaint();
-  }
   return { taken: result?.taken === true, done };
-}
-
-/**
- * The pane of the dialogs follows the focus state after a change that is no key (R15.5): the mod
- * closes the pane when its dialog closed. A key gives the pane call with its own actions. The
- * promise ends when the call ended. It never rejects: an error goes to the debug log.
- */
-function followPane(
-  memory: ModMemory,
-  calls: ActionCalls,
-  repaint: Repaint,
-  action: Action | undefined,
-): Promise<void> {
-  return action === undefined
-    ? Promise.resolve()
-    : runActions(memory.focus, calls, repaint, [action]);
 }
 
 /**
  * A run of the command of the keyboard focus (R15.1): the focus starts on the directory pill, or
  * ends. While the mod does not draw, nothing changes (agent's choice 41). When the focus starts,
  * the command writes the facts of the last draw into the value, for the keys and the dialogs
- * (R16.8). The end of the focus closes an open dialog, and so the pane of a dialog. The promise
- * ends when the call of the pane ended. It never rejects.
+ * (R16.8). The end of the focus closes an open dialog, and so the pane of a dialog: the pane
+ * follows the focus state after a change that is no key (R15.5). The promise ends when the call
+ * of the pane ended. It never rejects.
  */
 export async function runFocusCommand(
   memory: ModMemory,
   calls: ActionCalls & FocusValueCalls,
-  repaint: Repaint,
 ): Promise<void> {
   const changed = await changeFocus(memory.writer, calls, (state) => {
     const isChanged = toggleFocus(state);
@@ -198,12 +187,9 @@ export async function runFocusCommand(
     }
     return isChanged ? { pane: paneAction(state) } : undefined;
   });
-  if (changed === undefined) {
-    return;
+  if (changed?.pane !== undefined) {
+    await runAction(calls, changed.pane);
   }
-  const done = followPane(memory, calls, repaint, changed.pane);
-  repaint();
-  await done;
 }
 
 /**
@@ -240,14 +226,10 @@ export type PaneClose = { readonly id: string; readonly origin: { readonly kind:
 export async function paneClosed(
   memory: ModMemory,
   calls: FocusValueCalls,
-  repaint: Repaint,
   close: PaneClose,
 ): Promise<void> {
-  if (close.id !== DIALOG_PANE || close.origin.kind !== "person") {
-    return;
-  }
-  if ((await changeFocus(memory.writer, calls, notePaneClosed)) === true) {
-    repaint();
+  if (close.id === DIALOG_PANE && close.origin.kind === "person") {
+    await changeFocus(memory.writer, calls, notePaneClosed);
   }
 }
 
@@ -282,7 +264,6 @@ export type BandDraw = BandFacts & {
 export async function drawBand<Tree>(
   memory: ModMemory,
   calls: FocusDrawCalls,
-  repaint: Repaint,
   band: BandDraw,
   elements: () => Elements<Tree>,
 ): Promise<Tree | undefined> {
@@ -290,9 +271,7 @@ export async function drawBand<Tree>(
     return undefined;
   }
   const state = focusStateOf(await calls.focus());
-  if (noteBand(state, band)) {
-    repaint();
-  }
+  noteBand(state, band);
   writeStateAfterDraw(memory.writer, calls, "statuslineFocus", focusValueOf(state));
   if (band.isCollapsed) {
     // No dialog is in a collapsed band. The focus is on while a focus stop has it.
@@ -315,17 +294,16 @@ export async function drawBand<Tree>(
 export async function drawPane<Tree>(
   memory: ModMemory,
   calls: FocusDrawCalls & ActionCalls,
-  repaint: Repaint,
   site: DialogSite,
   elements: Elements<Tree>,
 ): Promise<Tree | undefined> {
   const state = focusStateOf(await calls.focus());
   const tree = dialogTree(state, site, elements);
-  if (tree === undefined) {
-    const action = paneAction(state);
+  const action = tree === undefined ? paneAction(state) : undefined;
+  if (action !== undefined) {
     writeStateAfterDraw(memory.writer, calls, "statuslineFocus", focusValueOf(state));
     // The call of the pane never rejects.
-    void followPane(memory, calls, repaint, action);
+    void runAction(calls, action);
   }
   return tree;
 }

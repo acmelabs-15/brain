@@ -107,7 +107,7 @@ async function drawAfter(
   await calls.host.settle();
   for (const step of steps) {
     await (step === "statusline-focus"
-      ? runFocusCommand(state, recorder, noRepaint)
+      ? runFocusCommand(state, recorder)
       : takeKey(state, recorder, noRepaint, step));
   }
   const tree = await draw(calls, options, props, state);

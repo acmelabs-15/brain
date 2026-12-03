@@ -246,8 +246,9 @@ export type Mod = {
   /** The props of the `StatusLine` site at its next draw: a test changes them to close a gate. */
   statuslineProps: SiteProps;
   /**
-   * What a hook gets to draw the site again now (`$.ui.invalidate` in a session). A test has no
-   * such draw: `take` draws each site again after each step. Each call counts in `repaints`.
+   * What a key gets to draw the site again after an action (`$.ui.invalidate` in a session). A
+   * test has no such draw: `take` draws each site again after each step. Each call counts in
+   * `repaints`.
    */
   readonly repaint: () => void;
   repaints: number;
@@ -290,11 +291,9 @@ export function newMod(screen = "full-210x60", change: Session = {}): Mod {
         const { columns, maxRows } = band.site;
         const { isCollapsed, hasSurvey } = band;
         const props = { surface: "terminal", isCollapsed, hasSurvey, columns, maxRows };
-        return drawBand(host.memory, calls, mod.repaint, props, () => uiElements);
+        return drawBand(host.memory, calls, props, () => uiElements);
       }),
-      pane: host.site(() =>
-        drawPane(host.memory, { ...calls, ...recorder }, mod.repaint, pane, uiElements),
-      ),
+      pane: host.site(() => drawPane(host.memory, { ...calls, ...recorder }, pane, uiElements)),
     },
   };
   return mod;
@@ -346,11 +345,11 @@ export async function take(
   const passedKeys: Step[] = [];
   for (const step of steps) {
     if (step === "statusline-focus") {
-      await runFocusCommand(host.memory, recorder, repaint);
+      await runFocusCommand(host.memory, recorder);
     } else if (step === "pane-close") {
       // Claude Code closes the pane and raises `ui.close` with the origin `person`.
       const close = { id: DIALOG_PANE, origin: { kind: "person" } };
-      await paneClosed(host.memory, recorder, repaint, close);
+      await paneClosed(host.memory, recorder, close);
     } else if (step === "band-toggle") {
       // In the runs of the reference the key collapsed the band with the dialog (state 33), and
       // the same key did not expand the band, which then had no tree of the prototype (state
