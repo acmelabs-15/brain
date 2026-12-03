@@ -2,17 +2,19 @@ import { describe, expect, test } from "bun:test";
 
 import { focusStandIn } from "../../../scripts/statusline/golden/focus-stand-in";
 import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
-import { sessionAtom } from "../atoms";
+import { directoryCutAtom, focusAtom, hostAtom, sessionAtom, writeState } from "../atoms";
 import type { SessionValue } from "../atoms";
-import { newDrawState } from "../draw";
+import { newDrawState, noteTurnStep } from "../draw";
 import { runActions } from "../focus-hooks";
 import {
   afterConfigSet,
   afterSessionCompact,
+  afterSessionLoad,
   atSessionMeasure,
   atSessionState,
   atTurnStep,
   readSession,
+  startValues,
 } from "../session-read";
 import type { UsageReading } from "../session-read";
 import {
@@ -26,7 +28,7 @@ import {
   standIn,
   typicalFacts,
 } from "./draw-stand-in";
-import type { SessionFacts, StandInCalls } from "./draw-stand-in";
+import type { Node, SessionFacts, StandInCalls } from "./draw-stand-in";
 
 // SPEC-010 R16.3 and R16.5: the events that change the session value, at seam 2 (Testing
 // Strategy). The stand-in for the mods API has the state values with the rules of Claude Code
@@ -256,5 +258,122 @@ describe("session.compact (R16.5, agent's choice 70)", () => {
 
     expect(result).toBe(answer);
     expect(await sessionNow()).toEqual(before);
+  });
+});
+
+/** The flag of the session-end message (R8.4): a state value that the writer does not have. */
+const FLAG = { plugin: "brain", key: "statuslineSessionEnd" };
+
+/** `$.session.usage()` of a conversation with no response yet: no token count. */
+const NO_TOKENS: UsageReading = {
+  context: { window: 1_000_000 },
+  rateLimits: typicalFacts.rateLimits,
+};
+
+/** What `next(e)` of `session.load` resolves to for a swap that ran: the id of the session. */
+const loaded = (): Promise<{ id: string; skip?: undefined }> =>
+  Promise.resolve({ id: "session-2" });
+
+describe("session.load (R16.5)", () => {
+  test("after a stand-in /clear each state value is there again, with the cut of the key t and with no token count", async () => {
+    let usage = usageWith(286_000);
+    const { host, calls, site } = await startedSession(
+      { usage: () => Promise.resolve(usage) },
+      { ...typicalFacts, fast: true },
+    );
+    /** Each state value of the writer, as the host holds it now. */
+    async function valuesNow() {
+      const [session, gates, focus, cut] = await Promise.all([
+        host.state.get<SessionValue>(sessionAtom.ref),
+        host.state.get(hostAtom.ref),
+        host.state.get(focusAtom.ref),
+        host.state.get(directoryCutAtom.ref),
+      ]);
+      return { session: session.value, host: gates.value, focus: focus.value, cut: cut.value };
+    }
+    // The session before the `/clear`: an effort note, the cut of the key `t`, which goes through
+    // the writer, and the flag of the session-end message.
+    noteTurnStep(host.memory, { effort: "high" });
+    await writeState(host.memory.writer, calls, "statuslineSessionDirectoryCut", "on");
+    await host.state.set(FLAG, "sent", { lasts: "transcript" });
+    await host.settle();
+    const before = await valuesNow();
+    const lastTree = site.trees.at(-1);
+
+    // `/clear`: Claude Code removes each state value, and the new conversation has no token count.
+    host.clear();
+    usage = NO_TOKENS;
+    const untilTheWrites = await site.draw();
+    const result = await afterSessionLoad(host.memory, calls, ON, { messages: [] }, loaded);
+    await host.settle();
+
+    expect(untilTheWrites).toEqual(lastTree as Node);
+    expect(result).toEqual({ id: "session-2" });
+    expect(before).toMatchObject({
+      session: {
+        directory: ROOT,
+        modelId: "claude-fable-5-2",
+        fast: true,
+        context: { tokens: 286_000 },
+      },
+      host: { commandSet: false },
+      focus: { draws: true },
+      cut: "on",
+    });
+    expect(await valuesNow()).toEqual({
+      ...before,
+      session: { ...before.session, context: { window: 1_000_000 } } as SessionValue,
+    });
+    // The effort notes are in the memory of the mod, which a `/clear` does not change.
+    expect(host.memory.turnStep).toEqual({ effort: "high" });
+    // The copy lost its token count before the write, and the read after it changed nothing.
+    expect(await host.state.get(sessionAtom.ref)).toMatchObject({ version: 1 });
+    // The flag is not written again: `/clear` starts with no flag.
+    expect(await host.state.get(FLAG)).toEqual({ value: undefined, version: 0 });
+  });
+
+  test("a reload of the mod before the /clear: the new copy took the cut into its writer's copy and writes it again", async () => {
+    const { host, calls } = await startedSession();
+    await writeState(host.memory.writer, calls, "statuslineSessionDirectoryCut", "on");
+    host.reload();
+    await startValues(host.memory, calls, ON);
+
+    host.clear();
+    await afterSessionLoad(host.memory, calls, ON, { messages: [] }, loaded);
+    await host.settle();
+
+    expect(await host.state.get(directoryCutAtom.ref)).toEqual({ value: "on", version: 1 });
+  });
+
+  test("a resume keeps the token count of the copy until the session read corrects it", async () => {
+    let usage: Promise<UsageReading> = Promise.resolve(usageWith(286_000));
+    const { host, calls, sessionNow } = await startedSession({ usage: () => usage });
+    const before = await sessionNow();
+    // The read after the swap waits, so the test sees the write from the copy alone.
+    const answer = Promise.withResolvers<UsageReading>();
+    usage = answer.promise;
+
+    host.clear();
+    await afterSessionLoad(host.memory, calls, ON, { id: "session-1" }, loaded);
+    await host.settle();
+    expect(await sessionNow()).toEqual(before);
+
+    answer.resolve(usageWith(120_000));
+    await host.settle();
+    expect(await sessionNow()).toMatchObject({ context: { tokens: 120_000 } });
+  });
+
+  test("a swap that was skipped writes nothing", async () => {
+    const { host, calls } = await startedSession();
+    const writes = (): number => calls.asked.filter((name) => name.startsWith("state.set")).length;
+    const writesAtTheStart = writes();
+
+    const result = await afterSessionLoad(host.memory, calls, ON, { messages: [] }, () =>
+      Promise.resolve({ skip: "on hold" }),
+    );
+    await host.settle();
+
+    expect(result).toEqual({ skip: "on hold" });
+    expect(writes()).toBe(writesAtTheStart);
   });
 });

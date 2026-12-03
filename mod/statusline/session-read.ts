@@ -5,7 +5,8 @@
 // dialogs of the keyboard focus read from the two values (R16.8). `api.ts` gives the mods API
 // calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { writeState } from "./atoms";
+import type { CutSwitch } from "./actions";
+import { writeState, writeStateAgain } from "./atoms";
 import type { HostValue, SessionValue, StateRead, StateValues, WriterCalls } from "./atoms";
 import { savedEffort } from "./effort";
 import type { ValueFacts } from "./focus";
@@ -65,6 +66,16 @@ export type StateGetCalls = {
    * In a draw the call subscribes the site of the draw.
    */
   readonly getState: { readonly [Key in ReadKey]: () => Promise<StateRead<Key>> };
+};
+
+/** The read of the cut of the key `t`, as `api.ts` spells it. */
+export type CutReadCalls = {
+  /**
+   * `$.state.get` of the value `statuslineSessionDirectoryCut`: the fixed cut of the directory
+   * name for this session, which the key `t` sets (R15.6). `undefined` before the first `t`. In a
+   * draw the call subscribes the site of the draw.
+   */
+  readonly sessionDirectoryCut: () => Promise<CutSwitch | undefined>;
 };
 
 /** The facts of the host that are fixed for a process (R16.3). */
@@ -288,8 +299,15 @@ export function readGates(
   return startRead(memory, calls, options, "statuslineHost", () => hostValue(memory.reads, calls));
 }
 
-/** The mods API calls of the start of the two values: each read, and the writer. */
-export type ValueCalls = SessionReadCalls & GateReadCalls & StateGetCalls & FocusCalls;
+/**
+ * The mods API calls of the start of the two values: each read, the writer, and the read of the
+ * cut of the key `t`, which the start takes into the writer's copy.
+ */
+export type ValueCalls = SessionReadCalls &
+  GateReadCalls &
+  StateGetCalls &
+  CutReadCalls &
+  FocusCalls;
 
 /**
  * Takes a state value into the writer's copy, as Claude Code holds it now. After a reload of the
@@ -310,10 +328,26 @@ async function takeIntoCopy<Key extends ReadKey>(
 }
 
 /**
+ * Takes the cut of the key `t` into the writer's copy, as Claude Code holds it now: after a
+ * reload of the mod the new copy can then write it again after `/clear` (R16.5, agent's choice
+ * 83). A failed read leaves the copy as it is, and one line goes to the debug log.
+ */
+async function takeCutIntoCopy(
+  memory: ValuesMemory,
+  calls: CutReadCalls & WriterCalls,
+): Promise<void> {
+  try {
+    memory.writer.copy.statuslineSessionDirectoryCut = await calls.sessionDirectoryCut();
+  } catch (error) {
+    calls.log(`statusline state statuslineSessionDirectoryCut: not read, ${String(error)}`);
+  }
+}
+
+/**
  * The start of the two values in a copy of the mod (`session.start`, R16.5). A reload of the mod
  * keeps each state value: the new copy first reads each one into its writer's copy, so each read
- * then writes only what differs. In a new session each value is absent, and each read writes its
- * value. It never rejects.
+ * then writes only what differs. It takes the cut of the key `t` into the copy too. In a new
+ * session each value is absent, and each read writes its value. It never rejects.
  */
 export async function startValues(
   memory: ValuesMemory,
@@ -323,6 +357,7 @@ export async function startValues(
   await Promise.all([
     takeIntoCopy(memory, calls, "statuslineSession"),
     takeIntoCopy(memory, calls, "statuslineHost"),
+    takeCutIntoCopy(memory, calls),
   ]);
   await Promise.all([readSession(memory, calls, options), readGates(memory, calls, options)]);
 }
@@ -433,5 +468,40 @@ export async function afterSessionCompact<Result extends { readonly skip?: strin
   ) {
     void writeState(memory.writer, calls, "statuslineSession", withNoTokens(session));
   }
+  return result;
+}
+
+/**
+ * `session.load` (R16.5): the answer of `pass` (`next(e)`), unchanged. The event is the one for
+ * each swap of the conversation: `/clear`, a resume, a branch and a rewind (RES-307). After the
+ * swap resolved with no `skip`:
+ * - At a clear, `{ messages: [] }` with no `id`, the copy of the session value first loses its
+ *   token count: the new conversation has none.
+ * - The mod writes each state value again from the writer's copy, the cut of the key `t` too:
+ *   Claude Code removes each state value at `/clear`, and the session keeps its directory, its
+ *   model, its effort level and fast mode. The hook reads no state value for that: a read after
+ *   `next(e)` gives the value of before the `/clear` (RES-308, run s1). The flag of the
+ *   session-end message is no value of the writer, and it is not written again.
+ * - The session read starts, and corrects the context.
+ * Until the writes land, a draw gives the rows of its last draw (`drawAtSite`).
+ */
+export async function afterSessionLoad<Result extends { readonly skip?: string }>(
+  memory: ValuesMemory,
+  calls: SessionReadCalls & FocusCalls,
+  options: OptionValues,
+  load: { readonly id?: string; readonly messages?: readonly unknown[] },
+  pass: () => Promise<Result>,
+): Promise<Result> {
+  const result = await pass();
+  if (result.skip !== undefined) {
+    return result;
+  }
+  const { writer } = memory;
+  const session = writer.copy.statuslineSession;
+  if (session !== undefined && load.id === undefined && load.messages?.length === 0) {
+    writer.copy.statuslineSession = withNoTokens(session);
+  }
+  void writeStateAgain(writer, calls);
+  void readSession(memory, calls, options);
   return result;
 }

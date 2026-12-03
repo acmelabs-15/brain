@@ -12,6 +12,8 @@ import type {
   RenderInput,
   SessionCompactInput,
   SessionCompactResult,
+  SessionLoadInput,
+  SessionLoadResult,
   SessionMeasureInput,
   SessionState,
   UiKeyInput,
@@ -22,7 +24,16 @@ import type { AccountCalls, AccountEnvironment } from "./account";
 import type { AccountFile, AccountFileData } from "./account-file";
 import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
 import type { ActionCalls } from "./actions";
-import type { WriterCalls, accountAtom, focusAtom, hostAtom, repoAtom, sessionAtom } from "./atoms";
+import { writeState } from "./atoms";
+import type {
+  WriterCalls,
+  accountAtom,
+  directoryCutAtom,
+  focusAtom,
+  hostAtom,
+  repoAtom,
+  sessionAtom,
+} from "./atoms";
 import { DIALOG_PANE, PANE_MAX_ROWS } from "./dialogs";
 import {
   drawAtSite,
@@ -49,6 +60,7 @@ import type { ContextReading, SessionEndCalls } from "./session-end";
 import {
   afterConfigSet,
   afterSessionCompact,
+  afterSessionLoad,
   atSessionMeasure,
   atSessionState,
   atTurnStep,
@@ -56,7 +68,7 @@ import {
   readSession,
   startValues,
 } from "./session-read";
-import type { StateGetCalls, ValueCalls } from "./session-read";
+import type { CutReadCalls, StateGetCalls, ValueCalls } from "./session-read";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
 import type { TreeElements } from "./tree";
@@ -280,15 +292,17 @@ async function fontRecordText($: EngineInterface): Promise<string | undefined> {
     : readIfThere($, `${folder}/statusline-font.json`);
 }
 
+// The state values of R16.2. `claude plugin validate` takes a reference only as a literal at the
+// call or in a const of the file of the call, so each reference is written here, and `satisfies`
+// holds it to `atoms.ts` (agent's choice 86).
 /**
  * The value of the session that the key `t` of the directory pill sets (R15.6, agent's choice
  * 42). The draw reads it, so a write draws the site again. `claude plugin validate` lists it.
  */
-const SESSION_DIRECTORY_CUT = { plugin: "brain", key: "statuslineSessionDirectoryCut" } as const;
-
-// The state values of R16.2. `claude plugin validate` takes a reference only as a literal at the
-// call or in a const of the file of the call, so each reference is written here, and `satisfies`
-// holds it to `atoms.ts` (agent's choice 86).
+const SESSION_DIRECTORY_CUT = {
+  plugin: "brain",
+  key: "statuslineSessionDirectoryCut",
+} as const satisfies typeof directoryCutAtom.ref;
 const SESSION = {
   plugin: "brain",
   key: "statuslineSession",
@@ -313,6 +327,8 @@ function writerCalls($: EngineInterface): WriterCalls {
       statuslineAccount: (value, options) => $.state.set(ACCOUNT, value, options),
       statuslineHost: (value, options) => $.state.set(HOST, value, options),
       statuslineFocus: (value, options) => $.state.set(FOCUS, value, options),
+      statuslineSessionDirectoryCut: (value, options) =>
+        $.state.set(SESSION_DIRECTORY_CUT, value, options),
     },
     after: (fn) => $.clock.after(0, fn),
     log: (text) => {
@@ -332,14 +348,20 @@ function focusCalls($: EngineInterface): FocusCalls {
 }
 
 /**
- * The reads of the session value and of the host value (R16.2). In a draw each read subscribes
- * the site, so a write of the value draws the site again, with no `$.ui.invalidate` (R16.1).
+ * The reads of the session value, of the host value (R16.2) and of the cut of the key `t`
+ * (R15.6). In a draw each read subscribes the site, so a write of the value draws the site
+ * again, with no `$.ui.invalidate` (R16.1). The start of a copy of the mod takes each value into
+ * the writer's copy with them (R16.5).
  */
-function stateGetCalls($: EngineInterface): StateGetCalls {
+function stateGetCalls($: EngineInterface): StateGetCalls & CutReadCalls {
   return {
     getState: {
       statuslineSession: () => $.state.get(SESSION),
       statuslineHost: () => $.state.get(HOST),
+    },
+    sessionDirectoryCut: async () => {
+      const { value } = await $.state.get(SESSION_DIRECTORY_CUT);
+      return value;
     },
   };
 }
@@ -390,10 +412,6 @@ function drawCalls($: EngineInterface): DrawCalls {
   return {
     ...focusCalls($),
     ...stateGetCalls($),
-    sessionDirectoryCut: async () => {
-      const { value } = await $.state.get(SESSION_DIRECTORY_CUT);
-      return value;
-    },
     nameListText: () => $.fs.read(`${$.plugin.root}/mod/statusline/data/nerd-font-names.txt`),
     fontRecordText: () => fontRecordText($),
     detect: (path) => $.vcs.detect({ path }),
@@ -448,8 +466,11 @@ export function drawStatusline(
 function actionCalls($: EngineInterface): ActionCalls {
   return {
     copy: (args) => $.ui.copy(args),
-    // No `lasts`: the value is for this session only, and it stays through a reload of the mod.
-    setSessionDirectoryCut: (value) => $.state.set(SESSION_DIRECTORY_CUT, value),
+    // The write goes through the writer of the state values: its copy has the cut, so the mod
+    // writes it again after `/clear` (R16.5, agent's choice 83). No `lasts`: the value is for
+    // this session only, and it stays through a reload of the mod.
+    setSessionDirectoryCut: (value) =>
+      writeState(drawState.writer, writerCalls($), "statuslineSessionDirectoryCut", value),
     setConfig: (change) => $.config.set(change),
     // No shell and no terminal: the program gets its arguments as they are (R15.6).
     run: (argv) => $.process.run([...argv]),
@@ -635,6 +656,20 @@ export function noteStatuslineConfigSet(
   options: OptionValues,
 ): Promise<ConfigSetResult> {
   return afterConfigSet(drawState, valueCalls($), options, e, pass);
+}
+
+/**
+ * The answer to `session.load` (R16.5): what `next(e)` gives, unchanged. After a swap of the
+ * conversation, such as `/clear`, the mod writes each state value again from the writer's copy,
+ * and the session read starts (`afterSessionLoad`).
+ */
+export function noteStatuslineSessionLoad(
+  $: EngineInterface,
+  e: SessionLoadInput,
+  pass: () => Promise<SessionLoadResult>,
+  options: OptionValues,
+): Promise<SessionLoadResult> {
+  return afterSessionLoad(drawState, valueCalls($), options, e, pass);
 }
 
 /**

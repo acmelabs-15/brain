@@ -13,6 +13,7 @@ import {
   noteStatuslineFileChanged,
   noteStatuslineMeasure,
   noteStatuslinePaneClosed,
+  noteStatuslineSessionLoad,
   noteStatuslineSessionState,
   noteStatuslineStep,
   noteStatuslineWelcome,
@@ -114,6 +115,10 @@ export function register(on: On, options: PluginOptions): void {
     // `config.set`: a change of the `fast` row or of the `model` row by the person. The read
     // starts after `next(e)` resolved, when the row has its new value.
     on("config.set", ($, e, next) => noteStatuslineConfigSet($, e, () => next(e), options));
+    // `session.load`: a swap of the conversation, such as `/clear`, which removes each state
+    // value. After `next(e)` resolved, the mod writes each value again from its copy, and the
+    // session read corrects the context (R16.5).
+    on("session.load", ($, e, next) => noteStatuslineSessionLoad($, e, () => next(e), options));
   }
 
   // The two sources of the effort level of the model pill (SPEC-010 R2.3). Each only notes a
