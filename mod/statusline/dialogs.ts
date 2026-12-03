@@ -186,17 +186,24 @@ function hasNameEnding(directory: string): boolean {
 }
 
 /**
- * The call of Open in Finder on macOS (R15.6, DEC-194). `open <directory>` gives the directory
- * to Launch Services, which starts a package directory, such as `tool.app`, as a program. A
+ * The item Open in Finder on macOS (R15.6, DEC-194). `open <directory>` gives the directory to
+ * Launch Services, which starts a package directory, such as `tool.app`, as a program. A
  * directory is a package by the ending of its name. So for a name with an ending the call has
  * `-R`, which shows the directory selected in its parent folder and never starts it. Each other
- * directory opens in a Finder window.
+ * directory opens in a Finder window. The description says what Finder shows (agent's choice 87).
  */
-function openInFinder(directory: string): Action {
-  const argv = hasNameEnding(directory)
-    ? ["/usr/bin/open", "-R", directory]
-    : ["/usr/bin/open", directory];
-  return { call: "process.run", argv };
+function openInFinder(directory: string): DirectoryItem {
+  const selectsOnly = hasNameEnding(directory);
+  return {
+    title: "Open in Finder",
+    description: selectsOnly
+      ? "Shows the directory in its parent folder."
+      : "Shows the directory in a new Finder window.",
+    action: {
+      call: "process.run",
+      argv: selectsOnly ? ["/usr/bin/open", "-R", directory] : ["/usr/bin/open", directory],
+    },
+  };
 }
 
 /**
@@ -215,11 +222,7 @@ function directoryItems(facts: FocusFacts): readonly DirectoryItem[] {
           description: "Shows the directory in the file manager.",
           action: { call: "process.run", argv: ["xdg-open", directory] },
         }
-      : {
-          title: "Open in Finder",
-          description: "Shows the directory in a new Finder window.",
-          action: openInFinder(directory),
-        },
+      : openInFinder(directory),
     {
       title: "Open in Cursor",
       description: "Opens the directory as a project in Cursor.",
