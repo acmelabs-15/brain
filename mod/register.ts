@@ -10,6 +10,7 @@ import {
   drawStatuslinePane,
   noteStatuslineCompaction,
   noteStatuslineFileChanged,
+  noteStatuslineMeasure,
   noteStatuslinePaneClosed,
   noteStatuslineSessionState,
   noteStatuslineStep,
@@ -166,9 +167,16 @@ export function register(on: On, options: PluginOptions): void {
     }
     return next(row);
   });
-  // The session-end message (SPEC-010 R8): a check after each turn, beside the check of the
-  // `turn.step` hook above. A compaction makes the message ready again.
+  // `session.measure` carries the context and the usage limits after each turn: they go into the
+  // session value (SPEC-010 R16.3). The session-end message (R8) has its check after each turn
+  // here, beside the check of the `turn.step` hook above. A compaction makes the message ready
+  // again.
   on("session.measure", async ($, e, next) => {
+    try {
+      noteStatuslineMeasure($, e, options);
+    } catch (error) {
+      $.ui.log(`statusline measure: ${String(error)}`, { to: "debug" });
+    }
     try {
       await checkStatuslineSessionEnd($, options, e.context);
     } catch (error) {

@@ -6,7 +6,7 @@
 // calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { writeState } from "./atoms";
-import type { HostValue, SessionValue, StateRead, StateValues } from "./atoms";
+import type { HostValue, SessionValue, StateRead, StateValues, WriterCalls } from "./atoms";
 import { savedEffort } from "./effort";
 import type { ValueFacts } from "./focus";
 import { writeFocusFacts } from "./focus-hooks";
@@ -113,6 +113,22 @@ async function modelNameOf(
 }
 
 /**
+ * The fields of the session value that the figures of `$.session.usage()` give: the context and
+ * the usage limits, the last two fields of the value. `session.measure` carries the same figures.
+ */
+function usageFields(usage: UsageReading): Pick<SessionValue, "context" | "usageLimits"> {
+  const { tokens, window } = usage.context;
+  return {
+    context: { ...(tokens === undefined ? {} : { tokens }), window },
+    usageLimits: usage.rateLimits.map(({ kind, percentUsed, resetsAt }) => ({
+      kind,
+      percentUsed,
+      ...(resetsAt === undefined ? {} : { resetsAt }),
+    })),
+  };
+}
+
+/**
  * One session read (R16.1, agent's choice 67): the directory, the model id, the usage and the
  * `fast` row in one read, with the saved effort setting of the model, and the model name at a new
  * model id. A failed read of the directory fails the session read. Each other fact that cannot be
@@ -128,19 +144,13 @@ async function sessionValue(reads: ReadMemory, calls: SessionReadCalls): Promise
   ]);
   const modelName = await modelNameOf(reads, calls, modelId);
   const effortSaved = savedEffort(savedSettings, modelId);
-  const { tokens, window } = usage.context;
   return {
     directory,
     ...(modelId === undefined ? {} : { modelId }),
     ...(modelName === undefined ? {} : { modelName }),
     ...(effortSaved === undefined ? {} : { effortSaved }),
     ...(fast === undefined ? {} : { fast }),
-    context: { ...(tokens === undefined ? {} : { tokens }), window },
-    usageLimits: usage.rateLimits.map(({ kind, percentUsed, resetsAt }) => ({
-      kind,
-      percentUsed,
-      ...(resetsAt === undefined ? {} : { resetsAt }),
-    })),
+    ...usageFields(usage),
   };
 }
 
@@ -335,6 +345,24 @@ export function atTurnStep(
 ): void {
   if (step.agentId === undefined) {
     void readSession(memory, calls, options);
+  }
+}
+
+/**
+ * `session.measure` (R16.3): the event carries the context and the usage limits, the figures of
+ * `$.session.usage()` after a turn of the main conversation. They go into the session value with
+ * no read, and each other field stays as the writer's copy has it. Before the first session read
+ * wrote the value, the event writes nothing: that read gives the same figures.
+ */
+export function atSessionMeasure(
+  memory: ValuesMemory,
+  calls: WriterCalls,
+  measure: UsageReading,
+): void {
+  const session = memory.writer.copy.statuslineSession;
+  if (session !== undefined) {
+    const value = { ...session, ...usageFields(measure) };
+    void writeState(memory.writer, calls, "statuslineSession", value);
   }
 }
 

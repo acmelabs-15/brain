@@ -4,9 +4,19 @@ import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import { sessionAtom } from "../atoms";
 import type { SessionValue } from "../atoms";
 import { newDrawState } from "../draw";
-import { atSessionState, atTurnStep } from "../session-read";
+import { atSessionMeasure, atSessionState, atTurnStep } from "../session-read";
 import type { UsageReading } from "../session-read";
-import { ON, PROPS, ROOT, draw, readValues, standIn, typicalFacts } from "./draw-stand-in";
+import {
+  ON,
+  PROPS,
+  RESET_5H,
+  ROOT,
+  VALUE_CALLS,
+  draw,
+  readValues,
+  standIn,
+  typicalFacts,
+} from "./draw-stand-in";
 import type { SessionFacts, StandInCalls } from "./draw-stand-in";
 
 // SPEC-010 R16.3 and R16.5: the events that change the session value, at seam 2 (Testing
@@ -72,6 +82,33 @@ describe("turn.step (R16.3)", () => {
     await host.settle();
 
     expect(await sessionNow()).toMatchObject({ context: { tokens: 290_000 } });
+    expect(site.trees).toHaveLength(draws + 1);
+  });
+});
+
+describe("session.measure (R16.3)", () => {
+  test("writes the context and the usage limits that the event carries, with no read, and the site draws one time", async () => {
+    const { host, calls, site, sessionNow } = await startedSession();
+    const draws = site.trees.length;
+    const before = await sessionNow();
+    const callsAtTheStart = calls.asked.length;
+    // What `e` of the event holds: the figures of `$.session.usage()` after a turn.
+    const measure = {
+      context: { tokens: 300_000, window: 1_000_000, percent: 30 },
+      rateLimits: [{ kind: "five_hour", percentUsed: 43, resetsAt: RESET_5H }],
+      changed: ["context", "rateLimits"],
+    };
+
+    atSessionMeasure(host.memory, calls, measure);
+    await host.settle();
+
+    expect(await sessionNow()).toEqual({
+      ...before,
+      context: { tokens: 300_000, window: 1_000_000 },
+      usageLimits: [{ kind: "five_hour", percentUsed: 43, resetsAt: RESET_5H }],
+    } as SessionValue);
+    const askedForTheEvent = calls.asked.slice(callsAtTheStart);
+    expect(askedForTheEvent.filter((name) => VALUE_CALLS.includes(name))).toEqual([]);
     expect(site.trees).toHaveLength(draws + 1);
   });
 });

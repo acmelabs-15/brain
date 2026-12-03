@@ -10,6 +10,7 @@ import type {
   RenderInput,
   SessionCompactInput,
   SessionCompactResult,
+  SessionMeasureInput,
   SessionState,
   UiKeyInput,
 } from "claude-code";
@@ -43,7 +44,14 @@ import type { FocusCalls } from "./focus-hooks";
 import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
-import { atSessionState, atTurnStep, readGates, readSession, startValues } from "./session-read";
+import {
+  atSessionMeasure,
+  atSessionState,
+  atTurnStep,
+  readGates,
+  readSession,
+  startValues,
+} from "./session-read";
 import type { StateGetCalls, ValueCalls } from "./session-read";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
@@ -618,6 +626,21 @@ export function noteStatuslineStep(
   noteTurnStep(drawState, step);
   if (isStatuslineOn(options)) {
     atTurnStep(drawState, valueCalls($), options, step);
+  }
+}
+
+/**
+ * A measurement of the session (`session.measure`, R16.3): the context and the usage limits that
+ * the event carries go into the session value, with no read. The hook does not wait for the
+ * write. With the option `statusline` off it calls no API.
+ */
+export function noteStatuslineMeasure(
+  $: EngineInterface,
+  e: SessionMeasureInput,
+  options: OptionValues,
+): void {
+  if (isStatuslineOn(options)) {
+    atSessionMeasure(drawState, writerCalls($), e);
   }
 }
 
