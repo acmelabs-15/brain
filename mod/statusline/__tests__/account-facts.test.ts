@@ -1,14 +1,24 @@
 import { describe, expect, test } from "bun:test";
 
+import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import {
   ACCOUNT_READ_MS,
   accountFacts,
   extraUsageDisabledReasonOf,
   markStale,
   newAccountFactsState,
+  newAccountMemory,
+  readAccount,
+  startAccount,
 } from "../account-facts";
 import type { AccountFactCalls } from "../account-facts";
 import type { AccountFileData } from "../account-file";
+import { accountAtom } from "../atoms";
+import type { AccountValue } from "../atoms";
+import { newDrawState } from "../draw";
+import { readSession } from "../session-read";
+import { RESET_5H, RESET_7D, standIn as sharedStandIn } from "./draw-stand-in";
+import type { SessionFacts, StandIn as SharedStandIn } from "./draw-stand-in";
 
 // SPEC-010 R2.6 and R6 (DEC-157, DEC-188): the read of the account facts, with a stand-in for the
 // four mods API calls. `account-pills.test.ts` has the look of the pills for these facts.
@@ -325,5 +335,150 @@ describe("when the mod reads the account facts", () => {
     await readEnds();
     const facts = await accountFacts(state, calls, ON, NOW + ACCOUNT_READ_MS + 1000);
     expect(facts.extraUsageDisabledReason).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The account read writes the state value `statuslineAccount` (R16.3, R16.7), with the stand-in of
+// `draw-stand-in.ts` for the mods API: its host has the state values, with the rules of Claude
+// Code (R16.13).
+
+const MINUTE = 60_000;
+/** A made-up organization id, as the config file of Claude Code has one. */
+const ORGANIZATION = "11111111-2222-3333-4444-555555555555";
+
+/** The shared account file with an answer of each address, and each figure that a pill draws. */
+const fullFile: AccountFileData = {
+  usage: {
+    askedAt: NOW - 2 * MINUTE,
+    answeredAt: NOW - 2 * MINUTE,
+    figures: {
+      fiveHour: { percentUsed: 31, resetsAt: RESET_5H },
+      sevenDay: { percentUsed: 55, resetsAt: RESET_7D },
+      allModels: { percentUsed: 54, resetsAt: RESET_7D },
+      models: [{ percentUsed: 63, resetsAt: RESET_7D, modelName: "Fable" }],
+      extraUsage: { enabled: true, usedUsd: 30, monthlyLimitUsd: 100 },
+      creditsLeftUsd: 170,
+    },
+  },
+  credits: {
+    askedAt: NOW - MINUTE,
+    waitUntil: NOW + MINUTE,
+    answeredAt: NOW - MINUTE,
+    figures: { leftUsd: 170, autoReloadUsd: 50 },
+  },
+};
+
+/** A session with a login and no token variable, whose shared account file has each figure. */
+const fullSession: SessionFacts = {
+  hasLogin: true,
+  tokenVariableSet: false,
+  fast: false,
+  rateLimits: [],
+  config: JSON.stringify({ oauthAccount: { organizationUuid: ORGANIZATION } }),
+  data: fullFile,
+};
+
+/** The fields of the list of R16.7, each as the path of its keys. */
+const FIELDS_OF_R16_7 = [
+  "creditsOff",
+  "creditsPillShows",
+  "credits.answeredAt",
+  "credits.autoReloadUsd",
+  "credits.leftUsd",
+  "credits.monthlyLimitUsd",
+  "credits.usedUsd",
+  "usage.allModelsWeeklyPercent",
+  "usage.answeredAt",
+  "usage.fiveHour.percentUsed",
+  "usage.fiveHour.resetsAt",
+  "usage.modelWeeklyPercent",
+  "usage.sevenDay.percentUsed",
+  "usage.sevenDay.resetsAt",
+];
+
+/** Each field of a value, as the path of its keys. */
+function fieldsOf(value: unknown, path: readonly string[] = []): string[] {
+  return typeof value === "object" && value !== null
+    ? Object.entries(value).flatMap(([key, field]) => fieldsOf(field, [...path, key]))
+    : [path.join(".")];
+}
+
+/** What one copy of the mod keeps for the account read and the session read. */
+function newMemory() {
+  return { ...newDrawState(), account: newAccountMemory() };
+}
+
+/** The state value `statuslineAccount`, as the host holds it now. */
+function accountNow(calls: SharedStandIn) {
+  return calls.host.state.get<AccountValue>(accountAtom.ref);
+}
+
+describe("the account read and the state value statuslineAccount (R16.3, R16.7)", () => {
+  test("the value has only the fields of the list of R16.7, and no id of the config file", async () => {
+    const calls = sharedStandIn({}, fullSession);
+    const memory = newMemory();
+    // The session value gives the model of the session, for the weekly limit of that model.
+    await readSession(memory, calls, ON);
+
+    await readAccount(memory, calls, ON);
+
+    const { value } = await accountNow(calls);
+    expect(fieldsOf(value).toSorted()).toEqual(FIELDS_OF_R16_7.toSorted());
+    expect(JSON.stringify(value)).not.toContain(ORGANIZATION);
+  });
+
+  test("a read writes the value one time, and a read that changes nothing writes nothing", async () => {
+    const calls = sharedStandIn({}, fullSession);
+    const memory = newMemory();
+
+    await readAccount(memory, calls, ON);
+    await readAccount(memory, calls, ON);
+    expect(await accountNow(calls)).toMatchObject({ version: 1 });
+
+    // A round of the account data saved a new answer of the credits address.
+    const credits = { answeredAt: NOW, figures: { leftUsd: 160 } };
+    calls.facts = { ...fullSession, data: { ...fullFile, credits } };
+    await readAccount(memory, calls, ON);
+    expect(await accountNow(calls)).toMatchObject({
+      value: { credits: { answeredAt: NOW, leftUsd: 160, usedUsd: 40 } },
+      version: 2,
+    });
+  });
+
+  test("a start while a read runs gives one more read after it", async () => {
+    const memory = newMemory();
+    let fileReads = 0;
+    let second: Promise<void> | undefined;
+    const calls: SharedStandIn = sharedStandIn(
+      {
+        accountData: () => {
+          fileReads += 1;
+          // A round of the account data ends while the first read has the file of before.
+          second ??= readAccount(memory, calls, ON);
+          return Promise.resolve(fullFile);
+        },
+      },
+      fullSession,
+    );
+
+    await readAccount(memory, calls, ON);
+    await second;
+
+    expect(fileReads).toBe(2);
+    expect(memory.account.running).toBeUndefined();
+  });
+
+  test("a reload of the mod: the new copy takes the value into its writer's copy, then writes only what differs", async () => {
+    const host = standInHost({ memory: newMemory });
+    const calls = sharedStandIn({}, fullSession, host);
+    await startAccount(host.memory, calls, ON);
+    const { value } = await accountNow(calls);
+
+    host.reload();
+    await startAccount(host.memory, calls, ON);
+
+    expect(await accountNow(calls)).toEqual({ value, version: 1 });
+    expect(host.memory.writer.copy.statuslineAccount).toEqual(value);
   });
 });

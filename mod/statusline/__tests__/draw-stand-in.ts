@@ -6,9 +6,11 @@ import path from "node:path";
 
 import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import type { StandInHost } from "../../../scripts/statusline/golden/state-stand-in";
+import type { AccountGetCalls } from "../account-facts";
 import type { AccountFileData } from "../account-file";
 import { accountAtom, focusAtom, hostAtom, repoAtom, sessionAtom } from "../atoms";
 import type {
+  AccountValue,
   FocusValue,
   HostValue,
   SessionValue,
@@ -125,8 +127,11 @@ export const VALUE_CALLS: readonly string[] = [
   "env.get BRAIN_STATUSLINE_TEST_DIALOG",
 ];
 
-/** Each mods API call of the stand-in: of a draw, of the session read and of the gate read. */
-export type StandInCalls = DrawCalls & SessionReadCalls & GateReadCalls;
+/**
+ * Each mods API call of the stand-in: of a draw, of the session read, of the gate read and of the
+ * account read.
+ */
+export type StandInCalls = DrawCalls & SessionReadCalls & GateReadCalls & AccountGetCalls;
 
 /**
  * The stand-in: each call of `StandInCalls`, which has the calls of the writer, the name of each
@@ -188,6 +193,7 @@ export function standIn(
     getState: {
       statuslineSession: () => host.state.get<SessionValue>(sessionAtom.ref),
       statuslineHost: () => host.state.get<HostValue>(hostAtom.ref),
+      statuslineAccount: () => host.state.get<AccountValue>(accountAtom.ref),
     },
     readFocus: () => host.state.get<FocusValue>(focusAtom.ref),
     statusLineSetting: answer("settings.read statusLine", () => null),

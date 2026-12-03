@@ -9,6 +9,10 @@ import { takesPartInAccountData } from "./account";
 import type { AccountSession } from "./account";
 import type { AccountFileData } from "./account-file";
 import { isPlainObject } from "./account-file";
+import { accountValueOf } from "./account-pills";
+import { writeState } from "./atoms";
+import type { StateRead, WriterCalls } from "./atoms";
+import type { ModMemory } from "./focus-hooks";
 import { keptRead, newKeptRead } from "./kept-read";
 import type { KeptRead } from "./kept-read";
 import { settled } from "./settled";
@@ -130,6 +134,140 @@ async function readAccountFacts(
     ...(reason === undefined ? {} : { extraUsageDisabledReason: reason }),
     ...(data === undefined ? {} : { data }),
   };
+}
+
+/** What the account read keeps between two reads in one copy of the mod. */
+export type AccountMemory = {
+  /** The facts of the last read that ended; absent before the first one ends. */
+  facts?: AccountFacts;
+  /** The read that runs. One read at a time. */
+  running?: Promise<void>;
+  /** A start came while a read ran: its source can be newer, so one more read follows. */
+  again: boolean;
+};
+
+export function newAccountMemory(): AccountMemory {
+  return { again: false };
+}
+
+/**
+ * What the account read uses of the memory of one copy of the mod: the writer of the state
+ * values, what the keyboard focus keeps, and what the account read keeps.
+ */
+export type AccountReadMemory = ModMemory & { readonly account: AccountMemory };
+
+/** The mods API calls of the account read, each as `api.ts` spells it. */
+export type AccountReadCalls = AccountFactCalls & WriterCalls;
+
+/** The read of the account value, as `api.ts` spells it. */
+export type AccountGetCalls = {
+  readonly getState: {
+    /**
+     * `$.state.get` of the state value `statuslineAccount`: absent at version 0 while it is not
+     * written. In a draw the call subscribes the site of the draw.
+     */
+    readonly statuslineAccount: () => Promise<StateRead<"statuslineAccount">>;
+  };
+};
+
+/**
+ * Writes the account value of the facts of the last account read, when it changed (R16.4). The
+ * value has the weekly limit of the model of the session value, as the writer's copy has it now.
+ * Before the first account read ends it writes nothing.
+ */
+export function writeAccountValue(
+  memory: AccountReadMemory,
+  calls: WriterCalls,
+  options: OptionValues,
+): Promise<void> {
+  const { facts } = memory.account;
+  if (facts === undefined) {
+    return Promise.resolve();
+  }
+  const modelId = memory.writer.copy.statuslineSession?.modelId;
+  const value = accountValueOf(facts, options, modelId);
+  return writeState(memory.writer, calls, "statuslineAccount", value);
+}
+
+/**
+ * The reads of one start: `before`, then one read of the account facts and one write of the
+ * account value at a change, and one more of each while a start came in that time. It never
+ * rejects: an error goes to the debug log, and the value stays.
+ */
+async function runAccountReads(
+  memory: AccountReadMemory,
+  calls: AccountReadCalls,
+  options: OptionValues,
+  before?: () => Promise<void>,
+): Promise<void> {
+  const { account } = memory;
+  try {
+    await before?.();
+    do {
+      account.again = false;
+      account.facts = await readAccountFacts(calls, options, account.facts);
+      await writeAccountValue(memory, calls, options);
+    } while (account.again);
+  } catch (error) {
+    calls.log(`statusline read of statuslineAccount: ${String(error)}`);
+  } finally {
+    account.running = undefined;
+  }
+}
+
+/** Starts the reads, or asks the read that runs for one more read after it. */
+function startAccountReads(
+  memory: AccountReadMemory,
+  calls: AccountReadCalls,
+  options: OptionValues,
+  before?: () => Promise<void>,
+): Promise<void> {
+  const { account } = memory;
+  if (account.running !== undefined) {
+    account.again = true;
+    return account.running;
+  }
+  const running = runAccountReads(memory, calls, options, before);
+  account.running = running;
+  return running;
+}
+
+/**
+ * The account read, which writes the state value `statuslineAccount` (R16.3, R16.7): one read of
+ * the account facts, and one write when the value changed (R16.4). The write draws each site
+ * that read the value; no draw makes a call for the account. The timer starts it each minute, and
+ * the end of a round of the account data of this session starts it: the shared account file can
+ * hold a new answer then. A start while a read runs gives one more read after that one, because
+ * the running read can have the file of before. A hook does not wait for it.
+ */
+export function readAccount(
+  memory: AccountReadMemory,
+  calls: AccountReadCalls,
+  options: OptionValues,
+): Promise<void> {
+  return startAccountReads(memory, calls, options);
+}
+
+/**
+ * The start of the account value in a copy of the mod (`session.start`, R16.5). A reload of the
+ * mod keeps the state value: the new copy first reads it into its writer's copy, so the account
+ * read then writes only what differs. In a new session the value is absent, and the read writes
+ * it. A failed read of the state value leaves the copy as it is, and one line goes to the debug
+ * log. It never rejects.
+ */
+export function startAccount(
+  memory: AccountReadMemory,
+  calls: AccountReadCalls & AccountGetCalls,
+  options: OptionValues,
+): Promise<void> {
+  return startAccountReads(memory, calls, options, async () => {
+    try {
+      const { value } = await calls.getState.statuslineAccount();
+      memory.writer.copy.statuslineAccount = value;
+    } catch (error) {
+      calls.log(`statusline state statuslineAccount: not read, ${String(error)}`);
+    }
+  });
 }
 
 /**
