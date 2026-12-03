@@ -183,8 +183,8 @@ export function writeAccountValue(
  * copy has it and the clock time `now`, in milliseconds since 1970. At a change of the answer,
  * the facts of the focus value are written again while the focus is on (R16.8). The age limits
  * of R6.6 follow the clock, so the answer can change with no new account value: each account
- * read asks here with its clock. Before the first write of the account value it does nothing. It
- * never rejects.
+ * read and each tick of the timer (`checkClock`) ask here with their clock. Before the first
+ * write of the account value it does nothing. It never rejects.
  */
 export function writeAccountRule(
   memory: AccountReadMemory,

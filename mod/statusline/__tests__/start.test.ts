@@ -21,6 +21,7 @@ import {
   typicalFacts,
 } from "./draw-stand-in";
 import type { SessionFacts } from "./draw-stand-in";
+import { focusNow, REFERENCE_OPTIONS, startedMod, take } from "./focus-reference";
 
 // SPEC-010 R1.4, R16.11 and R9.6: the start function of the feature starts one timer of 5
 // seconds, which starts the reads of R16.3 that are due, runs the account round of R6 each minute
@@ -396,5 +397,25 @@ describe("the texts that follow the clock, at a tick of the timer (R16.11)", () 
     expect(await tick(10_000)).toEqual({ repaints: 1, stateWrites: [] });
     expect(shown()).not.toContain("total $170");
     expect(await tick(5000)).toEqual({ repaints: 0, stateWrites: [] });
+  });
+
+  test("while the focus is on, a tick after an age limit writes the rule for fast mode again (R16.8)", async () => {
+    const mod = await startedMod();
+    await take(mod, ["statusline-focus"]);
+    // No usage credits are left, by an answer of this minute: the account cannot run fast mode.
+    const credits = { answeredAt: mod.calls.time, figures: { leftUsd: 0 } };
+    mod.calls.facts = { ...mod.calls.facts, hasLogin: true, data: { usage: {}, credits } };
+    await readAccount(mod.host.memory, mod.calls, REFERENCE_OPTIONS);
+    const { facts: atTheAnswer } = await focusNow(mod);
+
+    // No account read runs: the check of the clock finds that the answer counts no more (R6.6).
+    mod.calls.time += 2 * HOUR;
+    await checkClock(mod.host.memory, { ...mod.calls, repaint: () => {} }, REFERENCE_OPTIONS);
+
+    const { facts: twoHoursLater } = await focusNow(mod);
+    expect([atTheAnswer?.accountCanRunFastMode, twoHoursLater?.accountCanRunFastMode]).toEqual([
+      false,
+      true,
+    ]);
   });
 });
