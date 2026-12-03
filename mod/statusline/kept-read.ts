@@ -1,7 +1,7 @@
-// A read that the draw keeps (SPEC-010 R2.1, R6): the draw takes the last answer, and a new read
-// runs beside the draws after a period, one read at a time. The slow facts of `draw.ts` and the
-// account facts of `account-facts.ts` use it, so no draw after the first one waits for a file or
-// for git. The pull request read of `pull-request.ts` never waits for a read, so it has its own.
+// A read that the draw keeps (SPEC-010 R2.1): the draw takes the last answer, and a new read runs
+// beside the draws after a period, one read at a time. The slow facts of `draw.ts` use it, so no
+// draw after the first one waits for git. The pull request read of `pull-request.ts` never waits
+// for a read, so it has its own.
 // Mod code: no `node:`, no `Bun`, no mods API, no import (RES-288).
 
 /** What a kept read holds between two draws: the last answer and a read that runs. */

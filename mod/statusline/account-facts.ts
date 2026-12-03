@@ -1,9 +1,11 @@
-// The account facts of a draw (SPEC-010 R2.6, R6, DEC-157, DEC-188): whether a token variable is
-// set, whether the person has a login, the key `cachedExtraUsageDisabledReason` of the config file
-// of Claude Code, and the data of the shared account file. They change slowly, so the mod reads
-// them at the first draw, each minute and after each round of the account data. `api.ts` gives
-// the calls; a test gives a stand-in. `account-pills.ts` turns the facts into the inputs of the
-// pills.
+// The account read (SPEC-010 R2.6, R6, R16.3, R16.7, DEC-157, DEC-188). It reads the account
+// facts: whether a token variable is set, whether the person has a login, the key
+// `cachedExtraUsageDisabledReason` of the config file of Claude Code, and the data of the shared
+// account file. It writes the state value `statuslineAccount`, which holds only what the account
+// pills draw (`accountValueOf` of `account-pills.ts`). The facts change slowly, so the read runs
+// at `session.start`, each minute and after each round of the account data of this session,
+// beside the draws: a draw reads the state value and makes no call for the account. `api.ts`
+// gives the calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { takesPartInAccountData } from "./account";
 import type { AccountSession } from "./account";
@@ -13,8 +15,6 @@ import { accountValueOf } from "./account-pills";
 import { writeState } from "./atoms";
 import type { StateRead, WriterCalls } from "./atoms";
 import type { ModMemory } from "./focus-hooks";
-import { keptRead, newKeptRead } from "./kept-read";
-import type { KeptRead } from "./kept-read";
 import { settled } from "./settled";
 import { pickValue } from "./values";
 import type { OptionValues } from "./values";
@@ -45,9 +45,9 @@ export type AccountFactCalls = {
 };
 
 /**
- * The account facts, as the last read gave them. The login and the token variable are the facts
- * of the rule `takesPartInAccountData`. The draw reads them here, one time each minute, so that
- * no draw makes a call for them. A fact that no pill needs is not read and is false.
+ * The account facts, as one read gives them. The login and the token variable are the facts of
+ * the rule `takesPartInAccountData`. A fact that no pill needs is not read and is false. The
+ * facts stay in the memory of the mod: the state value has only what the pills draw (R16.7).
  */
 export type AccountFacts = AccountSession & {
   /** `cachedExtraUsageDisabledReason` of the config file; absent when the key is absent. */
@@ -58,28 +58,6 @@ export type AccountFacts = AccountSession & {
    */
   readonly data?: AccountFileData;
 };
-
-/**
- * What the draw keeps between two draws: the last answer and a read that runs. `stale` says that
- * a round of the account data ended after the last read started: the file can be newer.
- */
-export type AccountFactsState = KeptRead<AccountFacts>;
-
-// A round of the account data runs each minute, and an address answers at most each 5 minutes
-// (R6.3). The config file can be near 1 MB, so the mod does not read it more often.
-export const ACCOUNT_READ_MS = 60_000;
-
-export function newAccountFactsState(): AccountFactsState {
-  return newKeptRead();
-}
-
-/**
- * A round of the account data ended (R6.3): the shared account file can hold a new answer, so the
- * next draw starts a new read beside it.
- */
-export function markStale(state: AccountFactsState): void {
-  state.stale = true;
-}
 
 /** The facts of a session with a login, for the question if the rule can let it take part. */
 function withLogin(tokenVariableSet: boolean): AccountSession {
@@ -99,13 +77,13 @@ function withLogin(tokenVariableSet: boolean): AccountSession {
  * - It reads the config file only for the usage credits pill, and the shared file only while the
  *   session takes part in the account data (`takesPartInAccountData`). A session with a token
  *   variable takes no part (DEC-188): it keeps its usage credits pill, with no amounts.
- * - A config file that cannot be read keeps the answer of the read before, so a file that Claude
- *   Code writes at that moment does not change the pill.
+ * - A config file that cannot be read keeps the answer of `previous`, the read before, so a file
+ *   that Claude Code writes at that moment does not change the pill.
  */
-async function readAccountFacts(
+export async function readAccountFacts(
   calls: AccountFactCalls,
   options: OptionValues,
-  previous: AccountFacts | undefined,
+  previous?: AccountFacts,
 ): Promise<AccountFacts> {
   const showsCreditsPill = pickValue(options, "statuslineUsageCredits") === "on";
   // The token variables decide something only while a session with a login can take part.
@@ -267,22 +245,5 @@ export function startAccount(
     } catch (error) {
       calls.log(`statusline state statuslineAccount: not read, ${String(error)}`);
     }
-  });
-}
-
-/**
- * The account facts for a draw (`keptRead`). The first draw waits for the first read. After that,
- * a read each minute and after each round of the account data runs beside the draws, and each
- * draw takes the last answer, so no draw waits for a file.
- */
-export function accountFacts(
-  state: AccountFactsState,
-  calls: AccountFactCalls,
-  options: OptionValues,
-  now: number,
-): Promise<AccountFacts> {
-  return keptRead(state, (previous) => readAccountFacts(calls, options, previous), {
-    now,
-    everyMs: ACCOUNT_READ_MS,
   });
 }

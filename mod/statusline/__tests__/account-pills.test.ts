@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
+import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
+import type { StandInHost } from "../../../scripts/statusline/golden/state-stand-in";
+import { readAccount } from "../account-facts";
 import type { AccountFacts } from "../account-facts";
 import type { AccountFileData, UsageFigures } from "../account-file";
 import { accountPillInputs, accountValueOf } from "../account-pills";
-import { newDrawState, noteAccountRound } from "../draw";
+import { newDrawState } from "../draw";
 import type { DrawState, SiteProps } from "../draw";
 import { statuslineRows } from "../layout";
 import { leftPills } from "../pills-left";
@@ -13,15 +16,16 @@ import { statuslineTree } from "../tree";
 import {
   ACCOUNT_CALLS,
   CONTEXT,
-  ENGINE,
   NOW,
   ON,
   PROPS,
   RESET_5H,
   RESET_7D,
   readAndDraw as drawAt,
+  draw as drawOnly,
   elements,
   names,
+  readValues,
   standIn as sharedStandIn,
   textOf,
 } from "./draw-stand-in";
@@ -270,7 +274,11 @@ const fastSession: SessionFacts = { ...session, fast: true, rateLimits: [] };
  * The stand-in of the draw for the facts of a session, outside a git repo and with no saved
  * effort level: the tree of a case then has only the parts that the case names.
  */
-function standIn(facts: SessionFacts, change: Partial<StandInCalls> = {}): StandIn {
+function standIn(
+  facts: SessionFacts,
+  change: Partial<StandInCalls> = {},
+  host?: StandInHost<unknown>,
+): StandIn {
   return sharedStandIn(
     {
       cwd: () => Promise.resolve(DIRECTORY),
@@ -279,10 +287,11 @@ function standIn(facts: SessionFacts, change: Partial<StandInCalls> = {}): Stand
       ...change,
     },
     facts,
+    host,
   );
 }
 
-/** The two reads of a session, then one draw in the wide terminal. */
+/** The reads of a session, then one draw in the wide terminal. */
 function draw(
   calls: StandInCalls,
   options: Record<string, unknown> = ON,
@@ -435,16 +444,6 @@ describe("a session with a token variable (R6.2, R6.7, DEC-188)", () => {
       "fs.read .claude.json",
     ]);
   });
-
-  test("the draws of one minute read the variables one time", async () => {
-    const calls = standIn(withToken);
-    const state = newDrawState();
-    for (let second = 0; second < 60; second += 1) {
-      calls.time = NOW + second * 1000;
-      await draw(calls, ON, state);
-    }
-    expect(calls.asked.filter((name) => name === "env.get token variables")).toHaveLength(1);
-  });
 });
 
 describe("the account data in the pills (R2, R6.4)", () => {
@@ -503,12 +502,13 @@ describe("old account data (DEC-157, point 4)", () => {
     expect(await draw(standIn({ ...session, data: old }))).toEqual(treeOf({ weeklyPercent: 12 }));
   });
 
-  test("data that gets old between two reads goes at the next draw", async () => {
+  test("data that gets old between two reads goes at the next draw, with no read", async () => {
     const calls = standIn({ ...fastSession, data: fileData(9 * HOUR - 2000, 9 * HOUR - 2000) });
     const state = newDrawState();
     expect(textOf(await draw(calls, ON, state))).toContain("31%");
     calls.time += 2000;
-    expect(await draw(calls, ON, state)).toEqual(treeOf({ fast: true, rateLimits: [] }));
+    // The draw works the age out from the time of the answer in the account value (R6.6).
+    expect(await drawOnly(calls, ON, WIDE, state)).toEqual(treeOf({ fast: true, rateLimits: [] }));
   });
 });
 
@@ -520,46 +520,37 @@ describe("the option statuslineAccountData off (R6.1, DEC-157)", () => {
   });
 });
 
-// `account-facts.test.ts` has the rules of the read; these cases are the draw's part.
-describe("the read of the account facts at the site", () => {
-  test("the draws of one minute make one read", async () => {
+// `account-facts.test.ts` has the rules of the account read; these cases are the draw's part.
+describe("the account value at the site (R16.1, R16.7)", () => {
+  test("a draw makes no call for the account: it reads the account value", async () => {
     const calls = standIn({ ...session, data: fileData() });
     const state = newDrawState();
-    await draw(calls, ON, state);
-    calls.time += 59_000;
-    await draw(calls, ON, state);
-    expect(accountCallsOf(calls)).toEqual([
-      "env.get token variables",
-      "session.authorize",
-      "fs.read .claude.json",
-      "account file",
-    ]);
+    await readValues(calls, state);
+    const callsOfTheReads = calls.asked.length;
+
+    const first = await drawOnly(calls, ON, WIDE, state);
+    calls.time += 61_000;
+    await drawOnly(calls, ON, WIDE, state);
+
+    expect(first).toEqual(treeOf({ weeklyPercent: 63, account: { ...accountUsage, credits } }));
+    expect(accountCallsOf(calls)).toHaveLength(4);
+    const askedInTheDraws = calls.asked.slice(callsOfTheReads);
+    expect(askedInTheDraws.filter((name) => ACCOUNT_CALLS.includes(name))).toEqual([]);
   });
 
-  test("after a round of the account data the next draw reads the shared file again", async () => {
-    const calls = standIn(session);
-    const state = newDrawState();
-    await draw(calls, ON, state);
+  test("an account read with a new answer of the shared file draws the site again", async () => {
+    const host = standInHost({ memory: newDrawState });
+    const calls = standIn(session, {}, host);
+    const site = host.site(() => drawOnly(calls, ON, WIDE, host.memory));
+    await readValues(calls, host.memory);
+    await site.draw();
+
+    // A round of the account data of this session ends: it starts the account read.
     calls.facts = { ...session, data: fileData() };
-    noteAccountRound(state);
-    calls.time += 1000;
-    await draw(calls, ON, state);
-    await Bun.sleep(1);
-    calls.time += 1000;
-    expect(textOf(await draw(calls, ON, state))).toContain("$30/$100");
-    expect(calls.asked.filter((name) => name === "account file")).toHaveLength(2);
-  });
+    await readAccount(host.memory, calls, ON);
+    await host.settle();
 
-  test("a round before the first draw changes nothing", () => {
-    const state = newDrawState();
-    noteAccountRound(state);
-    expect(state).toEqual(newDrawState());
-  });
-
-  test("a gate of R1.2 that fails starts no read", async () => {
-    const calls = standIn(session, { isScreenReader: () => Promise.resolve(true) });
-    expect(await draw(calls)).toBe(ENGINE);
-    expect(accountCallsOf(calls)).toEqual([]);
+    expect(site.trees.map((tree) => textOf(tree).includes("$30/$100"))).toEqual([false, true]);
   });
 
   test("a failed authorize draws the pills of a person with no login", async () => {

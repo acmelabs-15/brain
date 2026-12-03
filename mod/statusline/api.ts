@@ -15,19 +15,14 @@ import type {
 
 import { askAccountData, configFilePath, isAccountDataOn, isLogin, isVariableSet } from "./account";
 import type { AccountCalls, AccountEnvironment } from "./account";
+import { readAccount, startAccount } from "./account-facts";
+import type { AccountGetCalls, AccountReadCalls } from "./account-facts";
 import type { AccountFile, AccountFileData } from "./account-file";
 import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
 import type { ActionCalls } from "./actions";
 import type { WriterCalls, accountAtom, focusAtom, hostAtom, repoAtom, sessionAtom } from "./atoms";
 import { DIALOG_PANE, PANE_MAX_ROWS } from "./dialogs";
-import {
-  drawAtSite,
-  forgetSlowFacts,
-  newDrawState,
-  noteAccountRound,
-  noteTurnStep,
-  noteWelcome,
-} from "./draw";
+import { drawAtSite, forgetSlowFacts, newDrawState, noteTurnStep, noteWelcome } from "./draw";
 import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
 import type { focusCommand } from "./focus";
 import {
@@ -97,7 +92,7 @@ export async function openAccountFile($: EngineInterface): Promise<AccountFile |
  * Whether `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` is set: such a session takes no part
  * in the account data (R6.2, DEC-188). A token variable is read only to know that it is set: its
  * value goes into `isVariableSet` and nowhere else (R6, "Boundaries"). The round of the account
- * data and the read of the account facts both ask here.
+ * data and the account read both ask here.
  */
 async function isTokenVariableSet($: EngineInterface): Promise<boolean> {
   return (
@@ -166,29 +161,6 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
  */
 const drawState = newDrawState();
 
-/**
- * The round of the account data (R6), or `undefined` while a switch is off, below the version gate
- * and with no data folder. A round asks an address only when the shared file says that it is due.
- * The options are fixed for one copy of the mod: a change reloads the mod and runs the start
- * again, which opens the file again (R9.6). So a switch read here holds for each round.
- * After each round the draw reads the shared file again, so a new answer shows at once.
- */
-async function accountRound($: EngineInterface, options: OptionValues): Promise<AccountRound> {
-  if (!isAccountDataOn(options)) {
-    return undefined;
-  }
-  const file = await openAccountFile($);
-  if (file === undefined) {
-    return undefined;
-  }
-  const calls = accountCalls($);
-  const version = await pluginVersion($);
-  return async () => {
-    await askAccountData({ calls, file, options, version, now: await $.clock.now() });
-    noteAccountRound(drawState);
-  };
-}
-
 /** The start function of this copy of the mod: it keeps the one timer (R1.4, R9.6). */
 const starter = statuslineStarter();
 
@@ -231,8 +203,8 @@ async function registerFocusCommand($: EngineInterface, options: OptionValues): 
 /**
  * The text of the config file of Claude Code, `.claude.json` in `CLAUDE_CONFIG_DIR`, else in
  * `HOME` (R6.2), for the key `cachedExtraUsageDisabledReason` (R2.6). It rejects with no config
- * folder, with no file and for a file above 4 MiB. The draw then keeps the key of the read
- * before, and takes a first read that fails as an absent key (`readAccountFacts`).
+ * folder, with no file and for a file above 4 MiB. The account read then keeps the key of the
+ * read before, and takes a first read that fails as an absent key (`readAccountFacts`).
  */
 async function configText($: EngineInterface): Promise<string> {
   const path = configFilePath(await configFolders($));
@@ -244,9 +216,9 @@ async function configText($: EngineInterface): Promise<string> {
 
 /**
  * The data of the shared account file for the pills (R6.5), or `undefined` with no file: below
- * the version gate and with no data folder. The draw reads it once a minute, so each read opens
- * the file again (4 API calls) and this file keeps no second state. The draw applies the age
- * limits of R6.6.
+ * the version gate and with no data folder. The account read reads it once a minute, so each
+ * read opens the file again (4 API calls) and this file keeps no second state. The draw applies
+ * the age limits of R6.6 to the account value.
  */
 async function sharedAccountData($: EngineInterface): Promise<AccountFileData | undefined> {
   const file = await openAccountFile($);
@@ -319,15 +291,59 @@ function focusCalls($: EngineInterface): FocusCalls {
 }
 
 /**
- * The reads of the session value and of the host value (R16.2). In a draw each read subscribes
- * the site, so a write of the value draws the site again, with no `$.ui.invalidate` (R16.1).
+ * The reads of the session value, of the host value and of the account value (R16.2). In a draw
+ * each read subscribes the site, so a write of the value draws the site again, with no
+ * `$.ui.invalidate` (R16.1).
  */
-function stateGetCalls($: EngineInterface): StateGetCalls {
+function stateGetCalls($: EngineInterface): StateGetCalls & AccountGetCalls {
   return {
     getState: {
       statuslineSession: () => $.state.get(SESSION),
       statuslineHost: () => $.state.get(HOST),
+      statuslineAccount: () => $.state.get(ACCOUNT),
     },
+  };
+}
+
+/**
+ * The mods API calls of the account read, with the read of its state value and the calls of the
+ * writer (R16.3, R16.7). Each call is spelled at its call site. `session.start`, the timer and
+ * the end of a round of the account data start the read; no draw makes one of these calls.
+ */
+function accountReadCalls($: EngineInterface): AccountReadCalls & AccountGetCalls {
+  return {
+    ...writerCalls($),
+    ...stateGetCalls($),
+    tokenVariableSet: () => isTokenVariableSet($),
+    // The read gets only the answer of the login rule (DEC-157): the handle is dropped here.
+    hasLogin: async () => isLogin(await $.session.authorize()),
+    configText: () => configText($),
+    accountData: () => sharedAccountData($),
+  };
+}
+
+/**
+ * The round of the account data (R6), or `undefined` while a switch is off, below the version gate
+ * and with no data folder. A round asks an address only when the shared file says that it is due.
+ * The options are fixed for one copy of the mod: a change reloads the mod and runs the start
+ * again, which opens the file again (R9.6). So a switch read here holds for each round.
+ * The end of each round starts the account read, which reads the shared file again and writes
+ * the account value, so a new answer shows at once (R16.3).
+ */
+async function accountRound($: EngineInterface, options: OptionValues): Promise<AccountRound> {
+  if (!isAccountDataOn(options)) {
+    return undefined;
+  }
+  const file = await openAccountFile($);
+  if (file === undefined) {
+    return undefined;
+  }
+  const calls = accountCalls($);
+  const version = await pluginVersion($);
+  return async () => {
+    await askAccountData({ calls, file, options, version, now: await $.clock.now() });
+    // The read never rejects.
+    await readAccount(drawState, accountReadCalls($), options);
   };
 }
 
@@ -371,7 +387,8 @@ function valueCalls($: EngineInterface): ValueCalls {
 
 /**
  * The mods API calls of a draw (R2, R2.1, R5.5, R16.1). Each call is spelled at its call site.
- * For the session and for the gates of R1.2 a draw has only the reads of their state values.
+ * For the session, for the account and for the gates of R1.2 a draw has only the reads of their
+ * state values.
  */
 function drawCalls($: EngineInterface): DrawCalls {
   return {
@@ -394,12 +411,6 @@ function drawCalls($: EngineInterface): DrawCalls {
     read: (path) => $.fs.read(path, { length: 1024 }),
     // The pull request read of R7: `git rev-parse` and `git ls-remote`, no shell (DEC-127).
     run: (argv, init) => $.process.run(argv, init),
-    // The read of the account facts makes these calls, one time each minute at most.
-    tokenVariableSet: () => isTokenVariableSet($),
-    // The draw gets only the answer of the login rule (DEC-157): the handle is dropped here.
-    hasLogin: async () => isLogin(await $.session.authorize()),
-    configText: () => configText($),
-    accountData: () => sharedAccountData($),
     now: () => $.clock.now(),
     log: (text) => {
       $.ui.log(text, { to: "debug" });
@@ -551,10 +562,11 @@ export async function takeStatuslineKey($: EngineInterface, e: UiKeyInput): Prom
 
 /**
  * The start of the statusline feature, from the one `session.start` hook: the command of the
- * keyboard focus (R15.1), the start of the focus value (R16.8), the session read and the gate
- * read with the write of their state values (R16.5), and one 1-second timer. The timer repaints
- * the site, starts the session read each second and the gate read each 5 seconds, and runs the
- * account round each minute (R1.4, R6, R9.6). It never rejects: an error goes to the debug log.
+ * keyboard focus (R15.1), the start of the focus value (R16.8), the session read, the gate read
+ * and the account read with the write of their state values (R16.5), and one 1-second timer. The
+ * timer repaints the site, starts the session read each second, the gate read each 5 seconds
+ * and the account read each minute, and runs the account round each minute (R1.4, R6, R9.6). It
+ * never rejects: an error goes to the debug log.
  */
 export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
   // The register call never rejects, and the timer does not wait for it.
@@ -564,6 +576,7 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
     void startFocus(drawState, focusHookCalls($));
     // Each read runs one time and writes its state value (R16.5). It never rejects.
     void startValues(drawState, valueCalls($), options);
+    void startAccount(drawState, accountReadCalls($), options);
   }
   try {
     await starter.start(
@@ -572,12 +585,15 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
         repaint: () => {
           repaint($);
         },
-        // Neither read rejects, and the timer does not wait for one.
+        // No read rejects, and the timer does not wait for one.
         readSession: () => {
           void readSession(drawState, valueCalls($), options);
         },
         readGates: () => {
           void readGates(drawState, valueCalls($), options);
+        },
+        readAccount: () => {
+          void readAccount(drawState, accountReadCalls($), options);
         },
         log: (text) => {
           $.ui.log(text, { to: "debug" });
