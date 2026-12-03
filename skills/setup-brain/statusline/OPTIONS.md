@@ -4,7 +4,7 @@
 
 The 85 options of the Brain statusline, each with its definition. The heading of each entry is the key of its option. Search for the key or the title that the person names, read only that entry, and answer from its definition.
 
-Set an option in `/config`, or in `settings.json` under `pluginConfigs["brain@acmelabs"].options`. An option that `settings.json` does not have uses its default. A change reloads the mod, so it shows at once.
+Set an option in `/config`, or in `settings.json` under `pluginConfigs["brain@acmelabs"].options`. An option that `settings.json` does not have uses its default. A change in `/config` or in the user settings reloads the mod, so it shows at once. A change in a settings file of a project shows from the next session.
 
 While `statuslineAllOptions` is `off`, `/config` shows only the 5 main options. The other options still work.
 
@@ -20,7 +20,7 @@ Each option has one of three kinds:
 
 Title in `/config`: Statusline. Kind: pick. `/config` shows it also while `statuslineAllOptions` is `off`.
 
-Turns the statusline of Brain on or off. With `on`, the mod draws the statusline under the prompt box of Claude Code. With `off`, the mod draws nothing. The statusline needs the statusline font, so the statusline setup of setup-brain builds the font first and then sets this option to `on`. With `on`, the mod still draws nothing while a `statusLine` command is set, in screen reader mode, and on Claude Code before 2.1.334. The default is `off`. When `settings.json` does not have this option, the mod uses the default. A value that is not in the list gives the default. The session then shows one line that names the option.
+Turns the statusline of Brain on or off. With `on`, the mod draws the statusline under the prompt box of Claude Code. With `off`, the mod draws nothing. The statusline needs the statusline font, so the statusline setup of setup-brain builds the font first and then sets this option to `on`. The setup writes the option into the settings file of the scope where Brain is installed: the user settings, or `.claude/settings.json` or `.claude/settings.local.json` of a project. A value in a settings file of a project applies in that project only, and a change there shows from the next session. With `on`, the statusline shows in the place of a `statusLine` command of your own, and that command does not change. With `on`, the mod still draws nothing in four cases: the statusline font is not set up on this Mac, an administrator set a `statusLine` command in the managed settings, in screen reader mode, and on Claude Code before 2.1.334. With `on` and no font, the session shows one line that names `/setup-brain`. The default is `off`. When `settings.json` does not have this option, the mod uses the default. A value that is not in the list gives the default. The session then shows one line that names the option.
 
 ### `statuslineAccountData`
 

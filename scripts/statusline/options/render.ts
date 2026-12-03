@@ -61,7 +61,7 @@ const generated =
 
 /** How to set an option, and the three kinds. Both docs start with it. */
 const intro = [
-  'Set an option in `/config`, or in `settings.json` under `pluginConfigs["brain@acmelabs"].options`. An option that `settings.json` does not have uses its default. A change reloads the mod, so it shows at once.',
+  'Set an option in `/config`, or in `settings.json` under `pluginConfigs["brain@acmelabs"].options`. An option that `settings.json` does not have uses its default. A change in `/config` or in the user settings reloads the mod, so it shows at once. A change in a settings file of a project shows from the next session.',
   "",
   "While `statuslineAllOptions` is `off`, `/config` shows only the 5 main options. The other options still work.",
   "",
