@@ -289,10 +289,9 @@ export async function main(argv: string[]): Promise<number> {
   }
   const { command, timeoutMs } = parsed;
   const fontFolder = fontInstallFolder(homedir());
-  const find = systemFontFiles;
   if (command.name === "wait") {
     const file = path.join(fontFolder, `${FAMILY}.ttf`);
-    const wait = await waitForFont(file, find, { timeoutMs });
+    const wait = await waitForFont(file, systemFontFiles, { timeoutMs });
     const result = wait.found ? "found" : "timeout";
     console.log(
       JSON.stringify({ result, file, seen: wait.seen, waitedMs: wait.waitedMs }, null, 2),
@@ -300,7 +299,7 @@ export async function main(argv: string[]): Promise<number> {
     return wait.found ? 0 : 1;
   }
   try {
-    const answer = await installFont({ ...command, fontFolder, find, timeoutMs });
+    const answer = await installFont({ ...command, fontFolder, find: systemFontFiles, timeoutMs });
     console.log(JSON.stringify(answer, null, 2));
     return answer.result === "timeout" ? 1 : 0;
   } catch (error) {
