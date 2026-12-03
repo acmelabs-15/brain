@@ -4,7 +4,7 @@ import type { RecordedCall } from "../../../scripts/statusline/golden/focus-stan
 import { elements as uiElements } from "../../ui/__tests__/stand-in";
 import type { DialogProps, DialogSegmentControl } from "../../ui/dialog";
 import { dialogKey, dialogProps, dialogTree } from "../dialogs";
-import { atTurnStep } from "../session-read";
+import { atTurnStep } from "../session-events";
 import { NOW } from "./draw-stand-in";
 import {
   REFERENCE_OPTIONS,

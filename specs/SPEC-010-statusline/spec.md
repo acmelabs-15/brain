@@ -633,7 +633,8 @@ mod/
     account-facts.ts, account-pills.ts, settled.ts,
     pull-request.ts, session-end.ts, tree.ts, draw.ts, git.ts, start.ts
     atoms.ts                   the state values of R16.2, the writer's copy and the write after a draw (R16.4)
-    session-read.ts            the session read, and what each event of R16.3 writes
+    session-read.ts            the session read and the gate read (R16.1, R16.3)
+    session-events.ts          what each event of R16.3 and R16.5 does with the session value
     store.ts                   the two store values of R16.6
     cut.ts                     the fixed cut and the width cut of a name (R4)
     focus.ts                   the focus state, the keys, the dim pills and the pill hints (R15.1 to R15.4)

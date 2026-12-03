@@ -16,10 +16,8 @@ import {
   atSessionState,
   atTurnStep,
   atWelcomeDraw,
-  readGates,
-  readSession,
-  startValues,
-} from "../session-read";
+} from "../session-events";
+import { readGates, readSession, startValues } from "../session-read";
 import type { UsageReading } from "../session-read";
 import {
   ON,
@@ -38,7 +36,7 @@ import type { Node, SessionFacts, StandIn, StandInCalls } from "./draw-stand-in"
 // SPEC-010 R16.3 and R16.5: the events that change the session value, at seam 2 (Testing
 // Strategy). The stand-in for the mods API has the state values with the rules of Claude Code
 // (R16.13). A test raises an event as Claude Code does: it calls the function of
-// `session-read.ts` that the hook of `api.ts` calls in a session, with what the event holds.
+// `session-events.ts` that the hook of `api.ts` calls in a session, with what the event holds.
 
 /**
  * A session after its start: the session read and the gate read wrote their state values, and

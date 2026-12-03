@@ -2,8 +2,8 @@
 // notes gives it, the last `turn.step` of the main conversation or the last text of the live
 // `Welcome` site. Before the first note, and for a text that names no effort level: the variable
 // `CLAUDE_CODE_EFFORT_LEVEL`, else the saved setting of the model, else `medium`.
-// The notes and the other sources are fields of the session value. `session-read.ts` writes them;
-// this file only picks one.
+// The notes and the other sources are fields of the session value. `session-events.ts` writes the
+// notes and `session-read.ts` the other sources; this file only picks one.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import type { SessionValue } from "./atoms";
 
