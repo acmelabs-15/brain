@@ -43,7 +43,7 @@ import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
 import { readGates, readSession, startValues } from "./session-read";
-import type { ValueCalls, StateGetCalls } from "./session-read";
+import type { StateGetCalls, ValueCalls } from "./session-read";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
 import type { TreeElements } from "./tree";
