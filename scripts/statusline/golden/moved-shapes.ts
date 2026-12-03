@@ -17,15 +17,15 @@ const OLD_RUNS: readonly (readonly [first: number, count: number])[] = [
 ];
 
 /**
- * The four glyph sets of the font golden of the frozen prototype whose shapes moved, each with
- * the name of its set in the build.
+ * The four glyph sets of the font golden of the frozen prototype whose shapes moved. In the build
+ * the name of each set starts with `canadian-` in place of `p16-`.
  */
-export const MOVED_SETS: Readonly<Record<string, string>> = {
-  "p16-segment-outline": "canadian-segment-outline",
-  "p16-chip": "canadian-chip",
-  "p16-option-box-selected": "canadian-option-box-selected",
-  "p16-option-box-outline": "canadian-option-box-outline",
-};
+export const MOVED_SETS: ReadonlySet<string> = new Set([
+  "p16-segment-outline",
+  "p16-chip",
+  "p16-option-box-selected",
+  "p16-option-box-outline",
+]);
 
 /** The code that the build draws for a code of the frozen prototype. */
 export function movedCode(code: number): number {

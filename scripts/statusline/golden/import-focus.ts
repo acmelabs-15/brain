@@ -423,7 +423,7 @@ function glyphHashes(source: Source): unknown {
       `font/${name}`,
     );
     // A set that DEC-202 moved has other codes and other outlines in the build.
-    if (!set.includes(NOT_DRAWN) && MOVED_SETS[set] === undefined) {
+    if (!set.includes(NOT_DRAWN) && !MOVED_SETS.has(set)) {
       sets[set] = Object.fromEntries(glyphs.map((glyph) => [glyph.code, glyphSha256(glyph)]));
     }
   }
