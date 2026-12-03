@@ -37,6 +37,7 @@ import { parseNameList } from "../icons";
 import type { RateLimit } from "../pills-right";
 import { readGates, readSession } from "../session-read";
 import type { GateReadCalls, SessionReadCalls } from "../session-read";
+import type { StoreCalls } from "../store";
 import type { TreeElements } from "../tree";
 
 export const namesText = await Bun.file(
@@ -152,7 +153,8 @@ export type StandInCalls = DrawCalls &
   GateReadCalls &
   GitReadCalls &
   RepoGetCalls &
-  AccountReadCalls;
+  AccountReadCalls &
+  StoreCalls;
 
 /**
  * The stand-in: each call of `StandInCalls`, which has the calls of the writer, the name of each
@@ -219,6 +221,12 @@ export function standIn(
       statuslineAccount: () => host.state.get<AccountValue>(accountAtom.ref),
     },
     readFocus: () => host.state.get<FocusValue>(focusAtom.ref),
+    store: {
+      statuslinePullRequests: {
+        get: () => host.store.get("statuslinePullRequests"),
+        set: (value, options) => host.store.set("statuslinePullRequests", value, options),
+      },
+    },
     statusLineSetting: answer("settings.read statusLine", () => null),
     isScreenReader: answer("session.info", () => false),
     // The focus reference ran on macOS. A test of the Linux items gives its own answer.
