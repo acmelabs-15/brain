@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { FOCUS_ACTION } from "../../../scripts/statusline/setup/keybinding";
 import type { SiteProps } from "../draw";
 import { focusCommand, focusKey, newFocusState, toggleFocus } from "../focus";
-import type { FocusState, FocusStop } from "../focus";
+import type { FocusFacts, FocusState, FocusStop } from "../focus";
 import { ENGINE } from "./draw-stand-in";
 import { SCREENS, focusNow, startedMod, take } from "./focus-reference";
 
@@ -99,6 +99,56 @@ describe("the keys while the focus is on (R15.2, R15.3)", () => {
       expect({ key, ...focusKey(state, key) }).toEqual({ key, taken: true, changed: false });
       expect(state.stop).toBe(stop);
     }
+  });
+});
+
+describe("a key with Ctrl or Meta while the focus is on (R15.3, DEC-205)", () => {
+  // The facts of a session in which each hint key can act: `t` turns the cut off, and `f` turns
+  // fast mode on.
+  const facts: FocusFacts = {
+    directory: "/work/proj",
+    directoryNameIsLong: true,
+    directoryCutOptionOn: true,
+    directoryCutOn: true,
+    fastRow: false,
+    modelId: "claude-opus-5-5",
+    accountCanRunFastMode: true,
+    testDialog: false,
+  };
+
+  test("is no key of the focused pill: it gives no action, ends the focus and goes on to the prompt", () => {
+    // Ctrl+F arrives as the key `f` with `ctrl` (RES-301). Each key here is a key of its pill.
+    const keys = [
+      ["model", "f", { ctrl: true }],
+      ["directory", "t", { ctrl: true }],
+      ["directory", "c", { meta: true }],
+      ["directory", "right", { ctrl: true }],
+      ["model", "return", { meta: true }],
+      ["model", "escape", { ctrl: true }],
+    ] as const;
+    for (const [stop, key, modifiers] of keys) {
+      const state = { ...focused(stop), facts };
+
+      expect({ key, ...focusKey(state, key, modifiers) }).toEqual({
+        key,
+        taken: false,
+        changed: true,
+      });
+      expect(state.stop).toBeUndefined();
+    }
+  });
+
+  test("is no key of an open dialog: the dialog closes, the focus ends, and the key goes on to the prompt", () => {
+    const state = { ...focused("model"), facts };
+    focusKey(state, "return");
+    const hadDialog = state.dialog !== undefined;
+
+    expect(focusKey(state, "down", { ctrl: true })).toEqual({ taken: false, changed: true });
+    expect({ hadDialog, dialog: state.dialog, stop: state.stop }).toEqual({
+      hadDialog: true,
+      dialog: undefined,
+      stop: undefined,
+    });
   });
 });
 

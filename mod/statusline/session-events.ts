@@ -6,6 +6,7 @@
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { takeIntoCopy, writeState, writeStateAgain } from "./atoms";
 import type { SessionValue, WriterCalls } from "./atoms";
+import { isCutHeldOff } from "./focus-hooks";
 import type { FocusCalls } from "./focus-hooks";
 import { readSession, sessionValueOf, usageFields, writeValueFacts } from "./session-read";
 import type { SessionReadCalls, StateGetCalls, UsageReading, ValuesMemory } from "./session-read";
@@ -275,6 +276,9 @@ export function afterSessionCompact<Result extends { readonly skip?: string }>(
  * swap resolved with no `skip`:
  * - At a clear, `{ messages: [] }` with no `id`, the copy of the session value first loses its
  *   token count: the new conversation has none.
+ * - A cut of the directory name that the key `t` holds off is on in the copy (DEC-206,
+ *   `isCutHeldOff`): the key turns the cut off for a short time only, so that cut does not stay
+ *   through the swap. A tick of the timer that comes later finds no cut to put back.
  * - The mod writes each state value again from the writer's copy, the cut of the key `t` too:
  *   Claude Code removes each state value at `/clear`, and the session keeps its directory, its
  *   model, its effort level and fast mode. The hook reads no state value for that: a read after
@@ -298,6 +302,9 @@ export function afterSessionLoad<Result extends { readonly skip?: string }>(
     const session = writer.copy.statuslineSession;
     if (session !== undefined && load.id === undefined && load.messages?.length === 0) {
       writer.copy.statuslineSession = withNoTokens(session);
+    }
+    if (isCutHeldOff(writer, options)) {
+      writer.copy.statuslineSessionDirectoryCut = "on";
     }
     void writeStateAgain(writer, calls);
     void readSession(memory, calls, options);

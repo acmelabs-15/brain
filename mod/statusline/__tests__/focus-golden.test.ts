@@ -10,6 +10,7 @@ import type {
 } from "../../../scripts/statusline/golden/focus-file";
 import type { RecordedCall } from "../../../scripts/statusline/golden/focus-stand-in";
 import type { PictureCell } from "../../ui/__tests__/stand-in";
+import { hintCells } from "../../ui/hints";
 import { drawnAfter, reference as rowsOfState, stepsOf } from "./focus-reference";
 import type { Run } from "./focus-reference";
 
@@ -96,9 +97,17 @@ function openPane(rows: number): RecordedCall {
 }
 const OPEN_PANE = openPane(REFERENCE_PANE_ROWS);
 const CLOSE_PANE: RecordedCall = { call: "ui.close", args: [{ id: PANE_ID }] };
-const SESSION_CUT = { plugin: "brain", key: "statuslineSessionDirectoryCut" };
-const CUT_OFF: RecordedCall = { call: "state.set", args: [SESSION_CUT, "off"] };
-const CUT_ON: RecordedCall = { call: "state.set", args: [SESSION_CUT, "on"] };
+const CUT_OFF: RecordedCall = {
+  call: "state.set",
+  args: [{ plugin: "brain", key: "statuslineSessionDirectoryCut" }, "off"],
+};
+
+/** The hint row of the focused directory pill with a long name, as the reference has it. */
+const HINTS_WITH_T = hintCells({ hints: ["open", "copy", "truncate", "close", "toggle"] });
+/** The same hint row with no hint `t`, as the build draws it with the cut switches `off` (DEC-207). */
+const HINTS_WITHOUT_T = hintCells({ hints: ["open", "copy", "close", "toggle"] });
+/** A cell of a row of the statusline after its last pill or hint. */
+const ROW_FILL: FocusCell = { char: " " };
 
 /** The cell with no colors that ends each row of a dialog (R15.9). */
 const ROW_END: FocusCell = { char: "\u{2800}" };
@@ -191,12 +200,20 @@ const EXCEPTIONS: readonly Exception[] = [
   },
   {
     states: /^longname-[a-z]+-\d+x\d+-0[3-5]-/u,
-    what: "The call of the key `t` in state 03: the prototype logged the cut of long names `off`, and the build sets the session value `on` with `$.state.set`.",
-    rule: "R15.11 (agent's choice 35): the golden pill rows have no fixed cut, so the replay sets the cut switches to `off`, and the first `t` turns the cut on. R15.6 (agent's choice 42): the call is a `$.state` value; RES-303 has no call for `t` in its table.",
+    what: "The call of the key `t` in state 03: the prototype logged the cut of long names `off`, and the build makes no call.",
+    rule: "DEC-207 (R15.6): with the fixed cut off in the options, the key `t` does nothing. R15.11 (agent's choice 35): the golden pill rows have no fixed cut, so the replay sets the cut switches to `off`.",
     names: ({ at, drawn, reference }) =>
-      at === "calls" &&
-      ((drawn === undefined && isDeepStrictEqual(reference, CUT_OFF)) ||
-        (reference === undefined && isDeepStrictEqual(drawn, CUT_ON))),
+      at === "calls" && drawn === undefined && isDeepStrictEqual(reference, CUT_OFF),
+  },
+  {
+    states: /^longname-[a-z]+-\d+x\d+-0[23]-/u,
+    what: "The hint row of the focused directory pill, from the hint `t` on: the reference has the hint `t` before `esc` and `ctrl+x s`, and the build has no hint `t`.",
+    rule: "DEC-207 (R15.4): the hint `t` shows only while the fixed cut is on in the options. R15.11 (agent's choice 35): the replay sets the cut switches to `off`. Each cell of the row is compared with the hint row that has no hint `t`.",
+    names: ({ at, column, drawn, reference }) =>
+      at === "statusline" &&
+      column !== undefined &&
+      isDeepStrictEqual(reference, HINTS_WITH_T[column]) &&
+      isDeepStrictEqual(drawn, HINTS_WITHOUT_T[column] ?? ROW_FILL),
   },
 ];
 

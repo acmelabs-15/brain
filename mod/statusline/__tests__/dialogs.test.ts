@@ -307,6 +307,7 @@ describe("the Model dialog while the account cannot run fast mode (R15.7, DEC-19
     const facts = {
       directory: "/work/proj",
       directoryNameIsLong: false,
+      directoryCutOptionOn: false,
       directoryCutOn: false,
       fastRow: false,
       modelId: "claude-opus-5-5",
@@ -403,6 +404,7 @@ describe("the description of the Directory dialog (R15.6)", () => {
     const facts = {
       directory: "/work/pro\u{1B}[2Jj",
       directoryNameIsLong: false,
+      directoryCutOptionOn: true,
       directoryCutOn: true,
       accountCanRunFastMode: true,
       testDialog: false,
@@ -421,6 +423,7 @@ function openInFinder(directory: string): unknown {
   const result = dialogKey(dialog, "return", {
     directory,
     directoryNameIsLong: false,
+    directoryCutOptionOn: false,
     directoryCutOn: false,
     accountCanRunFastMode: true,
     testDialog: false,
@@ -435,6 +438,7 @@ function finderDescription(directory: string): string | undefined {
   const facts = {
     directory,
     directoryNameIsLong: false,
+    directoryCutOptionOn: false,
     directoryCutOn: false,
     accountCanRunFastMode: true,
     testDialog: false,

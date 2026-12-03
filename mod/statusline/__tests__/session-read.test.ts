@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import { readAccount } from "../account-facts";
-import { accountAtom, hostAtom, repoAtom, sessionAtom } from "../atoms";
+import { accountAtom, directoryCutAtom, hostAtom, repoAtom, sessionAtom } from "../atoms";
 import type { HostValue } from "../atoms";
 import { newDrawState } from "../draw";
 import { readGit } from "../git";
@@ -146,6 +146,20 @@ describe("the gate read (R16.3)", () => {
   });
 });
 
+/** The value of the session for the fixed cut after a reload of the mod, for the value before it. */
+async function cutAfterReload(before: "on" | "off", options: Record<string, unknown>) {
+  const host = standInHost({ memory: newDrawState });
+  const calls = standIn({}, typicalFacts, host);
+  await startValues(host.memory, calls, options);
+  // The key `t`: its action writes the value, which stays through a reload.
+  await host.state.set(directoryCutAtom.ref, before);
+
+  host.reload();
+  await startValues(host.memory, calls, options);
+
+  return host.state.get(directoryCutAtom.ref);
+}
+
 describe("the start of the two values at session.start (R16.5)", () => {
   test("a new session: each read runs one time and writes its value", async () => {
     const calls = standIn();
@@ -178,6 +192,16 @@ describe("the start of the two values at session.start (R16.5)", () => {
     // The host value is as it was: the new copy has it in its writer's copy and writes nothing.
     expect(await host.state.get(hostAtom.ref)).toEqual({ value: hostValue, version: 1 });
     expect(host.memory.writer.copy.statuslineHost).toEqual(hostValue);
+  });
+
+  test("a reload of the mod: a cut that the key t turned off is on at once, and a cut that it turned on stays (DEC-206)", async () => {
+    // The new copy of the mod has no moment of the key, so it puts the cut back at its start.
+    expect(await cutAfterReload("off", ON)).toEqual({ value: "on", version: 2 });
+    expect(await cutAfterReload("on", ON)).toEqual({ value: "on", version: 1 });
+    // With the option for the fixed cut off, `off` is what the option says.
+    const cutOff = { ...ON, statuslineDirectoryCut: "off" };
+    expect(await cutAfterReload("off", cutOff)).toEqual({ value: "off", version: 1 });
+    expect(await cutAfterReload("on", cutOff)).toEqual({ value: "on", version: 1 });
   });
 });
 

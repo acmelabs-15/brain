@@ -46,7 +46,7 @@ import {
   startFocus,
   takeKey,
 } from "./focus-hooks";
-import type { FocusCalls } from "./focus-hooks";
+import type { FocusCalls, KeyCalls } from "./focus-hooks";
 import { atFileChanged, readGit, sessionWatchPaths } from "./git";
 import type { GitReadCalls, RepoGetCalls } from "./git";
 import { readRepoPullRequest } from "./pull-request";
@@ -507,9 +507,12 @@ function actionCalls($: EngineInterface): ActionCalls {
 // the hook does. The statusline has one focus state with one dialog state, in the state value
 // `statuslineFocus` (R16.8).
 
-/** The calls of a hook that changes the focus and runs the actions of the change. */
-function focusHookCalls($: EngineInterface): ActionCalls & FocusCalls {
-  return { ...actionCalls($), ...focusCalls($) };
+/**
+ * The calls of a hook that changes the focus and runs the actions of the change. The clock gives
+ * the moment at which the key `t` turned the fixed cut off (R15.6, DEC-206).
+ */
+function focusHookCalls($: EngineInterface): KeyCalls {
+  return { ...actionCalls($), ...focusCalls($), now: () => $.clock.now() };
 }
 
 /**
@@ -588,7 +591,8 @@ export function noteStatuslinePaneClosed($: EngineInterface, e: PaneCloseInput):
  * on to the prompt (`takeKey`). The hook makes one read and one write of the focus value before
  * it answers (R16.8). The actions of the key run beside the hook. After a `$.config.set` of an
  * action the session read starts: the mod's own call raises no `config.set` hook of the mod
- * (R16.1).
+ * (R16.1). The event has the modifier keys that the person held with the key: a key with Ctrl
+ * or Meta is no key of the focus (DEC-205).
  */
 export async function takeStatuslineKey(
   $: EngineInterface,
@@ -601,7 +605,7 @@ export async function takeStatuslineKey(
       void readSession(drawState, valueCalls($), options);
     },
   };
-  const { taken } = await takeKey(drawState, focusHookCalls($), after, e.key);
+  const { taken } = await takeKey(drawState, focusHookCalls($), after, e.key, e);
   return taken;
 }
 

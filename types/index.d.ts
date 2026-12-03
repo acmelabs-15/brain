@@ -137,6 +137,7 @@ declare module "claude-code" {
         facts?: {
           directory: string;
           directoryNameIsLong: boolean;
+          directoryCutOptionOn: boolean;
           directoryCutOn: boolean;
           platform?: string;
           fastRow?: boolean;

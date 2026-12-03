@@ -36,12 +36,17 @@ export type FocusFacts = {
   readonly directory: string;
   /**
    * The name of the directory takes more cells than the length of its fixed cut (R4.1), with the
-   * cut on or off: `t` can cut the name or show it in full (agent's choice 31).
+   * cut on or off: `t` can show the name in full or cut it again (agent's choice 31).
    */
   readonly directoryNameIsLong: boolean;
   /**
-   * The fixed cut of the directory name is on at this draw: the value of the session that `t`
-   * sets, else the option `statuslineDirectoryCut` (R15.6).
+   * The option `statuslineDirectoryCut` has the fixed cut of the directory name on (R4.1). With
+   * the cut off in the options the key `t` does nothing and its hint does not show (DEC-207).
+   */
+  readonly directoryCutOptionOn: boolean;
+  /**
+   * The fixed cut of the directory name is on at this draw: the option `statuslineDirectoryCut`
+   * has it on, and the value of the session that `t` sets does not hold it off (R15.6).
    */
   readonly directoryCutOn: boolean;
   /**
@@ -75,7 +80,14 @@ export type FocusFacts = {
  */
 export type ValueFacts = Pick<
   FocusFacts,
-  "directory" | "directoryNameIsLong" | "platform" | "fastRow" | "modelId" | "effort" | "testDialog"
+  | "directory"
+  | "directoryNameIsLong"
+  | "directoryCutOptionOn"
+  | "platform"
+  | "fastRow"
+  | "modelId"
+  | "effort"
+  | "testDialog"
 >;
 
 /**
@@ -97,6 +109,7 @@ export function focusFactsOf(
   return {
     directory: value.directory,
     directoryNameIsLong: value.directoryNameIsLong,
+    directoryCutOptionOn: value.directoryCutOptionOn,
     directoryCutOn: draw.directoryCutOn,
     ...(value.platform === undefined ? {} : { platform: value.platform }),
     ...(value.fastRow === undefined ? {} : { fastRow: value.fastRow }),
@@ -194,6 +207,12 @@ export type FocusMemory = {
    * does not draw.
    */
   drawFacts?: DrawFacts;
+  /**
+   * The clock time, in milliseconds, at which the key `t` turned the fixed cut of the directory
+   * name off (R15.6, DEC-206): the timer puts the cut back 15 seconds after it. Absent while no
+   * such cut waits for the timer.
+   */
+  cutOffAt?: number;
 };
 
 /**
@@ -361,8 +380,9 @@ function canSwitchFastMode(facts: FocusFacts): boolean {
  * The action of a hint key of the focused pill (RES-303, "Keys, actions and hint words"), or
  * `undefined` for a key that does nothing now.
  * - `c` on the directory pill copies the path of the directory (R15.6).
- * - `t` on the directory pill turns the fixed cut of the directory name on or off for this
- *   session only (R15.6). As in the prototype, it acts also while its hint does not show.
+ * - `t` on the directory pill turns the fixed cut of the directory name off or on for this
+ *   session only (R15.6). As in the prototype, it acts also while the name is not long, so that
+ *   its hint does not show. With the fixed cut off in the options it does nothing (DEC-207).
  * - `f` on the model pill turns fast mode on or off (R15.7). It follows its hint: it does nothing
  *   while its hint does not show.
  */
@@ -370,7 +390,7 @@ function hintKeyAction(stop: FocusStop, key: string, facts: FocusFacts): Action 
   if (stop === "directory" && key === "c") {
     return { call: "ui.copy", text: facts.directory };
   }
-  if (stop === "directory" && key === "t") {
+  if (stop === "directory" && key === "t" && facts.directoryCutOptionOn) {
     return {
       call: "state.set",
       key: "statuslineSessionDirectoryCut",
@@ -441,19 +461,33 @@ function openDialogKey(
 }
 
 /**
+ * The modifier keys that the mod reads of a key at the prompt, as `ui.key` gives them: each one
+ * is there only when the person held it with the key. Ctrl+F is the key `f` with `ctrl` (RES-301).
+ */
+export type Modifiers = { readonly ctrl?: true; readonly meta?: true };
+
+/**
  * A key at the prompt, as `ui.key` names it (R15.3). While the focus is on, Left and Right move
  * the focus between the focus stops (R15.2), and Esc ends the focus. The mod also takes Enter and
  * the hint keys of the focused pill, so the prompt does not get them; a hint key gives its
  * action. Each other key ends the focus and goes on to the prompt. The focused pill is the one
  * that the draw shows as focused (agent's choice 61). Enter opens the dialog of a pill that has
  * one, and while a dialog is open it gets each key (R15.5). The prototype reads a key in lower
- * case and does not read the modifier keys, so this function gets none.
+ * case, and so does this function.
+ * A key with Ctrl or Meta is no key of a pill and no key of a dialog (DEC-205): it ends the
+ * focus, which closes an open dialog, and it goes on to Claude Code. The prototype does not read
+ * the modifier keys, so there Ctrl+F acts as `f`.
  */
-function keyAtFocus(state: FocusState, key: string): KeyResult {
+function keyAtFocus(state: FocusState, key: string, modifiers: Modifiers): KeyResult {
   // While the rows show no focus stop, the keys read the focus stop of the state.
   const stop = shownStop(state) ?? state.stop;
   if (stop === undefined) {
     return { taken: false, changed: false };
+  }
+  if (modifiers.ctrl === true || modifiers.meta === true) {
+    state.stop = undefined;
+    state.dialog = undefined;
+    return { taken: false, changed: true };
   }
   const name = key.toLowerCase();
   if (state.dialog !== undefined && state.facts !== undefined) {
@@ -479,9 +513,10 @@ function keyAtFocus(state: FocusState, key: string): KeyResult {
  * A key can open a dialog in the pane, or close a dialog that is there (R15.5). The call that
  * opens or closes the pane is then the first of the actions, so the pane does not wait for a
  * call of the dialog, such as the effort command, which waits until the session is idle.
+ * `modifiers` are the modifier keys of the event; a key with none is a plain key.
  */
-export function focusKey(state: FocusState, key: string): KeyResult {
-  const result = keyAtFocus(state, key);
+export function focusKey(state: FocusState, key: string, modifiers: Modifiers = {}): KeyResult {
+  const result = keyAtFocus(state, key, modifiers);
   const pane = paneAction(state);
   return pane === undefined ? result : { ...result, actions: [pane, ...(result.actions ?? [])] };
 }
@@ -540,7 +575,7 @@ function pillHints(stop: FocusStop, facts: FocusFacts): HintName[] {
   const hints: HintName[] = ["open", "close", "toggle"];
   if (stop === "directory") {
     hints.push("copy");
-    if (facts.directoryNameIsLong) {
+    if (facts.directoryCutOptionOn && facts.directoryNameIsLong) {
       hints.push("truncate");
     }
     if (facts.testDialog) {
