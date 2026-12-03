@@ -79,7 +79,7 @@ export type HostValue = {
 };
 
 /** The keyboard focus of R15 (R16.8): the focus state of `focus.ts` as JSON. */
-export type FocusValue = Readonly<Omit<FocusState, "effortSet">>;
+export type FocusValue = Readonly<FocusState>;
 
 /** The five state values that R16 adds, each under its key of `plugin: "brain"`. */
 export type StateValues = {
@@ -170,7 +170,7 @@ export function newStateWriter(): StateWriter {
  * Two values are the same JSON text. Claude Code keeps a value as JSON, so a field that is
  * `undefined` is the same as an absent field.
  */
-function isSameValue(a: unknown, b: unknown): boolean {
+export function isSameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 

@@ -12,13 +12,15 @@ import type {
   SessionCompactResult,
   UiKeyInput,
 } from "claude-code";
+import { read } from "claude-code";
 
 import { askAccountData, configFilePath, isAccountDataOn, isLogin, isVariableSet } from "./account";
 import type { AccountCalls, AccountEnvironment } from "./account";
 import type { AccountFile, AccountFileData } from "./account-file";
 import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
 import type { ActionCalls } from "./actions";
-import { DIALOG_PANE, PANE_MAX_ROWS, dialogTree } from "./dialogs";
+import type { WriterCalls, accountAtom, focusAtom, hostAtom, repoAtom, sessionAtom } from "./atoms";
+import { DIALOG_PANE, PANE_MAX_ROWS } from "./dialogs";
 import {
   drawAtSite,
   forgetSlowFacts,
@@ -29,13 +31,8 @@ import {
 } from "./draw";
 import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
 import type { focusCommand } from "./focus";
-import {
-  drawBand,
-  paneClosed,
-  paneDrawnWithNoDialog,
-  runFocusCommand,
-  takeKey,
-} from "./focus-hooks";
+import { drawBand, drawPane, paneClosed, runFocusCommand, takeKey } from "./focus-hooks";
+import type { FocusDrawCalls, FocusValueCalls } from "./focus-hooks";
 import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
@@ -155,7 +152,10 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
   }
 }
 
-/** What the draw keeps between two draws in this copy of the mod: the effort sources, the reads. */
+/**
+ * What this copy of the mod keeps in its memory: the effort sources, the reads, the writer of the
+ * state values, and what the keyboard focus keeps beside its state value.
+ */
 const drawState = newDrawState();
 
 /**
@@ -291,9 +291,67 @@ async function fontRecordText($: EngineInterface): Promise<string | undefined> {
  */
 const SESSION_DIRECTORY_CUT = { plugin: "brain", key: "statuslineSessionDirectoryCut" } as const;
 
+// The state values of R16.2. `claude plugin validate` takes a reference only as a literal at the
+// call or in a const of the file of the call, so each reference is written here, and `satisfies`
+// holds it to `atoms.ts` (agent's choice 86).
+const SESSION = {
+  plugin: "brain",
+  key: "statuslineSession",
+} as const satisfies typeof sessionAtom.ref;
+const REPO = { plugin: "brain", key: "statuslineRepo" } as const satisfies typeof repoAtom.ref;
+const ACCOUNT = {
+  plugin: "brain",
+  key: "statuslineAccount",
+} as const satisfies typeof accountAtom.ref;
+const HOST = { plugin: "brain", key: "statuslineHost" } as const satisfies typeof hostAtom.ref;
+const FOCUS = { plugin: "brain", key: "statuslineFocus" } as const satisfies typeof focusAtom.ref;
+
+/**
+ * The mods API calls of the writer of the state values (R16.4). Each call is spelled at its call
+ * site. A write has no `lasts`: the value stays through a reload of the mod.
+ */
+function writerCalls($: EngineInterface): WriterCalls {
+  return {
+    setState: {
+      statuslineSession: (value) => $.state.set(SESSION, value),
+      statuslineRepo: (value) => $.state.set(REPO, value),
+      statuslineAccount: (value) => $.state.set(ACCOUNT, value),
+      statuslineHost: (value) => $.state.set(HOST, value),
+      statuslineFocus: (value) => $.state.set(FOCUS, value),
+    },
+    after: (fn) => $.clock.after(0, fn),
+    log: (text) => {
+      $.ui.log(text, { to: "debug" });
+    },
+  };
+}
+
+/**
+ * The calls of a draw that reads the focus value (R16.8). The read subscribes the site of the
+ * draw, so a write of the value draws the site again, with no `$.ui.invalidate` (R16.1).
+ */
+function focusDrawCalls($: EngineInterface): FocusDrawCalls {
+  return { ...writerCalls($), focus: () => read($, FOCUS) };
+}
+
+/**
+ * The read and the write of the focus value by a key, by the command of the focus and by a close
+ * of the pane (R16.8): a write lands only while the value stands at the version of the read.
+ */
+function focusValueCalls($: EngineInterface): FocusValueCalls {
+  return {
+    readFocus: () => $.state.get(FOCUS),
+    writeFocus: (value, ifVersion) => $.state.set(FOCUS, value, { ifVersion }),
+    log: (text) => {
+      $.ui.log(text, { to: "debug" });
+    },
+  };
+}
+
 /** The mods API calls of a draw (R1.2, R2, R2.1, R5.5). Each call is spelled at its call site. */
 function drawCalls($: EngineInterface): DrawCalls {
   return {
+    ...focusDrawCalls($),
     statusLineSetting: () => $.settings.read({ key: "statusLine" }),
     isScreenReader: async () => {
       const info = await $.session.info();
@@ -393,26 +451,33 @@ function actionCalls($: EngineInterface): ActionCalls {
   };
 }
 
-// The hooks of the keyboard focus (R15.1, R15.3, R15.5). Each one gives the focus state of this
-// copy of the mod, the calls of the actions and `repaint` to a plain function of
-// `focus-hooks.ts`, which holds what the hook does. The statusline has one dialog state, in that
-// focus state.
+// The hooks of the keyboard focus (R15.1, R15.3, R15.5). Each one gives the memory of this copy
+// of the mod, its mods API calls and `repaint` to a plain function of `focus-hooks.ts`, which
+// holds what the hook does. The statusline has one focus state with one dialog state, in the
+// state value `statuslineFocus` (R16.8).
+
+/** The calls of a hook that changes the focus and runs the actions of the change. */
+function focusCalls($: EngineInterface): ActionCalls & FocusValueCalls {
+  return { ...actionCalls($), ...focusValueCalls($) };
+}
 
 /**
  * The `AbovePrompt` hook (R15.5, DEC-183): the tree that `drawBand` gives for the band above the
  * prompt, else `next(e)`. An error goes to the debug log, and the hook then gives `next(e)`
  * (DEC-164).
  */
-export function drawStatuslineBand(
+export async function drawStatuslineBand(
   $: EngineInterface,
   e: RenderInput<"AbovePrompt">,
   next: () => Promise<RenderElement>,
-): RenderElement | Promise<RenderElement> {
+): Promise<RenderElement> {
+  let tree: RenderElement | undefined;
   try {
     const { isCollapsed, hasSurvey, bodyColumns, maxRows } = e.props;
     const band = { surface: e.surface, isCollapsed, hasSurvey, columns: bodyColumns, maxRows };
-    const tree = drawBand(
-      drawState.focus,
+    tree = await drawBand(
+      drawState,
+      focusDrawCalls($),
       () => {
         repaint($);
       },
@@ -426,11 +491,10 @@ export function drawStatuslineBand(
         return { Box, Text, Image };
       },
     );
-    return tree ?? next();
   } catch (error) {
     $.ui.log(`statusline band: ${String(error)}`, { to: "debug" });
-    return next();
   }
+  return tree ?? next();
 }
 
 /**
@@ -439,16 +503,17 @@ export function drawStatuslineBand(
  * takes its roomiest form. For another pane the hook gives `next(e)`. An error goes to the debug
  * log, and the hook then gives `next(e)` (DEC-164).
  * While the pane has no dialog to draw, the hook also gives `next(e)`, and the mod closes the
- * pane (`paneDrawnWithNoDialog`).
+ * pane (`drawPane`).
  */
-export function drawStatuslinePane(
+export async function drawStatuslinePane(
   $: EngineInterface,
   e: RenderInput<"Pane">,
   next: () => Promise<RenderElement>,
-): RenderElement | Promise<RenderElement> {
+): Promise<RenderElement> {
   if (e.requestId !== DIALOG_PANE || e.surface !== "terminal") {
     return next();
   }
+  let tree: RenderElement | undefined;
   try {
     const { Box, Text, Image } = $.ui.resolve(e);
     const site = {
@@ -456,32 +521,35 @@ export function drawStatuslinePane(
       columns: e.props.bodyColumns,
       maxRows: PANE_MAX_ROWS,
     } as const;
-    const tree = dialogTree(drawState.focus, site, { Box, Text, Image });
-    if (tree !== undefined) {
-      return tree;
-    }
+    tree = await drawPane(
+      drawState,
+      { ...focusDrawCalls($), ...actionCalls($) },
+      () => {
+        repaint($);
+      },
+      site,
+      { Box, Text, Image },
+    );
   } catch (error) {
     $.ui.log(`statusline dialog pane: ${String(error)}`, { to: "debug" });
   }
-  // The call of the pane never rejects.
-  void paneDrawnWithNoDialog(drawState.focus, actionCalls($), () => {
-    repaint($);
-  });
-  return next();
+  return tree ?? next();
 }
 
 /** A run of the command of the keyboard focus (R15.1, `runFocusCommand`). */
 export function toggleStatuslineFocus($: EngineInterface): void {
-  // The call of the pane never rejects.
-  void runFocusCommand(drawState.focus, actionCalls($), () => {
+  // The run never rejects.
+  void runFocusCommand(drawState, focusCalls($), () => {
     repaint($);
   });
 }
 
 /** A pane closes (`ui.close`): a close by the person closes the dialog in it (`paneClosed`). */
 export function noteStatuslinePaneClosed($: EngineInterface, e: PaneCloseInput): void {
-  paneClosed(
-    drawState.focus,
+  // The note never rejects.
+  void paneClosed(
+    drawState,
+    focusValueCalls($),
     () => {
       repaint($);
     },
@@ -491,12 +559,13 @@ export function noteStatuslinePaneClosed($: EngineInterface, e: PaneCloseInput):
 
 /**
  * A key at the prompt (`ui.key`, R15.3): true when the mod takes the key, so that it does not go
- * on to the prompt (`takeKey`). The actions of the key run beside the hook.
+ * on to the prompt (`takeKey`). The hook makes one read and one write of the focus value before
+ * it answers (R16.8). The actions of the key run beside the hook.
  */
-export function takeStatuslineKey($: EngineInterface, e: UiKeyInput): boolean {
-  const { taken } = takeKey(
-    drawState.focus,
-    actionCalls($),
+export async function takeStatuslineKey($: EngineInterface, e: UiKeyInput): Promise<boolean> {
+  const { taken } = await takeKey(
+    drawState,
+    focusCalls($),
     () => {
       repaint($);
     },

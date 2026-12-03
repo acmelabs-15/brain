@@ -1,38 +1,119 @@
 // What each hook of the keyboard focus does with the focus state (SPEC-010 R15.1, R15.3, R15.5 to
-// R15.7; "Code Style"): the run of the actions, a key, the command of the focus, a draw of the
-// band, a draw of the pane with no dialog, and a close of the pane. Each function takes the focus
-// state, the calls of the actions and a function that draws the site again. `api.ts` gives the
-// state of this copy of the mod and the mods API calls. The replay of the focus reference gives
-// its own state and a stand-in that records each call (R15.11), so it runs the code of a session.
+// R15.7, R16.8; "Code Style"): the run of the actions, a key, the command of the focus, the start
+// of a copy of the mod, a draw of the band, a draw of the pane, and a close of the pane.
+// The focus state is the state value `statuslineFocus` (DEC-195). A key, the command and a close
+// of the pane read the value, change it and write it with `ifVersion`. A draw reads the value and
+// writes nothing in the draw: what it learned goes through the writer after the draw (R16.4).
+// `api.ts` gives the memory of this copy of the mod and the mods API calls. The replay of the
+// focus reference gives a stand-in that records each call (R15.11), so it runs the code of a
+// session.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { columnTree } from "../ui/cells";
 import type { Elements } from "../ui/cells";
 import { BLANK } from "../ui/glyphs";
 import { runAction } from "./actions";
 import type { Action, ActionCalls } from "./actions";
+import { isSameValue, writeStateAfterDraw } from "./atoms";
+import type { FocusValue, StateWriter, WriterCalls } from "./atoms";
 import { DIALOG_PANE, dialogTree } from "./dialogs";
+import type { DialogSite } from "./dialogs";
 import {
   focusKey,
+  focusStateOf,
+  focusValueOf,
   noteActionDone,
   noteBand,
   notePaneClosed,
   paneAction,
   toggleFocus,
 } from "./focus";
-import type { BandFacts, FocusState } from "./focus";
+import type { BandFacts, FocusMemory, FocusState } from "./focus";
 
 /** Draws the site again now, so that a change of the focus shows at once. It does not throw. */
 export type Repaint = () => void;
+
+/** What the hooks and the draws of the focus use of the memory of one copy of the mod. */
+export type ModMemory = {
+  /** The writer of the state values of this copy of the mod (R16.4). */
+  readonly writer: StateWriter;
+  readonly focus: FocusMemory;
+};
+
+/** The mods API calls of the focus value outside a draw, each as `api.ts` spells it. */
+export type FocusValueCalls = {
+  /** `$.state.get` of the state value `statuslineFocus`: absent at version 0 while not written. */
+  readonly readFocus: () => Promise<{
+    readonly value: FocusValue | undefined;
+    readonly version: number;
+  }>;
+  /**
+   * `$.state.set` of that value with `ifVersion`: `isSet` is false when another write came after
+   * the read, and nothing changed then.
+   */
+  readonly writeFocus: (
+    value: FocusValue,
+    ifVersion: number,
+  ) => Promise<{ readonly isSet: boolean }>;
+  /** `$.ui.log(text, { to: "debug" })`. */
+  readonly log: (text: string) => void;
+};
+
+/**
+ * The calls of a draw that reads the focus value: the read, which subscribes the site of the
+ * draw, and the calls of the writer for the write after the draw.
+ */
+export type FocusDrawCalls = WriterCalls & {
+  /** `read` of the state value `statuslineFocus` in a draw: `undefined` while not written. */
+  readonly focus: () => Promise<FocusValue | undefined>;
+};
+
+/**
+ * A change of the focus by a key, by the command of the focus or by a close of the pane (R16.8,
+ * agent's choice 79): one read of the focus value, the change, and one write with `ifVersion`.
+ * When another write came between the two, it reads and writes one more time. A change that
+ * leaves the value as it is writes nothing, because each write draws each site again. It gives
+ * what `change` gave for the value that Claude Code holds now, or `undefined` when the write
+ * missed two times or a call failed; one line then goes to the debug log. It never rejects.
+ * The writer's copy gets the value that Claude Code holds, so the write after a draw compares
+ * with it, also in a new copy of the mod after a reload (R16.5).
+ */
+async function changeFocus<Result>(
+  writer: StateWriter,
+  calls: FocusValueCalls,
+  change: (state: FocusState) => Result,
+): Promise<Result | undefined> {
+  try {
+    for (let tries = 0; tries < 2; tries += 1) {
+      const { value, version } = await calls.readFocus();
+      const state = focusStateOf(value);
+      const result = change(state);
+      const next = focusValueOf(state);
+      // Claude Code holds `next`: the change left the value as it is, or the write landed.
+      let isSet = isSameValue(next, value);
+      if (!isSet) {
+        ({ isSet } = await calls.writeFocus(next, version));
+      }
+      if (isSet) {
+        writer.copy.statuslineFocus = next;
+        return result;
+      }
+    }
+    calls.log("statusline focus: not written, another write came first two times");
+  } catch (error) {
+    calls.log(`statusline focus: ${String(error)}`);
+  }
+  return undefined;
+}
 
 /**
  * Runs the actions of a key or of a dialog in their order (R15.6, R15.7): each call ends before
  * the next one starts (DEC-189). Then it draws the site again, so that a new value shows at
  * once. A failed action draws nothing and writes one line to the debug log (agent's choice 33),
- * and the next action runs. The focus hears each action whose call worked. The first call starts
+ * and the next action runs. The memory hears each action whose call worked. The first call starts
  * before this function gives its promise. It never rejects.
  */
 export async function runActions(
-  state: FocusState,
+  memory: FocusMemory,
   calls: ActionCalls,
   repaint: Repaint,
   actions: readonly Action[],
@@ -40,7 +121,7 @@ export async function runActions(
   try {
     for (const action of actions) {
       if (await runAction(calls, action)) {
-        noteActionDone(state, action);
+        noteActionDone(memory, action);
       }
     }
   } catch (error) {
@@ -59,73 +140,70 @@ export type KeyTaken = {
 
 /**
  * A key at the prompt (`ui.key`, R15.3): `taken` is true when the mod takes the key. While the
- * focus is off the mod takes no key. While a dialog is open, it gets each key (R15.5). The
- * actions of a hint key or of an applied dialog run beside the hook, so the key is taken at
- * once; their first call starts here, so the calls keep the order of the keys.
+ * focus is off the mod takes no key. While a dialog is open, it gets each key (R15.5).
+ * The key makes one read and one write of the focus value before it answers, and no other call:
+ * the hook must answer in 50 ms (R16.8, `changeFocus`). The actions of a hint key or of an
+ * applied dialog run beside the hook; their first call starts before the key answers, so the
+ * calls keep the order of the keys. A key whose write did not land is not taken.
  */
-export function takeKey(
-  state: FocusState,
-  calls: ActionCalls,
+export async function takeKey(
+  memory: ModMemory,
+  calls: ActionCalls & FocusValueCalls,
   repaint: Repaint,
   key: string,
-): KeyTaken {
-  const { taken, changed, actions } = focusKey(state, key);
+): Promise<KeyTaken> {
+  const result = await changeFocus(memory.writer, calls, (state) => focusKey(state, key));
   const done =
-    actions === undefined ? Promise.resolve() : runActions(state, calls, repaint, actions);
-  if (changed) {
+    result?.actions === undefined
+      ? Promise.resolve()
+      : runActions(memory.focus, calls, repaint, result.actions);
+  if (result?.changed === true) {
     repaint();
   }
-  return { taken, done };
+  return { taken: result?.taken === true, done };
 }
 
 /**
  * The pane of the dialogs follows the focus state after a change that is no key (R15.5): the mod
  * closes the pane when its dialog closed. A key gives the pane call with its own actions. The
- * promise ends when the call ended. It never throws and never rejects: an error goes to the debug
- * log.
+ * promise ends when the call ended. It never rejects: an error goes to the debug log.
  */
-function followPane(state: FocusState, calls: ActionCalls, repaint: Repaint): Promise<void> {
-  try {
-    const action = paneAction(state);
-    if (action !== undefined) {
-      return runActions(state, calls, repaint, [action]);
-    }
-  } catch (error) {
-    calls.log(`statusline dialog pane: ${String(error)}`);
-  }
-  return Promise.resolve();
+function followPane(
+  memory: ModMemory,
+  calls: ActionCalls,
+  repaint: Repaint,
+  action: Action | undefined,
+): Promise<void> {
+  return action === undefined
+    ? Promise.resolve()
+    : runActions(memory.focus, calls, repaint, [action]);
 }
 
 /**
  * A run of the command of the keyboard focus (R15.1): the focus starts on the directory pill, or
- * ends. While the mod does not draw, nothing changes (agent's choice 41). The end of the focus
- * closes an open dialog, and so the pane of a dialog. The promise ends when the call of the pane
- * ended.
+ * ends. While the mod does not draw, nothing changes (agent's choice 41). When the focus starts,
+ * the command writes the facts of the last draw into the value, for the keys and the dialogs
+ * (R16.8). The end of the focus closes an open dialog, and so the pane of a dialog. The promise
+ * ends when the call of the pane ended. It never rejects.
  */
-export function runFocusCommand(
-  state: FocusState,
-  calls: ActionCalls,
+export async function runFocusCommand(
+  memory: ModMemory,
+  calls: ActionCalls & FocusValueCalls,
   repaint: Repaint,
 ): Promise<void> {
-  if (!toggleFocus(state)) {
-    return Promise.resolve();
+  const changed = await changeFocus(memory.writer, calls, (state) => {
+    const isChanged = toggleFocus(state);
+    if (state.stop !== undefined) {
+      state.facts = memory.focus.facts;
+    }
+    return isChanged ? { pane: paneAction(state) } : undefined;
+  });
+  if (changed === undefined) {
+    return;
   }
-  const done = followPane(state, calls, repaint);
+  const done = followPane(memory, calls, repaint, changed.pane);
   repaint();
-  return done;
-}
-
-/**
- * A draw of the pane of the dialogs while the pane has no dialog to draw (R15.5): the mod closes
- * the pane. A draw of the statusline that gives `next(e)` ends the focus and closes the dialog,
- * with no key and no command. The promise ends when the call of the pane ended.
- */
-export function paneDrawnWithNoDialog(
-  state: FocusState,
-  calls: ActionCalls,
-  repaint: Repaint,
-): Promise<void> {
-  return followPane(state, calls, repaint);
+  await done;
 }
 
 /** A close of a pane, as `ui.close` tells it: the id of the pane, and who closes it. */
@@ -135,12 +213,18 @@ export type PaneClose = { readonly id: string; readonly origin: { readonly kind:
  * A pane closes (`ui.close`). When the person closes the pane of the dialogs, with its ✕ mark or
  * with Esc in a pane that has the keys, the dialog closes as Esc does (R15.5). A close that the
  * mod asked for has the origin `plugin`: the focus state has it already, so it does not count.
+ * It never rejects.
  */
-export function paneClosed(state: FocusState, repaint: Repaint, close: PaneClose): void {
+export async function paneClosed(
+  memory: ModMemory,
+  calls: FocusValueCalls,
+  repaint: Repaint,
+  close: PaneClose,
+): Promise<void> {
   if (close.id !== DIALOG_PANE || close.origin.kind !== "person") {
     return;
   }
-  if (notePaneClosed(state)) {
+  if ((await changeFocus(memory.writer, calls, notePaneClosed)) === true) {
     repaint();
   }
 }
@@ -161,11 +245,11 @@ export type BandDraw = BandFacts & {
  * gives `next(e)`: while no dialog is open, and while the dialog is in the pane.
  * - Claude Code raises `AbovePrompt` on each attached surface. Only the terminal has the
  *   statusline, its keys and `Image`, which draws the corners of the panel (R15.13). So only the
- *   band of the terminal counts: on each other surface the hook gives `next(e)`, and the focus
- *   state stays as it is.
- * - Each draw of the band of the terminal tells the focus of a collapse and of a survey
- *   (`isCollapsed` and `hasSurvey` of the site). A dialog in the band closes then, and the site
- *   draws again: the pill has the focus, and its hint row shows.
+ *   band of the terminal counts: on each other surface the hook gives `next(e)` and reads no
+ *   value, and the focus state stays as it is.
+ * - Each draw of the band of the terminal learns a collapse and a survey (`isCollapsed` and
+ *   `hasSurvey` of the site). A dialog in the band closes then: the pill has the focus, and its
+ *   hint row shows. The draw uses that at once, and the write of it goes after the draw (R16.4).
  * - While the focus is on and the band is collapsed, the hook gives one row: one cell U+2800
  *   with no colors, the empty row of the statusline (DEC-192). Claude Code does not put it on the
  *   screen. It shows its own row "plugin panel hidden" then, and lets Ctrl+X Ctrl+A or a click
@@ -173,18 +257,21 @@ export type BandDraw = BandFacts & {
  *   and for a survey with no collapse, the hook gives `next(e)`.
  * `elements` gives the elements of the site; it is asked only for a tree.
  */
-export function drawBand<Tree>(
-  state: FocusState,
+export async function drawBand<Tree>(
+  memory: ModMemory,
+  calls: FocusDrawCalls,
   repaint: Repaint,
   band: BandDraw,
   elements: () => Elements<Tree>,
-): Tree | undefined {
+): Promise<Tree | undefined> {
   if (band.surface !== "terminal") {
     return undefined;
   }
+  const state = focusStateOf(await calls.focus());
   if (noteBand(state, band)) {
     repaint();
   }
+  writeStateAfterDraw(memory.writer, calls, "statuslineFocus", focusValueOf(state));
   if (band.isCollapsed) {
     // No dialog is in a collapsed band. The focus is on while a focus stop has it.
     return state.stop === undefined ? undefined : columnTree([[{ char: BLANK }]], elements());
@@ -194,4 +281,29 @@ export function drawBand<Tree>(
   }
   const site = { place: "band", columns: band.columns, maxRows: band.maxRows } as const;
   return dialogTree(state, site, elements());
+}
+
+/**
+ * A draw of the pane of the dialogs (`Pane`, R15.5, DEC-183): the tree of a dialog that opened
+ * while the band could not show it, or `undefined` where the hook gives `next(e)`: while the pane
+ * has no dialog to draw. The mod closes the pane then. A draw of the statusline that gives
+ * `next(e)` ends the focus and closes the dialog, with no key and no command. The call of the
+ * pane runs beside the draw, and the write of the focus value goes after the draw (R16.4).
+ */
+export async function drawPane<Tree>(
+  memory: ModMemory,
+  calls: FocusDrawCalls & ActionCalls,
+  repaint: Repaint,
+  site: DialogSite,
+  elements: Elements<Tree>,
+): Promise<Tree | undefined> {
+  const state = focusStateOf(await calls.focus());
+  const tree = dialogTree(state, site, elements);
+  if (tree === undefined) {
+    const action = paneAction(state);
+    writeStateAfterDraw(memory.writer, calls, "statuslineFocus", focusValueOf(state));
+    // The call of the pane never rejects.
+    void followPane(memory, calls, repaint, action);
+  }
+  return tree;
 }

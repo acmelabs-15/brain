@@ -1,17 +1,21 @@
 // The draw at the `StatusLine` site (SPEC-010 R1, R2): the gates of R1.2, the reads of the inputs
 // of R2, the layout and the tree. `api.ts` gives the mods API calls and the elements; a test gives
 // a stand-in. When a gate fails, the draw gives what `next(e)` gives, so a person's own command
-// shows unchanged (R1.3).
+// shows unchanged (R1.3). The draw reads the focus value and writes nothing: what it learned of
+// the focus goes through the writer after the draw (R16.4).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { accountFacts, markStale, newAccountFactsState } from "./account-facts";
 import type { AccountFactCalls, AccountFactsState } from "./account-facts";
 import { accountPillInputs } from "./account-pills";
 import type { CutSwitch } from "./actions";
+import { newStateWriter, writeStateAfterDraw } from "./atoms";
+import type { FocusValue, StateWriter } from "./atoms";
 import { effortLevel } from "./effort";
 import type { EffortSources } from "./effort";
 import { accountCanRunFastMode } from "./fast-mode";
-import { focusRows, newFocusState, noteDraw, noteNoDraw } from "./focus";
-import type { FocusFacts, FocusState } from "./focus";
+import { focusRows, focusStateOf, focusValueOf, noteDraw, noteNoDraw } from "./focus";
+import type { FocusFacts, FocusMemory } from "./focus";
+import type { FocusDrawCalls } from "./focus-hooks";
 import { readRepo } from "./git";
 import type { GitCalls } from "./git";
 import { parseFontRecord, parseNameList } from "./icons";
@@ -56,47 +60,51 @@ export type UsageReading = {
 /** The calls of the reads beside a draw: the git facts, the pull request number, the account. */
 type ReadCalls = GitCalls & PullRequestCalls & AccountFactCalls;
 
-/** The mods API calls of a draw, each as `api.ts` spells it. */
-export type DrawCalls = ReadCalls & {
-  /** `$.settings.read({ key: "statusLine" })`: no value with no command (RES-295). */
-  readonly statusLineSetting: () => Promise<unknown>;
-  /** `isScreenReader` of `$.session.info()`; absent reads as false. */
-  readonly isScreenReader: () => Promise<boolean>;
-  /** `platform` of `$.session.info()`: `macos`, `linux`, `wsl`, `windows` or `unknown`. */
-  readonly platform: () => Promise<string | undefined>;
-  /**
-   * `$.env.get("BRAIN_STATUSLINE_TEST_DIALOG")`: `1` turns on the test dialog of the multi
-   * select (R15.8, agent's choice 44).
-   */
-  readonly testDialogVariable: () => Promise<string | undefined>;
-  /** The version of Claude Code from `$.session.version()`. */
-  readonly version: () => Promise<string | undefined>;
-  /** `$.session.cwd()`. */
-  readonly cwd: () => Promise<string>;
-  /** `$.session.model()`. */
-  readonly model: () => Promise<string>;
-  /** `$.session.usage()`, which costs nothing. */
-  readonly usage: () => Promise<UsageReading>;
-  /** `modelLabel` of `$.session.usage({ breakdown: "summary" })`. */
-  readonly modelLabel: () => Promise<string | undefined>;
-  /** The value of the `fast` row of `$.config.list()`: fast mode is on. `undefined` with no row. */
-  readonly fastMode: () => Promise<boolean | undefined>;
-  /**
-   * `$.state.get` of the value `statuslineSessionDirectoryCut`: the fixed cut of the directory
-   * name for this session, which the key `t` sets (R15.6). `undefined` before the first `t`.
-   */
-  readonly sessionDirectoryCut: () => Promise<CutSwitch | undefined>;
-  /** `$.settings.read({ key: "modelSettings" })`. */
-  readonly savedSettings: () => Promise<unknown>;
-  /** The text of the name list of the plugin (R5.5). */
-  readonly nameListText: () => Promise<string>;
-  /** The text of `statusline-font.json` of the font build (R10.6), or `undefined` with none. */
-  readonly fontRecordText: () => Promise<string | undefined>;
-  /** `$.clock.now()`. */
-  readonly now: () => Promise<number>;
-  /** `$.ui.log(text, { to: "debug" })`. */
-  readonly log: (text: string) => void;
-};
+/**
+ * The mods API calls of a draw, each as `api.ts` spells it. The read of the focus value and the
+ * calls of the writer are `FocusDrawCalls`.
+ */
+export type DrawCalls = ReadCalls &
+  FocusDrawCalls & {
+    /** `$.settings.read({ key: "statusLine" })`: no value with no command (RES-295). */
+    readonly statusLineSetting: () => Promise<unknown>;
+    /** `isScreenReader` of `$.session.info()`; absent reads as false. */
+    readonly isScreenReader: () => Promise<boolean>;
+    /** `platform` of `$.session.info()`: `macos`, `linux`, `wsl`, `windows` or `unknown`. */
+    readonly platform: () => Promise<string | undefined>;
+    /**
+     * `$.env.get("BRAIN_STATUSLINE_TEST_DIALOG")`: `1` turns on the test dialog of the multi
+     * select (R15.8, agent's choice 44).
+     */
+    readonly testDialogVariable: () => Promise<string | undefined>;
+    /** The version of Claude Code from `$.session.version()`. */
+    readonly version: () => Promise<string | undefined>;
+    /** `$.session.cwd()`. */
+    readonly cwd: () => Promise<string>;
+    /** `$.session.model()`. */
+    readonly model: () => Promise<string>;
+    /** `$.session.usage()`, which costs nothing. */
+    readonly usage: () => Promise<UsageReading>;
+    /** `modelLabel` of `$.session.usage({ breakdown: "summary" })`. */
+    readonly modelLabel: () => Promise<string | undefined>;
+    /** The value of the `fast` row of `$.config.list()`: fast mode is on. `undefined` with no row. */
+    readonly fastMode: () => Promise<boolean | undefined>;
+    /**
+     * `$.state.get` of the value `statuslineSessionDirectoryCut`: the fixed cut of the directory
+     * name for this session, which the key `t` sets (R15.6). `undefined` before the first `t`.
+     */
+    readonly sessionDirectoryCut: () => Promise<CutSwitch | undefined>;
+    /** `$.settings.read({ key: "modelSettings" })`. */
+    readonly savedSettings: () => Promise<unknown>;
+    /** The text of the name list of the plugin (R5.5). */
+    readonly nameListText: () => Promise<string>;
+    /** The text of `statusline-font.json` of the font build (R10.6), or `undefined` with none. */
+    readonly fontRecordText: () => Promise<string | undefined>;
+    /** `$.clock.now()`. */
+    readonly now: () => Promise<number>;
+    /** `$.ui.log(text, { to: "debug" })`. */
+    readonly log: (text: string) => void;
+  };
 
 /** The facts that change slowly: read at the first draw, at a change of directory and each 5 s. */
 type SlowFacts = {
@@ -114,8 +122,10 @@ type Icons = { readonly names: NameList; readonly fontCodes?: ReadonlySet<number
 
 /** What the draw keeps between two draws in one copy of the mod. */
 export type DrawState = {
-  /** The keyboard focus (R15): the command and the keys change it, and each draw reads it. */
-  readonly focus: FocusState;
+  /** The writer of the state values (R16.4), with its copy of each value. */
+  readonly writer: StateWriter;
+  /** What the keyboard focus keeps beside its state value (R16.8). */
+  readonly focus: FocusMemory;
   /** The effort of the last `turn.step` of the main conversation; absent before the first. */
   turnStep?: { readonly effort?: string };
   /** `props.model` of the last live `Welcome` site. */
@@ -142,7 +152,7 @@ export type WelcomeProps = { readonly model: string; readonly isLive: boolean };
 const SLOW_READ_MS = 5000;
 
 export function newDrawState(): DrawState {
-  return { focus: newFocusState() };
+  return { writer: newStateWriter(), focus: {} };
 }
 
 /**
@@ -379,10 +389,35 @@ async function drawRows(
 }
 
 /**
+ * The rows of a draw while the gates of the props hold (R1.2), or `undefined`: when a gate fails,
+ * and after an error, which goes to the debug log. It never rejects.
+ */
+async function rowsAtSite(
+  state: DrawState,
+  calls: DrawCalls,
+  options: OptionValues,
+  props: SiteProps,
+): Promise<Drawn | undefined> {
+  if (props.text !== null || props.isManaged) {
+    return undefined;
+  }
+  try {
+    return await drawRows(state, calls, options, props);
+  } catch (error) {
+    calls.log(`statusline draw: ${String(error)}`);
+    return undefined;
+  }
+}
+
+/**
  * The answer of the `StatusLine` hook (R1): the tree of the layout while each gate of R1.2 holds,
  * else what `pass` (`next(e)`) gives. With the option off it calls no API. An error goes to the
  * debug log, and the hook then gives `next(e)`. While the keyboard focus is on, each pill without
  * the focus is dim (R15.2), and the hint row of the focused pill shows (R15.4).
+ * The draw reads the focus value, which subscribes the site: a write of the value draws it again
+ * (R16.1). It learns the focus stops that the rows show and the facts for the keys, or that the
+ * mod does not draw, which ends the focus. It uses them at once, and the write goes after the
+ * draw, only at a change (R16.4).
  */
 export async function drawAtSite<Tree>(input: {
   readonly state: DrawState;
@@ -393,19 +428,27 @@ export async function drawAtSite<Tree>(input: {
   readonly pass: () => Promise<Tree>;
 }): Promise<Tree> {
   const { state, calls, options, props, elements, pass } = input;
-  let drawn: Drawn | undefined;
-  if (isStatuslineOn(options) && props.text === null && !props.isManaged) {
-    try {
-      drawn = await drawRows(state, calls, options, props);
-    } catch (error) {
-      calls.log(`statusline draw: ${String(error)}`);
-    }
-  }
-  if (drawn === undefined) {
-    // No pill shows the focus now, so the focus ends and the command does nothing (R15.1).
-    noteNoDraw(state.focus);
+  if (!isStatuslineOn(options)) {
     return pass();
   }
-  noteDraw(state.focus, drawn.rows, drawn.focusFacts);
-  return statuslineTree(focusRows(state.focus, drawn.rows, props), elements);
+  let value: FocusValue | undefined;
+  let drawn: Drawn | undefined;
+  try {
+    [value, drawn] = await Promise.all([calls.focus(), rowsAtSite(state, calls, options, props)]);
+  } catch (error) {
+    calls.log(`statusline draw: ${String(error)}`);
+    return pass();
+  }
+  const focus = focusStateOf(value);
+  if (drawn === undefined) {
+    // No pill shows the focus now, so the focus ends and the command does nothing (R15.1).
+    noteNoDraw(focus);
+  } else {
+    noteDraw(focus, drawn.rows, drawn.focusFacts);
+  }
+  state.focus.facts = drawn?.focusFacts;
+  writeStateAfterDraw(state.writer, calls, "statuslineFocus", focusValueOf(focus));
+  return drawn === undefined
+    ? pass()
+    : statuslineTree(focusRows(focus, drawn.rows, props), elements);
 }

@@ -1,25 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
-import { focusStandIn } from "../../../scripts/statusline/golden/focus-stand-in";
 import type { RecordedCall } from "../../../scripts/statusline/golden/focus-stand-in";
 import { elements as uiElements } from "../../ui/__tests__/stand-in";
 import type { DialogProps, DialogSegmentControl } from "../../ui/dialog";
-import type { ActionCalls } from "../actions";
 import { dialogKey, dialogProps, dialogTree } from "../dialogs";
-import { newDrawState, noteTurnStep } from "../draw";
-import type { DrawState } from "../draw";
-import { focusKey, toggleFocus } from "../focus";
-import { NOW, draw } from "./draw-stand-in";
-import {
-  REFERENCE_OPTIONS,
-  RUNS,
-  SCREENS,
-  drawnAfter,
-  reference,
-  session,
-  take,
-} from "./focus-reference";
-import type { Drawn, Session, Step } from "./focus-reference";
+import { noteTurnStep } from "../draw";
+import { NOW } from "./draw-stand-in";
+import { SCREENS, drawnAfter, focusNow, reference, startedMod, take } from "./focus-reference";
+import type { Drawn, Mod, Session, Step } from "./focus-reference";
 
 // SPEC-010 R15.5 to R15.7: the Directory dialog and the Model dialog in the band above the
 // prompt, their keys and their actions. The rows are the rows that the mod returns with the
@@ -212,41 +200,32 @@ describe("the effort level that the Model dialog set (R15.7, R2.3)", () => {
   // The model pill learns a new effort level only at the next `turn.step`. Until then the dialog
   // opens with the level that its own effort call set: with the old level chosen, Enter makes no
   // call for it, and the person cannot set the old level again.
-  const { statusline, band } = SCREENS["full-210x60"] as (typeof SCREENS)[string];
+  const { band } = SCREENS["full-210x60"] as (typeof SCREENS)[string];
   // In the Model dialog: EFFORT from medium to max, then Enter.
   const SET_MAX: readonly Step[] = [...OPEN_MODEL, "down", "right", "right", "right", "return"];
 
-  /** A session after its first draw, and the recorder of its action calls. */
-  async function firstDraw() {
-    const calls = session(RUNS.main.directory, RUNS.main.branch);
-    const state = newDrawState();
-    await draw(calls, REFERENCE_OPTIONS, statusline, state);
-    return { calls, state };
-  }
-
   /** The value of EFFORT that the Model dialog opens with now. */
-  async function effortAtOpen(state: DrawState, recorder: ActionCalls) {
-    await take(state, OPEN_MODEL, recorder);
-    const { dialog, facts } = state.focus;
+  async function effortAtOpen(mod: Mod) {
+    await take(mod, OPEN_MODEL);
+    const { dialog, facts } = await focusNow(mod);
     const props =
       dialog === undefined || facts === undefined ? undefined : dialogProps(dialog, facts, band);
-    await take(state, ["escape", "escape"], recorder);
+    await take(mod, ["escape", "escape"]);
     return chosenValues(props).Effort;
   }
 
   test("the dialog opens with that level until the next turn.step, which gives the level of the session", async () => {
-    const { calls, state } = await firstDraw();
-    const recorder = focusStandIn({ model: "opus", fastRow: true, directory: "/work/proj" });
+    const mod = await startedMod();
 
-    await take(state, SET_MAX, recorder);
-    const afterTheCall = await effortAtOpen(state, recorder);
+    await take(mod, SET_MAX);
+    const afterTheCall = await effortAtOpen(mod);
     // A draw between two keys keeps the level.
-    await draw(calls, REFERENCE_OPTIONS, statusline, state);
-    const afterADraw = await effortAtOpen(state, recorder);
+    await mod.sites.statusline.draw();
+    const afterADraw = await effortAtOpen(mod);
     // The person typed `/effort low`, and the next turn started.
-    noteTurnStep(state, { effort: "low" });
-    await draw(calls, REFERENCE_OPTIONS, statusline, state);
-    const afterTheStep = await effortAtOpen(state, recorder);
+    noteTurnStep(mod.host.memory, { effort: "low" });
+    await mod.sites.statusline.draw();
+    const afterTheStep = await effortAtOpen(mod);
 
     expect({ afterTheCall, afterADraw, afterTheStep }).toEqual({
       afterTheCall: "max",
@@ -256,15 +235,13 @@ describe("the effort level that the Model dialog set (R15.7, R2.3)", () => {
   });
 
   test("an effort call that failed sets no level: the dialog opens with the level of the session", async () => {
-    const { state } = await firstDraw();
-    const recorder: ActionCalls = {
-      ...focusStandIn({ model: "opus", fastRow: true, directory: "/work/proj" }),
-      runEffortCommand: () => Promise.reject(new Error("no command effort")),
-    };
+    const mod = await startedMod("full-210x60", {
+      actions: { runEffortCommand: () => Promise.reject(new Error("no command effort")) },
+    });
 
-    await take(state, SET_MAX, recorder);
+    await take(mod, SET_MAX);
 
-    expect(await effortAtOpen(state, recorder)).toBe("medium");
+    expect(await effortAtOpen(mod)).toBe("medium");
   });
 });
 
@@ -363,19 +340,20 @@ describe("an open dialog when the focus ends in another way (R15.1, R15.5)", () 
 
   test("a draw that gives next(e) closes the dialog, also for the draws after it", async () => {
     const { statusline, band } = SCREENS["full-210x60"] as (typeof SCREENS)[string];
-    const calls = session(RUNS.main.directory, RUNS.main.branch);
-    const state = newDrawState();
-    await draw(calls, REFERENCE_OPTIONS, statusline, state);
-    toggleFocus(state.focus);
-    focusKey(state.focus, "return");
-    const open = dialogTree(state.focus, band, uiElements);
+    const mod = await startedMod();
+    await take(mod, OPEN);
+    const open = dialogTree(await focusNow(mod), band, uiElements);
 
     // A `statusLine` command that prints nothing gives the text "": a gate of R1.2 fails.
-    await draw(calls, REFERENCE_OPTIONS, { ...statusline, text: "" }, state);
-    await draw(calls, REFERENCE_OPTIONS, statusline, state);
+    mod.statuslineProps = { ...statusline, text: "" };
+    await mod.sites.statusline.draw();
+    await mod.host.settle();
+    mod.statuslineProps = statusline;
+    await mod.sites.statusline.draw();
+    await mod.host.settle();
 
     expect(open).toBeDefined();
-    expect(dialogTree(state.focus, band, uiElements)).toBeUndefined();
+    expect(dialogTree(await focusNow(mod), band, uiElements)).toBeUndefined();
   });
 });
 

@@ -1,26 +1,16 @@
 import { describe, expect, test } from "bun:test";
 
-import { focusStandIn } from "../../../scripts/statusline/golden/focus-stand-in";
 import { dialogCellsOf, rowsOf, elements as uiElements } from "../../ui/__tests__/stand-in";
+import { focusAtom } from "../atoms";
 import { dialogTree } from "../dialogs";
-import { newDrawState } from "../draw";
 import { drawBand, takeKey } from "../focus-hooks";
 import type { BandDraw } from "../focus-hooks";
-import { draw } from "./draw-stand-in";
-import {
-  REFERENCE_OPTIONS,
-  RUNS,
-  SCREENS,
-  noRepaint,
-  reference,
-  session,
-  take,
-} from "./focus-reference";
-import type { Step } from "./focus-reference";
+import { SCREENS, focusNow, newMod, reference, startedMod, take } from "./focus-reference";
+import type { Mod, Step } from "./focus-reference";
 
-// SPEC-010 R15.5: what the hooks of the keyboard focus do at a draw of the band above the prompt,
-// where the focus reference has no state. The tests call the functions of `focus-hooks.ts` that
-// the hooks of `api.ts` call in a session, with the stand-in for the mods API (Testing Strategy,
+// SPEC-010 R15.5 and R16.8: what the hooks of the keyboard focus do with the focus value, where
+// the focus reference has no state. The tests call the functions of `focus-hooks.ts` that the
+// hooks of `api.ts` call in a session, with the stand-in for the mods API (Testing Strategy,
 // seam 2). The replay of `focus-golden.test.ts` holds each state of the reference.
 
 const { statusline, band, pane } = SCREENS["full-210x60"] as (typeof SCREENS)[string];
@@ -36,40 +26,45 @@ function bandOf(surface: string, isCollapsed: boolean): BandDraw {
   return { surface, isCollapsed, hasSurvey: false, columns: band.columns, maxRows: band.maxRows };
 }
 
-/** A session of the run `main` after its first draw, with the recorder of its action calls. */
-async function firstDraw() {
-  const calls = session(RUNS.main.directory, RUNS.main.branch);
-  const state = newDrawState();
-  await draw(calls, REFERENCE_OPTIONS, statusline, state);
-  const recorder = focusStandIn({ model: "opus", fastRow: true, directory: "/work/proj" });
-  const repaints: string[] = [];
-  /** What the `AbovePrompt` hook gives at a draw of a band; `undefined` is `next(e)`. */
-  const bandDraw = (surface: string, isCollapsed: boolean) =>
-    drawBand(
-      state.focus,
-      () => {
-        repaints.push(surface);
-      },
-      bandOf(surface, isCollapsed),
-      () => uiElements,
-    );
-  return { state, recorder, repaints, bandDraw };
+/**
+ * What the `AbovePrompt` hook gives at a draw of the band of the terminal; `undefined` is
+ * `next(e)`. Then the write after the draw lands.
+ */
+async function terminalBandDraw(mod: Mod, isCollapsed: boolean) {
+  mod.band.isCollapsed = isCollapsed;
+  const tree = await mod.sites.band.draw();
+  await mod.host.settle();
+  return tree;
+}
+
+/** The same for the band of another surface, such as the desktop app. */
+async function desktopBandDraw(mod: Mod, isCollapsed: boolean) {
+  const props = bandOf("desktop", isCollapsed);
+  const tree = await drawBand(mod.host.memory, mod.calls, mod.repaint, props, () => uiElements);
+  await mod.host.settle();
+  return tree;
+}
+
+/** The writes of the focus value that the writer made: the writes after a draw. */
+function writesAfterDraws(mod: Mod): number {
+  return mod.calls.asked.filter((name) => name === "state.set statuslineFocus").length;
 }
 
 describe("the band of a surface that is not the terminal (R15.5)", () => {
   // `AbovePrompt` is raised on every attached surface, such as the desktop app. Only the terminal
   // has the statusline, its keys and its dialogs.
   test("its draw between a collapse of the terminal band and Enter leaves the dialog in the pane", async () => {
-    const { state, recorder, bandDraw } = await firstDraw();
-    await take(state, OPEN_MODEL, recorder);
-    bandDraw("terminal", true);
+    const mod = await startedMod();
+    await take(mod, OPEN_MODEL);
+    await terminalBandDraw(mod, true);
 
-    bandDraw("desktop", false);
-    await takeKey(state.focus, recorder, noRepaint, "return").done;
+    await desktopBandDraw(mod, false);
+    const { done } = await takeKey(mod.host.memory, mod.recorder, mod.repaint, "return");
+    await done;
 
     expect({
-      paneHasDialog: dialogTree(state.focus, pane, uiElements) !== undefined,
-      calls: recorder.calls,
+      paneHasDialog: dialogTree(await focusNow(mod), pane, uiElements) !== undefined,
+      calls: mod.recorder.calls,
     }).toEqual({
       paneHasDialog: true,
       calls: [{ call: "ui.open", args: [expect.objectContaining({ id: PANE_ID })] }],
@@ -77,17 +72,19 @@ describe("the band of a surface that is not the terminal (R15.5)", () => {
   });
 
   test("its collapsed band does not close a dialog of the terminal band", async () => {
-    const { state, recorder, repaints, bandDraw } = await firstDraw();
-    await take(state, OPEN_MODEL, recorder);
+    const mod = await startedMod();
+    await take(mod, OPEN_MODEL);
+    const repaintsBefore = mod.repaints;
 
-    const other = bandDraw("desktop", true);
-    const terminal = bandDraw("terminal", false);
+    const other = await desktopBandDraw(mod, true);
+    const terminal = await terminalBandDraw(mod, false);
 
     // The hook gives `next(e)` on the other surface, and the terminal keeps its dialog.
+    const repaints = mod.repaints - repaintsBefore;
     expect({ other, terminalHasDialog: terminal !== undefined, repaints }).toEqual({
       other: undefined,
       terminalHasDialog: true,
-      repaints: [],
+      repaints: 0,
     });
   });
 });
@@ -96,23 +93,24 @@ describe("the collapsed band of the terminal while the focus is on (R15.5, DEC-1
   // Claude Code shows its row "plugin panel hidden", and lets Ctrl+X Ctrl+A or a click expand the
   // band, only while a mod gives a tree for the band (RES-306).
   test("the hook gives one empty row, and none with the focus off; after the band expands, Enter opens the dialog in the band", async () => {
-    const { state, recorder, bandDraw } = await firstDraw();
-    const focusOff = bandDraw("terminal", true);
-    await take(state, ["statusline-focus", "right"], recorder);
-    const focusOn = bandDraw("terminal", true);
+    const mod = await startedMod();
+    const focusOff = await terminalBandDraw(mod, true);
+    await take(mod, ["statusline-focus", "right"]);
+    const focusOn = await terminalBandDraw(mod, true);
 
     // The person expands the band, and presses Enter on the model pill.
-    const expanded = bandDraw("terminal", false);
-    await takeKey(state.focus, recorder, noRepaint, "return").done;
-    const withDialog = bandDraw("terminal", false);
+    const expanded = await terminalBandDraw(mod, false);
+    const { done } = await takeKey(mod.host.memory, mod.recorder, mod.repaint, "return");
+    await done;
+    const withDialog = await terminalBandDraw(mod, false);
 
     expect({
       focusOff,
       focusOn: focusOn === undefined ? undefined : rowsOf(focusOn),
       expanded,
       dialog: withDialog === undefined ? undefined : dialogCellsOf(withDialog),
-      paneHasDialog: dialogTree(state.focus, pane, uiElements) !== undefined,
-      calls: recorder.calls,
+      paneHasDialog: dialogTree(await focusNow(mod), pane, uiElements) !== undefined,
+      calls: mod.recorder.calls,
     }).toEqual({
       focusOff: undefined,
       // One cell with no colors: the empty row of the statusline. It is not on the screen.
@@ -122,6 +120,185 @@ describe("the collapsed band of the terminal while the focus is on (R15.5, DEC-1
       dialog: reference("main-full-210x60-06-model-dialog").band,
       paneHasDialog: false,
       calls: [],
+    });
+  });
+});
+
+/** The calls of a key, with the name of each read and each write of the focus value in `asked`. */
+function countedCalls(mod: Mod, asked: string[]): Mod["recorder"] {
+  return {
+    ...mod.recorder,
+    readFocus: async () => {
+      const read = await mod.recorder.readFocus();
+      asked.push(`get, version ${read.version}`);
+      return read;
+    },
+    writeFocus: async (value, ifVersion) => {
+      const result = await mod.recorder.writeFocus(value, ifVersion);
+      asked.push(`set, ifVersion ${ifVersion}: ${result.isSet ? "set" : "miss"}`);
+      return result;
+    },
+  };
+}
+
+describe("a key and the focus value (R16.8, agent's choice 79)", () => {
+  test("a key makes one read and one write with ifVersion before it answers", async () => {
+    const mod = await startedMod();
+    await take(mod, ["statusline-focus"]);
+    const { version } = await mod.recorder.readFocus();
+    const asked: string[] = [];
+
+    const { taken } = await takeKey(
+      mod.host.memory,
+      countedCalls(mod, asked),
+      mod.repaint,
+      "right",
+    );
+
+    const { stop } = await focusNow(mod);
+    expect({ taken, asked, stop }).toEqual({
+      taken: true,
+      asked: [`get, version ${version}`, `set, ifVersion ${version}: set`],
+      stop: "model",
+    });
+  });
+
+  test("when another write came between its read and its write, the key reads and writes one more time", async () => {
+    const mod = await startedMod();
+    await take(mod, ["statusline-focus"]);
+    const { version } = await mod.recorder.readFocus();
+    const asked: string[] = [];
+    const counted = countedCalls(mod, asked);
+    let isFirstRead = true;
+    const calls = {
+      ...counted,
+      readFocus: async () => {
+        const read = await counted.readFocus();
+        if (isFirstRead && read.value !== undefined) {
+          // A write after a draw lands here: the band is collapsed.
+          isFirstRead = false;
+          await mod.host.state.set(focusAtom.ref, { ...read.value, bandHidden: true });
+        }
+        return read;
+      },
+    };
+
+    const { taken } = await takeKey(mod.host.memory, calls, mod.repaint, "right");
+
+    const { stop, bandHidden } = await focusNow(mod);
+    expect({ taken, asked, stop, bandHidden }).toEqual({
+      taken: true,
+      asked: [
+        `get, version ${version}`,
+        `set, ifVersion ${version}: miss`,
+        `get, version ${version + 1}`,
+        `set, ifVersion ${version + 1}: set`,
+      ],
+      // The key moved the focus, and the other write stays.
+      stop: "model",
+      bandHidden: true,
+    });
+  });
+
+  test("the action of a key runs beside the hook: the key answers before the call ends", async () => {
+    let isCopied = false;
+    const mod = await startedMod("full-210x60", {
+      actions: {
+        copy: async () => {
+          await Bun.sleep(1);
+          isCopied = true;
+          return { isCopied };
+        },
+      },
+    });
+    await take(mod, ["statusline-focus"]);
+
+    const { taken, done } = await takeKey(mod.host.memory, mod.recorder, mod.repaint, "c");
+    const copiedAtTheAnswer = isCopied;
+    await done;
+
+    expect({ taken, copiedAtTheAnswer, isCopied }).toEqual({
+      taken: true,
+      copiedAtTheAnswer: false,
+      isCopied: true,
+    });
+  });
+});
+
+describe("a draw and the focus value (R16.4)", () => {
+  test("the loop rule: a draw of the statusline, its write, one more draw, and no further write", async () => {
+    const mod = newMod();
+
+    await mod.sites.statusline.draw();
+    const writesInTheDraw = writesAfterDraws(mod);
+    await mod.host.settle();
+
+    const { draws, shown } = await focusNow(mod);
+    expect({
+      writesInTheDraw,
+      writes: writesAfterDraws(mod),
+      drawsOfTheSite: mod.sites.statusline.trees.length,
+      value: { draws, shown },
+    }).toEqual({
+      writesInTheDraw: 0,
+      writes: 1,
+      drawsOfTheSite: 2,
+      value: { draws: true, shown: ["directory", "model"] },
+    });
+  });
+
+  test("a draw of the band writes a collapse after the draw, and a second draw writes nothing", async () => {
+    const mod = await startedMod();
+    await take(mod, OPEN_MODEL);
+    const before = writesAfterDraws(mod);
+    mod.band.isCollapsed = true;
+
+    await mod.sites.band.draw();
+    const inTheDraw = { writes: writesAfterDraws(mod) - before, focus: await focusNow(mod) };
+    await mod.host.settle();
+    await mod.sites.band.draw();
+    await mod.host.settle();
+
+    const { dialog, stop, bandHidden } = await focusNow(mod);
+    expect({
+      inTheDraw: { writes: inTheDraw.writes, hasDialog: inTheDraw.focus.dialog !== undefined },
+      writes: writesAfterDraws(mod) - before,
+      value: { dialog, stop, bandHidden },
+    }).toEqual({
+      inTheDraw: { writes: 0, hasDialog: true },
+      writes: 1,
+      // The dialog closed as Esc does: its pill has the focus.
+      value: { dialog: undefined, stop: "model", bandHidden: true },
+    });
+  });
+
+  test("a draw of the pane with no dialog closes the pane, and writes that after the draw", async () => {
+    const mod = await startedMod();
+    await take(mod, [...OPEN_MODEL, "band-toggle", "return"]);
+    // A `statusLine` command that prints nothing gives the text "": a gate of R1.2 fails. The
+    // draw of the statusline then ends the focus and closes the dialog.
+    mod.statuslineProps = { ...statusline, text: "" };
+    await mod.sites.statusline.draw();
+    await mod.host.settle();
+    const before = writesAfterDraws(mod);
+
+    const tree = await mod.sites.pane.draw();
+    const writesInTheDraw = writesAfterDraws(mod) - before;
+    await mod.host.settle();
+
+    const { paneOpen } = await focusNow(mod);
+    expect({
+      tree,
+      writesInTheDraw,
+      writes: writesAfterDraws(mod) - before,
+      paneOpen,
+      lastCall: mod.recorder.calls.at(-1),
+    }).toEqual({
+      tree: undefined,
+      writesInTheDraw: 0,
+      writes: 1,
+      paneOpen: false,
+      lastCall: { call: "ui.close", args: [{ id: PANE_ID }] },
     });
   });
 });

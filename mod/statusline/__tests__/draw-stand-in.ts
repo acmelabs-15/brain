@@ -7,7 +7,7 @@ import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import type { StandInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import type { AccountFileData } from "../account-file";
 import { accountAtom, focusAtom, hostAtom, repoAtom, sessionAtom } from "../atoms";
-import type { StateAtom, StateKey, StateValues, WriterCalls } from "../atoms";
+import type { FocusValue, StateAtom, StateKey, StateValues } from "../atoms";
 import { drawAtSite, newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
 import type { GitWorkingCopy } from "../git";
@@ -98,18 +98,18 @@ export const ACCOUNT_CALLS: readonly string[] = [
 ];
 
 /**
- * The stand-in: each call of `DrawCalls` and of `WriterCalls`, the name of each call that ran in
- * `asked`, the clock time in `time`, and the facts of the session in `facts`. A test can change
- * `time` and `facts` between two draws. `host` has the state values and the store, with the rules
- * of Claude Code (SPEC-010 R16.13): the calls of the writer write there.
+ * The stand-in: each call of `DrawCalls`, which has the calls of the writer, the name of each call
+ * that ran in `asked`, the clock time in `time`, and the facts of the session in `facts`. A test
+ * can change `time` and `facts` between two draws. `host` has the state values and the store, with
+ * the rules of Claude Code (SPEC-010 R16.13): the draw reads the focus value there, and the calls
+ * of the writer write there.
  */
-export type StandIn = DrawCalls &
-  WriterCalls & {
-    readonly asked: string[];
-    time: number;
-    facts: SessionFacts;
-    readonly host: StandInHost<unknown>;
-  };
+export type StandIn = DrawCalls & {
+  readonly asked: string[];
+  time: number;
+  facts: SessionFacts;
+  readonly host: StandInHost<unknown>;
+};
 
 /**
  * A stand-in for each mods API call of the draw, with the answers of a typical session in a git
@@ -150,6 +150,10 @@ export function standIn(
       statuslineFocus: setState(focusAtom),
     },
     after: (fn) => host.after(0, fn),
+    focus: async () => {
+      const { value } = await host.state.get<FocusValue>(focusAtom.ref);
+      return value;
+    },
     statusLineSetting: answer("settings.read statusLine", () => null),
     isScreenReader: answer("session.info", () => false),
     // The focus reference ran on macOS. A test of the Linux items gives its own answer.

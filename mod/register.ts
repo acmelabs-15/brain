@@ -61,10 +61,11 @@ export function register(on: On, options: PluginOptions): void {
       return {};
     });
     // While the focus is on, the mod takes its keys: `{}` takes a key, and `next(e)` lets it go
-    // on to the prompt (RES-301 point 2). While the focus is off, each key goes on.
-    on("ui.key", ($, e, next) => {
+    // on to the prompt (RES-301 point 2). While the focus is off, each key goes on. The hook
+    // waits for one read and one write of the focus value before it answers (R16.8).
+    on("ui.key", async ($, e, next) => {
       try {
-        if (takeStatuslineKey($, e)) {
+        if (await takeStatuslineKey($, e)) {
           return {};
         }
       } catch (error) {
