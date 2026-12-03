@@ -159,25 +159,24 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 57 |
-| 2 | 58 |
-| 3 | 59 |
-| 4 | 60 |
-| 5 | 61 |
-| 6 | 62 |
-| 7 | 63 |
-| 8 | 64 |
-| 9 | 65 |
-| 10 | 66 |
-| 11 | 67 |
-| 12 | 56 (checkpoint) |
-| 13 | 30 (checkpoint) |
-| 14 | 33, 35 |
-| 15 | 34 (checkpoint) |
-| 16 | 37 |
-| 17 | 38 (checkpoint) |
+| 1 | 58 |
+| 2 | 59 |
+| 3 | 60 |
+| 4 | 61 |
+| 5 | 62 |
+| 6 | 63 |
+| 7 | 64 |
+| 8 | 65 |
+| 9 | 66 |
+| 10 | 67 |
+| 11 | 56 (checkpoint) |
+| 12 | 30 (checkpoint) |
+| 13 | 33, 35 |
+| 14 | 34 (checkpoint) |
+| 15 | 37 |
+| 16 | 38 (checkpoint) |
 
-Critical path, 17 rows: 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 56, 30, 33, 34, 37, 38.
+Critical path, 16 rows: 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
