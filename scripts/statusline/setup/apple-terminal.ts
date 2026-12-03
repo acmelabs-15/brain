@@ -149,7 +149,10 @@ function run(argv) {
 }
 `;
 
-/** The answer of a script of JavaScript for Automation, or null when it does not run. */
+/**
+ * The answer of a script of JavaScript for Automation without the newline that `osascript` adds,
+ * or null when the script does not run.
+ */
 async function automation(script: string, ...args: string[]): Promise<string | null> {
   const output = await commandOutput(["osascript", "-l", "JavaScript", "-e", script, ...args]);
   return output === null ? null : output.replace(/\n$/u, "");
@@ -288,14 +291,14 @@ export async function writeStatuslineProfile(
     fontSize: FONT.size,
     lineSpacing: LINE_SPACING,
   };
-  if (`${text}\n` === (await readIfPresent(file))) {
+  if (text === (await readIfPresent(file))) {
     return { ...answer, result: "unchanged" };
   }
   if (options.dryRun) {
     return { ...answer, result: "would-write" };
   }
   const time = stamp(options.now ?? new Date());
-  const backup = await writeWithBackup(file, `${text}\n`, {
+  const backup = await writeWithBackup(file, text, {
     backupOf: (target) => `${target}.before-brain-${time}`,
   });
   return { ...answer, result: "written", backup };

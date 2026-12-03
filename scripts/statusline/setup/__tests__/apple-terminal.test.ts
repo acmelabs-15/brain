@@ -168,6 +168,7 @@ describe.skipIf(process.platform !== "darwin")("the statusline profile (R11.7)",
     expect(text).toContain("<key>FontWidthSpacing</key>\n\t<real>1</real>");
     // Each other setting of the person's profile stays.
     expect(text).toContain("<key>columnCount</key>\n\t<integer>120</integer>");
+    expect(text).toEndWith("</plist>\n");
     const archive = await fontArchive(file);
     expect(archive).toContain('"BrainMono-Regular"');
     expect(archive).toContain('"NSSize" => 16');
