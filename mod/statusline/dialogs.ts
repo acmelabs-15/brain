@@ -532,15 +532,15 @@ const BODY_KEYS: ReadonlySet<string> = new Set(["up", "down", "left", "right", "
  * the item of the key does not show whole, the body scrolls to it by the fewest rows that show
  * it whole, in one step. The key and the draw work the rows out with the same plain functions of
  * `mod/ui` (R16.8). At a site where the dialog shows whole, the row stays 0. It gives the same
- * object when the row does not change.
+ * object when the row does not change, and for a caller that does not know the site.
  */
 function scrolledToKey(
   dialog: DialogState,
   key: string,
   facts: FocusFacts,
-  site: DialogSite,
+  site: DialogSite | undefined,
 ): DialogState {
-  if (!BODY_KEYS.has(key)) {
+  if (site === undefined || !BODY_KEYS.has(key)) {
     return dialog;
   }
   const { body } = dialogLayout(dialogProps(dialog, facts, site));
@@ -569,8 +569,7 @@ export function dialogKey(
   if (key === "return") {
     return { closed: "applied", actions: appliedActions(dialog, facts) };
   }
-  const changed = changedDialog(dialog, key, facts);
-  return { dialog: site === undefined ? changed : scrolledToKey(changed, key, facts, site) };
+  return { dialog: scrolledToKey(changedDialog(dialog, key, facts), key, facts, site) };
 }
 
 /**
