@@ -35,8 +35,17 @@ export type StandInSite<Tree> = {
   readonly trees: readonly Tree[];
 };
 
-/** The stand-in for Claude Code as the host of the mod. */
-export type StandInHost = {
+/**
+ * The stand-in for Claude Code as the host of the mod. `Memory` is what one copy of the mod keeps
+ * in its module variables.
+ */
+export type StandInHost<Memory = undefined> = {
+  /** The memory of the copy of the mod that runs now. */
+  readonly memory: Memory;
+  /** A reload of the mod: each state value stays at its version, and the mod gets a new memory. */
+  readonly reload: () => void;
+  /** `/clear`: each state value is removed, with `lasts` or with none (RES-307, run s1). */
+  readonly clear: () => void;
   /**
    * `$.state`. A `get` that a draw makes notes its value for the site of that draw. A `set` is
    * refused while a draw runs. A `set` that lands asks for a new draw of each site whose last
@@ -77,6 +86,9 @@ function versionedValues() {
       values.set(name, { json: JSON.stringify(value), version: version + 1 });
       return { isSet: true, version: version + 1 };
     },
+    clear(): void {
+      values.clear();
+    },
   };
 }
 
@@ -85,7 +97,15 @@ const nameOf = (ref: StateAddress): string => `${ref.plugin}.${ref.key}`;
 /** What the host keeps of a site: the values that its last draw read, and a draw that is due. */
 type Site = { reads: Set<string>; isDue: boolean };
 
-export function standInHost(): StandInHost {
+/**
+ * A stand-in host with no state value: a new session. `memory` makes the memory of one copy of the
+ * mod; with none, the memory is `undefined`.
+ */
+export function standInHost<Memory = undefined>(
+  init: { readonly memory?: () => Memory } = {},
+): StandInHost<Memory> {
+  const newMemory = init.memory ?? (() => undefined as Memory);
+  let memory = newMemory();
   const stateValues = versionedValues();
   /** Each site with its draw. */
   const sites = new Map<Site, () => Promise<unknown>>();
@@ -94,6 +114,13 @@ export function standInHost(): StandInHost {
   let drawsRunning = 0;
 
   return {
+    get memory() {
+      return memory;
+    },
+    reload() {
+      memory = newMemory();
+    },
+    clear: stateValues.clear,
     state: {
       get: (ref) => {
         readsOfDraw.getStore()?.add(nameOf(ref));

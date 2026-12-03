@@ -97,3 +97,28 @@ describe("a draw of the stand-in", () => {
     expect(site.trees).toEqual(["absent"]);
   });
 });
+
+describe("a stand-in /clear and a stand-in reload", () => {
+  test("a /clear removes each state value, with no `lasts` and with `lasts`", async () => {
+    const host = standInHost();
+    await host.state.set(CUT, "on");
+    await host.state.set(FLAG, "open", { lasts: "transcript" });
+
+    host.clear();
+
+    expect(await host.state.get(CUT)).toEqual({ value: undefined, version: 0 });
+    expect(await host.state.get(FLAG)).toEqual({ value: undefined, version: 0 });
+  });
+
+  test("a reload keeps each state value at its version and gives the mod a new memory", async () => {
+    const host = standInHost({ memory: () => ({ draws: 0 }) });
+    await host.state.set(CUT, "on");
+    await host.state.set(CUT, "off");
+    host.memory.draws = 3;
+
+    host.reload();
+
+    expect(await host.state.get(CUT)).toEqual({ value: "off", version: 2 });
+    expect(host.memory).toEqual({ draws: 0 });
+  });
+});
