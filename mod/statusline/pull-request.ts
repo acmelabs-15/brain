@@ -188,6 +188,10 @@ function targetOf(
     : undefined;
 }
 
+function keyOf(target: PullRequestTarget): string {
+  return `${target.root}\n${target.branch}\n${target.remote}`;
+}
+
 /**
  * The working tree, the branch and the remote that a pull request number belongs to, as one
  * text. `undefined` when the number cannot show (`targetOf`).
@@ -197,7 +201,7 @@ export function pullRequestKey(
   options: OptionValues,
 ): string | undefined {
   const target = targetOf(repo, options);
-  return target === undefined ? undefined : `${target.root}\n${target.branch}\n${target.remote}`;
+  return target === undefined ? undefined : keyOf(target);
 }
 
 /** The git facts with this pull request number, or with none. The number is the last field. */
@@ -253,20 +257,18 @@ async function readAndWritePullRequest(
 ): Promise<void> {
   try {
     const { writer } = memory;
-    const before = writer.copy.statuslineRepo;
-    const target = targetOf(before, options);
+    const target = targetOf(writer.copy.statuslineRepo, options);
     if (target === undefined) {
       return;
     }
-    const { root, branch, remote } = target;
+    const key = keyOf(target);
     /**
      * Writes the number into the value that the copy has now, with no step between. False when
      * the copy has no more the working tree, the branch and the remote of the start.
      */
     const writeNumber = async (number: number | undefined): Promise<boolean> => {
       const repo = writer.copy.statuslineRepo;
-      const isSameBranch = pullRequestKey(repo, options) === pullRequestKey(before, options);
-      if (repo === undefined || repo === null || !isSameBranch) {
+      if (repo === undefined || repo === null || pullRequestKey(repo, options) !== key) {
         return false;
       }
       await writeState(writer, calls, "statuslineRepo", withPullRequest(repo, number));
@@ -283,6 +285,7 @@ async function readAndWritePullRequest(
     if (!(await writeNumber(number))) {
       return;
     }
+    const { root, branch, remote } = target;
     const entry = { branch, remote, number: number ?? null, readAt: await calls.now() };
     memory.repo.pullRequestReadAt = entry.readAt;
     if (!(await writePullRequestEntry(calls, root, entry))) {
