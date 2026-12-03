@@ -528,7 +528,15 @@ export async function drawStatuslineBand(
   let tree: RenderElement | undefined;
   try {
     const { isCollapsed, hasSurvey, bodyColumns, maxRows } = e.props;
-    const band = { surface: e.surface, isCollapsed, hasSurvey, columns: bodyColumns, maxRows };
+    const band = {
+      surface: e.surface,
+      isCollapsed,
+      hasSurvey,
+      columns: bodyColumns,
+      maxRows,
+      // The draw carries its viewport, so this is no call (R16.1, agent's choice 117).
+      isFullscreen: e.viewport?.isFullscreen === true,
+    };
     tree = await drawBand(drawState, focusCalls($), band, () => {
       // `drawBand` asks only on the terminal. The check gives `Image` its type.
       if (e.surface !== "terminal") {

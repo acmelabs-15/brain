@@ -508,6 +508,8 @@ describe("the test dialog of the multi select (R15.8, agent's choice 44)", () =>
       hints: ["move", "select", "apply", "close"],
       columns: 205,
       maxRows: 23,
+      // The band of this screen is in fullscreen rendering (DEC-209).
+      fullscreenBand: true,
       children: [
         {
           type: "select",
@@ -568,5 +570,73 @@ describe("the test dialog of the multi select (R15.8, agent's choice 44)", () =>
       taken: false,
       dialog: undefined,
     });
+  });
+});
+
+describe("the Model dialog in the band in fullscreen rendering, in a band of 15 rows (R15.5, R15.7, DEC-209)", () => {
+  // The screen of 160 by 44: the dialog of 20 rows does not fit the band. The reference has the
+  // one-row form there, in 8 rows.
+  const SCREEN = "full-160x44";
+  /** The row of the values of MODEL, and the row of the values of EFFORT and of FAST MODE. */
+  const MODEL_VALUES = /Haiku 5\.5.+Sonnet 5\.5.+Opus 5\.5.+Fable 5\.2/u;
+  const EFFORT_AND_FAST_MODE_VALUES = /low.+medium.+high.+xhigh.+max.+on.+off/u;
+  /**
+   * The row of the dialog that holds the values of EFFORT and of FAST MODE while the body shows
+   * the two controls whole: the header is the rows 0 to 4, and the values are the fourth of the
+   * 6 rows of a segment control.
+   */
+  const VALUES_ROW = 8;
+
+  test("the band draws the dialog in its full form: 14 rows and one blank row, with the title in its 1.5x cells and MODEL in the body", async () => {
+    const drawn = await drawnAfter(SCREEN, OPEN_MODEL);
+    const rows = bandText(drawn).split("\n");
+
+    expect(rows).toHaveLength(15);
+    expect(drawn.band?.at(-1)).toEqual([{ char: "\u{2800}" }]);
+    // A form with no 1.5x title has the title as text.
+    expect(rows.some((row) => row.includes("Model"))).toBe(false);
+    expect(rows.filter((row) => MODEL_VALUES.test(row))).toHaveLength(1);
+    expect(rows.some((row) => row.includes("xhigh"))).toBe(false);
+  });
+
+  test("Down on MODEL shows EFFORT and FAST MODE whole, side by side: the body moves 6 rows", async () => {
+    const drawn = await drawnAfter(SCREEN, [...OPEN_MODEL, "down"]);
+    const rows = bandText(drawn).split("\n");
+
+    expect(drawn.dialog?.bodyRow).toBe(6);
+    expect(rows).toHaveLength(15);
+    expect(rows.findIndex((row) => EFFORT_AND_FAST_MODE_VALUES.test(row))).toBe(VALUES_ROW);
+    expect(rows.some((row) => MODEL_VALUES.test(row))).toBe(false);
+  });
+
+  /** The control with the focus, and the first body row, as the props of the dialog have them. */
+  const focusOf = (drawn: Drawn) => ({
+    focused: segmentControls(drawn.dialog).find((control) => control.focused === true)?.label,
+    bodyRow: drawn.dialog?.bodyRow,
+  });
+
+  test("Down on EFFORT moves the focus sideways to FAST MODE, and moves no row of the body", async () => {
+    const onEffort = await drawnAfter(SCREEN, [...OPEN_MODEL, "down"]);
+    const onFastMode = await drawnAfter(SCREEN, [...OPEN_MODEL, "down", "down"]);
+
+    expect(focusOf(onEffort)).toEqual({ focused: "Effort", bodyRow: 6 });
+    expect(focusOf(onFastMode)).toEqual({ focused: "Fast mode", bodyRow: 6 });
+    // The rows hold the same texts: only the color of the two outlines differs.
+    expect(bandText(onFastMode)).toBe(bandText(onEffort));
+  });
+
+  test("with Haiku 5.5 chosen, FAST MODE keeps its place with the disabled look, and Down on EFFORT leaves the focus on EFFORT", async () => {
+    const drawn = await drawnAfter(SCREEN, [...OPEN_MODEL, "down", "down"], { run: "haiku" });
+    const valuesRow = (drawn.band?.[VALUES_ROW] ?? []).filter((cell) => "char" in cell);
+    const text = valuesRow.map((cell) => cell.char).join("");
+
+    expect(focusOf(drawn)).toEqual({ focused: "Effort", bodyRow: 6 });
+    expect(text).toMatch(EFFORT_AND_FAST_MODE_VALUES);
+    // The values of a disabled control are in the dim gray (RES-303, "SegmentControl").
+    const fastModeLetters = valuesRow
+      .slice(text.indexOf("max") + "max".length)
+      .filter((cell) => /[a-z]/u.test(cell.char));
+    expect(fastModeLetters.map((cell) => cell.char).join("")).toBe("onoff");
+    expect(new Set(fastModeLetters.map((cell) => cell.fg))).toEqual(new Set(["#7f848e"]));
   });
 });

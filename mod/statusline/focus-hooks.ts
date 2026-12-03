@@ -384,16 +384,13 @@ export async function paneClosed(
 export type BandDraw = BandFacts & {
   /** The surface that draws the band (`e.surface`). */
   readonly surface: string;
-  /** `bodyColumns` of the site. */
-  readonly columns: number;
-  /** `maxRows` of the site. */
-  readonly maxRows: number;
 };
 
 /**
  * A draw of the band above the prompt (`AbovePrompt`, R15.5, DEC-183): the tree of the open
- * dialog, `columns` wide and in the first form that fits `maxRows`, or `undefined` where the hook
- * gives `next(e)`: while no dialog is open, and while the dialog is in the pane.
+ * dialog, `columns` wide, or `undefined` where the hook gives `next(e)`: while no dialog is open,
+ * and while the dialog is in the pane. In fullscreen rendering the dialog has its full form at
+ * each `maxRows` (DEC-209); in the classic renderer it has the first form that fits `maxRows`.
  * - Claude Code raises `AbovePrompt` on each attached surface. Only the terminal has the
  *   statusline, its keys and `Image`, which draws the corners of the panel (R15.13). So only the
  *   band of the terminal counts: on each other surface the hook gives `next(e)` and reads no
@@ -401,6 +398,8 @@ export type BandDraw = BandFacts & {
  * - Each draw of the band of the terminal learns a collapse and a survey (`isCollapsed` and
  *   `hasSurvey` of the site). A dialog in the band closes then: the pill has the focus, and its
  *   hint row shows. The draw uses that at once, and the write of it goes after the draw (R16.4).
+ *   The draw also learns the size and the renderer of the band, and the same write holds them
+ *   (R16.8).
  * - While the focus is on and the band is collapsed, the hook gives one row: one cell U+2800
  *   with no colors, the empty row of the statusline (DEC-192). Claude Code does not put it on the
  *   screen. It shows its own row "plugin panel hidden" then, and lets Ctrl+X Ctrl+A or a click
@@ -428,8 +427,8 @@ export async function drawBand<Tree>(
   if (state.dialog === undefined) {
     return undefined;
   }
-  const site = { place: "band", columns: band.columns, maxRows: band.maxRows } as const;
-  return dialogTree(state, site, elements());
+  const { columns, maxRows, isFullscreen } = band;
+  return dialogTree(state, { place: "band", columns, maxRows, isFullscreen }, elements());
 }
 
 /**

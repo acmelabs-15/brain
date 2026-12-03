@@ -36,7 +36,8 @@ const PANE_ID = "brain-statusline-dialog";
 
 /** A draw of the band of a surface, as the `AbovePrompt` site tells it. */
 function bandOf(surface: string, isCollapsed: boolean): BandDraw {
-  return { surface, isCollapsed, hasSurvey: false, columns: band.columns, maxRows: band.maxRows };
+  const { columns, maxRows } = band;
+  return { surface, isCollapsed, hasSurvey: false, columns, maxRows, isFullscreen: true };
 }
 
 /**
@@ -172,6 +173,30 @@ describe("a key and the focus value (R16.8, agent's choice 79)", () => {
     });
   });
 
+  test("a key that scrolls the body of a dialog makes one read and one write of the focus value, and no other call (R16.8, DEC-209)", async () => {
+    // The Model dialog in a band of 15 rows in fullscreen rendering: Down moves the body 6 rows.
+    const mod = await startedMod("full-160x44");
+    await take(mod, OPEN_MODEL);
+    const callsBefore = mod.calls.asked.length;
+
+    const { taken, done } = await takeKey(mod.host.memory, mod.hooks, mod.after, "down");
+    await done;
+
+    const { dialog } = await focusNow(mod);
+    expect({
+      taken,
+      // The stand-in logs each call. The last one is the read of `focusNow`.
+      asked: mod.calls.asked.slice(callsBefore, -1),
+      actions: mod.recorder.calls,
+      bodyRow: dialog?.bodyRow,
+    }).toEqual({
+      taken: true,
+      asked: ["state.get statuslineFocus", "state.set statuslineFocus"],
+      actions: [],
+      bodyRow: 6,
+    });
+  });
+
   test("when another write came between its read and its write, the key reads and writes one more time", async () => {
     const mod = await startedMod();
     await take(mod, ["statusline-focus"]);
@@ -302,6 +327,51 @@ describe("a draw and the focus value (R16.4)", () => {
     });
   });
 
+  test("while the focus is on, a draw of the band writes the columns, the rows and the renderer of the band after the draw, and a second draw writes nothing (R16.8)", async () => {
+    const mod = await startedMod("full-160x44");
+    let writes = focusWrites(mod);
+    /** The writes of the focus value since the step before, and the band in the value now. */
+    const step = async () => {
+      const before = writes;
+      writes = focusWrites(mod);
+      const focus = await focusNow(mod);
+      return { writes: writes - before, band: focus.band };
+    };
+
+    // With the focus off no key reads the band, and a draw of the band writes nothing.
+    await mod.sites.band.draw();
+    await mod.host.settle();
+    const focusOff = await step();
+    await runFocusCommand(mod.host.memory, mod.hooks);
+    const command = await step();
+    // The band read the focus value, so Claude Code draws it again after the write of the command.
+    await mod.host.settle();
+    const afterTheDraw = await step();
+    await mod.sites.band.draw();
+    await mod.host.settle();
+    const secondDraw = await step();
+
+    const learned = { columns: 155, maxRows: 15, isFullscreen: true };
+    expect({ focusOff, command, afterTheDraw, secondDraw }).toEqual({
+      focusOff: { writes: 0, band: undefined },
+      command: { writes: 1, band: undefined },
+      afterTheDraw: { writes: 1, band: learned },
+      secondDraw: { writes: 0, band: learned },
+    });
+  });
+
+  test("a draw of the band with a dialog whose body scrolls makes no call but the read of the focus value (R16.13, DEC-209)", async () => {
+    const mod = await startedMod("full-160x44");
+    await take(mod, [...OPEN_MODEL, "down"]);
+    const callsBefore = mod.calls.asked.length;
+
+    const tree = await mod.sites.band.draw();
+
+    // The stand-in logs each call, so a new call in the draw is in this list.
+    expect(mod.calls.asked.slice(callsBefore)).toEqual(["state.get statuslineFocus"]);
+    expect(tree).toBeDefined();
+  });
+
   test("a draw of the pane with no dialog closes the pane, and writes that after the draw", async () => {
     const mod = await startedMod();
     await take(mod, [...OPEN_MODEL, "band-toggle", "return"]);
@@ -396,6 +466,24 @@ describe("a reload of the mod (R16.8, agent's choice 80)", () => {
       dialog: reference("main-full-210x60-06-model-dialog").band,
       calls: [],
     });
+  });
+
+  test("keeps the first body row of a dialog in the band (DEC-209)", async () => {
+    // The Model dialog in a band of 15 rows in fullscreen rendering: Down moves the body 6 rows.
+    const mod = await startedMod("full-160x44");
+    await take(mod, [...OPEN_MODEL, "down"]);
+    const before = await terminalBandDraw(mod, false);
+
+    mod.host.reload();
+    await startFocus(mod.host.memory, mod.hooks);
+    const after = await terminalBandDraw(mod, false);
+
+    const { dialog } = await focusNow(mod);
+    expect(dialog?.bodyRow).toBe(6);
+    expect(after === undefined ? undefined : dialogCellsOf(after)).toEqual(
+      before === undefined ? undefined : dialogCellsOf(before),
+    );
+    expect(after).toBeDefined();
   });
 
   test("closes a dialog in the pane: the start closes the pane and writes the dialog as closed, with the focus on its pill", async () => {

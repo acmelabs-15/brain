@@ -116,23 +116,31 @@ declare module "claude-code" {
         draws: boolean;
         shown: readonly ("directory" | "model")[];
         stop?: "directory" | "model";
+        /** `bodyRow` is the first body row of the dialog (R15.5); absent: 0. */
         dialog?:
-          | { kind: "directory"; pill: "directory"; chosen: number }
+          | { kind: "directory"; pill: "directory"; chosen: number; bodyRow?: number }
           | {
               kind: "multiSelectTest";
               pill: "directory";
               chosen: readonly number[];
               cursor: number;
+              bodyRow?: number;
             }
           | {
               kind: "model";
               pill: "model";
               focused: "model" | "effort" | "fastMode";
               chosen: { model: number; effort: number; fastMode: number };
+              bodyRow?: number;
             };
         dialogInPane: boolean;
         paneOpen: boolean;
         bandHidden: boolean;
+        /**
+         * The size and the renderer of the band, by its last draw (R16.8). Absent while the
+         * focus is off.
+         */
+        band?: { columns: number; maxRows: number; isFullscreen: boolean };
         /** Absent while the focus is off. */
         facts?: {
           directory: string;

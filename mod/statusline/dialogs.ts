@@ -14,6 +14,7 @@
 import type { Elements } from "../ui/cells";
 import { Dialog, dialogLayout } from "../ui/dialog";
 import type { DialogProps, DialogSegmentControl } from "../ui/dialog";
+import { bodyRowAfterKey } from "../ui/dialog-body";
 import { valueAfter } from "../ui/segment-control";
 import { itemAfter, toggled } from "../ui/select";
 import type { SelectItem } from "../ui/select";
@@ -26,11 +27,17 @@ import { lastName } from "./pills-left";
 /** The controls of the Model dialog, top to bottom: MODEL, EFFORT and FAST MODE (R15.7). */
 export type ModelControl = "model" | "effort" | "fastMode";
 
-/**
- * The dialog that is open, with the pill that owns it: Esc closes the dialog, and that pill has
- * the focus again (R15.5).
- */
-export type DialogState =
+/** What each open dialog holds of its body (R15.5, R16.8, agent's choice 127). */
+type DialogBodyState = {
+  /**
+   * The first body row of the dialog in the band in fullscreen rendering: the first row of its
+   * controls that the body shows, counted from 0. A key in the dialog writes it. Absent: 0.
+   */
+  readonly bodyRow?: number;
+};
+
+/** What an open dialog of each kind holds, with the pill that owns it. */
+type DialogOfKind =
   /** The Directory dialog (R15.6): one single select with three items. */
   | {
       readonly kind: "directory";
@@ -62,6 +69,12 @@ export type DialogState =
        */
       readonly chosen: Readonly<Record<ModelControl, number>>;
     };
+
+/**
+ * The dialog that is open, with the pill that owns it: Esc closes the dialog, and that pill has
+ * the focus again (R15.5).
+ */
+export type DialogState = DialogOfKind & DialogBodyState;
 
 /** The Model dialog, as a member of `DialogState`. */
 type ModelDialog = Extract<DialogState, { kind: "model" }>;
@@ -364,22 +377,6 @@ function changedDialog(dialog: DialogState, key: string, facts: FocusFacts): Dia
 }
 
 /**
- * A key in an open dialog, as `ui.key` names it, in lower case (R15.5; RES-303, "Keys, actions
- * and hint words"). Enter applies the dialog with no confirmation, and Esc closes it. Each other
- * key stays in the dialog, also a key that does nothing there: the dialog takes each key while
- * it is open.
- */
-export function dialogKey(dialog: DialogState, key: string, facts: FocusFacts): DialogKeyResult {
-  if (key === "escape") {
-    return { closed: "back-to-pill" };
-  }
-  if (key === "return") {
-    return { closed: "applied", actions: appliedActions(dialog, facts) };
-  }
-  return { dialog: changedDialog(dialog, key, facts) };
-}
-
-/**
  * The pane of the dialogs (R15.5, DEC-183): the id that `$.ui.open` and `$.ui.close` get, and the
  * `requestId` of its `Pane` site. The statusline has one pane, because one dialog is open at
  * most. Claude Code has one pane for each id over all plugins, so the id names the plugin.
@@ -419,6 +416,11 @@ export type DialogSite = {
   readonly place: DialogPlace;
   readonly columns: number;
   readonly maxRows: number;
+  /**
+   * The site is in fullscreen rendering: `isFullscreen` of the viewport of its draw is `true`.
+   * Only the band reads it (R15.5, agent's choice 117).
+   */
+  readonly isFullscreen?: boolean;
 };
 
 /** The title, the description, the hints and the children of a dialog: the props with no site. */
@@ -499,13 +501,75 @@ function dialogContent(dialog: DialogState, facts: FocusFacts): DialogContent {
   }
 }
 
-/** The props of a dialog for `Dialog` of `mod/ui` at a site of a size (R15.5). */
+/**
+ * The props of a dialog for `Dialog` of `mod/ui` at a site of a size (R15.5). The band in
+ * fullscreen rendering gets the full form at each `maxRows` (DEC-209). Each other site, and a
+ * site with no place, gets the first form that fits it.
+ */
 export function dialogProps(
   dialog: DialogState,
   facts: FocusFacts,
-  site: Pick<DialogSite, "columns" | "maxRows">,
+  site: Pick<DialogSite, "columns" | "maxRows"> & Partial<DialogSite>,
 ): DialogProps {
-  return { ...dialogContent(dialog, facts), columns: site.columns, maxRows: site.maxRows };
+  return {
+    ...dialogContent(dialog, facts),
+    columns: site.columns,
+    maxRows: site.maxRows,
+    fullscreenBand: site.place === "band" && site.isFullscreen === true,
+    bodyRow: dialog.bodyRow,
+  };
+}
+
+/**
+ * The keys that bring their control or their item back into the body of a dialog (R15.5, agent's
+ * choice 121): Up and Down, which move the focus, the chosen item or the cursor, and Left, Right
+ * and Space, which change a value there.
+ */
+const BODY_KEYS: ReadonlySet<string> = new Set(["up", "down", "left", "right", "space"]);
+
+/**
+ * A dialog with its first body row after a key at a site (R15.5, DEC-209). When the control or
+ * the item of the key does not show whole, the body scrolls to it by the fewest rows that show
+ * it whole, in one step. The key and the draw work the rows out with the same plain functions of
+ * `mod/ui` (R16.8). At a site where the dialog shows whole, the row stays 0. It gives the same
+ * object when the row does not change, and for a caller that does not know the site.
+ */
+function scrolledToKey(
+  dialog: DialogState,
+  key: string,
+  facts: FocusFacts,
+  site: DialogSite | undefined,
+): DialogState {
+  if (site === undefined || !BODY_KEYS.has(key)) {
+    return dialog;
+  }
+  const { body } = dialogLayout(dialogProps(dialog, facts, site));
+  const { bodyRow = 0 } = dialog;
+  const next = bodyRowAfterKey(body, bodyRow);
+  return next === bodyRow ? dialog : { ...dialog, bodyRow: next };
+}
+
+/**
+ * A key in an open dialog, as `ui.key` names it, in lower case (R15.5; RES-303, "Keys, actions
+ * and hint words"). Enter applies the dialog with no confirmation, and Esc closes it. Each other
+ * key stays in the dialog, also a key that does nothing there: the dialog takes each key while
+ * it is open.
+ * `site` is the site where the dialog draws, when the caller knows it: the body of a dialog in
+ * the band in fullscreen rendering scrolls to the control or the item of the key (`scrolledToKey`).
+ */
+export function dialogKey(
+  dialog: DialogState,
+  key: string,
+  facts: FocusFacts,
+  site?: DialogSite,
+): DialogKeyResult {
+  if (key === "escape") {
+    return { closed: "back-to-pill" };
+  }
+  if (key === "return") {
+    return { closed: "applied", actions: appliedActions(dialog, facts) };
+  }
+  return { dialog: scrolledToKey(changedDialog(dialog, key, facts), key, facts, site) };
 }
 
 /**
@@ -530,10 +594,10 @@ export function dialogPane(dialog: DialogState, facts: FocusFacts): DialogPane {
 }
 
 /**
- * The tree of the open dialog at a site, in the first form that fits it (R15.5), or `undefined`
- * while that site does not draw it: while no dialog is open, and at the site that is not the
- * place of the dialog. The band and the pane both draw the dialog with this function; `focus` is
- * the focus state of the mod.
+ * The tree of the open dialog at a site, in the form of that site (R15.5, `dialogProps`), or
+ * `undefined` while that site does not draw it: while no dialog is open, and at the site that is
+ * not the place of the dialog. The band and the pane both draw the dialog with this function;
+ * `focus` is the focus state of the mod.
  */
 export function dialogTree<Tree>(
   focus: {

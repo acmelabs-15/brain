@@ -25,8 +25,8 @@
  *   {waitFor: "text", timeoutMs?}  wait until a row holds the text
  *   {wait: ms}                     wait
  *   {keys: "text"}                 type into the session
- *   {snap: "name", checkSite?: true, pills?: {texts: [...]} | false, holds?: [...],
- *    lacks?: [...], prompt?: "text",
+ *   {snap: "name", renderers?: [...], checkSite?: true, pills?: {texts: [...]} | false,
+ *    holds?: [...], lacks?: [...], prompt?: "text",
  *    countRows?: {text, expect}}   save the screen and check the site mod or the pills of the Brain
  *                                  mod (or that no glyph of the statusline shows), texts that a
  *                                  row holds and texts that no row holds (a glyph as `{U+16D4}`),
@@ -38,7 +38,8 @@
  *   {settings: {...}}              write over the user settings file, as a hand edit does
  *   {run: ["git", ...]}            run git in the project, for 10 s at most
  *
- * `site` is needed only by a snap with `checkSite`.
+ * `site` is needed only by a snap with `checkSite`. A snap with `renderers` is taken only in a
+ * renderer of that list (`stepsFor` in lib.ts).
  *
  * It fails when a check fails, when a count of rows or the text of the prompt differs, when the pill cells differ between
  * the renderers, when the Brain mod did not load, or when a request went to the model API.
@@ -66,6 +67,7 @@ import {
   startSession,
   startStandIn,
   statuslineGlyph,
+  stepsFor,
 } from "./lib";
 
 const here = import.meta.dir;
@@ -224,7 +226,7 @@ async function runSession(
     focusKey: testCase.focusKey,
   });
   try {
-    for (const step of testCase.steps) {
+    for (const step of stepsFor(testCase.steps, renderer)) {
       if ("waitFor" in step) {
         if (!(await session.waitFor(step.waitFor, step.timeoutMs ?? defaultTimeoutMs))) {
           const screen = await session.screen();
