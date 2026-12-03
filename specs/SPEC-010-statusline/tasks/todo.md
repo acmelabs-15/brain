@@ -631,6 +631,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 **Note from tasks 11 and 12:** `pills-left.ts` and `pills-right.ts` each have small helpers for a switch, a label and an icon (`pickValue`, `labelValue`); move them into one shared file.
 
+**Notes from task 65:** (1) A pull request read that fails writes a store entry with the number `null`, as a read that finds no pull request: `readPullRequest` gives `undefined` for the two. Each session of the working tree then shows no number for up to 5 minutes; before, a failed read took the number away in its own session only. Decide if a failed read writes no entry. (2) A session that does not read can show an old number for up to 10 minutes. (3) Two sessions that start a read in the same second each run `git ls-remote`; the entry has no claim. (4) The fifth miss of `changeStored` and its log line have no test. (5) `$.store` of the built mod ran in no real session before task 67.
+
 **Notes from tasks 62 and 63:** (1) Three places have the rule "one read at a time, one more read after it": `startRead` of `session-read.ts`, the account read of `account-facts.ts`, and `startOneRead` of `kept-read.ts`; the first two can use `startOneRead`. (2) Three places take a state value into the writer's copy at `session.start`: `takeIntoCopy` and `takeCutIntoCopy` of `session-read.ts`, `startAccount`, and `startRepo`; one shared function in `atoms.ts` is the fix. (3) The file name `kept-read.ts` is from a read that is gone. (4) R16.2 writes `statuslineAccount: AccountPillFacts` in its code block; in the code the shape is `AccountValue`. (5) No real session ran for the `classic.FileChanged` hook with no flag (RES-307: "Not tested: either way in the built mod").
 
 **Notes from task 60:** (1) The error guard `afterPass` of `session-read.ts`, for the three hooks that give the answer of `next(e)` (`config.set`, `session.load`, `session.compact`), has no test; the `try` blocks of the other hooks in `register.ts` and `api.ts` have none too. (2) No run shows that `$.session.model()` gives the new id when `next(e)` of a `config.set` for the `model` row resolves; RES-308 has that fact for the `fast` row only. (3) A session read that runs at `session.measure` or at `session.compact` can write an older figure after the write of the event; the next read corrects it.
@@ -1280,15 +1282,15 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write the store value `statuslinePullRequests` of R16.6 (Peter, 2026-12-02; agent's choice 66 for the key and the fields) in `mod/statusline/store.ts`: a map from the root of a working tree to `{ branch, remote, number, readAt }`. `session.start` and a new branch read the entry of this working tree. The end of each pull request read writes it with `ifVersion`.
 
 **Acceptance criteria:**
-- [ ] A new stand-in session of a working tree whose entry has the same branch and remote writes the stored number into `statuslineRepo` at the start, before any read.
-- [ ] No read starts while that entry is younger than 5 minutes. An older entry shows and starts one read.
-- [ ] An entry of another branch or remote is not used.
-- [ ] The write at the end of a read removes each entry that is older than 24 hours.
-- [ ] Two stand-in sessions that write at one time: the write with the older version reads the value again and writes again.
-- [ ] The replay and the default look check pass with no change of test data.
+- [x] A new stand-in session of a working tree whose entry has the same branch and remote writes the stored number into `statuslineRepo` at the start, before any read.
+- [x] No read starts while that entry is younger than 5 minutes. An older entry shows and starts one read.
+- [x] An entry of another branch or remote is not used.
+- [x] The write at the end of a read removes each entry that is older than 24 hours.
+- [x] Two stand-in sessions that write at one time: the write with the older version reads the value again and writes again.
+- [x] The replay and the default look check pass with no change of test data.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate`, which lists the store calls.
+- [x] `bun test mod/statusline`; `bun run validate`, which lists the store calls.
 
 **Files likely touched:**
 - `mod/statusline/store.ts` (new)
@@ -1300,6 +1302,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** S
 
 ## Task 66: The store: the account data moves
+
+**Notes from task 65:** `T65-result.md` in the build results folder has the part "The interface, for task 66": the exports of `mod/statusline/store.ts` (`StoredCalls<Value>`, `StoreCalls`, `changeStored`); a new store value adds its key to `StoreCalls.store`, and `api.ts` and the draw stand-in then need the two calls of that key; `changeStored` is a read, a change and a write with `ifVersion`, 5 writes at most; the claim of R6.5 (`ifVersion: 0`, one try, no second write) is not `changeStored`, so this task calls `set` of its `StoredCalls` directly for a claim; how `api.ts` spells `$.store.get(key, { isVersioned: true })` and `$.store.set(key, value, options)`; and how a test makes two stand-in sessions on one store.
 
 **Notes from task 63:** `T63-result.md` in the build results folder has the part "The interface, for tasks 64 and 66". The account read gets the shared data from one call, `AccountFactCalls.accountData`, which is `sharedAccountData($)` in `api.ts`; the move to the store changes that function and the round. "`session.start` writes a stored value into its atom" is `startAccount`: its read gets the data and writes the value, so no second path is necessary. `readAccountFacts` reads no shared data for a session that takes no part (`takesPartInAccountData`); that rule stays in one place.
 

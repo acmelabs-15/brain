@@ -155,7 +155,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 62 | Git and the pull request number as a state value | task | resolved | 59, 60 | ead8470f (merge of cd559acb, which holds the merge of the head with task 63); `bun run check` on cd559acb, the same tree as the merge: 2571 tests pass, 0 fail, 4 skip, and no workspace finding; `bun run validate`: accepted with one approved warning; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (2 changes; `keptRead` goes with its tests); the agent's choice 94 answers its question, and task 64 builds it; no real session ran for the file watch with no flag |
 | 63 | The account value | task | resolved | 58, 59 | 56faee3f (merge of 822edd8d, which holds the merge of the head with tasks 60 and 33); `bun run check` on 822edd8d: 2569 tests pass, 0 fail; the merge adds docs only, and the workspace check passes on it; `bun run validate`: accepted with one approved warning; the replay and the default look check pass with no change of test data; two runs of each long command, the second one after the merge of the head, because the tree was new; the code simplification step ran (2 changes); the agent's choice 93 answers its three questions |
 | 64 | The timer and the clock | task | open | 59, 62, 63 | — |
-| 65 | The store: the pull request entries | task | open | 62 | — |
+| 65 | The store: the pull request entries | task | resolved | 62 | 1d7bf266 (merge of bec6a8f6, which holds the merge of the head with task 61); `bun run check` on bec6a8f6, the same tree as the merge: 2586 tests pass, 0 fail, 4 skip, and no workspace finding; `bun run validate`: accepted with one approved warning, and it lists `$.store.get` and `$.store.set`; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (3 changes); the agent's choice 96 answers its question; no real session ran with the store |
 | 66 | The store: the account data moves | task | open | 63, 64, 65 | — |
 | 67 | The screen test, the docs and the Changeset | task | open | 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68 | — |
 | 68 | Three differences from the reference: the plain text name, the pane rows and a pane that fails | task | resolved | 58 | 65731453 (merge of f1098e6a); `bun run check` on f1098e6a: 2523 tests pass, 0 fail, 4 skip; the merge adds docs only, and the workspace check passes on it; the replay passes its 174 states with one new named exception, the rows of the `ui.open` call (DEC-199); `bun run validate`: accepted with one approved warning; `bun run statusline:screen` with `focus.json` and the new `focus-pane.json`: pass, 3 sessions, and the inline pane of the classic renderer shows all 26 rows of the Model dialog; each long command ran one time; the code simplification step ran and found nothing to change; the agent's choices 87 and 89 |
@@ -163,7 +163,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 64, 65 |
+| 1 | 64 |
 | 2 | 66 |
 | 3 | 67 |
 | 4 | 56 (checkpoint) |
@@ -175,8 +175,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 
 Critical path, 9 rows: 64, 66, 67, 56, 30, 33, 34, 37, 38.
 
-Files that more than one task in a wave touches:
-- Wave 1: `mod/statusline/api.ts` (64, 65)
+Files that more than one task in a wave touches: none.
 
 Phases that share a wave: none.
 
