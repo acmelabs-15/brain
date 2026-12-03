@@ -1,6 +1,7 @@
 /**
- * The settings steps of the statusline setup (SPEC-010 R11.3 and R11.8). The setup in
- * skills/setup-brain starts this script only after the person says yes.
+ * The settings steps of the statusline setup (SPEC-010 R11.1, R11.3 and R11.8). The setup in
+ * skills/setup-brain starts read before its offer of the statusline, and a write only after the
+ * person says yes or asks for it.
  *
  *   bun scripts/statusline/setup/settings.ts <command> [--data-dir <dir>] [--project <dir>]
  *       [--plugin-list <file>] [--managed-dir <dir>] [--managed-plist <file>]
