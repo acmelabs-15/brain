@@ -274,6 +274,11 @@ The setup is a reference file of setup-brain, `skills/setup-brain/STATUSLINE.md`
 7. **The terminal config,** one map for the codes U+16A0-U+16DF, U+E0D6-U+E0D7 and U+100000-U+10FFFF to `Brain` (DEC-159), and for the four ranges of the glyph sets of R15.9: U+1400-U+167F, U+2C00-U+2C5F, U+2C80-U+2C85 and U+A640-U+A666 (RES-303, `final/ghostty-config-r89font` lines 29 to 39). The last message tells the person the consequence of R15.10 **(agent's choice 193)**:
    - Ghostty: `font-codepoint-map` lines (RES-269).
    - iTerm2: the Special Exceptions of the profile, with the non-ASCII font option (RES-269). The way to write them is a task of the plan.
+   - **The round ends of a pill in iTerm2 (row 84).** The ends are U+E0B4 and U+E0B6, outside the codes of `Brain`. Ghostty draws these two codes itself. iTerm2 takes them from a font, and Monaco, the font of a new profile, does not have them: at Peter's setup test each end was a box with "?". So the iTerm2 profile also has one Special Exception for each of the two codes, to the Nerd Font of R11.5: the `terminal` file of the chosen style. Peter approved this fix.
+     - The script gets the name of the font from that file: its PostScript name, name ID 6, such as `GoogleSansCodeNFM`. iTerm2 gives the font name of a Special Exception to `NSFont(name:size:)`, which reads that name **(agent's choice, row 84)**.
+     - A Special Exception of the person's profile is cut at the two codes, as at the codes of `Brain` **(agent's choice, row 84)**.
+     - iTerm2 finds the font only when it is installed. After a download (R11.5) it is not installed, so the ends stay a box, and the last message says how to install the file (R11.9) **(agent's choice, row 84)**.
+     - The Ghostty config does not change. The two other codes that the mod draws outside the codes of `Brain`, the spacer U+2800 and the cut mark U+2026, need no entry: from Monaco, macOS gives Apple Braille for U+2800, and Monaco has U+2026.
    - kitty and Apple Terminal: gone (DEC-210, DEC-211).
    - Before each write the setup keeps a copy of the old file. It removes the old lines of Peter's font "Statusline Bar 18" in the same write, because one code maps to one font (DEC-158). It removes no old font file `StatuslineBar*` and asks no question for them: they stay, and the last message names them **(agent's choice 194)**.
    - The font file, the terminal config and the key binding have one place on a Mac, so they do not follow a scope (DEC-215). A statusline of the person's own that uses the codes of this map shows them in the font `Brain`, in each project.
@@ -296,10 +301,12 @@ The setup is a reference file of setup-brain, `skills/setup-brain/STATUSLINE.md`
 9. **The last message** tells the person (DEC-216):
    - Each file that changed, each copy of an old file, each download and each app that the setup installed.
    - What stayed as it is: a `statusLine` command of the person's own, a binding of `ctrl+x s` that another action holds, and old `StatuslineBar*` font files.
-   - The settings file that holds the switch. For a project or local file: the statusline shows from the next Claude Code session in this project, and in no other project (R9.6).
-   - Open a new terminal window after the first setup. Restart the terminal after a later build, which ends each program in it, a Claude Code session too (DEC-158).
+   - The statusline and Ctrl+X S work from the next Claude Code session in this project, not in the session that ran the setup: the mod of that session started with the switch off (row 84).
+   - The settings file that holds the switch. For a project or local file: the statusline shows in this project, and in no other project (R9.6).
+   - Open a new terminal window after the first setup, and start Claude Code in this project there. Restart the terminal after a later build, which ends each program in it, a Claude Code session too (DEC-158). The message says how to restart: quit the terminal app, for example with Cmd+Q, open it again, and start Claude Code in this project (row 84).
+   - With iTerm2 and a Nerd Font from the download of R11.5: each pill end shows a box until the font is installed. The message gives the `terminal` file and says how to install it (R11.7; row 84).
    - A terminal that is not set up shows wrong glyphs. In a terminal that is set up, real text of the four ranges of R11.7 shows statusline shapes (R15.10).
-   - Press `Esc` in the options dialog of Claude Code to keep each default live (DEC-153). Press Ctrl+X S to give the statusline the keyboard focus.
+   - Press `Esc` in the options dialog of Claude Code to keep each default live (DEC-153). In the next session, Ctrl+X S gives the statusline the keyboard focus (row 84).
 10. **The line of the final report** is gone (DEC-216). The repo setup of setup-brain named the statusline setup there while `statusline` was not `on` (DEC-130). The offer of R11.1 takes its place.
 11. The description of setup-brain names the statusline, so that "set up the statusline" or "turn the statusline off" reaches the skill (DEC-130). It does not name an old statusline (DEC-216). The words are set in the plan. No evaluation runs with a real model (DEC-210).
 
