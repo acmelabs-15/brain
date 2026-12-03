@@ -1512,13 +1512,13 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Peter decided the new dialog at checkpoint 56 (DEC-209, RES-310): a dialog in the band always has its full form, with a fixed header and footer and a body that scrolls. He decided its place: after checkpoint 56 and before checkpoint 30. This task is the define and plan step, not the build: change SPEC-010 R15.5 and its neighbors to the ten points of DEC-209, and write the plan rows and the task blocks of the build through the planning skill, with a checkpoint for Peter's look before row 30. The throwaway prototype and its result file are in `session-7/dialog-scroll-proto/` and `session-7/P72-result.md` of the scratch folder.
 
 **Acceptance criteria:**
-- [ ] Peter looked at the last state of the prototype (the wheel by rows, the animation of the focus, EFFORT beside FAST MODE, the minimum height in a low window), and each new answer of his is in a decision record.
-- [ ] SPEC-010 R15.5, R15.8, R15.11, R15.13 and the Testing Strategy say the new dialog with the mark (DEC-209); each rule that the old forms had is changed in place or removed.
-- [ ] The plan has the rows of the build and one checkpoint row for Peter's look, each row with its block; row 30 waits for that checkpoint. Peter approved the size, the edges and the boundaries of the rows.
-- [ ] The golden states that change are counted, and the plan says how the replay treats them (DEC-185).
+- [x] Peter looked at the last state of the prototype (the wheel by rows, the animation of the focus, EFFORT beside FAST MODE, the minimum height in a low window), and each new answer of his is in a decision record.
+- [x] SPEC-010 R15.5, R15.8, R15.11, R15.13 and the Testing Strategy say the new dialog with the mark (DEC-209); each rule that the old forms had is changed in place or removed.
+- [x] The plan has the rows of the build and one checkpoint row for Peter's look, each row with its block; row 30 waits for that checkpoint. Peter approved the size, the edges and the boundaries of the rows.
+- [x] The golden states that change are counted, and the plan says how the replay treats them (DEC-185).
 
 **Verification:**
-- [ ] `bun run workspace:check`.
+- [x] `bun run workspace:check`.
 
 **Files likely touched:**
 - `specs/SPEC-010-statusline/spec.md`
@@ -1555,3 +1555,111 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - `skills/setup-brain/STATUSLINE.md`, `specs/SPEC-010-statusline/spec.md`, `docs/statusline.md`
 
 **Scope:** L
+
+## Task 75: The full form of `Dialog`, with a header, a body and a footer
+
+**Description:** Build the new dialog of SPEC-010 R15.5 (DEC-209) as plain rows in `mod/ui`, before a site uses it. `Dialog` gets two more plain props: whether its site is the band in fullscreen rendering, and the first body row. With the first prop off it gives the forms of today, so the mod draws as before. With it on, `Dialog` always gives the full form: a dialog that fits `maxRows` whole, and each other dialog with a fixed header, a fixed footer and a body that shows a part of the rows of the controls. The task also builds the plain functions of the first body row, which the keys of task 76 and the wheel of task 78 call. The prototype in `session-8/dialog-scroll-proto/` of the scratch folder is a throwaway: take its decisions, and write the code new.
+
+**Acceptance criteria:**
+- [ ] With the new prop off, `dialogLayout` gives the rows of today for each case of `dialog.test.ts`. No test data changes, and the replay passes its 174 states with no new exception.
+- [ ] For the band in fullscreen rendering, a dialog that fits `maxRows` gives its full form whole, with no other row. At `maxRows` 23 its rows equal the rows of today's form with the blank rows, the 1.5x title and EFFORT beside FAST MODE.
+- [ ] A dialog that does not fit takes `maxRows − 1` rows, and one blank row follows it. Its header rows and its footer rows equal those of the same dialog drawn whole at the same width. Each row of the body equals a row of that dialog, from the first body row on, but for a mark and for the 3 free cells of a select. A cut is at a row edge, and the body fills each of its rows.
+- [ ] The marks are as R15.5 says: `↑` (U+2191) only with rows above the body, `↓` (U+2193) only with rows below it, each in `#7f848e` in the last cell of the content.
+- [ ] The minimum height is 14 rows for the Model dialog, 12 for the Directory dialog and 11 for the test dialog, and 1 more with a description of 2 lines. At that exact height the dialog takes each row of the band with no blank row. Below it the dialog keeps the minimum height, and the layout says that it is taller than the band.
+- [ ] Plain functions, tested at seam 1: the first body row after a key (the fewest rows that show the focused control, the chosen item or the item at the cursor whole; EFFORT and FAST MODE are in the same rows; the label of a select counts with its first item), after a wheel tick (2 rows by the sign of `by`, inside the range), and inside the range after a change of `maxRows`.
+
+**Verification:**
+- [ ] `bun test mod/ui mod/statusline/__tests__/focus-golden.test.ts`; `bun run typecheck`.
+- [ ] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
+
+**Files likely touched:**
+- `mod/ui/dialog.ts`
+- `mod/ui/dialog-body.ts` (new, if the functions of the first body row get a file of their own)
+- `mod/ui/__tests__/dialog.test.ts`, `mod/ui/__tests__/dialog-body.test.ts`
+- `specs/SPEC-010-statusline/spec.md` (the line of a new file in "Project Structure")
+
+**Scope:** M
+
+## Task 76: The new dialog in the band: the full form at each window height, and Up and Down scroll the body
+
+**Description:** The band in fullscreen rendering draws each dialog with the new form of task 75 (SPEC-010 R15.5, R15.7, R16.8; DEC-209). The draw of the band learns `maxRows`, `bodyColumns` and `isFullscreen` of its viewport, and it writes them after the draw as the field `band` of the focus value. The open dialog holds its first body row, `bodyRow`. Up and Down, and Left, Right and Space, write the new first body row with the write of the key. In this task the body jumps in one step, which is also the rule for reduced motion; task 77 adds the move. The classic renderer and the pane keep the first form that fits (DEC-209, point 10). The replay gets the renderer of each screen and the one named exception of R15.11.
+
+**Acceptance criteria:**
+- [ ] In fullscreen rendering at `maxRows` 15 the band draws the Model dialog in its full form: 14 rows and one blank row, with EFFORT beside FAST MODE. Down on MODEL shows EFFORT and FAST MODE whole. Down on EFFORT moves the focus to FAST MODE and moves no row of the body. With Haiku 5.5 chosen, FAST MODE keeps its place with the disabled look, and Down on EFFORT leaves the focus on EFFORT. One test at seam 2 for each.
+- [ ] With `isFullscreen` `false` or absent, and in the pane, each dialog is as today: the 58 states of the classic renderer and the 6 states of the pane pass in the replay with no new exception.
+- [ ] The replay passes its 174 states, and no golden file changes. The 29 states at 210 by 60 in fullscreen rendering that show a dialog in the band pass with no new exception. The 29 states at 160 by 44 that show a dialog in the band are one named exception: the replay does not compare their band rows, and it still compares the statusline rows, that the pane has no rows, each recorded call and the text of the prompt. The state `main` 32 at 160 by 44 is also in the exception of R16.9: after the task, each exception still names a difference in each of its states.
+- [ ] The state rules hold (R16.1, R16.4, R16.8). The field `band` is a part of the write after the draw of the band. A key makes one read and one write of the focus value and no further call. The test of the calls in a draw passes for a band with a dialog whose body scrolls. A reload keeps `bodyRow`. `types/index.d.ts` declares the new fields.
+- [ ] The focus plan of the screen test passes in both renderers. In fullscreen rendering at 160 by 44 it checks the Model dialog in its new form: `xhigh` shows after Down. The classic renderer keeps its checks.
+- [ ] The default look check (R13) passes with no change of test data.
+
+**Verification:**
+- [ ] `bun test mod/statusline mod/ui scripts/statusline/golden`; `bun run typecheck`.
+- [ ] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
+
+**Files likely touched:**
+- `mod/statusline/dialogs.ts`, `mod/statusline/focus.ts`, `mod/statusline/focus-hooks.ts`, `mod/statusline/api.ts`
+- `types/index.d.ts`
+- `mod/statusline/__tests__/` (`dialogs.test.ts`, `focus-hooks.test.ts`, `focus-golden.test.ts`, `focus-reference.ts`)
+- `scripts/statusline/golden/focus-stand-in.ts` (the viewport of the band)
+- `scripts/statusline/screen/plans/focus.json`
+
+**Scope:** M
+
+## Task 77: The move of the body: row by row, reduced motion, and the measure of its cost
+
+**Description:** After a key the body of a dialog moves row by row to the control or the item of the key (SPEC-010 R15.5, R16.11; DEC-209). The key moves the body 1 row and writes the target row, `bodyTarget`. A timer of 30 ms, `$.clock.every`, runs only while a move runs: each tick is one read and one write of the focus value, and that write draws the band. No `$.ui.invalidate` goes, and no draw makes a new call. With reduced motion the body jumps, as task 76 built it. The task also holds the one measure that DEC-209 asks for.
+
+**Acceptance criteria:**
+- [ ] A key that leaves its control or item outside the body writes `bodyRow` 1 row nearer, and `bodyTarget`. The timer starts when none runs. Each tick moves `bodyRow` 1 row. The tick at the target row removes `bodyTarget` and stops the timer with `cancel()`. With the timer of the stand-in, a move of 6 rows is the key and 5 ticks, with 6 draws of the band.
+- [ ] A second key in a move moves the focus at once and gives a new target row, and the body goes on from its row. Enter and Esc end a move. A tick that finds no move stops the timer. A tick whose write does not land moves nothing, and the next tick tries again. After a reload in a move, the new copy writes the target row as `bodyRow` in `session.start`.
+- [ ] Reduced motion: the gate read reads the setting, the fact is in `statuslineHost` and in the facts of the focus value, and with it a key starts no timer. Before the code, the task checks the key `prefersReducedMotion` against the settings docs of Claude Code, and the result file says what the docs give. If the docs do not have the key, the rule of the agent's choice 126 holds.
+- [ ] The test of R16.13 passes for each frame of a move: a draw calls only `$.ui.resolve`, `$.clock.now()` and the reads of its state values.
+- [ ] The measure: one run in a session with no model, at 160 by 44, with Down on MODEL in the Model dialog, a move of 6 rows. The result file has the time from the key to the last frame, the time between two frames, the time of the band hook for a frame, the count of the draws of the statusline in the move, and the slowest key, beside the figures of the prototype (a frame each 31 to 36 ms, about 180 ms, 2.1 to 4.3 ms, 4 draws). A move that ends later than 300 ms after its key, or a key later than 50 ms, is a finding for Peter with the other way of the agent's choice 128. It is not a pass.
+- [ ] The replay and the default look check pass with no new exception and no change of test data.
+
+**Verification:**
+- [ ] `bun test mod/statusline scripts/statusline/golden`; `bun run typecheck`.
+- [ ] The one run of the measure, with its command and its output in the result file. It is no repo test.
+- [ ] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
+
+**Files likely touched:**
+- `mod/statusline/focus-hooks.ts`, `mod/statusline/api.ts`, `mod/statusline/dialogs.ts`
+- `mod/statusline/session-read.ts`, `types/index.d.ts` (reduced motion)
+- `mod/statusline/__tests__/` (`focus-hooks.test.ts`, `session-read.test.ts`), the stand-in (its timer)
+
+**Scope:** M
+
+## Task 78: The wheel, the low window, and the docs of the new dialog
+
+**Description:** The mouse wheel moves the body of a dialog while the pointer is over it (SPEC-010 R15.5, R16.14; DEC-209, points 4, 6 and 9). The tree of a dialog whose body scrolls gets one more blank row that shows only with the pointer over the dialog, so that Claude Code raises `ui.scroll` only then. A new `ui.scroll` hook moves the body 2 rows for each event. In a low window, where the dialog is taller than the band, the hook passes each event on, and the wheel scrolls the band of Claude Code. Two plans of the screen test show what only Claude Code can show. The docs for people get the new dialog.
+
+**Acceptance criteria:**
+- [ ] First: `bun run validate` with the new `ui.scroll` hook is accepted with one approved warning. A new warning goes to Peter with `docs/maintainers/changes.md` before the task goes on.
+- [ ] The tree of a dialog whose body scrolls has the row of the pointer after its blank row (`hover` of a `Box`, with `display`). A dialog at its exact minimum height and a dialog that is taller than the band have no such row.
+- [ ] A `ui.scroll` event of the band for a dialog whose body scrolls moves the body 2 rows by the sign of `by`, inside its range. The focus and the chosen item stay, a move ends, and the hook takes the event. For a pane, for a band with no such dialog and for a dialog that is taller than the band, the hook passes the event on and writes nothing. The hook is there only while the option `statusline` is `on`.
+- [ ] The screen test has two new plans, in fullscreen rendering only, and the harness gets a step for a pointer move and for a wheel tick. At 160 by 44: the row "↓ 2 more" shows only while the pointer is over the dialog, and a wheel tick moves the body. At 160 by 30: the dialog shows its header and 2 rows of its body with "↓ 7 more", and 8 wheel ticks get to the hint row. No step applies a dialog.
+- [ ] `docs/statusline.md`: the line "in the first form that fits the band" and the keys of a dialog say the new dialog, with the wheel, EFFORT beside FAST MODE, the minimum height and the low window. The known limits get the limits of R15.13 and lose the line of the small band. The lines of the state values name the new fields. A Changeset names the change for a person.
+- [ ] The replay and the default look check pass with no new exception and no change of test data.
+
+**Verification:**
+- [ ] `bun test mod/statusline mod/ui scripts/statusline/screen`; `bun run typecheck`.
+- [ ] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
+- [ ] By the main session: one run of the screen test in CI on a temporary branch, because CI runs Claude Code 2.1.334 and each probe of the wheel ran on 2.1.335.
+
+**Files likely touched:**
+- `mod/register.ts`, `mod/statusline/api.ts`, `mod/statusline/focus-hooks.ts`, `mod/ui/dialog.ts`
+- `mod/statusline/__tests__/focus-hooks.test.ts`, `mod/ui/__tests__/dialog.test.ts`, the stand-in (`ui.scroll`)
+- `scripts/statusline/screen/lib.ts`, `scripts/statusline/screen/plans/focus-wheel.json`, `scripts/statusline/screen/plans/focus-low.json`
+- `docs/statusline.md`, `.changeset/`
+
+**Scope:** M
+
+## Checkpoint 79: Peter's look at the new dialog
+
+- [ ] The rows 75 to 78 are merged. `bun run check`, `bun run validate` and `bun run statusline:screen` pass on the merged head; the run of the last merged task counts while the tree is the same (DEC-210). The replay passes its 174 states with the one new exception.
+- [ ] One look by Peter at the built mod in Ghostty, in fullscreen rendering, with the installed test font. No tool set is rehearsed for it (DEC-210).
+  - A window of 44 rows: each dialog in its full form; Down, Down, Up, Up in the Model dialog; the wheel over the dialog; the row "↓ 2 more" only with the pointer over the dialog; Haiku 5.5 chosen, with a gray FAST MODE in its place.
+  - A window of 30 rows: the dialog is taller than the band; the wheel gets to the hint row; Up and Down move the body.
+  - A window of 60 rows: each dialog shows whole.
+- [ ] The figures of the measure of task 77 are in the checkpoint message.
+- [ ] Each change that Peter asks for at the look is in a decision record. The values of the prototype stand already (DEC-213).

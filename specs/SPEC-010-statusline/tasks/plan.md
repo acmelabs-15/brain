@@ -134,14 +134,14 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 27 | The terminal config for Ghostty, kitty and iTerm2 | task | resolved | 06 | acaa9653 (merge of b8868778); `bun test scripts/statusline/setup`: 46 pass; `bun run check`: 1304 tests, 0 fail; the Ghostty writer on a copy of Peter's config: 3 old lines out, 3 `Brain` lines in |
 | 28 | The settings: the switch and the old `statusLine` command | task | resolved | 01 | a7682894 (merge of 0a28130e); `bun test scripts/statusline/setup`: 20 pass; `bun run check` on a7682894: 1180 tests, 0 fail |
 | 29 | `STATUSLINE.md` and the changes of setup-brain | task | resolved | 05, 09, 26, 27, 28 | af65c71b (merge of e7c073c5); evaluation on Peter's login (37 runs, $11.90): statusline-setup and statusline-restore 3 of 3 pass with the new skill and fail with the old one, no repo setup reads STATUSLINE.md, statusline-option 3 of 3 and statusline-named 3 of 3 after the fixes; migrate-08 stops on a sandbox git fault (note in task 37); `bun run check`: 1895 tests, 0 fail; `bun run validate`: accepted with one approved warning |
-| 30 | Checkpoint 3: the setup and Peter's switch, in Ghostty and iTerm2 | checkpoint | open | 25, 26, 27, 28, 29, 56, 73, 74 | — |
+| 30 | Checkpoint 3: the setup and Peter's switch, in Ghostty and iTerm2 | checkpoint | open | 25, 26, 27, 28, 29, 56, 73, 74, 75, 76, 77, 78, 79 | — |
 | 31 | The Apple Terminal test (DEC-176) | task | resolved | — | 22aff322 (merge of bf3888e8): RES-296; profile D passes (line spacing 0.8333), A, B and C fail; cleanup checked; `brain check`: no finding |
 | 32 | The full font `Brain Mono` | task | resolved | 08, 09, 31 | 2779ceaa (merge of 015ded8a); `bun test scripts/statusline/font`: 97 pass; Core Text loads `Brain Mono`; each code of `Brain` with the same outline, except the wider dividers U+E0D6 and U+E0D7; `bun run check`: 1684 tests, 0 fail |
 | 33 | The setup for Apple Terminal | task | superseded by 74 | 29, 30, 31, 32 | Dropped by DEC-210. It was built and merged on 2026-12-02 (a1fa6be6, 6dafaf8d, 46e05ed6); row 74 takes it out again (DEC-211) |
 | 34 | Checkpoint 4: Apple Terminal | checkpoint | superseded by 74 | 30, 31, 32, 33 | Dropped by DEC-210 |
-| 35 | The user docs, the README and the Changeset | task | open | 05, 29, 30, 74 | — |
+| 35 | The user docs, the README and the Changeset | task | open | 05, 29, 30, 74, 78 | — |
 | 36 | The tests for a Team or Enterprise seat and a Console API key | task | resolved | 22, 25 | fde57697 (merge of 761d37d8); no seat and no key were given, so no test ran and no RES record exists; `docs/statusline.md`, part "Account data", marks both cases as not tested (R14); `brain check`: no finding; `bun run check` on 761d37d8, the same tree as the merge: 2259 tests pass, 0 fail |
-| 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 35, 36, 47, 53, 55, 56, 74 | — |
+| 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 35, 36, 47, 53, 55, 56, 74, 75, 76, 77, 78 | — |
 | 38 | Checkpoint: the release is ready | checkpoint | open | 37 | — |
 | 39 | The six cut options in the option table | task | resolved | 04, 05, 17, 20 | 4019f86c (merge of ef94e107); 85 options (34 picks, 39 free texts, 12 numbers); `bun run check` on 4019f86c: 1904 tests pass, 0 fail, 4 skip, "every output matches the option table"; `bun run validate`: accepted with one approved warning; `/config` screen plan on the branch: 5 rows off and 85 on, in both renderers |
 | 40 | The fixed cut and the mark `…` in the pills and the layout | task | resolved | 13, 20, 39 | e3542f04 (merge of dacc94a7); `bun test mod/statusline`: 682 pass on the branch, the default look test included; `bun run check` on e3542f04: 2027 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning |
@@ -177,23 +177,33 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 70 | The hint row under the last pill row | task | resolved | 49, 53 | 5773505e (merge of b5ccb8b3); `bun run check` on b5ccb8b3: 2586 tests pass, 0 fail, 4 skip; the merge adds no change of another task, so the merged tree is the tree of the task; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: pass, 166 PASS lines, 0 FAIL lines; the replay passes its 174 states with no new exception, because no golden state has two pill rows; the code simplification step ran (1 commit); `T70-result.md`. Peter's look in a narrow window is a line of checkpoint 56 |
 | 71 | The keys of a focused pill: no key with Ctrl or Meta, and a cut that comes back | task | resolved | 49, 53, 64 | f1ff4720 (merge of 3b3def19, which holds the merges of the head with task 69 and the docs); `bun run check` on 3b3def19: 2603 tests pass, 0 fail, 4 skip; the head after it adds one decision record, and the workspace check passes; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: pass, 166 PASS lines, 0 FAIL lines; the replay passes its 174 states with two named exceptions for DEC-207 (9 golden states press `t` with the cut off in the options), and no golden file changed; DEC-205, DEC-206 and DEC-207 are built; the code simplification step ran (1 commit; nothing to change two times); the agent's choices 103 to 108; two agents built it, because the session started again; `T71-result.md` |
 | 72 | The setup case of the evaluation does not depend on the machine | task | superseded by 74 | 29, 30 | Dropped by DEC-210. Its branch `build/T72` (25004a5a) is not merged and is deleted; row 74 deletes the evaluation workflow |
-| 73 | The new dialog: the change of the spec and its plan rows (DEC-209) | task | in-progress | 52, 56, 69 | — |
+| 73 | The new dialog: the change of the spec and its plan rows (DEC-209) | task | resolved | 52, 56, 69 | 2ff0f46a (merge of 0d75fcc1, the change of the spec); Peter's look at the last prototype is DEC-213 ("It is right"); he approved the change of the spec ("Approve") and the rows 75 to 79 with their size, order and boundaries ("Approve") in the question dialog; 29 golden states change and become one named exception of the replay (R15.11); `bun run workspace:check`: no finding |
 | 74 | The cut of DEC-210: the cut code goes, and the setup asks which terminal it configures | task | in-progress | 29 | — |
+| 75 | The full form of `Dialog`, with a header, a body and a footer (DEC-209) | task | in-progress | 73 | — |
+| 76 | The new dialog in the band: the full form at each window height, and Up and Down scroll the body | task | open | 73, 75 | — |
+| 77 | The move of the body: row by row, reduced motion, and the measure of its cost | task | open | 73, 76 | — |
+| 78 | The wheel, the low window, and the docs of the new dialog | task | open | 73, 74, 77 | — |
+| 79 | Checkpoint 6: Peter's look at the new dialog | checkpoint | open | 75, 76, 77, 78 | — |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 73, 74 |
-| 2 | 30 (checkpoint) |
-| 3 | 35 |
-| 4 | 37 |
-| 5 | 38 (checkpoint) |
+| 1 | 74, 75 |
+| 2 | 76 |
+| 3 | 77 |
+| 4 | 78 |
+| 5 | 79 (checkpoint) |
+| 6 | 30 (checkpoint) |
+| 7 | 35 |
+| 8 | 37 |
+| 9 | 38 (checkpoint) |
 
-Critical path, 5 rows: 73, 30, 35, 37, 38.
+Critical path, 9 rows: 75, 76, 77, 78, 79, 30, 35, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
-Phases that share a wave: none.
+Phases that share a wave, each named by its checkpoint row:
+- 30 and 79: waves 1, 2, 3, 4
 
 ## Risks
 | Risk | Impact | Mitigation |
@@ -211,6 +221,10 @@ Phases that share a wave: none.
 | The equality of the letter sets holds only for the SemiBold source of 3.5.1 | low | Task 47 tests with that file; another style builds from its own letters (agent's choice 38). |
 | iTerm2 places the new glyphs otherwise than Ghostty | medium | A look at checkpoint 3 (R14). |
 | A golden state depends on a prototype detail that the build does not have, such as the logged calls | medium | The import removes the log text, and the stand-in records the calls (R15.11). A remaining difference goes to Peter as a decision (DEC-185). |
+| A frame of a move, as a write of a state value, is too slow or not even | medium | Task 77 measures one move. The agent's choice 128 names the other way: one write for each key, and `$.ui.invalidate` for each frame. |
+| The `ui.scroll` hook or `hover` adds a warning of `claude plugin validate` | medium | Task 78 runs `bun run validate`. A new warning goes to Peter. |
+| The wheel under the pointer does not work on Claude Code 2.1.334, the CI version; each probe ran on 2.1.335 | medium | The two new plans of the screen test run on both versions. A failure on 2.1.334 goes to Peter. |
+| The setting key of reduced motion is no key of Claude Code | low | Task 77 checks the settings docs first. The agent's choice 126 has the rule for a missing key. |
 
 ## Open questions
 - None for rows 01 to 38. Peter approved the spec and this plan on 2026-12-01: the task size ("Size is correct"), the blocking edges ("Edges are correct") and the task boundaries ("Keep the boundaries"). The build starts when Peter asks.
@@ -232,3 +246,4 @@ Phases that share a wave: none.
 - Row 33 starts before checkpoint 30: Peter decided it on 2026-12-02 in the question dialog ("Start task 33 now"), and the build of the task runs beside the rows 59 and 68. The row keeps its edge to row 30, because it depends on rows of that phase and the workspace check asks for the edge; so the row is `in-progress` from its start, and it closes after checkpoint 30. A defect that his switch at checkpoint 30 finds in the setup can need a small change of task 33 afterwards. Its evaluation on his login needs his approval at that time. Row 35 still waits for checkpoint 30. The task is built and merged as `a1fa6be6` (merge of `7dd1c308`): `bun run check` on `7dd1c308`: 2532 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; each long command ran one time; the code simplification step ran (2 changes). The evaluation ran with Peter's approval on 2026-12-02: 4 cases, 2 runs each on Opus 5.5, each grader passes, $3.17; after it Apple Terminal did not run and had no new profile. Not proved in a real Apple Terminal, and each a look of checkpoint 34: `open` of a profile file of this script, a second `open` when a profile of that name exists, and the look of `Brain Mono` (`T33-result.md`, part 9, has the smallest real run). The agent's choices 91 and 92.
 - Row 36 is closed with both cases marked as not tested (R14): Peter's kick-off prompt of 2026-12-02 gave no seat and no key. When a person with a Team or Enterprise seat or a Console API key is available, the tests of RES-284 can still run, with Peter's approval.
 - The cut of 2026-12-03 (DEC-210, DEC-211, DEC-212). Rows 33, 34 and 72 are dropped and have the status `superseded by 74`; the lines above on row 33 and on row 72 are history. Peter decided in the question dialog: the code of the cut is removed ("Remove all"); the setup asks which of Ghostty and iTerm2 it configures, checks only a picked terminal and offers its install, for macOS only (his own words, in DEC-212); and row 74 is one task ("One task"), with the edges of the rows 30, 35 and 37 to it. The inventory of the cut is `session-8/CUT-inventory-result.md` in the scratch folder.
+- The build of the new dialog (2026-12-03): the rows 75 to 78 and checkpoint 79, from the draft `session-8/build-results/T73-plan-draft.md` of the scratch folder. Peter approved the change of the spec and these rows in the question dialog. The four tasks run one after the other, because each one changes files of the task before it; one agent builds them in order, and the main session merges after each task. No two of them run as a pair. Row 75 can run beside row 74. The line above that starts with "The new dialog (DEC-209" is history.
