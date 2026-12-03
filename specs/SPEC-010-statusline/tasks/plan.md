@@ -147,7 +147,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 34 | Checkpoint 4: Apple Terminal | checkpoint | superseded by 74 | 30, 31, 32, 33 | Dropped by DEC-210 |
 | 35 | The user docs, the README and the Changeset | task | resolved | 05, 29, 30, 74, 78 | b3f4ffb3 (merge of 2594f037; 3 files, 147 lines in); `bun run check` on 2594f037, the same tree: 2,558 tests pass, 0 fail, 1 skip; no code changed, so no simplification step; the agent's choice 144; one line of the docs goes at checkpoint 30 (the look in iTerm2) |
 | 36 | The tests for a Team or Enterprise seat and a Console API key | task | resolved | 22, 25 | fde57697 (merge of 761d37d8); no seat and no key were given, so no test ran and no RES record exists; `docs/statusline.md`, part "Account data", marks both cases as not tested (R14); `brain check`: no finding; `bun run check` on 761d37d8, the same tree as the merge: 2259 tests pass, 0 fail |
-| 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 35, 36, 47, 53, 55, 56, 74, 75, 76, 77, 78, 80, 81, 82, 83, 84 | — |
+| 37 | The full checks, the review and the cleanup of DEC-171 | task | resolved | 30, 35, 36, 47, 53, 55, 56, 74, 75, 76, 77, 78, 80, 81, 82, 83, 84 | Peter's answers on 2026-12-03 in the question dialog: "No reviewer", and "Delete it" for the raw usage file of DEC-171, which is deleted; the checks of the final code are those of row 84 on 5ff9f639: `bun run check`: 2,678 tests pass, 0 fail, 1 skip; `bun run validate`: accepted with one approved warning; the CI screen test passes on 2.1.335, the minimum version by DEC-218, and on 2.1.336; after them only docs and records changed; an agent sorted the 107 open notes of this block and of the last result files by a read of the code at 5ed2f664 (`S37-result.md` in `session-8/build-results/` of the scratch folder): 0 defect, 16 not tested, 62 suggestion, 29 gone, so no fix by Peter's rule "only a required finding or a real defect"; two false lines of the spec are corrected (R16.1, R16.2), and the install docs name 2.1.335 (80e0b7fd); one false line stays in RES-303, line 419: the outline of a disabled control is `#464a54`; no code changed, so no simplification step |
 | 38 | Checkpoint: the release is ready | checkpoint | open | 37 | — |
 | 39 | The six cut options in the option table | task | resolved | 04, 05, 17, 20 | 4019f86c (merge of ef94e107); 85 options (34 picks, 39 free texts, 12 numbers); `bun run check` on 4019f86c: 1904 tests pass, 0 fail, 4 skip, "every output matches the option table"; `bun run validate`: accepted with one approved warning; `/config` screen plan on the branch: 5 rows off and 85 on, in both renderers |
 | 40 | The fixed cut and the mark `…` in the pills and the layout | task | resolved | 13, 20, 39 | e3542f04 (merge of dacc94a7); `bun test mod/statusline`: 682 pass on the branch, the default look test included; `bun run check` on e3542f04: 2027 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning |
@@ -199,10 +199,9 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 37 |
-| 2 | 38 (checkpoint) |
+| 1 | 38 (checkpoint) |
 
-Critical path, 2 rows: 37, 38.
+Critical path, 1 row: 38.
 
 Files that more than one task in a wave touches: none.
 

@@ -676,16 +676,18 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Note from task 29:** in the `claude plugin eval` sandbox on macOS, `/usr/bin/git` (the Xcode shim) fails with `couldn't create cache file ... xcrun_db` and `xcode-select: Failed to locate 'git'`, so the case `setup/migrate-08` stops before its migration in most runs. Give the eval a usable git, or run these cases on the Ubuntu CI. The graders `overlap-ran` (migrate-08) and `reports-unchanged` (second-run) and the second-run scaffold failed before task 29 too; update them.
 
 **Acceptance criteria:**
-- [ ] Each check passes; the review has no open finding of severity important.
-- [ ] `~/Dev/ACMElabs/brain-statusline-scratch/session-4/row77/out/live-raw.json` is deleted.
+- [x] Each check passes; the review has no open finding of severity important.
+- [x] `~/Dev/ACMElabs/brain-statusline-scratch/session-4/row77/out/live-raw.json` is deleted.
 
 **Verification:**
-- [ ] The outputs of the checks and the review in the task result.
+- [x] The outputs of the checks and the review in the task result.
 
 **Files likely touched:**
 - the files that the review findings name
 
 **Scope:** M
+
+**At the close on 2026-12-03:** Peter chose no reviewer, so no review ran on the work since the review of R16. The sort of the notes above is `S37-result.md` in `session-8/build-results/` of the scratch folder: no defect. Each suggestion and each case with no test stays open there for a later version.
 
 ## Checkpoint 38: The release is ready
 - [ ] Each row of this plan is resolved or superseded, and each Success Criterion of SPEC-010 that DEC-210 keeps has its evidence.

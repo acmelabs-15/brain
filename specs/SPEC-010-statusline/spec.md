@@ -538,7 +538,7 @@ Peter decided the place of the values on 2026-12-02 (DEC-195), and the values of
 R16 changes how the mod gets and keeps its values. It changes what a person sees only as R16.12 lists.
 
 1. **The rule** (DEC-195).
-   - A draw of a site reads its atoms and makes the tree from them, from the props of the site and from the clock. Its only mods API calls are `$.ui.resolve`, `$.clock.now()` and one read for each of its atoms. One draw of a copy of the mod can start the scope read, and each draw waits for that read (R9.5, DEC-215). A draw of the band also reads `isFullscreen` of the viewport that the draw carries, which is no call (R15.5, DEC-209).
+   - A draw of a site reads its atoms and makes the tree from them, from the props of the site and from the clock. Its only mods API calls are `$.ui.resolve`, `$.clock.now()` and one read for each of its atoms; a draw can also start a write with `$.clock.after(0, fn)`, as R16.4 permits. One draw of a copy of the mod can start the scope read, and each draw waits for that read (R9.5, DEC-215). A draw of the band also reads `isFullscreen` of the viewport that the draw carries, which is no call (R15.5, DEC-209).
    - A write of an atom draws each site that read it, with no `$.ui.invalidate`. In the probe the draw came 1 to 2 ms after the write (RES-308, run s1). The mod calls `$.ui.invalidate` for one thing only: a text that follows the clock (R16.11). The move of the body of a dialog needs none: each of its frames is a write of the focus value (R16.11, DEC-209).
    - A value changes only in the hook of one of its events, in a read that the table of R16.3 names, after an action of the mod, or at a tick of the timer of a move (R16.11, DEC-209).
    - The mod shows a value of Claude Code only after an event of Claude Code or a read gave it. After its own call the mod reads the value again: its own `config.set` hook does not hear its own call (RES-308, run a1).
@@ -572,7 +572,7 @@ R16 changes how the mod gets and keeps its values. It changes what a person sees
      usageLimits: { kind: string; percentUsed: number; resetsAt?: string }[];
    };
    statuslineRepo: RepoFacts | null;        // RepoInput of pills-left.ts, with pullRequest?: number
-   statuslineAccount: AccountPillFacts;     // R16.7
+   statuslineAccount: AccountValue;         // R16.7
    statuslineHost: { commandSet: boolean; isScreenReader: boolean; version?: string; platform?: string; testDialog: boolean; reducedMotion: boolean };
    statuslineFocus: FocusValue;             // R16.8
    ```
