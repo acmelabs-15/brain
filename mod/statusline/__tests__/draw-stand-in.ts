@@ -37,7 +37,6 @@ import { parseNameList } from "../icons";
 import type { RateLimit } from "../pills-right";
 import { readGates, readSession } from "../session-read";
 import type { GateReadCalls, SessionReadCalls } from "../session-read";
-import type { StoreCalls } from "../store";
 import type { TreeElements } from "../tree";
 
 export const namesText = await Bun.file(
@@ -153,8 +152,7 @@ export type StandInCalls = DrawCalls &
   GateReadCalls &
   GitReadCalls &
   RepoGetCalls &
-  AccountReadCalls &
-  StoreCalls;
+  AccountReadCalls;
 
 /**
  * The stand-in: each call of `StandInCalls`, which has the calls of the writer, the name of each

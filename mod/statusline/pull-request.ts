@@ -3,7 +3,9 @@
 // request on GitHub. The number is the N whose `head` is the commit of the remote branch, and it
 // shows only while N also has a `merge` ref (an open pull request). The pull request read runs
 // beside the draws and writes the number into the state value `statuslineRepo` (R16.2), which
-// the git read of `git.ts` writes too. `api.ts` gives `$.process.run`; a test gives a stand-in.
+// the git read of `git.ts` writes too. The end of a read also writes the answer into the store
+// (R16.6, `store.ts`), for each session of the working tree. `api.ts` gives `$.process.run`, the
+// clock and the store calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { writeState } from "./atoms";
 import type { RepoValue, StateWriter, WriterCalls } from "./atoms";
@@ -11,6 +13,8 @@ import { startOneRead } from "./kept-read";
 import type { OneRead } from "./kept-read";
 import { isGitHubRemote } from "./pills-left";
 import type { RepoInput } from "./pills-left";
+import { writePullRequestEntry } from "./store";
+import type { StoreCalls } from "./store";
 import { pickValue } from "./values";
 import type { OptionValues } from "./values";
 
@@ -29,11 +33,24 @@ export type PullRequestRun = (
 /** The mods API call of the pull request read. */
 export type PullRequestCalls = { readonly run: PullRequestRun };
 
-/** The working tree and the branch of a read. */
-export type PullRequestTarget = { readonly root: string; readonly branch: string };
+/** The working tree, the branch and the remote that a pull request number belongs to. */
+export type PullRequestTarget = {
+  readonly root: string;
+  readonly branch: string;
+  /** The URL of `origin`. */
+  readonly remote: string;
+};
 
-/** The mods API calls of the pull request read, with the calls of the writer. */
-export type PullRequestReadCalls = PullRequestCalls & WriterCalls;
+/**
+ * The mods API calls of the pull request read, with the calls of the writer and of the store
+ * (R16.6).
+ */
+export type PullRequestReadCalls = PullRequestCalls &
+  WriterCalls &
+  StoreCalls & {
+    /** `$.clock.now()`: the time in milliseconds since 1970. */
+    readonly now: () => Promise<number>;
+  };
 
 /** What the pull request read uses of the memory of one copy of the mod. */
 export type PullRequestMemory = {
@@ -117,7 +134,7 @@ async function gitOutput(
  */
 export async function readPullRequest(
   calls: PullRequestCalls,
-  target: PullRequestTarget,
+  target: Pick<PullRequestTarget, "root" | "branch">,
 ): Promise<number | undefined> {
   const remoteBranch = await gitOutput(calls, target.root, [
     "rev-parse",
@@ -139,9 +156,9 @@ export async function readPullRequest(
 }
 
 /**
- * The working tree and the branch to read, or `undefined` when the number cannot show: a switch
- * is off, the host is not GitHub, or no branch is checked out (R7.4). With no git facts there is
- * none.
+ * The working tree, the branch and the remote to read, or `undefined` when the number cannot
+ * show: a switch is off, the host is not GitHub, or no branch is checked out (R7.4). With no git
+ * facts there is none.
  */
 function targetOf(
   repo: RepoValue | undefined,
@@ -152,10 +169,13 @@ function targetOf(
   }
   const on = (key: string): boolean => pickValue(options, key) === "on";
   const branch = repo.branch ?? "";
-  if (!on("statuslinePullRequest") || !on("statuslineRepo") || !isGitHubRemote(repo.remote)) {
+  const remote = repo.remote ?? "";
+  if (!on("statuslinePullRequest") || !on("statuslineRepo") || !isGitHubRemote(remote)) {
     return undefined;
   }
-  return repo.root !== "" && SAFE_BRANCH.test(branch) ? { root: repo.root, branch } : undefined;
+  return repo.root !== "" && SAFE_BRANCH.test(branch)
+    ? { root: repo.root, branch, remote }
+    : undefined;
 }
 
 /**
@@ -167,9 +187,7 @@ export function pullRequestKey(
   options: OptionValues,
 ): string | undefined {
   const target = targetOf(repo, options);
-  return target === undefined
-    ? undefined
-    : `${target.root}\n${target.branch}\n${repo?.remote ?? ""}`;
+  return target === undefined ? undefined : `${target.root}\n${target.branch}\n${target.remote}`;
 }
 
 /** The git facts with this pull request number, or with none. The number is the last field. */
@@ -183,7 +201,8 @@ export function withPullRequest(repo: RepoInput, number: number | undefined): Re
  * that the writer's copy has when it starts. At its end it changes only the number, in the value
  * that the copy has then: a git read that wrote in that time keeps its facts. A change of the
  * working tree, the branch or the remote during the read drops the answer: it belongs to the old
- * branch. Where the number cannot show, no read runs. It never rejects: an error goes to the
+ * branch. Where the number cannot show, no read runs. A read that wrote its number also writes
+ * the entry of the working tree into the store (R16.6). It never rejects: an error goes to the
  * debug log, and the value stays.
  */
 async function readAndWritePullRequest(
@@ -205,6 +224,11 @@ async function readAndWritePullRequest(
       return;
     }
     await writeState(memory.writer, calls, "statuslineRepo", withPullRequest(repo, number));
+    const { root, branch, remote } = target;
+    const entry = { branch, remote, number: number ?? null, readAt: await calls.now() };
+    if (!(await writePullRequestEntry(calls, root, entry))) {
+      calls.log("statusline store statuslinePullRequests: not written");
+    }
   } catch (error) {
     calls.log(`statusline read of the pull request number: ${String(error)}`);
   }

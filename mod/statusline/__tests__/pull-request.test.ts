@@ -1,14 +1,16 @@
 import { describe, expect, test } from "bun:test";
 
+import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
+import type { StandInStore } from "../../../scripts/statusline/golden/state-stand-in";
 import { repoAtom } from "../atoms";
 import type { RepoValue } from "../atoms";
 import { newDrawState } from "../draw";
 import type { DrawState } from "../draw";
-import { readGit } from "../git";
+import { readGit, startRepo } from "../git";
 import type { GitWorkingCopy } from "../git";
 import { openPullRequest, readPullRequest, readRepoPullRequest } from "../pull-request";
 import type { PullRequestCalls, PullRequestRun } from "../pull-request";
-import { standIn as sessionStandIn, working } from "./draw-stand-in";
+import { NOW, standIn as sessionStandIn, typicalFacts, working } from "./draw-stand-in";
 import type { StandIn } from "./draw-stand-in";
 
 // SPEC-010 R7 (DEC-127, RES-276), with made-up `git ls-remote` output and a stand-in for
@@ -176,15 +178,22 @@ type Session = {
   readonly settle: () => Promise<void>;
 };
 
-/** A session of the stand-in of `draw-stand-in.ts`, with the `$.process.run` of this file. */
-function session(answers: Parameters<typeof standIn>[0] = {}): Session {
+/**
+ * A session of the stand-in of `draw-stand-in.ts`, with the `$.process.run` of this file. `store`
+ * is the store of an earlier session; with none, the store is new.
+ */
+function session(answers: Parameters<typeof standIn>[0] = {}, store?: StandInStore): Session {
   const { run, ran } = standIn(answers);
   const memory = newDrawState();
   const it: Session = {
     ran,
     memory,
     copy: working,
-    calls: sessionStandIn({ run, detect: () => Promise.resolve(it.copy) }),
+    calls: sessionStandIn(
+      { run, detect: () => Promise.resolve(it.copy) },
+      typicalFacts,
+      standInHost({ store }),
+    ),
     repoNow: () => it.calls.host.state.get<RepoValue>(repoAtom.ref),
     repoValueNow: async () => {
       const { value } = await it.repoNow();
@@ -316,4 +325,27 @@ describe("when the pull request read runs (R7.3) and when it does not (R7.4)", (
       expect(it.ran).toHaveLength(0);
     });
   }
+});
+
+// SPEC-010 R7.3 and R16.6, at seam 2: the store keeps the answer of the last pull request read of
+// each working tree. A second session of the stand-in is a new host on the store of the first.
+
+const STORE_KEY = "statuslinePullRequests";
+
+/** The entry of the working tree of the stand-in session after a read at `readAt` that gave 31. */
+function entryAt(readAt: number) {
+  return { branch: BRANCH, remote: FACTS.remote, number: 31, readAt };
+}
+
+describe("the entry of the working tree in the store (R7.3, R16.6)", () => {
+  test("the end of a read writes the entry of the working tree", async () => {
+    const it = session();
+
+    await startRepo(it.memory, it.calls, ON);
+
+    expect(await it.calls.host.store.get(STORE_KEY)).toEqual({
+      value: { [ROOT]: entryAt(NOW) },
+      version: 1,
+    });
+  });
 });
