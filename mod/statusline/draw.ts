@@ -8,7 +8,6 @@
 import { newAccountMemory } from "./account-facts";
 import type { AccountGetCalls, AccountMemory } from "./account-facts";
 import { accountPillInputs } from "./account-pills";
-import type { CutSwitch } from "./actions";
 import { newStateWriter, writeStateAfterDraw } from "./atoms";
 import type { SessionValue, StateRead, StateWriter } from "./atoms";
 import { effortLevel } from "./effort";
@@ -30,7 +29,7 @@ import { rightPills } from "./pills-right";
 import { newPullRequestState, pullRequestOf } from "./pull-request";
 import type { PullRequestCalls, PullRequestState } from "./pull-request";
 import { newReadMemory } from "./session-read";
-import type { ReadMemory, StateGetCalls } from "./session-read";
+import type { CutReadCalls, ReadMemory, StateGetCalls } from "./session-read";
 import { settled } from "./settled";
 import { statuslineTree } from "./tree";
 import type { TreeElements } from "./tree";
@@ -53,15 +52,11 @@ type ReadCalls = GitCalls & PullRequestCalls;
 
 /**
  * The mods API calls of a draw, each as `api.ts` spells it. The reads of the session value and of
- * the host value are `StateGetCalls`, and the read of the account value is `AccountGetCalls`. The
- * read of the focus value and the calls of the writer are `FocusCalls`.
+ * the host value are `StateGetCalls`, the read of the account value is `AccountGetCalls`, and the
+ * read of the cut of the key `t` is `CutReadCalls`. The read of the focus value and the calls of
+ * the writer are `FocusCalls`.
  */
 export type DrawCalls = ReadCalls & {
-  /**
-   * `$.state.get` of the value `statuslineSessionDirectoryCut`: the fixed cut of the directory
-   * name for this session, which the key `t` sets (R15.6). `undefined` before the first `t`.
-   */
-  readonly sessionDirectoryCut: () => Promise<CutSwitch | undefined>;
   /** The text of the name list of the plugin (R5.5). */
   readonly nameListText: () => Promise<string>;
   /** The text of `statusline-font.json` of the font build (R10.6), or `undefined` with none. */
@@ -72,6 +67,7 @@ export type DrawCalls = ReadCalls & {
   readonly log: (text: string) => void;
 } & StateGetCalls &
   AccountGetCalls &
+  CutReadCalls &
   FocusCalls;
 
 /** The git facts of a directory: read at the first draw, at a change of directory and each 5 s. */

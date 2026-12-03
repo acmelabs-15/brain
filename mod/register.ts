@@ -9,8 +9,12 @@ import {
   drawStatuslineBand,
   drawStatuslinePane,
   noteStatuslineCompaction,
+  noteStatuslineConfigSet,
   noteStatuslineFileChanged,
+  noteStatuslineMeasure,
   noteStatuslinePaneClosed,
+  noteStatuslineSessionLoad,
+  noteStatuslineSessionState,
   noteStatuslineStep,
   noteStatuslineWelcome,
   startStatusline,
@@ -65,7 +69,7 @@ export function register(on: On, options: PluginOptions): void {
     // waits for one read and one write of the focus value before it answers (R16.8).
     on("ui.key", async ($, e, next) => {
       try {
-        if (await takeStatuslineKey($, e)) {
+        if (await takeStatuslineKey($, e, options)) {
           return {};
         }
       } catch (error) {
@@ -97,6 +101,24 @@ export function register(on: On, options: PluginOptions): void {
       }
       return next(e);
     });
+    // The events of the session that tell a change of a value of Claude Code (SPEC-010 R16.3,
+    // R16.14). Each hook starts the session read, does not wait for it, and passes its event on.
+    // `session.state`: a turn, a command and a `!` command each end with `idle`.
+    on("session.state", ($, e, next) => {
+      try {
+        noteStatuslineSessionState($, e, options);
+      } catch (error) {
+        $.ui.log(`statusline session state: ${String(error)}`, { to: "debug" });
+      }
+      return next(e);
+    });
+    // `config.set`: a change of the `fast` row or of the `model` row by the person. The read
+    // starts after `next(e)` resolved, when the row has its new value.
+    on("config.set", ($, e, next) => noteStatuslineConfigSet($, e, () => next(e), options));
+    // `session.load`: a swap of the conversation, such as `/clear`, which removes each state
+    // value. After `next(e)` resolved, the mod writes each value again from its copy, and the
+    // session read corrects the context (R16.5).
+    on("session.load", ($, e, next) => noteStatuslineSessionLoad($, e, () => next(e), options));
   }
 
   // The two sources of the effort level of the model pill (SPEC-010 R2.3). Each only notes a
@@ -110,10 +132,11 @@ export function register(on: On, options: PluginOptions): void {
     return next(e);
   });
   // The one `turn.step` hook: a second one with no matcher refuses the full mod, as for
-  // `session.start`. It also checks the session-end message (SPEC-010 R8.2).
+  // `session.start`. A step of the main conversation also starts the session read, which the
+  // hook does not wait for (SPEC-010 R16.3). It also checks the session-end message (R8.2).
   on("turn.step", async function* noteStep($, e, next) {
     try {
-      noteStatuslineStep(e);
+      noteStatuslineStep($, e, options);
     } catch (error) {
       $.ui.log(`statusline turn step: ${String(error)}`, { to: "debug" });
     }
@@ -153,9 +176,16 @@ export function register(on: On, options: PluginOptions): void {
     }
     return next(row);
   });
-  // The session-end message (SPEC-010 R8): a check after each turn, beside the check of the
-  // `turn.step` hook above. A compaction makes the message ready again.
+  // `session.measure` carries the context and the usage limits after each turn: they go into the
+  // session value (SPEC-010 R16.3). The session-end message (R8) has its check after each turn
+  // here, beside the check of the `turn.step` hook above. A compaction makes the message ready
+  // again.
   on("session.measure", async ($, e, next) => {
+    try {
+      noteStatuslineMeasure($, e, options);
+    } catch (error) {
+      $.ui.log(`statusline measure: ${String(error)}`, { to: "debug" });
+    }
     try {
       await checkStatuslineSessionEnd($, options, e.context);
     } catch (error) {
@@ -163,5 +193,7 @@ export function register(on: On, options: PluginOptions): void {
     }
     return next(e);
   });
+  // After a compaction of the main conversation the token count of the session value is absent
+  // (SPEC-010 R16.5), and the flag of the session-end message changes (R8.4).
   on("session.compact", ($, e, next) => noteStatuslineCompaction($, e, () => next(e), options));
 }

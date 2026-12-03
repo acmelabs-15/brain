@@ -150,7 +150,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 57 | The stand-in with state values and a store, and the writer | task | resolved | — | cd606122 (merge of d9b8496f); `bun run check` on d9b8496f, the same tree as the merge: 2507 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning, and it lists the five new state values; the replay and the default look check pass with no change of test data; the code simplification step ran (1 change); the type file of the task worktree is of Claude Code 2.1.335; the agent's choice 86 answers its question (task 58 writes it) |
 | 58 | The focus as a state value | task | resolved | 57 | db1b7f02 (merge of 51f14120, with the agent's merge of the head, docs only); `bun run check` on b7255312, the same tree as the merge: 2518 tests pass, 0 fail, 4 skip, and no workspace finding; the replay passes its 174 states with no new exception; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`, the focus plan: 61 checks pass in both renderers, after one run that failed and one fix (a write after a draw names the version of the draw's read); the code simplification step ran (3 changes); the agent's choices 86 and 88 answer its two questions |
 | 59 | The session value and the session read | task | resolved | 57, 58 | 429304d3 (merge of 70108984, which holds the merge of the head with task 68); `bun run check` on 70108984, the same tree as the merge: 2536 tests pass, 0 fail, 4 skip, and no workspace finding; `bun run validate`: accepted with one approved warning; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (1 change); the agent's choices 88 and 90 answer its two questions; a limit until task 60: after the key `f` the fast segment shows at the next session read, up to 1 second later |
-| 60 | The event hooks and the events of the session | task | open | 58, 59 | — |
+| 60 | The event hooks and the events of the session | task | resolved | 58, 59 | c8349a1e (merge of 3bcee9fb); `bun run check` on 3bcee9fb, the same tree as the merge: 2554 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning, and it lists the three new hooks; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (1 change); the cut of the key `t` is a sixth key of the writer; the token count goes from the copy at a clear only, as R16.5 says; a limit: the error guard `afterPass` of the three hooks that give the answer of `next(e)` has no test (note in task 37) |
 | 61 | The effort level | task | open | 58, 60 | — |
 | 62 | Git and the pull request number as a state value | task | open | 59, 60 | — |
 | 63 | The account value | task | open | 58, 59 | — |
@@ -163,24 +163,23 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 60, 63 |
-| 2 | 61, 62 |
-| 3 | 64, 65 |
-| 4 | 66 |
-| 5 | 67 |
-| 6 | 56 (checkpoint) |
-| 7 | 30 (checkpoint) |
-| 8 | 33, 35 |
-| 9 | 34 (checkpoint) |
-| 10 | 37 |
-| 11 | 38 (checkpoint) |
+| 1 | 61, 62, 63 |
+| 2 | 64, 65 |
+| 3 | 66 |
+| 4 | 67 |
+| 5 | 56 (checkpoint) |
+| 6 | 30 (checkpoint) |
+| 7 | 33, 35 |
+| 8 | 34 (checkpoint) |
+| 9 | 37 |
+| 10 | 38 (checkpoint) |
 
-Critical path, 11 rows: 60, 62, 64, 66, 67, 56, 30, 33, 34, 37, 38.
+Critical path, 10 rows: 62, 64, 66, 67, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
-- Wave 1: `mod/statusline/api.ts` (60, 63)
-- Wave 2: `mod/statusline/api.ts` (61, 62)
-- Wave 3: `mod/statusline/api.ts` (64, 65)
+- Wave 1: `mod/statusline/api.ts` (61, 62, 63)
+- Wave 1: `mod/statusline/draw.ts` (62, 63)
+- Wave 2: `mod/statusline/api.ts` (64, 65)
 
 Phases that share a wave: none.
 
@@ -211,5 +210,5 @@ Phases that share a wave: none.
 - The fix round is merged as `472b5753` (merge of `d7c17e81`), after the one review of the focus phase on `9b7fca13..6b0d8859` (`W56-merged-list.md` and `W56-fix-result.md` in the build results folder): the four required findings of the review, DEC-192, DEC-193, DEC-194 and the defect of task 55, each as one commit. `bun run check` on `472b5753`: 2491 tests pass, 0 fail; `bun run validate` on `d7c17e81`: accepted with one approved warning; `bun run statusline:screen`: pass, 129 PASS lines; the 174 states pass with no new exception. A real session must still show three things at checkpoint 56: the row "plugin panel hidden" with the one-cell row of the build, a second attached surface, and Open in Finder on a folder `x.app`. Not built: the effort level (RES-307), which waits for the spec part "State and events". What the round built: DEC-194: Open in Finder runs `open -R` for a directory with a dotted name (`directoryItems` of `dialogs.ts`, one test with `/work/x.app`). DEC-192 (RES-306): while the focus is on and the band is collapsed, the band hook gives one row; the replay keeps its band collapsed. DEC-193: while fast mode is on, `f`, its hint and the FAST MODE control stay usable for the change to off (`canSwitchFastMode` of `focus.ts`, `modelControls` of `dialogs.ts`). The fix round runs after the merge of task 53, with the findings of the review.
 - For checkpoint 56, from task 52 (`T52-result.md`, part "Questions"): in the classic renderer the inline pane shows 24 of the 26 rows of the Model dialog: the hint row and the bottom edge of the panel are cut, in the reference too. Peter sees it at his look.
 - SPEC-010 R16 "State and events" is in the spec since 2026-12-02 (DEC-195, DEC-196, RES-307, RES-308), with the older rules changed in place. Its 11 tasks are the rows 57 to 67, with their blocks in `todo.md`, from `SPEC-state-tasks.md` in the build results folder. Peter approved their order in the question dialog ("this order looks good"). The edges are the ones of that file, with two additions of the main session: row 59 lists row 58, and row 66 lists row 65. Peter chose three pairs for the rows after 59 (the overview). Peter has not reviewed the size and the boundaries of these rows. The build starts when Peter says so. Checkpoint 56 comes after task 67. Task 67 also changes the description of Open in Finder for a directory with a dotted name (Peter, 2026-12-02).
-- Row 33 starts before checkpoint 30: Peter decided it on 2026-12-02 in the question dialog ("Start task 33 now"), and the build of the task runs beside the rows 59 and 68. The row keeps its edge to row 30, because it depends on rows of that phase and the workspace check asks for the edge; so the row is `in-progress` from its start, and it closes after checkpoint 30. A defect that his switch at checkpoint 30 finds in the setup can need a small change of task 33 afterwards. Its evaluation on his login needs his approval at that time. Row 35 still waits for checkpoint 30.
+- Row 33 starts before checkpoint 30: Peter decided it on 2026-12-02 in the question dialog ("Start task 33 now"), and the build of the task runs beside the rows 59 and 68. The row keeps its edge to row 30, because it depends on rows of that phase and the workspace check asks for the edge; so the row is `in-progress` from its start, and it closes after checkpoint 30. A defect that his switch at checkpoint 30 finds in the setup can need a small change of task 33 afterwards. Its evaluation on his login needs his approval at that time. Row 35 still waits for checkpoint 30. The task is built and merged as `a1fa6be6` (merge of `7dd1c308`): `bun run check` on `7dd1c308`: 2532 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; each long command ran one time; the code simplification step ran (2 changes). The evaluation ran with Peter's approval on 2026-12-02: 4 cases, 2 runs each on Opus 5.5, each grader passes, $3.17; after it Apple Terminal did not run and had no new profile. Not proved in a real Apple Terminal, and each a look of checkpoint 34: `open` of a profile file of this script, a second `open` when a profile of that name exists, and the look of `Brain Mono` (`T33-result.md`, part 9, has the smallest real run). The agent's choices 91 and 92.
 - Row 36 is closed with both cases marked as not tested (R14): Peter's kick-off prompt of 2026-12-02 gave no seat and no key. When a person with a Team or Enterprise seat or a Console API key is available, the tests of RES-284 can still run, with Peter's approval.

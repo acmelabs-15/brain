@@ -10,7 +10,15 @@ import type { StandInHost } from "../../../scripts/statusline/golden/state-stand
 import { readAccount } from "../account-facts";
 import type { AccountReadCalls } from "../account-facts";
 import type { AccountFileData } from "../account-file";
-import { accountAtom, focusAtom, hostAtom, repoAtom, sessionAtom } from "../atoms";
+import type { CutSwitch } from "../actions";
+import {
+  accountAtom,
+  directoryCutAtom,
+  focusAtom,
+  hostAtom,
+  repoAtom,
+  sessionAtom,
+} from "../atoms";
 import type {
   AccountValue,
   FocusValue,
@@ -81,7 +89,8 @@ export type SessionFacts = {
   readonly data?: AccountFileData;
   /**
    * The `$.state` value that the key `t` of the directory pill sets (R15.6); absent before the
-   * first `t`: the option decides the fixed cut of the directory name.
+   * first `t`: the option decides the fixed cut of the directory name. With no fact, a draw reads
+   * the state value of the host.
    */
   readonly sessionDirectoryCut?: "on" | "off";
   /**
@@ -193,6 +202,7 @@ export function standIn(
       statuslineAccount: setState(accountAtom),
       statuslineHost: setState(hostAtom),
       statuslineFocus: setState(focusAtom),
+      statuslineSessionDirectoryCut: setState(directoryCutAtom),
     },
     after: (fn) => host.after(0, fn),
     getState: {
@@ -218,7 +228,11 @@ export function standIn(
     })),
     modelLabel: answer("session.usage summary", () => "Fable 5.2"),
     fastMode: answer("config.list", () => calls.facts.fast),
-    sessionDirectoryCut: () => Promise.resolve(calls.facts.sessionDirectoryCut),
+    // The fact of a test, else the state value of the host, which the writer writes.
+    sessionDirectoryCut: async () => {
+      const { value } = await host.state.get<CutSwitch>(directoryCutAtom.ref);
+      return calls.facts.sessionDirectoryCut ?? value;
+    },
     // Not `medium`, so that a test can tell the saved effort level from the last step (DEC-187).
     savedSettings: answer("settings.read modelSettings", () => ({
       "claude-fable-5-2": { effortLevel: "max" },

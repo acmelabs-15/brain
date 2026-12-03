@@ -1,0 +1,379 @@
+import { describe, expect, test } from "bun:test";
+
+import { focusStandIn } from "../../../scripts/statusline/golden/focus-stand-in";
+import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
+import { directoryCutAtom, focusAtom, hostAtom, sessionAtom, writeState } from "../atoms";
+import type { SessionValue } from "../atoms";
+import { newDrawState, noteTurnStep } from "../draw";
+import { runActions } from "../focus-hooks";
+import {
+  afterConfigSet,
+  afterSessionCompact,
+  afterSessionLoad,
+  atSessionMeasure,
+  atSessionState,
+  atTurnStep,
+  readSession,
+  startValues,
+} from "../session-read";
+import type { UsageReading } from "../session-read";
+import {
+  ON,
+  PROPS,
+  RESET_5H,
+  ROOT,
+  VALUE_CALLS,
+  draw,
+  readValues,
+  standIn,
+  typicalFacts,
+} from "./draw-stand-in";
+import type { Node, SessionFacts, StandInCalls } from "./draw-stand-in";
+
+// SPEC-010 R16.3 and R16.5: the events that change the session value, at seam 2 (Testing
+// Strategy). The stand-in for the mods API has the state values with the rules of Claude Code
+// (R16.13). A test raises an event as Claude Code does: it calls the function of
+// `session-read.ts` that the hook of `api.ts` calls in a session, with what the event holds.
+
+/**
+ * A session after its start: the session read and the gate read wrote their state values, and
+ * the statusline drew one time, with the write that follows that draw.
+ */
+async function startedSession(
+  change: Partial<StandInCalls> = {},
+  facts: SessionFacts = typicalFacts,
+) {
+  const host = standInHost({ memory: newDrawState });
+  const calls = standIn(change, facts, host);
+  const site = host.site(() => draw(calls, ON, PROPS, host.memory));
+  await readValues(calls, host.memory);
+  await site.draw();
+  await host.settle();
+  /** The session value that the host holds now. */
+  async function sessionNow(): Promise<SessionValue | undefined> {
+    const { value } = await host.state.get<SessionValue>(sessionAtom.ref);
+    return value;
+  }
+  return { host, calls, site, sessionNow };
+}
+
+/** The figures of `$.session.usage()` of the typical session, with this token count. */
+function usageWith(tokens: number): UsageReading {
+  return { context: { tokens, window: 1_000_000 }, rateLimits: typicalFacts.rateLimits };
+}
+
+describe("turn.step (R16.3)", () => {
+  test("a step of the main conversation starts the session read, and the hook does not wait for it", async () => {
+    let usage: Promise<UsageReading> = Promise.resolve(usageWith(286_000));
+    let reads = 0;
+    const { host, calls, site, sessionNow } = await startedSession({
+      usage: () => {
+        reads += 1;
+        return usage;
+      },
+    });
+    const draws = site.trees.length;
+    const readsAtTheStart = reads;
+    // The read of the next step waits for its answer, as a slow call of Claude Code.
+    const answer = Promise.withResolvers<UsageReading>();
+    usage = answer.promise;
+
+    atTurnStep(host.memory, calls, ON, { agentId: "agent-1" });
+    await host.settle();
+    // The step of a sub-agent does not change the main conversation: no read.
+    expect(reads).toBe(readsAtTheStart);
+
+    atTurnStep(host.memory, calls, ON, {});
+    // The function gave no promise: the hook passes the step on here, and the read still runs.
+    await host.settle();
+    expect(reads).toBe(readsAtTheStart + 1);
+    expect(await sessionNow()).toMatchObject({ context: { tokens: 286_000 } });
+
+    answer.resolve(usageWith(290_000));
+    await host.settle();
+
+    expect(await sessionNow()).toMatchObject({ context: { tokens: 290_000 } });
+    expect(site.trees).toHaveLength(draws + 1);
+  });
+});
+
+describe("session.measure (R16.3)", () => {
+  test("writes the context and the usage limits that the event carries, with no read, and the site draws one time", async () => {
+    const { host, calls, site, sessionNow } = await startedSession();
+    const draws = site.trees.length;
+    const before = await sessionNow();
+    const callsAtTheStart = calls.asked.length;
+    // What `e` of the event holds: the figures of `$.session.usage()` after a turn.
+    const measure = {
+      context: { tokens: 300_000, window: 1_000_000, percent: 30 },
+      rateLimits: [{ kind: "five_hour", percentUsed: 43, resetsAt: RESET_5H }],
+      changed: ["context", "rateLimits"],
+    };
+
+    atSessionMeasure(host.memory, calls, measure);
+    await host.settle();
+
+    expect(await sessionNow()).toEqual({
+      ...before,
+      context: { tokens: 300_000, window: 1_000_000 },
+      usageLimits: [{ kind: "five_hour", percentUsed: 43, resetsAt: RESET_5H }],
+    } as SessionValue);
+    const askedForTheEvent = calls.asked.slice(callsAtTheStart);
+    expect(askedForTheEvent.filter((name) => VALUE_CALLS.includes(name))).toEqual([]);
+    expect(site.trees).toHaveLength(draws + 1);
+  });
+});
+
+describe("config.set (R16.3)", () => {
+  test("after a change of the fast row resolved, the session read runs: the session value has fast mode, and the site draws one time", async () => {
+    const { host, calls, site, sessionNow } = await startedSession();
+    const draws = site.trees.length;
+    const fastRowReads = (): number => calls.asked.filter((name) => name === "config.list").length;
+    const readsAtTheStart = fastRowReads();
+
+    // A row that the session value does not hold starts no read.
+    const theme = await afterConfigSet(host.memory, calls, ON, { key: "theme" }, () =>
+      Promise.resolve({ value: "dark" }),
+    );
+    await host.settle();
+    expect(theme).toEqual({ value: "dark" });
+    expect(fastRowReads()).toBe(readsAtTheStart);
+
+    // The person typed `/fast on`: Claude Code writes the row in `next(e)`.
+    const fast = await afterConfigSet(host.memory, calls, ON, { key: "fast" }, () => {
+      calls.facts = { ...typicalFacts, fast: true };
+      return Promise.resolve({ value: true });
+    });
+    await host.settle();
+
+    expect(fast).toEqual({ value: true });
+    expect(fastRowReads()).toBe(readsAtTheStart + 1);
+    expect(await sessionNow()).toMatchObject({ fast: true });
+    expect(site.trees).toHaveLength(draws + 1);
+  });
+});
+
+describe("a config.set call of the mod itself (R16.1)", () => {
+  test.each([
+    { call: "config.set", key: "fast", value: true },
+    { call: "config.set", key: "model", value: "sonnet" },
+  ] as const)(
+    "the $key call is followed by one session read, when the call resolved",
+    async (action) => {
+      const { host, calls } = await startedSession();
+      const callsAtTheStart = calls.asked.length;
+      const hooks = {
+        ...calls,
+        ...focusStandIn({ model: "opus", fastRow: true, directory: ROOT }, host),
+        // Claude Code raises no `config.set` event for the mod's own call (RES-308, run a1).
+        setConfig: async () => {
+          await Promise.resolve();
+          calls.asked.push("config.set resolved");
+          return {};
+        },
+      };
+      const after = {
+        repaint: () => {},
+        readSession: () => {
+          void readSession(host.memory, calls, ON);
+        },
+      };
+
+      await runActions(host.memory, hooks, after, [action]);
+      await host.settle();
+
+      const asked = calls.asked.slice(callsAtTheStart);
+      expect(
+        asked.filter((name) => name.startsWith("config.set") || name === "session.cwd"),
+      ).toEqual(["config.set resolved", "session.cwd"]);
+    },
+  );
+});
+
+describe("session.state (R16.3)", () => {
+  test("at idle the session read runs: the session value has the new directory, and the site draws one time", async () => {
+    let directory = ROOT;
+    const { host, calls, site, sessionNow } = await startedSession({
+      cwd: () => Promise.resolve(directory),
+    });
+    const draws = site.trees.length;
+    // The person typed `!cd mod`: no other event tells the new directory (RES-308).
+    directory = `${ROOT}/mod`;
+
+    atSessionState(host.memory, calls, ON, { status: "busy" });
+    await host.settle();
+    expect(await sessionNow()).toMatchObject({ directory: ROOT });
+
+    atSessionState(host.memory, calls, ON, { status: "idle" });
+    await host.settle();
+
+    expect(await sessionNow()).toMatchObject({ directory: `${ROOT}/mod` });
+    expect(site.trees).toHaveLength(draws + 1);
+  });
+});
+
+/** What `next(e)` of `session.compact` resolves to: the compaction, or a skip. */
+type Compacted =
+  | { messages: unknown[]; tokensBefore?: number; tokensAfter?: number; skip?: undefined }
+  | { skip: string };
+
+describe("session.compact (R16.5, agent's choice 70)", () => {
+  test("after a compaction of the main conversation resolved with no skip, the token count is absent, with no read", async () => {
+    const { host, calls, site, sessionNow } = await startedSession();
+    const draws = site.trees.length;
+    const before = await sessionNow();
+    const callsAtTheStart = calls.asked.length;
+    const compacted: Compacted = { messages: [], tokensBefore: 286_000, tokensAfter: 2855 };
+
+    const result = await afterSessionCompact(host.memory, calls, { trigger: "manual" }, () =>
+      Promise.resolve(compacted),
+    );
+    await host.settle();
+
+    expect(result).toBe(compacted);
+    expect(before).toMatchObject({ context: { tokens: 286_000, window: 1_000_000 } });
+    expect(await sessionNow()).toEqual({
+      ...before,
+      context: { window: 1_000_000 },
+    } as SessionValue);
+    const askedForTheEvent = calls.asked.slice(callsAtTheStart);
+    expect(askedForTheEvent.filter((name) => VALUE_CALLS.includes(name))).toEqual([]);
+    expect(site.trees).toHaveLength(draws + 1);
+  });
+
+  const others: [string, { trigger: string; agentId?: string }, Compacted][] = [
+    ["trigger: precompute", { trigger: "precompute" }, { messages: [] }],
+    ["a sub-agent", { trigger: "auto", agentId: "agent-1" }, { messages: [] }],
+    ["a skip", { trigger: "manual" }, { skip: "a hook stopped the compaction" }],
+  ];
+
+  test.each(others)("the token count stays as it is for %s", async (_case, compaction, answer) => {
+    const { host, calls, sessionNow } = await startedSession();
+    const before = await sessionNow();
+
+    const result = await afterSessionCompact(host.memory, calls, compaction, () =>
+      Promise.resolve(answer),
+    );
+    await host.settle();
+
+    expect(result).toBe(answer);
+    expect(await sessionNow()).toEqual(before);
+  });
+});
+
+/** The flag of the session-end message (R8.4): a state value that the writer does not have. */
+const FLAG = { plugin: "brain", key: "statuslineSessionEnd" };
+
+/** `$.session.usage()` of a conversation with no response yet: no token count. */
+const NO_TOKENS: UsageReading = {
+  context: { window: 1_000_000 },
+  rateLimits: typicalFacts.rateLimits,
+};
+
+/** What `next(e)` of `session.load` resolves to for a swap that ran: the id of the session. */
+const loaded = (): Promise<{ id: string; skip?: undefined }> =>
+  Promise.resolve({ id: "session-2" });
+
+describe("session.load (R16.5)", () => {
+  test("after a stand-in /clear each state value is there again, with the cut of the key t and with no token count", async () => {
+    let usage = usageWith(286_000);
+    const { host, calls, site } = await startedSession(
+      { usage: () => Promise.resolve(usage) },
+      { ...typicalFacts, fast: true },
+    );
+    /** Each state value of the writer, as the host holds it now. */
+    async function valuesNow() {
+      const [session, gates, focus, cut] = await Promise.all([
+        host.state.get<SessionValue>(sessionAtom.ref),
+        host.state.get(hostAtom.ref),
+        host.state.get(focusAtom.ref),
+        host.state.get(directoryCutAtom.ref),
+      ]);
+      return { session: session.value, host: gates.value, focus: focus.value, cut: cut.value };
+    }
+    // The session before the `/clear`: an effort note, the cut of the key `t`, which goes through
+    // the writer, and the flag of the session-end message.
+    noteTurnStep(host.memory, { effort: "high" });
+    await writeState(host.memory.writer, calls, "statuslineSessionDirectoryCut", "on");
+    await host.state.set(FLAG, "sent", { lasts: "transcript" });
+    await host.settle();
+    const before = await valuesNow();
+    const lastTree = site.trees.at(-1);
+
+    // `/clear`: Claude Code removes each state value, and the new conversation has no token count.
+    host.clear();
+    usage = NO_TOKENS;
+    const untilTheWrites = await site.draw();
+    const result = await afterSessionLoad(host.memory, calls, ON, { messages: [] }, loaded);
+    await host.settle();
+
+    expect(untilTheWrites).toEqual(lastTree as Node);
+    expect(result).toEqual({ id: "session-2" });
+    expect(before).toMatchObject({
+      session: {
+        directory: ROOT,
+        modelId: "claude-fable-5-2",
+        fast: true,
+        context: { tokens: 286_000 },
+      },
+      host: { commandSet: false },
+      focus: { draws: true },
+      cut: "on",
+    });
+    expect(await valuesNow()).toEqual({
+      ...before,
+      session: { ...before.session, context: { window: 1_000_000 } } as SessionValue,
+    });
+    // The effort notes are in the memory of the mod, which a `/clear` does not change.
+    expect(host.memory.turnStep).toEqual({ effort: "high" });
+    // The copy lost its token count before the write, and the read after it changed nothing.
+    expect(await host.state.get(sessionAtom.ref)).toMatchObject({ version: 1 });
+    // The flag is not written again: `/clear` starts with no flag.
+    expect(await host.state.get(FLAG)).toEqual({ value: undefined, version: 0 });
+  });
+
+  test("a reload of the mod before the /clear: the new copy took the cut into its writer's copy and writes it again", async () => {
+    const { host, calls } = await startedSession();
+    await writeState(host.memory.writer, calls, "statuslineSessionDirectoryCut", "on");
+    host.reload();
+    await startValues(host.memory, calls, ON);
+
+    host.clear();
+    await afterSessionLoad(host.memory, calls, ON, { messages: [] }, loaded);
+    await host.settle();
+
+    expect(await host.state.get(directoryCutAtom.ref)).toEqual({ value: "on", version: 1 });
+  });
+
+  test("a resume keeps the token count of the copy until the session read corrects it", async () => {
+    let usage: Promise<UsageReading> = Promise.resolve(usageWith(286_000));
+    const { host, calls, sessionNow } = await startedSession({ usage: () => usage });
+    const before = await sessionNow();
+    // The read after the swap waits, so the test sees the write from the copy alone.
+    const answer = Promise.withResolvers<UsageReading>();
+    usage = answer.promise;
+
+    host.clear();
+    await afterSessionLoad(host.memory, calls, ON, { id: "session-1" }, loaded);
+    await host.settle();
+    expect(await sessionNow()).toEqual(before);
+
+    answer.resolve(usageWith(120_000));
+    await host.settle();
+    expect(await sessionNow()).toMatchObject({ context: { tokens: 120_000 } });
+  });
+
+  test("a swap that was skipped writes nothing", async () => {
+    const { host, calls } = await startedSession();
+    const writes = (): number => calls.asked.filter((name) => name.startsWith("state.set")).length;
+    const writesAtTheStart = writes();
+
+    const result = await afterSessionLoad(host.memory, calls, ON, { messages: [] }, () =>
+      Promise.resolve({ skip: "on hold" }),
+    );
+    await host.settle();
+
+    expect(result).toEqual({ skip: "on hold" });
+    expect(writes()).toBe(writesAtTheStart);
+  });
+});

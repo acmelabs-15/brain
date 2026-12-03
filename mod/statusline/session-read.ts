@@ -2,13 +2,15 @@
 // `statuslineSession`, the values that Claude Code owns, and `statuslineHost`, the gates of R1.2
 // and the facts of the process. They run beside the draws: a draw of the statusline reads the two
 // state values and makes no call for them. Each read also makes the facts that the keys and the
-// dialogs of the keyboard focus read from the two values (R16.8). `api.ts` gives the mods API
-// calls; a test gives a stand-in.
+// dialogs of the keyboard focus read from the two values (R16.8). The file also has what each
+// event of the session does with the session value (R16.3, R16.5): it starts the session read,
+// or it writes what the event carries. `api.ts` gives the mods API calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { writeAccountValue } from "./account-facts";
 import type { AccountReadMemory } from "./account-facts";
-import { writeState } from "./atoms";
-import type { HostValue, SessionValue, StateRead, StateValues } from "./atoms";
+import type { CutSwitch } from "./actions";
+import { writeState, writeStateAgain } from "./atoms";
+import type { HostValue, SessionValue, StateRead, StateValues, WriterCalls } from "./atoms";
 import { savedEffort } from "./effort";
 import type { ValueFacts } from "./focus";
 import { writeFocusFacts } from "./focus-hooks";
@@ -69,6 +71,16 @@ export type StateGetCalls = {
   readonly getState: { readonly [Key in ReadKey]: () => Promise<StateRead<Key>> };
 };
 
+/** The read of the cut of the key `t`, as `api.ts` spells it. */
+export type CutReadCalls = {
+  /**
+   * `$.state.get` of the value `statuslineSessionDirectoryCut`: the fixed cut of the directory
+   * name for this session, which the key `t` sets (R15.6). `undefined` before the first `t`. In a
+   * draw the call subscribes the site of the draw.
+   */
+  readonly sessionDirectoryCut: () => Promise<CutSwitch | undefined>;
+};
+
 /** The facts of the host that are fixed for a process (R16.3). */
 type ProcessFacts = Pick<HostValue, "version" | "platform" | "testDialog">;
 
@@ -76,6 +88,8 @@ type ProcessFacts = Pick<HostValue, "version" | "platform" | "testDialog">;
 export type ReadMemory = {
   /** The read that runs for each state value. One read of a kind at a time. */
   readonly running: Partial<Record<ReadKey, Promise<void>>>;
+  /** The state values whose read was started again while it ran: one more read follows it. */
+  readonly startedAgain: Set<ReadKey>;
   /** The model name, with the model id that it was read for (R16.1). */
   modelName?: { readonly id: string | undefined; readonly name: string };
   /** The facts of the process, read one time for each copy of the mod (R16.3). */
@@ -89,7 +103,7 @@ export type ReadMemory = {
 export type ValuesMemory = AccountReadMemory & { readonly reads: ReadMemory };
 
 export function newReadMemory(): ReadMemory {
-  return { running: {} };
+  return { running: {}, startedAgain: new Set() };
 }
 
 const NO_USAGE: UsageReading = { context: { window: 0 }, rateLimits: [] };
@@ -113,6 +127,22 @@ async function modelNameOf(
 }
 
 /**
+ * The fields of the session value that the figures of `$.session.usage()` give: the context and
+ * the usage limits, the last two fields of the value. `session.measure` carries the same figures.
+ */
+function usageFields(usage: UsageReading): Pick<SessionValue, "context" | "usageLimits"> {
+  const { tokens, window } = usage.context;
+  return {
+    context: { ...(tokens === undefined ? {} : { tokens }), window },
+    usageLimits: usage.rateLimits.map(({ kind, percentUsed, resetsAt }) => ({
+      kind,
+      percentUsed,
+      ...(resetsAt === undefined ? {} : { resetsAt }),
+    })),
+  };
+}
+
+/**
  * One session read (R16.1, agent's choice 67): the directory, the model id, the usage and the
  * `fast` row in one read, with the saved effort setting of the model, and the model name at a new
  * model id. A failed read of the directory fails the session read. Each other fact that cannot be
@@ -128,19 +158,13 @@ async function sessionValue(reads: ReadMemory, calls: SessionReadCalls): Promise
   ]);
   const modelName = await modelNameOf(reads, calls, modelId);
   const effortSaved = savedEffort(savedSettings, modelId);
-  const { tokens, window } = usage.context;
   return {
     directory,
     ...(modelId === undefined ? {} : { modelId }),
     ...(modelName === undefined ? {} : { modelName }),
     ...(effortSaved === undefined ? {} : { effortSaved }),
     ...(fast === undefined ? {} : { fast }),
-    context: { ...(tokens === undefined ? {} : { tokens }), window },
-    usageLimits: usage.rateLimits.map(({ kind, percentUsed, resetsAt }) => ({
-      kind,
-      percentUsed,
-      ...(resetsAt === undefined ? {} : { resetsAt }),
-    })),
+    ...usageFields(usage),
   };
 }
 
@@ -187,9 +211,10 @@ function valueFactsOf(session: SessionValue, host: HostValue, options: OptionVal
 
 /**
  * One read, the write of its value, and the write of the facts of the focus value that come from
- * the two values (R16.8). The facts wait until the writer has the two values. It never rejects.
+ * the two values (R16.8). The facts wait until the writer has the two values. It never rejects:
+ * an error goes to the debug log, and the value stays.
  */
-async function runRead<Key extends ReadKey>(
+async function readAndWrite<Key extends ReadKey>(
   memory: ValuesMemory,
   calls: FocusCalls,
   options: OptionValues,
@@ -210,15 +235,37 @@ async function runRead<Key extends ReadKey>(
     }
   } catch (error) {
     calls.log(`statusline read of ${key}: ${String(error)}`);
+  }
+}
+
+/**
+ * The reads of a state value, one at a time, until no start came while the last one ran. A read
+ * that ran when an event came can hold a value from before the event, so one more read follows
+ * it: one read for all the starts of that time, not one for each start (R16.1).
+ */
+async function runReads<Key extends ReadKey>(
+  memory: ValuesMemory,
+  calls: FocusCalls,
+  options: OptionValues,
+  key: Key,
+  read: () => Promise<StateValues[Key]>,
+): Promise<void> {
+  const { running, startedAgain } = memory.reads;
+  try {
+    do {
+      startedAgain.delete(key);
+      await readAndWrite(memory, calls, options, key, read);
+    } while (startedAgain.has(key));
   } finally {
-    memory.reads.running[key] = undefined;
+    running[key] = undefined;
   }
 }
 
 /**
  * Starts a read of a state value: one read, and one write when the value changed (R16.4). The
- * write draws each site that read the value. A start while a read of the same value runs joins
- * that read. It never rejects: an error goes to the debug log, and the value stays.
+ * write draws each site that read the value. A start while a read of the same value runs starts
+ * no second read beside it: one more read follows the read that runs (`runReads`), and the
+ * promise ends after that one. It never rejects.
  */
 function startRead<Key extends ReadKey>(
   memory: ValuesMemory,
@@ -227,10 +274,15 @@ function startRead<Key extends ReadKey>(
   key: Key,
   read: () => Promise<StateValues[Key]>,
 ): Promise<void> {
-  const { running } = memory.reads;
-  const reading = running[key] ?? runRead(memory, calls, options, key, read);
-  running[key] = reading;
-  return reading;
+  const { running, startedAgain } = memory.reads;
+  const reading = running[key];
+  if (reading !== undefined) {
+    startedAgain.add(key);
+    return reading;
+  }
+  const started = runReads(memory, calls, options, key, read);
+  running[key] = started;
+  return started;
 }
 
 /**
@@ -256,8 +308,15 @@ export function readGates(
   return startRead(memory, calls, options, "statuslineHost", () => hostValue(memory.reads, calls));
 }
 
-/** The mods API calls of the start of the two values: each read, and the writer. */
-export type ValueCalls = SessionReadCalls & GateReadCalls & StateGetCalls & FocusCalls;
+/**
+ * The mods API calls of the start of the two values: each read, the writer, and the read of the
+ * cut of the key `t`, which the start takes into the writer's copy.
+ */
+export type ValueCalls = SessionReadCalls &
+  GateReadCalls &
+  StateGetCalls &
+  CutReadCalls &
+  FocusCalls;
 
 /**
  * Takes a state value into the writer's copy, as Claude Code holds it now. After a reload of the
@@ -278,10 +337,26 @@ async function takeIntoCopy<Key extends ReadKey>(
 }
 
 /**
+ * Takes the cut of the key `t` into the writer's copy, as Claude Code holds it now: after a
+ * reload of the mod the new copy can then write it again after `/clear` (R16.5, agent's choice
+ * 83). A failed read leaves the copy as it is, and one line goes to the debug log.
+ */
+async function takeCutIntoCopy(
+  memory: ValuesMemory,
+  calls: CutReadCalls & WriterCalls,
+): Promise<void> {
+  try {
+    memory.writer.copy.statuslineSessionDirectoryCut = await calls.sessionDirectoryCut();
+  } catch (error) {
+    calls.log(`statusline state statuslineSessionDirectoryCut: not read, ${String(error)}`);
+  }
+}
+
+/**
  * The start of the two values in a copy of the mod (`session.start`, R16.5). A reload of the mod
  * keeps each state value: the new copy first reads each one into its writer's copy, so each read
- * then writes only what differs. In a new session each value is absent, and each read writes its
- * value. It never rejects.
+ * then writes only what differs. It takes the cut of the key `t` into the copy too. In a new
+ * session each value is absent, and each read writes its value. It never rejects.
  */
 export async function startValues(
   memory: ValuesMemory,
@@ -291,6 +366,182 @@ export async function startValues(
   await Promise.all([
     takeIntoCopy(memory, calls, "statuslineSession"),
     takeIntoCopy(memory, calls, "statuslineHost"),
+    takeCutIntoCopy(memory, calls),
   ]);
   await Promise.all([readSession(memory, calls, options), readGates(memory, calls, options)]);
+}
+
+// The events of the session (R16.3, R16.5). Each function is what a hook of `api.ts` does with
+// its event: it notes what the event carries, or starts the session read, and does not wait for
+// the read, so the hook passes its event on at once (R16.1).
+
+/**
+ * `turn.step` (R16.3): a step of the main conversation starts the session read. The event comes
+ * before each model request, and it carries no value of the session: a read then gives the
+ * directory after a `cd` of a tool, and the token count of the request before (RES-308, run b1).
+ * The step of a sub-agent does not change the main conversation.
+ */
+export function atTurnStep(
+  memory: ValuesMemory,
+  calls: SessionReadCalls & FocusCalls,
+  options: OptionValues,
+  step: { readonly agentId?: string },
+): void {
+  if (step.agentId === undefined) {
+    void readSession(memory, calls, options);
+  }
+}
+
+/**
+ * Writes a change of the session value that an event carries, with no read: `change` gets the
+ * value as the writer's copy has it, so each field that the event does not own stays. Before the
+ * first session read wrote the value, nothing is written: that read gives the value in full. The
+ * hook does not wait for the write, which never rejects.
+ */
+function writeSession(
+  memory: ValuesMemory,
+  calls: WriterCalls,
+  change: (session: SessionValue) => SessionValue,
+): void {
+  const session = memory.writer.copy.statuslineSession;
+  if (session !== undefined) {
+    void writeState(memory.writer, calls, "statuslineSession", change(session));
+  }
+}
+
+/**
+ * `session.measure` (R16.3): the event carries the context and the usage limits, the figures of
+ * `$.session.usage()` after a turn of the main conversation. They go into the session value with
+ * no read (`writeSession`).
+ */
+export function atSessionMeasure(
+  memory: ValuesMemory,
+  calls: WriterCalls,
+  measure: UsageReading,
+): void {
+  writeSession(memory, calls, (session) => ({ ...session, ...usageFields(measure) }));
+}
+
+/**
+ * `session.state` (R16.3): at `idle` the session read starts. A turn, a command and a `!` command
+ * each end with `idle`, and no other event tells a new directory (RES-308, run b2).
+ */
+export function atSessionState(
+  memory: ValuesMemory,
+  calls: SessionReadCalls & FocusCalls,
+  options: OptionValues,
+  state: { readonly status: string },
+): void {
+  if (state.status === "idle") {
+    void readSession(memory, calls, options);
+  }
+}
+
+/**
+ * The answer of `pass` (`next(e)`), unchanged, and then what the mod does with it (`note`). An
+ * error of the mod goes to the debug log, and the hook still gives the answer: one error of a
+ * hook stops the full mod (DEC-164). A rejection of `pass` is the answer of Claude Code, and it
+ * goes on to the caller.
+ */
+async function afterPass<Result>(
+  calls: Pick<WriterCalls, "log">,
+  event: string,
+  pass: () => Promise<Result>,
+  note: (result: Result) => void,
+): Promise<Result> {
+  const result = await pass();
+  try {
+    note(result);
+  } catch (error) {
+    calls.log(`statusline ${event}: ${String(error)}`);
+  }
+  return result;
+}
+
+/** The rows of `/config` whose value the session value holds: fast mode, and the model. */
+const SESSION_ROWS: ReadonlySet<string> = new Set(["fast", "model"]);
+
+/**
+ * `config.set` (R16.3): the answer of `pass` (`next(e)`), unchanged. After a change of the `fast`
+ * row or of the `model` row resolved, the session read starts: the row then has its new value
+ * (RES-308, run a1). The event comes for a change by the person, not for the mod's own
+ * `$.config.set`, which `runActions` follows with its own read.
+ */
+export function afterConfigSet<Result>(
+  memory: ValuesMemory,
+  calls: SessionReadCalls & FocusCalls,
+  options: OptionValues,
+  row: { readonly key: string },
+  pass: () => Promise<Result>,
+): Promise<Result> {
+  return afterPass(calls, "config.set", pass, () => {
+    if (SESSION_ROWS.has(row.key)) {
+      void readSession(memory, calls, options);
+    }
+  });
+}
+
+/** The session value with no token count, as Claude Code has none until its next response. */
+function withNoTokens(session: SessionValue): SessionValue {
+  return { ...session, context: { window: session.context.window } };
+}
+
+/**
+ * `session.compact` (R16.5, agent's choice 70): the answer of `pass` (`next(e)`), unchanged.
+ * After a compaction of the main conversation resolved with no `skip`, the token count is absent
+ * in the session value. The mod makes no read for it: no event tells the new count, and a read at
+ * that time gives the count of before the compaction (RES-308, runs b1 and b2). `precompute`
+ * installs nothing, a skip leaves the conversation as it is, and the compaction of a sub-agent
+ * does not change the main conversation.
+ */
+export function afterSessionCompact<Result extends { readonly skip?: string }>(
+  memory: ValuesMemory,
+  calls: WriterCalls,
+  compaction: { readonly trigger: string; readonly agentId?: string },
+  pass: () => Promise<Result>,
+): Promise<Result> {
+  return afterPass(calls, "session.compact", pass, (result) => {
+    if (
+      compaction.agentId === undefined &&
+      compaction.trigger !== "precompute" &&
+      result.skip === undefined
+    ) {
+      writeSession(memory, calls, withNoTokens);
+    }
+  });
+}
+
+/**
+ * `session.load` (R16.5): the answer of `pass` (`next(e)`), unchanged. The event is the one for
+ * each swap of the conversation: `/clear`, a resume, a branch and a rewind (RES-307). After the
+ * swap resolved with no `skip`:
+ * - At a clear, `{ messages: [] }` with no `id`, the copy of the session value first loses its
+ *   token count: the new conversation has none.
+ * - The mod writes each state value again from the writer's copy, the cut of the key `t` too:
+ *   Claude Code removes each state value at `/clear`, and the session keeps its directory, its
+ *   model, its effort level and fast mode. The hook reads no state value for that: a read after
+ *   `next(e)` gives the value of before the `/clear` (RES-308, run s1). The flag of the
+ *   session-end message is no value of the writer, and it is not written again.
+ * - The session read starts, and corrects the context.
+ * Until the writes land, a draw gives the rows of its last draw (`drawAtSite`).
+ */
+export function afterSessionLoad<Result extends { readonly skip?: string }>(
+  memory: ValuesMemory,
+  calls: SessionReadCalls & FocusCalls,
+  options: OptionValues,
+  load: { readonly id?: string; readonly messages?: readonly unknown[] },
+  pass: () => Promise<Result>,
+): Promise<Result> {
+  return afterPass(calls, "session.load", pass, (result) => {
+    if (result.skip !== undefined) {
+      return;
+    }
+    const { writer } = memory;
+    const session = writer.copy.statuslineSession;
+    if (session !== undefined && load.id === undefined && load.messages?.length === 0) {
+      writer.copy.statuslineSession = withNoTokens(session);
+    }
+    void writeStateAgain(writer, calls);
+    void readSession(memory, calls, options);
+  });
 }

@@ -51,6 +51,32 @@ describe("the session read (R16.1)", () => {
   });
 });
 
+describe("a start of a read while a read of the same value runs (R16.1)", () => {
+  test("two starts make one more read after it, not two, and that read has the newer value", async () => {
+    const firstAnswer = Promise.withResolvers<string>();
+    let reads = 0;
+    const calls = standIn({
+      cwd: () => {
+        reads += 1;
+        return reads === 1 ? firstAnswer.promise : Promise.resolve(`${ROOT}/mod`);
+      },
+    });
+    const memory = newDrawState();
+
+    const running = readSession(memory, calls, ON);
+    void readSession(memory, calls, ON);
+    void readSession(memory, calls, ON);
+    firstAnswer.resolve(ROOT);
+    await running;
+
+    expect(reads).toBe(2);
+    expect(await calls.host.state.get(sessionAtom.ref)).toMatchObject({
+      value: { directory: `${ROOT}/mod` },
+      version: 2,
+    });
+  });
+});
+
 describe("the gate read (R16.3)", () => {
   test("writes the two gates of R1.2 and the facts of the process as one value", async () => {
     const calls = standIn({}, { ...typicalFacts, testDialogVariable: "1" });

@@ -51,13 +51,15 @@ Find the supported terminals that the person has. On macOS:
 ls -d /Applications/Ghostty.app /Applications/kitty.app /Applications/iTerm.app ~/Applications/Ghostty.app ~/Applications/kitty.app ~/Applications/iTerm.app
 ```
 
+Apple Terminal is a part of macOS. Run the check of [Apple Terminal](#apple-terminal) to know if it is one of the found terminals.
+
 On Linux:
 
 ```
 command -v ghostty kitty
 ```
 
-Ask in which of the found terminals the person wants the statusline. The setup writes the config of each terminal that they pick. Tell the person that `statusline` is one switch for all terminals: a terminal that is not set up shows wrong glyphs in place of the pills. This version of the setup does not set up Apple Terminal or another terminal; say so when the person names one. With no supported terminal found, or none picked, stop: the setup does not enable the statusline.
+Ask in which of the found terminals the person wants the statusline. The setup writes the config of each terminal that they pick. Tell the person that `statusline` is one switch for all terminals: a terminal that is not set up shows wrong glyphs in place of the pills. This version of the setup does not set up another terminal; say so when the person names one. With no supported terminal found, or none picked, stop: the setup does not enable the statusline.
 
 The config file of each terminal:
 
@@ -66,6 +68,7 @@ The config file of each terminal:
 | Ghostty | The first file that exists: `${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config.ghostty`, then `.../ghostty/config`; on macOS then `$HOME/Library/Application Support/com.mitchellh.ghostty/config.ghostty`, then `.../config`. With none, `${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config`. |
 | kitty | `${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}/kitty.conf` |
 | iTerm2 | No file to pick. The script writes a new profile that takes each setting from the person's profile. |
+| Apple Terminal | No file to pick. The script writes a new profile as a profile file; see [Apple Terminal](#apple-terminal). |
 
 ## 4. The Nerd Font
 
@@ -95,6 +98,8 @@ bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/iterm2.ts" write --profile "
 
 For iTerm2, use the profile with `isDefault`, unless the person names another. An iTerm2 that never ran has no settings file; tell the person to open iTerm2 once.
 
+For Apple Terminal, run the two dry runs of [Apple Terminal](#apple-terminal).
+
 The focus key Ctrl+X S gives the statusline the keyboard focus. The setup binds it in `keybindings.json` in the config folder of Claude Code:
 
 ```
@@ -112,7 +117,7 @@ Then ask one question that lists each write in order:
 
 1. The download into the plugin data folder, when step 4 found no Nerd Font.
 2. The font file `Brain.ttf` in the font folder, and `statusline-font.json` in the plugin data folder. The install also removes each other font file of the family `Brain` in that folder: name each file of the dry run's `removed`, or say so when the dry run waits for the download.
-3. For each picked terminal, the config file or profile file, the lines it adds and removes, and the copy of the old file that the script keeps. Before this item, say what the map changes: in a terminal that is set up, real text in Canadian Aboriginal Syllabics (such as Inuktitut, Cree or Ojibwe), in Glagolitic, in the first three Coptic letters and in early Cyrillic letters shows statusline shapes, as Runic text already does.
+3. For each picked terminal, the config file or profile file, the lines it adds and removes, and the copy of the old file that the script keeps. For Apple Terminal, the three plan items of [Apple Terminal](#apple-terminal). Before this item, say what the map changes: in a terminal that is set up, real text in Canadian Aboriginal Syllabics (such as Inuktitut, Cree or Ojibwe), in Glagolitic, in the first three Coptic letters and in early Cyrillic letters shows statusline shapes, as Runic text already does.
 4. The move of the person's `statusLine` entry, when step 2 got a yes.
 5. In the user settings of Claude Code, only `pluginConfigs["brain@acmelabs"].options.statusline` set to `on`.
 6. The binding of the focus key, when the binding dry run gives one: the `file`, `ctrl+x s` to `command:statusline-focus` in the `Chat` context, and the copy of the old file. Name each binding of `notChanged`: a binding of `ctrl+x` alone stops working while the chord exists, and a binding of `ctrl+x s` in another context stays as it is. When `reformatted` is true, say that the write also changes the layout of the file, such as its spaces or its key order, and keeps each key and value.
@@ -126,7 +131,7 @@ Run the writes in this order, each without `--dry-run`. Stop at the first answer
 1. The download, when it is in the plan. The install then takes the `terminal` and `icons` files of the chosen style from the `styles` of the download answer.
 2. The font install. It waits until the font system finds `Brain`: Core Text on macOS, `fc-match` on Linux. On `timeout`, stop before any terminal config: a Ghostty window that looks for the font too early keeps "not found" for its lifetime.
 3. The removal of the old `StatuslineBar*` files, when the person picked it.
-4. The terminal configs and the iTerm2 profile.
+4. The terminal configs, the iTerm2 profile, and the three writes of [Apple Terminal](#apple-terminal).
 5. `settings.ts move-out`, when step 2 got a yes. Name each entry of `stillSet`.
 6. `settings.ts enable`.
 7. The binding, when it is in the plan: `bind`, or `bind --replace` after the yes for the change.
@@ -146,12 +151,54 @@ Tell the person each file that changed and each copy of an old file. Then:
 - After a first setup: open a new terminal window. The statusline shows in each new Claude Code session there.
 - After a later build: restart the terminal. A new window keeps the old font in memory. Say first that a restart ends each program in the terminal, a Claude Code session too.
 - iTerm2: pick the profile "<name> (Brain statusline)", or make it the default profile.
+- Apple Terminal: one window with the profile "<name> (Brain statusline)" is open. For a new window, choose that profile in Shell > New Window, or make it the default profile in Terminal > Settings > Profiles.
 - When the options dialog of Claude Code opens, press `Esc`. `Esc` keeps each default live; `Save` stores each default, and a later Brain release then cannot change it.
 - When the binding is written or `unchanged`: press Ctrl+X S to give the statusline the keyboard focus.
 
+## Apple Terminal
+
+Apple Terminal has one font for each profile, and no map from a code range to a font. So the setup makes a new profile, "<name> (Brain statusline)": a copy of one profile of the person with the full font `Brain Mono` at size 16 and the line spacing 0.8333. A test showed the correct pills with these values. The person's profile stays as it is.
+
+The way is a profile file. The script writes the new profile into a `.terminal` file, and `open` gives that file to Apple Terminal, which adds the profile to its own settings. A write with `defaults` works only while Apple Terminal is closed, and AppleScript can set no line spacing and add no profile.
+
+**Step 3, the check:**
+
+```
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/apple-terminal.ts" profiles
+```
+
+- `offered`: Apple Terminal is one of the found terminals. `profiles` lists each profile of the person.
+- `not-offered`: Apple Terminal shows the colors of the statusline from macOS 26, and this Mac has an older macOS. Leave Apple Terminal out of the terminal question. When the person names it, give the `message`.
+- `error`: give the person the `message`. An Apple Terminal that never ran has no settings file.
+
+**The font question.** When the person picks Apple Terminal, in the terminal question or in the request, ask one question of its own before the plan question. Use the profile with `isDefault`, unless the person names another. Say that the setup makes the new profile from that profile, and that `Brain Mono` at size 16 becomes the font of all text in the new profile. On a no, the setup does not set up Apple Terminal.
+
+A profile with `eastAsianAmbiguousWide` true has the setting "Unicode East Asian Ambiguous characters are wide" on. Each round end, divider and icon of a pill is then two cells wide. So the setup stops for that profile, and `write` answers `stop`. Tell the person to turn the setting off in Terminal > Settings > Profiles > Advanced, or to name another profile.
+
+**Step 5, the dry runs.** While the download is in the plan, skip the `font` dry run.
+
+```
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/apple-terminal.ts" font "<terminal file>" "<icons file>" --dry-run
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/apple-terminal.ts" write --profile "<name>" --data-dir "${CLAUDE_PLUGIN_DATA}" --dry-run
+```
+
+The three plan items:
+
+1. The font file `BrainMono.ttf` in the font folder, and the removal of each file of `removed`.
+2. The profile file of `write`: its `file`, and the copy of an old profile file that the script keeps.
+3. `open` of the profile file. Apple Terminal starts when it does not run. It adds the profile to its settings and opens one window with it.
+
+**Step 6, the three writes.** `<file>` is the `file` that `write` answers. With `unchanged` from `write`, Apple Terminal has the profile from an earlier setup: run no `open`.
+
+```
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/apple-terminal.ts" font "<terminal file>" "<icons file>"
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/apple-terminal.ts" write --profile "<name>" --data-dir "${CLAUDE_PLUGIN_DATA}"
+open "<file>"
+```
+
 ## Build again
 
-Use steps 1 and 4 to 7 with these changes. Run the dry run of each terminal config that exists and of the binding: an answer `unchanged` needs no write, so the plan lists only the configs with missing lines and a missing binding. The plan has no settings write; the switch stays as it is. When `Brain.ttf` was there before the install, step 7 gives the restart message.
+Use steps 1 and 4 to 7 with these changes. Run the dry run of each terminal config that exists and of the binding: an answer `unchanged` needs no write, so the plan lists only the configs with missing lines and a missing binding. When `BrainMono.ttf` is in the font folder, the plan also has the `font` command and the `write` dry run of [Apple Terminal](#apple-terminal). The plan has no settings write; the switch stays as it is. When `Brain.ttf` was there before the install, step 7 gives the restart message.
 
 ## Turn off
 

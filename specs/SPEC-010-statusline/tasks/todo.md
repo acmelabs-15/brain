@@ -574,11 +574,11 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Choose, from the result of task 31, the way to set the font of a profile (a new profile or the person's profile; `defaults` while Terminal is closed, or AppleScript). Add it to the setup with the question of DEC-149, the check of "Unicode East Asian Ambiguous characters are wide", and the gate of macOS 26.
 
 **Acceptance criteria:**
-- [ ] The chosen way is written in `STATUSLINE.md` with its reason, and a test sets a throwaway profile.
-- [ ] The setup does not offer Apple Terminal before macOS 26, and stops for a profile with the East Asian setting on.
+- [x] The chosen way is written in `STATUSLINE.md` with its reason, and a test sets a throwaway profile.
+- [x] The setup does not offer Apple Terminal before macOS 26, and stops for a profile with the East Asian setting on.
 
 **Verification:**
-- [ ] `bun test scripts/statusline/setup`.
+- [x] `bun test scripts/statusline/setup`.
 
 **Files likely touched:**
 - `scripts/statusline/setup/apple-terminal.ts`
@@ -630,6 +630,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Run `bun run check`, `bun run validate` and the screen test on 2.1.334 and the newest version. Run code-review-and-quality on the branch and fix the findings. Delete the raw usage answer of RES-294 from the scratch folder, as DEC-171 says, with Peter's yes.
 
 **Note from tasks 11 and 12:** `pills-left.ts` and `pills-right.ts` each have small helpers for a switch, a label and an icon (`pickValue`, `labelValue`); move them into one shared file.
+
+**Notes from task 60:** (1) The error guard `afterPass` of `session-read.ts`, for the three hooks that give the answer of `next(e)` (`config.set`, `session.load`, `session.compact`), has no test; the `try` blocks of the other hooks in `register.ts` and `api.ts` have none too. (2) No run shows that `$.session.model()` gives the new id when `next(e)` of a `config.set` for the `model` row resolves; RES-308 has that fact for the `fast` row only. (3) A session read that runs at `session.measure` or at `session.compact` can write an older figure after the write of the event; the next read corrects it.
 
 **Note from row 87 (DEC-184):** the `mod/ui` tasks 43 to 45 do not cover this move. The helpers read the options of the pills, so they belong to the statusline, not to the shared components. Move them into `mod/statusline/values.ts`, which already holds `iconValue` and `numberValue` (SPEC-010, agent's choice 39).
 
@@ -1131,16 +1133,16 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Add the events of the table of R16.3 and the cases of R16.5. New hooks `session.state`, `session.load` and `config.set`, registered only while the option `statusline` is `on` (agent's choice 74). `session.measure` writes the context and the usage limits that it carries. `turn.step` of the main conversation starts the session read and does not wait for it. `session.compact` writes the token count as absent (agent's choice 70). After `session.load` the mod writes each state value again from its writer's copy, the cut of the key `t` too (agent's choice 83), and then the session read corrects the context. An action of the mod reads again when its call resolved.
 
 **Acceptance criteria:**
-- [ ] One test for each event of R16.3 that this task adds: the stand-in raises the event, the state value changes, and the site draws one time.
-- [ ] `turn.step` passes its event on before the session read ends.
-- [ ] A stand-in `/clear`: each state value is there again after `session.load`, with the directory, the model, the effort notes, fast mode and the cut of the key `t` of before, and with no token count. The flag of the session-end message is not written again. Until the writes, the draw gives its last tree.
-- [ ] A stand-in compaction: the token count is absent after `session.compact` resolved with no `skip`, and it stays as it is for `trigger: "precompute"` and for a sub-agent.
-- [ ] The mod's own fast mode call and model call are followed by one session read.
-- [ ] With the option `statusline` `off` none of the three new hooks is registered.
-- [ ] The replay and the default look check pass with no change of test data.
+- [x] One test for each event of R16.3 that this task adds: the stand-in raises the event, the state value changes, and the site draws one time.
+- [x] `turn.step` passes its event on before the session read ends.
+- [x] A stand-in `/clear`: each state value is there again after `session.load`, with the directory, the model, the effort notes, fast mode and the cut of the key `t` of before, and with no token count. The flag of the session-end message is not written again. Until the writes, the draw gives its last tree.
+- [x] A stand-in compaction: the token count is absent after `session.compact` resolved with no `skip`, and it stays as it is for `trigger: "precompute"` and for a sub-agent.
+- [x] The mod's own fast mode call and model call are followed by one session read.
+- [x] With the option `statusline` `off` none of the three new hooks is registered.
+- [x] The replay and the default look check pass with no change of test data.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate`, which lists the three new hooks.
+- [x] `bun test mod/statusline`; `bun run validate`, which lists the three new hooks.
 
 **Files likely touched:**
 - `mod/register.ts`
@@ -1153,6 +1155,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Task 61: The effort level
+
+**Notes from task 60:** `T60-result.md` in the build results folder has the part "The interface, for tasks 61 to 66": each hook with its function in `api.ts` and in `session-read.ts`, `writeSession(memory, calls, change)` for a change that an event carries (not exported; this task can use it for the note of `turn.step`), `afterPass`, the type `AfterAction` of `runActions` and `takeKey`, what `session.load` writes again, and how a test raises each event. After `session.load` the mod writes each key of the writer's copy again, so the effort notes are written again there when they are fields of the session value. `after.repaint()` still runs after an action that is no call of the pane; this task can remove it with `effortSet`.
 
 **Notes from tasks 58 and 59:** (1) The session read builds the whole session value from its calls; with this task it must keep the fields of the effort notes, which the hooks own. (2) The note of the `Welcome` text is a write after a draw of a value that hooks write too. A value that the draw makes from the writer's copy can be older than a write of the session read; use the read of the draw (`writeStateAfterDraw` with `read`), or make the value at the time of the write. (3) The draw gives the effort chain the saved level through `effortSourcesOf` in `draw.ts`, and the kept effort level is `FocusMemory.effortSet`; this task removes both. (4) The fact `effort` moves from `DrawFacts` to `ValueFacts`, made by `valueFactsOf` of `session-read.ts`.
 
@@ -1181,6 +1185,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** S
 
 ## Task 62: Git and the pull request number as a state value
+
+**Notes from tasks 59 and 60:** `T59-result.md` and `T60-result.md` in the build results folder have the interface. The git read follows the pattern of `readSession` in `session-read.ts`: `startRead` runs one read of a kind at a time, and a start while one runs makes one more read after it; this task gets that rule for the git read when it adds its key to `ReadKey`. A draw needs a value when it is in the check of the absent values of `drawRows` in `draw.ts`; this task adds `statuslineRepo` there, and `null` outside a git working copy is a written value. After `session.load` each key of the writer's copy is written again, `statuslineRepo` too, with no change of that hook. The timer of `start.ts` starts the session read and the gate read; this task adds the git read each 5 seconds and the pull request read each 5 minutes there, so that no draw starts a read.
 
 **Description:** Write R16.10. The git read and the pull request read write the state value `statuslineRepo`, and the draw reads it. The module flag `watchesGit` goes: the `classic.FileChanged` hook acts while the option `statusline` is `on`, compares no path, and starts one git read beside the draws (agent's choice 71). A read that changes nothing writes nothing. In this task the timer of each second still starts the git read each 5 seconds and the pull request read each 5 minutes; no draw starts a read.
 
