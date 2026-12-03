@@ -577,8 +577,15 @@ describe("the Model dialog in the band in fullscreen rendering, in a band of 15 
   // The screen of 160 by 44: the dialog of 20 rows does not fit the band. The reference has the
   // one-row form there, in 8 rows.
   const SCREEN = "full-160x44";
-  /** The row of the values of MODEL. */
+  /** The row of the values of MODEL, and the row of the values of EFFORT and of FAST MODE. */
   const MODEL_VALUES = /Haiku 5\.5.+Sonnet 5\.5.+Opus 5\.5.+Fable 5\.2/u;
+  const EFFORT_AND_FAST_MODE_VALUES = /low.+medium.+high.+xhigh.+max.+on.+off/u;
+  /**
+   * The row of the dialog that holds the values of EFFORT and of FAST MODE while the body shows
+   * the two controls whole: the header is the rows 0 to 4, and the values are the fourth of the
+   * 6 rows of a segment control.
+   */
+  const VALUES_ROW = 8;
 
   test("the band draws the dialog in its full form: 14 rows and one blank row, with the title in its 1.5x cells and MODEL in the body", async () => {
     const drawn = await drawnAfter(SCREEN, OPEN_MODEL);
@@ -590,5 +597,15 @@ describe("the Model dialog in the band in fullscreen rendering, in a band of 15 
     expect(rows.some((row) => row.includes("Model"))).toBe(false);
     expect(rows.filter((row) => MODEL_VALUES.test(row))).toHaveLength(1);
     expect(rows.some((row) => row.includes("xhigh"))).toBe(false);
+  });
+
+  test("Down on MODEL shows EFFORT and FAST MODE whole, side by side: the body moves 6 rows", async () => {
+    const drawn = await drawnAfter(SCREEN, [...OPEN_MODEL, "down"]);
+    const rows = bandText(drawn).split("\n");
+
+    expect(drawn.dialog?.bodyRow).toBe(6);
+    expect(rows).toHaveLength(15);
+    expect(rows.findIndex((row) => EFFORT_AND_FAST_MODE_VALUES.test(row))).toBe(VALUES_ROW);
+    expect(rows.some((row) => MODEL_VALUES.test(row))).toBe(false);
   });
 });

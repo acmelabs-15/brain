@@ -173,6 +173,30 @@ describe("a key and the focus value (R16.8, agent's choice 79)", () => {
     });
   });
 
+  test("a key that scrolls the body of a dialog makes one read and one write of the focus value, and no other call (R16.8, DEC-209)", async () => {
+    // The Model dialog in a band of 15 rows in fullscreen rendering: Down moves the body 6 rows.
+    const mod = await startedMod("full-160x44");
+    await take(mod, OPEN_MODEL);
+    const callsBefore = mod.calls.asked.length;
+
+    const { taken, done } = await takeKey(mod.host.memory, mod.hooks, mod.after, "down");
+    await done;
+
+    const { dialog } = await focusNow(mod);
+    expect({
+      taken,
+      // The stand-in logs each call. The last one is the read of `focusNow`.
+      asked: mod.calls.asked.slice(callsBefore, -1),
+      actions: mod.recorder.calls,
+      bodyRow: dialog?.bodyRow,
+    }).toEqual({
+      taken: true,
+      asked: ["state.get statuslineFocus", "state.set statuslineFocus"],
+      actions: [],
+      bodyRow: 6,
+    });
+  });
+
   test("when another write came between its read and its write, the key reads and writes one more time", async () => {
     const mod = await startedMod();
     await take(mod, ["statusline-focus"]);

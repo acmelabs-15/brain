@@ -9,7 +9,7 @@ import { hintCells } from "../ui/hints";
 import type { HintName } from "../ui/hints";
 import type { Action } from "./actions";
 import { DIALOG_PANE, dialogKey, dialogOf, dialogPane } from "./dialogs";
-import type { DialogState } from "./dialogs";
+import type { DialogSite, DialogState } from "./dialogs";
 import { canChangeFastMode, isHaiku } from "./fast-mode";
 import type { Cell } from "./layout";
 import type { Color } from "./pill";
@@ -465,6 +465,9 @@ function openDialog(state: FocusState, stop: FocusStop, name: string): boolean {
  *   and the actions of the dialog run.
  * - Esc closes the dialog, and the pill that owns it has the focus again.
  * - Each other key stays in the dialog. The site draws again when the key changed the dialog.
+ *   The body of a dialog in the band scrolls to the control or the item of the key, by the size
+ *   and the renderer of the band that its last draw wrote (R15.5, R16.8). So the key reads no
+ *   second value. Before that write, and for a dialog in the pane, no row moves.
  */
 function openDialogKey(
   state: FocusState,
@@ -472,7 +475,9 @@ function openDialogKey(
   name: string,
   facts: FocusFacts,
 ): KeyResult {
-  const result = dialogKey(dialog, name, facts);
+  const site: DialogSite | undefined =
+    state.dialogInPane || state.band === undefined ? undefined : { place: "band", ...state.band };
+  const result = dialogKey(dialog, name, facts, site);
   if ("dialog" in result) {
     state.dialog = result.dialog;
     return { taken: true, changed: result.dialog !== dialog };
