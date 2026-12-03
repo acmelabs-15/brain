@@ -352,6 +352,20 @@ function coversPixel(contour: readonly Spot[], x: number, y: number): boolean {
   return Math.abs(doubleArea(part)) / 2 > PIXEL * PIXEL - 0.001;
 }
 
+/** The runs of `true` in a list: for each run its first index and the index after its last. */
+function runsOf(flags: readonly boolean[]): [first: number, end: number][] {
+  const runs: [number, number][] = [];
+  for (const [index, flag] of flags.entries()) {
+    const last = runs.at(-1);
+    if (flag && last?.[1] === index) {
+      last[1] = index + 1;
+    } else if (flag) {
+      runs.push([index, index + 1]);
+    }
+  }
+  return runs;
+}
+
 /**
  * The rectangles that let a piece run 1 px into the cell at its `side`: the pixels of the first
  * pixel column of that cell which each piece of `neighbors` covers in full. `neighbors` are the
@@ -365,22 +379,13 @@ function sideOverlap(side: "left" | "right", neighbors: readonly Contour[][]): C
     contours.map((contour) => contour.map((p) => ({ x: p.x + shift, y: p.y }))),
   );
   const yOf = (row: number): number => CELL_PIXELS.bottom + row * PIXEL;
-  const isFull = (row: number): boolean =>
-    pieces.every((contours) => contours.some((contour) => coversPixel(contour, x, yOf(row))));
-  const strips: Contour[] = [];
-  let first = -1;
-  for (let row = 0; row <= CELL_PIXELS.rows; row += 1) {
-    const full = row < CELL_PIXELS.rows && isFull(row);
-    if (full && first === -1) {
-      first = row;
-    } else if (!full && first !== -1) {
-      strips.push(
-        rectangle(Math.ceil(x), Math.ceil(yOf(first)), Math.floor(x + PIXEL), Math.floor(yOf(row))),
-      );
-      first = -1;
-    }
-  }
-  return strips;
+  // For each pixel row of the cell, from the bottom: do all neighbors cover its pixel in full?
+  const full = Array.from({ length: CELL_PIXELS.rows }, (_, row) =>
+    pieces.every((contours) => contours.some((contour) => coversPixel(contour, x, yOf(row)))),
+  );
+  return runsOf(full).map(([first, end]) =>
+    rectangle(Math.ceil(x), Math.ceil(yOf(first)), Math.floor(x + PIXEL), Math.floor(yOf(end))),
+  );
 }
 
 /**
