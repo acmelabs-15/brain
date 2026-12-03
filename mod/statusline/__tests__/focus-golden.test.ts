@@ -97,8 +97,10 @@ function openPane(rows: number): RecordedCall {
 }
 const OPEN_PANE = openPane(REFERENCE_PANE_ROWS);
 const CLOSE_PANE: RecordedCall = { call: "ui.close", args: [{ id: PANE_ID }] };
-const SESSION_CUT = { plugin: "brain", key: "statuslineSessionDirectoryCut" };
-const CUT_OFF: RecordedCall = { call: "state.set", args: [SESSION_CUT, "off"] };
+const CUT_OFF: RecordedCall = {
+  call: "state.set",
+  args: [{ plugin: "brain", key: "statuslineSessionDirectoryCut" }, "off"],
+};
 
 /** The hint row of the focused directory pill with a long name, as the reference has it. */
 const HINTS_WITH_T = hintCells({ hints: ["open", "copy", "truncate", "close", "toggle"] });
