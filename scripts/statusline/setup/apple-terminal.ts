@@ -3,24 +3,56 @@
  * newer. The setup in skills/setup-brain starts this script.
  *
  *   bun scripts/statusline/setup/apple-terminal.ts profiles [--prefs <plist>]
+ *   bun scripts/statusline/setup/apple-terminal.ts font <terminal.ttf> <icons.ttf> [--timeout <seconds>] [--dry-run]
+ *   bun scripts/statusline/setup/apple-terminal.ts write [--profile <name>] [--data-dir <dir>] [--prefs <plist>] [--dry-run]
  *
  * The gate: Apple Terminal shows 24-bit colors from macOS 26 (RES-287 part 2), so on an older
  * macOS, and on another platform, each command answers "not-offered" and does nothing more. The
  * macOS version comes from `sw_vers -productVersion`, such as "27.2.1".
  *
- * Each command prints one JSON answer. profiles: { result: "offered", macos, profiles: [{ name,
- * isDefault, eastAsianAmbiguousWide }] }; a profile that an earlier setup made is not in the list.
- * Exit 0 for it; exit 1 with result "not-offered" on a machine that the gate stops, and with result
- * "error" for a settings file that the script cannot read; exit 2 for a usage error.
+ * The way (DEC-160, after the test of RES-296): a new profile through a profile file. Apple
+ * Terminal has one font for each profile and no map from a code range to a font, so the profile
+ * gets the full font Brain Mono. write makes "<name> (Brain statusline).terminal" in the data
+ * folder of the plugin: a copy of the person's profile with that font at size 16, the line spacing
+ * 0.8333 and the character spacing 1, the values of test D. The setup then runs `open` on the
+ * file, and Apple Terminal adds the profile to its own settings and opens a window with it, with
+ * no click and no dialog (RES-296). This script never writes the settings of Apple Terminal and
+ * never starts it. The person's profile stays as it is.
+ *
+ * The other ways of RES-287 part 4, and why not:
+ * - `defaults write`: only while Apple Terminal is closed, and the person can run the setup in it.
+ * - AppleScript: it has no value for the line spacing, which the look needs, it cannot add a
+ *   profile, and macOS can ask the person for the Automation permission.
+ * - The person's own profile: a change of its font cannot be taken back with one step.
+ *
+ * Each command prints one JSON answer.
+ * - profiles: { result: "offered", macos, profiles: [{ name, isDefault, eastAsianAmbiguousWide }] }.
+ *   A profile that an earlier setup made is not in the list.
+ * - font: { result: "installed" | "would-install" | "timeout", file, removed, seen, waitedMs,
+ *   message }. It builds BrainMono.ttf into the font folder of the person and waits until Core
+ *   Text gives it.
+ * - write: { result: "written" | "unchanged" | "would-write", file, backup, profile, parent, font,
+ *   fontSize, lineSpacing }, for the default profile when --profile is absent. A profile with the
+ *   setting "Unicode East Asian Ambiguous characters are wide" on answers { result: "stop", parent,
+ *   message }: each private-use code is then two cells wide (RES-287 part 3).
+ *
+ * Exit 0 for these, but 1 for "timeout" and "stop"; exit 1 with result "not-offered" on a machine
+ * that the gate stops, and with result "error" for a file that the script cannot read or write or
+ * a profile that does not exist; exit 2 for a usage error.
  */
 import { homedir } from "node:os";
 import path from "node:path";
 
 import { readIfPresent } from "../../lib/files";
+import { buildFonts } from "../font/build";
+import { FULL_FAMILY } from "../font/full-font";
+import { NAME_LIST, nameListCodes } from "../font/names";
+import { saveFontFile } from "../font/output";
+import { compactFamily, FontBuildError } from "../font/tables";
 import { compareVersions } from "./checks";
 import { commandOutput } from "./command";
-import { systemFontFiles } from "./install-font";
-import type { FontFinder } from "./install-font";
+import { olderFiles, readFont, systemFontFiles, waitForFont } from "./install-font";
+import type { FontFinder, WaitOptions } from "./install-font";
 import { fontInstallFolder } from "./nerd-font";
 import { stamp, writeWithBackup } from "./write";
 
@@ -269,22 +301,83 @@ export async function writeStatuslineProfile(
   return { ...answer, result: "written", backup };
 }
 
+export type FullFontInput = WaitOptions & {
+  /** The Mono file of the person's terminal style: the letters and the metrics. */
+  terminal: string;
+  /** The normal file of the same style: the icons. */
+  icons: string;
+  fontFolder: string;
+  find: FontFinder;
+  dryRun?: boolean;
+};
+export type FullFontAnswer = {
+  result: "installed" | "would-install" | "timeout";
+  file: string;
+  /** The older files of the family Brain Mono that the install removes. */
+  removed: string[];
+  seen: string[];
+  waitedMs: number;
+  message: string;
+};
+
+/**
+ * Builds the full font Brain Mono (R10.5) into the font folder, then waits until the font system
+ * gives it, as the install of Brain does (R11.6). A profile with a font that the system does not
+ * find shows another font.
+ */
+export async function installFullFont(input: FullFontInput): Promise<FullFontAnswer> {
+  const { fontFolder } = input;
+  const built = buildFonts({
+    terminal: await readFont(input.terminal),
+    icons: await readFont(input.icons),
+    sources: nameListCodes(await Bun.file(NAME_LIST).text()),
+  });
+  const file = path.join(fontFolder, `${compactFamily(FULL_FAMILY)}.ttf`);
+  if (input.dryRun) {
+    return {
+      result: "would-install",
+      file,
+      removed: await olderFiles(fontFolder, file, FULL_FAMILY),
+      seen: [],
+      waitedMs: 0,
+      message: `The setup would write ${file} and wait until the system finds the font ${FULL_FAMILY}.`,
+    };
+  }
+  const saved = await saveFontFile({ bytes: built.full, fontFolder, family: FULL_FAMILY });
+  const wait = await waitForFont(saved.file, input.find, input, FULL_FAMILY);
+  const seconds = Math.round(wait.waitedMs / 1000);
+  return {
+    result: wait.found ? "installed" : "timeout",
+    ...saved,
+    seen: wait.seen,
+    waitedMs: wait.waitedMs,
+    message: wait.found
+      ? `The system finds the font ${FULL_FAMILY} at ${saved.file}.`
+      : `The system does not give the font ${FULL_FAMILY} at ${saved.file} after ${seconds} seconds, so the setup does not make the profile.`,
+  };
+}
+
 const USAGE =
-  "bun scripts/statusline/setup/apple-terminal.ts profiles [--prefs <plist>] | write [--profile <name>] [--data-dir <dir>] [--prefs <plist>] [--dry-run]";
+  "bun scripts/statusline/setup/apple-terminal.ts profiles [--prefs <plist>] | font <terminal.ttf> <icons.ttf> [--timeout <seconds>] [--dry-run] | write [--profile <name>] [--data-dir <dir>] [--prefs <plist>] [--dry-run]";
 
 type Flags = {
+  /** The two font files of the font command. */
+  files: string[];
   prefs: string;
   profile: string | null;
   dataFolder: string | undefined;
+  timeoutMs: number | undefined;
   dryRun: boolean;
 };
 
-/** The flags of the command line, or an error message. */
+/** The files and the flags of the command line, or an error message. */
 function parseFlags(args: string[], system: System): Flags | string {
   const flags: Flags = {
+    files: [],
     prefs: system.prefs,
     profile: null,
     dataFolder: system.dataFolder,
+    timeoutMs: undefined,
     dryRun: false,
   };
   for (let index = 0; index < args.length; index += 1) {
@@ -292,6 +385,10 @@ function parseFlags(args: string[], system: System): Flags | string {
     const value = args[index + 1];
     if (flag === "--dry-run") {
       flags.dryRun = true;
+      continue;
+    }
+    if (!flag.startsWith("-")) {
+      flags.files.push(path.resolve(flag));
       continue;
     }
     if (value === undefined) {
@@ -303,16 +400,33 @@ function parseFlags(args: string[], system: System): Flags | string {
       flags.prefs = path.resolve(value);
     } else if (flag === "--data-dir") {
       flags.dataFolder = path.resolve(value);
+    } else if (flag === "--timeout" && Number(value) >= 0) {
+      flags.timeoutMs = Number(value) * 1000;
     } else {
-      return `unknown flag: ${flag}`;
+      return `unknown flag or value: ${flag} ${value}`;
     }
     index += 1;
   }
   return flags;
 }
 
+/** The answer of the font command. */
+async function fontAnswer(flags: Flags, system: System): Promise<Answer> {
+  const [terminal, icons] = flags.files;
+  if (!terminal || !icons) {
+    throw new AppleTerminalError("font needs the terminal file and the icons file");
+  }
+  const { fontFolder, find } = system;
+  const { timeoutMs, dryRun } = flags;
+  const answer = await installFullFont({ terminal, icons, fontFolder, find, timeoutMs, dryRun });
+  return { code: answer.result === "timeout" ? 1 : 0, answer };
+}
+
 /** The answer of one command on a machine that the gate lets pass. */
 async function run(command: string, flags: Flags, system: System): Promise<Answer> {
+  if (command === "font") {
+    return fontAnswer(flags, system);
+  }
   const profiles = await readProfiles(flags.prefs);
   if (command === "profiles") {
     return { code: 0, answer: { result: "offered", macos: system.macos, profiles } };
@@ -349,7 +463,7 @@ async function run(command: string, flags: Flags, system: System): Promise<Answe
 export async function answerOf(argv: string[], system: System): Promise<Answer> {
   const [command = "", ...args] = argv;
   const flags = parseFlags(args, system);
-  if (!["profiles", "write"].includes(command) || typeof flags === "string") {
+  if (!["profiles", "font", "write"].includes(command) || typeof flags === "string") {
     const message = typeof flags === "string" ? flags : `unknown command: ${command}`;
     return { code: 2, answer: { result: "usage", message, usage: USAGE } };
   }
@@ -360,10 +474,12 @@ export async function answerOf(argv: string[], system: System): Promise<Answer> 
   try {
     return await run(command, flags, system);
   } catch (error) {
-    if (!(error instanceof AppleTerminalError)) {
+    // A font that the build cannot use and a file system error also give an answer.
+    const expected = error instanceof AppleTerminalError || error instanceof FontBuildError;
+    if (!expected && !(error as NodeJS.ErrnoException).code) {
       throw error;
     }
-    return { code: 1, answer: { result: "error", message: error.message } };
+    return { code: 1, answer: { result: "error", message: (error as Error).message } };
   }
 }
 

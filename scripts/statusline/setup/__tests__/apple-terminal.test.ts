@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { familyOf } from "../../font/output";
 import { answerOf } from "../apple-terminal";
 import type { System } from "../apple-terminal";
+import { nerdFontBytes, nerdFontFileName } from "./nerd-font-fixtures";
 
 // Each test has a throwaway settings file, font folder and data folder. No test reads or writes
 // the settings of Apple Terminal (the domain com.apple.Terminal), starts Apple Terminal or writes
@@ -75,6 +77,37 @@ describe("the gate of macOS 26 (R11.4)", () => {
 
     expect(code).toBe(1);
     expect(answer).toMatchObject({ result: "not-offered", macos: "15.7.2" });
+  });
+});
+
+describe("the full font Brain Mono (R10.5)", () => {
+  test("the font command builds Brain Mono into the font folder and waits for the system", async () => {
+    // The Mono file with the two pill caps and the spacer, which the full font copies.
+    const terminal = path.join(work, nerdFontFileName("mono", "Regular"));
+    const icons = path.join(work, nerdFontFileName("normal", "Regular"));
+    await writeFile(
+      terminal,
+      nerdFontBytes("mono", "Regular", "3.5.1", [0xe0_b4, 0xe0_b6, 0x28_00]),
+    );
+    await writeFile(icons, nerdFontBytes("normal", "Regular"));
+    const machine = system("27.2.1");
+    const file = path.join(machine.fontFolder, "BrainMono.ttf");
+    const asked: string[] = [];
+    machine.find = (family) => {
+      asked.push(family);
+      return Promise.resolve([file]);
+    };
+
+    const dryRun = await answerOf(["font", terminal, icons, "--dry-run"], machine);
+    expect(dryRun.answer).toMatchObject({ result: "would-install", file, removed: [] });
+    expect(existsSync(machine.fontFolder)).toBe(false);
+
+    const { code, answer } = await answerOf(["font", terminal, icons], machine);
+    expect(code).toBe(0);
+    expect(answer).toMatchObject({ result: "installed", file, removed: [], seen: [file] });
+    expect(asked).toEqual(["Brain Mono"]);
+    expect(await familyOf(file)).toBe("Brain Mono");
+    expect(await readdir(machine.fontFolder)).toEqual(["BrainMono.ttf"]);
   });
 });
 
