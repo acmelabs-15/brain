@@ -4,6 +4,7 @@
 // Mod code: no `node:`, no `Bun`, no `setTimeout`, static imports with no extension (RES-295).
 import type {
   ClassicResultOf,
+  ConfigDescribeInput,
   ConfigSetInput,
   ConfigSetResult,
   EngineInterface,
@@ -35,6 +36,7 @@ import type {
   repoAtom,
   sessionAtom,
 } from "./atoms";
+import { describeStatuslineRow } from "./config-rows";
 import { DIALOG_PANE, PANE_MAX_ROWS } from "./dialogs";
 import { drawAtSite, newDrawState } from "./draw";
 import type { DrawCalls } from "./draw";
@@ -52,7 +54,7 @@ import type { FocusCalls, KeyCalls } from "./focus-hooks";
 import { atFileChanged, readGit, sessionWatchPaths } from "./git";
 import type { GitReadCalls, RepoGetCalls } from "./git";
 import { readRepoPullRequest } from "./pull-request";
-import { optionsNow, startScope } from "./scope";
+import { optionsNow, scopeNow, startScope } from "./scope";
 import type { ScopeCalls } from "./scope";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
@@ -728,6 +730,21 @@ export async function startStatusline(
     $.ui.log(`statusline start: ${String(error)}`, { to: "debug" });
   }
   return isOn;
+}
+
+/**
+ * The answer of the `config.describe` hook for one `/config` row (R9.7, R9.8): the hide rule with
+ * the options at the scope, and the sentence for an option that the project settings or the local
+ * settings set (`describeStatuslineRow`). Before the scope read ended, the answer has the
+ * `options` of `register` and no sentence.
+ */
+export function describeStatuslineConfigRow<Row extends ConfigDescribeInput>(
+  $: EngineInterface,
+  row: Row,
+  registered: OptionValues,
+): Row {
+  const scope = scopeNow(drawState, registered);
+  return describeStatuslineRow($.plugin.name, row, scope?.options ?? registered, scope?.entries);
 }
 
 /**

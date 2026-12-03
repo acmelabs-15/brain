@@ -133,3 +133,50 @@ describe("the /config rows of the statusline (R9.7)", () => {
     expect(describeStatuslineRow(manifest.name, row, {})).toBe(row);
   });
 });
+
+describe("a /config row of an option that a project or local file sets (R9.8)", () => {
+  /** The row of an option of the Brain plugin, with its help text of the manifest. */
+  function rowOf(field: string): Row {
+    return configRows().find((row) => row.key === `${manifest.name}.${field}`) as Row;
+  }
+
+  const ALL = { statuslineAllOptions: "on" };
+
+  test("the project entry sets the option: the help text ends with the sentence, with the project file and its value", () => {
+    const row = rowOf("statusline");
+    const entries = { project: { statusline: "on" }, local: {} };
+    expect(describeStatuslineRow(manifest.name, row, {}, entries)).toEqual({
+      ...row,
+      description: `${row.description} In this project, .claude/settings.json sets this option to on. A change here goes to your user settings.`,
+    });
+  });
+
+  test("the local entry sets the option: the sentence has the local file and its value", () => {
+    const row = rowOf("statuslineDirectoryCutLength");
+    const entries = { project: {}, local: { statuslineDirectoryCutLength: 12 } };
+    expect(describeStatuslineRow(manifest.name, row, ALL, entries).description).toBe(
+      `${row.description} In this project, .claude/settings.local.json sets this option to 12. A change here goes to your user settings.`,
+    );
+  });
+
+  test("the two entries set the option: the sentence has the higher file, the local one", () => {
+    const row = rowOf("statusline");
+    const entries = { project: { statusline: "on" }, local: { statusline: "off" } };
+    expect(describeStatuslineRow(manifest.name, row, {}, entries).description).toBe(
+      `${row.description} In this project, .claude/settings.local.json sets this option to off. A change here goes to your user settings.`,
+    );
+  });
+
+  test("each other row stays as it is, and the hide rule stays", () => {
+    const entries = { project: { statusline: "on", statuslineRepo: "off" }, local: {} };
+    const other = rowOf("statuslineAccountData");
+    expect(describeStatuslineRow(manifest.name, other, {}, entries)).toBe(other);
+    // A detail row is hidden while `statuslineAllOptions` is off, also when a file sets it.
+    expect(
+      describeStatuslineRow(manifest.name, rowOf("statuslineRepo"), {}, entries).isHidden,
+    ).toBe(true);
+    // A row of another plugin with the same field name gets no sentence.
+    const foreign = { key: "other.statusline", description: "Theirs", isHidden: false };
+    expect(describeStatuslineRow(manifest.name, foreign, {}, entries)).toBe(foreign);
+  });
+});

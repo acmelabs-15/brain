@@ -5,6 +5,7 @@ import type { On, PluginOptions } from "claude-code";
 
 import {
   checkStatuslineSessionEnd,
+  describeStatuslineConfigRow,
   drawStatusline,
   drawStatuslineBand,
   drawStatuslinePane,
@@ -23,7 +24,6 @@ import {
   toggleStatuslineFocus,
   watchStatuslineGit,
 } from "./statusline/api";
-import { describeStatuslineRow } from "./statusline/config-rows";
 import type { DIALOG_PANE } from "./statusline/dialogs";
 import type { focusCommand } from "./statusline/focus";
 
@@ -190,11 +190,12 @@ export function register(on: On, options: PluginOptions): void {
   });
 
   // `/config` hides the detail rows of the statusline while `statuslineAllOptions` is `off`
-  // (SPEC-010 R9.7, DEC-152). An error passes the row through.
+  // (SPEC-010 R9.7, DEC-152). A row whose option the project settings or the local settings set
+  // gets one sentence in its help text (R9.8). An error passes the row through.
   on("config.describe", ($, e, next) => {
     let row = e;
     try {
-      row = describeStatuslineRow($.plugin.name, e, options);
+      row = describeStatuslineConfigRow($, e, options);
     } catch (error) {
       $.ui.log(`statusline config row: ${String(error)}`, { to: "debug" });
     }

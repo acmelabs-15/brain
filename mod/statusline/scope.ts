@@ -36,8 +36,22 @@ export type ScopeStartCalls = ScopeCalls & {
   readonly notice: (text: string) => void;
 };
 
+/**
+ * The options that the project settings and the local settings set for the plugin. They change
+ * no value: they tell `/config` which file sets an option (R9.8).
+ */
+export type ScopeEntries = {
+  /** The entry of `.claude/settings.json` of the project. */
+  readonly project: OptionValues;
+  /** The entry of `.claude/settings.local.json` of the project, the higher file. */
+  readonly local: OptionValues;
+};
+
+/** The option values at the scope, with the entries of the two files of the project. */
+type ScopeValues = { readonly options: OptionValues; readonly entries: ScopeEntries };
+
 /** What the scope read gives one copy of the mod. */
-export type Scope = {
+export type Scope = ScopeValues & {
   /** The option values of this copy of the mod: the values at the scope, after the font check. */
   readonly options: OptionValues;
   /**
@@ -101,21 +115,25 @@ function entryOptions(pluginConfigs: unknown): OptionValues {
 /**
  * The option values at the scope (agent's choices 179, 180): three reads at one time. The values
  * are the entry of the plugin in the merge of Claude Code, over the `options` of `register`: so
- * the order is the order of Claude Code, and a managed value still wins. A wrong value stays as
- * it is: the value rules of `values.ts` give its default. When a read fails, the options are
- * those of `register`, and one line goes to the debug log. It never rejects.
+ * the order is the order of Claude Code, and a managed value still wins. The two reads by source
+ * change no value. A wrong value stays as it is: the value rules of `values.ts` give its default.
+ * When a read fails, the options are those of `register`, and one line goes to the debug log. It
+ * never rejects.
  */
-async function optionsAtScope(calls: ScopeCalls, registered: OptionValues): Promise<OptionValues> {
+async function valuesAtScope(calls: ScopeCalls, registered: OptionValues): Promise<ScopeValues> {
   try {
-    const [merged] = await Promise.all([
+    const [merged, project, local] = await Promise.all([
       calls.pluginConfigs.merged(),
       calls.pluginConfigs.project(),
       calls.pluginConfigs.local(),
     ]);
-    return { ...registered, ...entryOptions(merged) };
+    return {
+      options: { ...registered, ...entryOptions(merged) },
+      entries: { project: entryOptions(project), local: entryOptions(local) },
+    };
   } catch (error) {
     calls.log(`statusline scope: not read, ${String(error)}`);
-    return registered;
+    return { options: registered, entries: { project: {}, local: {} } };
   }
 }
 
@@ -127,14 +145,14 @@ async function optionsAtScope(calls: ScopeCalls, registered: OptionValues): Prom
  * that fails counts as no record. With the switch off the record is not read. It never rejects.
  */
 async function scopeOf(calls: ScopeCalls, registered: OptionValues): Promise<Scope> {
-  const options = await optionsAtScope(calls, registered);
-  if (!isStatuslineOn(options)) {
-    return { options, fontMissing: false };
+  const values = await valuesAtScope(calls, registered);
+  if (!isStatuslineOn(values.options)) {
+    return { ...values, fontMissing: false };
   }
   const fontRecord = await settled(calls.fontRecordText, undefined);
   return fontRecord === undefined
-    ? { options: { ...options, statusline: "off" }, fontMissing: true }
-    : { options, fontMissing: false, fontRecord };
+    ? { ...values, options: { ...values.options, statusline: "off" }, fontMissing: true }
+    : { ...values, fontMissing: false, fontRecord };
 }
 
 /**
@@ -191,14 +209,17 @@ export async function startScope(
   return scope;
 }
 
+/** What the scope read of this copy of the mod gave, or `undefined` while it did not end. */
+export function scopeNow(memory: ScopeMemory, registered: OptionValues): Scope | undefined {
+  const { scope } = memory;
+  return scope?.registered === registered ? scope.ended : undefined;
+}
+
 /**
  * The option values for a hook that does not wait for the scope read: the options at the scope
  * after the read ended, and the `options` of `register` before (agent's choice 186). So with the
  * switch only in a project or local file, an event of the first moments of a session is not noted.
  */
 export function optionsNow(memory: ScopeMemory, registered: OptionValues): OptionValues {
-  const { scope } = memory;
-  return scope?.registered === registered && scope.ended !== undefined
-    ? scope.ended.options
-    : registered;
+  return scopeNow(memory, registered)?.options ?? registered;
 }
