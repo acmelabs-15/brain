@@ -27,8 +27,8 @@ export const focusStops = ["directory", "model"] as const;
 export type FocusStop = (typeof focusStops)[number];
 
 /**
- * The facts of a draw that the pill hints and the hint keys read (R15.4). A hint shows only when
- * its action can act now.
+ * The facts that the pill hints, the hint keys and a dialog read (R15.4, R16.8). A hint shows only
+ * when its action can act now. `ValueFacts` and `DrawFacts` are their two parts.
  */
 export type FocusFacts = {
   /** `$.session.cwd()`: the full path of the directory of the session. */
@@ -68,6 +68,37 @@ export type FocusFacts = {
 };
 
 /**
+ * The facts that come from the state values `statuslineSession` and `statuslineHost` (R16.8).
+ * The session read and the gate read make them at each change of one of the two values.
+ */
+export type ValueFacts = Pick<
+  FocusFacts,
+  "directory" | "directoryNameIsLong" | "platform" | "fastRow" | "modelId" | "testDialog"
+>;
+
+/**
+ * The facts that a draw of the statusline learns: the effort level, whose notes are in the memory
+ * of the mod (R2.3), and the cut of the key `t` and the account rule, whose sources the draw
+ * reads itself.
+ */
+export type DrawFacts = Pick<FocusFacts, "directoryCutOn" | "effort" | "accountCanRunFastMode">;
+
+/** The facts from their two parts, with one order of the fields: a value is compared as JSON. */
+export function focusFactsOf(value: ValueFacts, draw: DrawFacts): FocusFacts {
+  return {
+    directory: value.directory,
+    directoryNameIsLong: value.directoryNameIsLong,
+    directoryCutOn: draw.directoryCutOn,
+    ...(value.platform === undefined ? {} : { platform: value.platform }),
+    ...(value.fastRow === undefined ? {} : { fastRow: value.fastRow }),
+    ...(value.modelId === undefined ? {} : { modelId: value.modelId }),
+    ...(draw.effort === undefined ? {} : { effort: draw.effort }),
+    accountCanRunFastMode: draw.accountCanRunFastMode,
+    testDialog: value.testDialog,
+  };
+}
+
+/**
  * The keyboard focus. The state value `statuslineFocus` holds it as JSON (R16.8), so it stays
  * through a reload of the mod. A hook and a draw each get a copy of the value (`focusStateOf`),
  * change the copy with the functions of this file, and write it as a value (`focusValueOf`).
@@ -79,8 +110,9 @@ export type FocusState = {
   shown: readonly FocusStop[];
   /**
    * The facts that the keys and a dialog read (R16.8). The command of the focus writes them when
-   * the focus starts, and a draw writes them after the draw at a change. In the value they are
-   * absent while the focus is off.
+   * the focus starts. While the focus is on, the session read and the gate read write them again
+   * at a change of their part, and a draw writes them after the draw at a change of its part
+   * (`noteFacts`). In the value they are absent while the focus is off.
    */
   facts?: FocusFacts;
   /** The focus stop that has the focus. Absent while the focus is off. */
@@ -138,10 +170,15 @@ export function focusValueOf(state: Readonly<FocusState>): Readonly<FocusState> 
 /** What the focus keeps in the memory of one copy of the mod, beside its state value. */
 export type FocusMemory = {
   /**
-   * The facts of the last draw of the statusline. The command of the focus writes them into the
-   * value when the focus starts. Absent before the first draw, and while the mod does not draw.
+   * The facts of the session value and of the host value, as the last read of this copy of the
+   * mod made them. Absent before the first session read and the first gate read ended.
    */
-  facts?: FocusFacts;
+  valueFacts?: ValueFacts;
+  /**
+   * The facts of the last draw of the statusline. Absent before the first draw, and while the mod
+   * does not draw.
+   */
+  drawFacts?: DrawFacts;
   /**
    * The effort level that the last effort call of the Model dialog set (R15.7). The model pill
    * learns a new level only at the next `turn.step` (R2.3). Until then this level is the level
@@ -161,8 +198,21 @@ export function noteActionDone(memory: FocusMemory, action: Action): void {
     return;
   }
   memory.effortSet = action.args;
-  if (memory.facts !== undefined) {
-    memory.facts = { ...memory.facts, effort: action.args };
+  if (memory.drawFacts !== undefined) {
+    memory.drawFacts = { ...memory.drawFacts, effort: action.args };
+  }
+}
+
+/**
+ * The facts of the memory go into a focus state (R16.8), for the write of the focus value: when
+ * the command starts the focus, when a read changed its part, and after a draw. Each of the three
+ * writes the two parts as this copy of the mod has them now. While a part is absent, in a new
+ * copy of the mod before its first read or its first draw, the facts stay as the value has them.
+ */
+export function noteFacts(state: FocusState, memory: FocusMemory): void {
+  const { valueFacts, drawFacts } = memory;
+  if (valueFacts !== undefined && drawFacts !== undefined) {
+    state.facts = focusFactsOf(valueFacts, drawFacts);
   }
 }
 
@@ -466,20 +516,12 @@ export function noteNoDraw(state: FocusState): void {
   state.dialog = undefined;
 }
 
-/**
- * A draw of the site with the rows of the mod: the focus stops that the rows show, and the facts
- * of the draw for the hints.
- */
-export function noteDraw(
-  state: FocusState,
-  rows: readonly (readonly Cell[])[],
-  facts: FocusFacts,
-): void {
+/** A draw of the site with the rows of the mod: the focus stops that the rows show. */
+export function noteDraw(state: FocusState, rows: readonly (readonly Cell[])[]): void {
   state.draws = true;
   state.shown = focusStops.filter((stop) =>
     rows.some((row) => row.some((cell) => cell.pill === stop)),
   );
-  state.facts = facts;
 }
 
 /**

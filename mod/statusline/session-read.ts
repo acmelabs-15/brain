@@ -1,21 +1,20 @@
 // The session read and the gate read (SPEC-010 R16.1, R16.3): the reads that give the state values
 // `statuslineSession`, the values that Claude Code owns, and `statuslineHost`, the gates of R1.2
 // and the facts of the process. They run beside the draws: a draw of the statusline reads the two
-// state values and makes no call for them. `api.ts` gives the mods API calls; a test gives a
-// stand-in.
+// state values and makes no call for them. Each read also makes the facts that the keys and the
+// dialogs of the keyboard focus read from the two values (R16.8). `api.ts` gives the mods API
+// calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { writeState } from "./atoms";
-import type {
-  HostValue,
-  SessionValue,
-  StateRead,
-  StateValues,
-  StateWriter,
-  WriterCalls,
-} from "./atoms";
+import type { HostValue, SessionValue, StateRead, StateValues } from "./atoms";
 import { savedEffort } from "./effort";
+import type { ValueFacts } from "./focus";
+import { writeFocusFacts } from "./focus-hooks";
+import type { FocusCalls, ModMemory } from "./focus-hooks";
+import { isDirectoryNameLong } from "./pills-left";
 import type { RateLimit } from "./pills-right";
 import { settled } from "./settled";
+import type { OptionValues } from "./values";
 
 /** The figures of `$.session.usage()` that the pills use. */
 export type UsageReading = {
@@ -81,12 +80,11 @@ export type ReadMemory = {
   processFacts?: Promise<ProcessFacts>;
 };
 
-/** What a read uses of the memory of one copy of the mod. */
-export type ValuesMemory = {
-  /** The writer of the state values of this copy of the mod (R16.4). */
-  readonly writer: StateWriter;
-  readonly reads: ReadMemory;
-};
+/**
+ * What a read uses of the memory of one copy of the mod: the writer of the state values, what the
+ * keyboard focus keeps, and what the reads keep.
+ */
+export type ValuesMemory = ModMemory & { readonly reads: ReadMemory };
 
 export function newReadMemory(): ReadMemory {
   return { running: {} };
@@ -173,15 +171,35 @@ async function hostValue(reads: ReadMemory, calls: GateReadCalls): Promise<HostV
   return { commandSet: setting !== undefined && setting !== null, isScreenReader, ...facts };
 }
 
-/** One read and the write of its value. It never rejects. */
+/** The facts of the keyboard focus that come from the two state values (R16.8). */
+function valueFactsOf(session: SessionValue, host: HostValue, options: OptionValues): ValueFacts {
+  return {
+    directory: session.directory,
+    directoryNameIsLong: isDirectoryNameLong(session.directory, options),
+    ...(host.platform === undefined ? {} : { platform: host.platform }),
+    ...(session.fast === undefined ? {} : { fastRow: session.fast }),
+    ...(session.modelId === undefined ? {} : { modelId: session.modelId }),
+    testDialog: host.testDialog,
+  };
+}
+
+/**
+ * One read, the write of its value, and the write of the facts of the focus value that come from
+ * the two values (R16.8). The facts wait until the writer has the two values. It never rejects.
+ */
 async function runRead<Key extends ReadKey>(
   memory: ValuesMemory,
-  calls: WriterCalls,
+  calls: FocusCalls,
+  options: OptionValues,
   key: Key,
   read: () => Promise<StateValues[Key]>,
 ): Promise<void> {
   try {
     await writeState(memory.writer, calls, key, await read());
+    const { statuslineSession: session, statuslineHost: host } = memory.writer.copy;
+    if (session !== undefined && host !== undefined) {
+      await writeFocusFacts(memory, calls, valueFactsOf(session, host, options));
+    }
   } catch (error) {
     calls.log(`statusline read of ${key}: ${String(error)}`);
   } finally {
@@ -196,12 +214,14 @@ async function runRead<Key extends ReadKey>(
  */
 function startRead<Key extends ReadKey>(
   memory: ValuesMemory,
-  calls: WriterCalls,
+  calls: FocusCalls,
+  options: OptionValues,
   key: Key,
   read: () => Promise<StateValues[Key]>,
 ): Promise<void> {
-  const reading = memory.reads.running[key] ?? runRead(memory, calls, key, read);
-  memory.reads.running[key] = reading;
+  const { running } = memory.reads;
+  const reading = running[key] ?? runRead(memory, calls, options, key, read);
+  running[key] = reading;
   return reading;
 }
 
@@ -211,18 +231,25 @@ function startRead<Key extends ReadKey>(
  */
 export function readSession(
   memory: ValuesMemory,
-  calls: SessionReadCalls & WriterCalls,
+  calls: SessionReadCalls & FocusCalls,
+  options: OptionValues,
 ): Promise<void> {
-  return startRead(memory, calls, "statuslineSession", () => sessionValue(memory.reads, calls));
+  return startRead(memory, calls, options, "statuslineSession", () =>
+    sessionValue(memory.reads, calls),
+  );
 }
 
 /** The gate read, which writes the state value `statuslineHost` (R16.3, `startRead`). */
-export function readGates(memory: ValuesMemory, calls: GateReadCalls & WriterCalls): Promise<void> {
-  return startRead(memory, calls, "statuslineHost", () => hostValue(memory.reads, calls));
+export function readGates(
+  memory: ValuesMemory,
+  calls: GateReadCalls & FocusCalls,
+  options: OptionValues,
+): Promise<void> {
+  return startRead(memory, calls, options, "statuslineHost", () => hostValue(memory.reads, calls));
 }
 
 /** The mods API calls of the start of the two values: each read, and the writer. */
-export type ValueCalls = SessionReadCalls & GateReadCalls & ValueReadCalls & WriterCalls;
+export type ValueCalls = SessionReadCalls & GateReadCalls & ValueReadCalls & FocusCalls;
 
 /**
  * Takes a state value into the writer's copy, as Claude Code holds it now. After a reload of the
@@ -231,7 +258,7 @@ export type ValueCalls = SessionReadCalls & GateReadCalls & ValueReadCalls & Wri
  */
 async function takeIntoCopy<Key extends ReadKey>(
   memory: ValuesMemory,
-  calls: ValueReadCalls & WriterCalls,
+  calls: ValueReadCalls & FocusCalls,
   key: Key,
 ): Promise<void> {
   try {
@@ -248,10 +275,14 @@ async function takeIntoCopy<Key extends ReadKey>(
  * then writes only what differs. In a new session each value is absent, and each read writes its
  * value. It never rejects.
  */
-export async function startValues(memory: ValuesMemory, calls: ValueCalls): Promise<void> {
+export async function startValues(
+  memory: ValuesMemory,
+  calls: ValueCalls,
+  options: OptionValues,
+): Promise<void> {
   await Promise.all([
     takeIntoCopy(memory, calls, "statuslineSession"),
     takeIntoCopy(memory, calls, "statuslineHost"),
   ]);
-  await Promise.all([readSession(memory, calls), readGates(memory, calls)]);
+  await Promise.all([readSession(memory, calls, options), readGates(memory, calls, options)]);
 }

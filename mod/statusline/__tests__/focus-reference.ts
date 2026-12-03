@@ -310,7 +310,7 @@ export function newMod(screen = "full-210x60", change: Session = {}): Mod {
  */
 export async function startedMod(screen?: string, change?: Session): Promise<Mod> {
   const mod = newMod(screen, change);
-  await readValues(mod.calls, mod.host.memory);
+  await readValues(mod.calls, mod.host.memory, REFERENCE_OPTIONS);
   await mod.sites.statusline.draw();
   await mod.host.settle();
   return mod;

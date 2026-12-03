@@ -1,10 +1,11 @@
 // What each hook of the keyboard focus does with the focus state (SPEC-010 R15.1, R15.3, R15.5 to
 // R15.7, R16.8; "Code Style"): the run of the actions, a key, the command of the focus, the start
-// of a copy of the mod, a draw of the band, a draw of the pane, and a close of the pane.
-// The focus state is the state value `statuslineFocus` (DEC-195). A key, the command and a close
-// of the pane read the value, change it and write it with `ifVersion`. A draw reads the value and
-// writes nothing in the draw: what it learned goes through the writer after the draw, with
-// `ifVersion` too (R16.4).
+// of a copy of the mod, a draw of the band, a draw of the pane, a close of the pane, and the write
+// of the facts that a read of the session made.
+// The focus state is the state value `statuslineFocus` (DEC-195). A key, the command, a close of
+// the pane and a write of the facts read the value, change it and write it with `ifVersion`. A
+// draw reads the value and writes nothing in the draw: what it learned goes through the writer
+// after the draw, with `ifVersion` too (R16.4).
 // `api.ts` gives the memory of this copy of the mod and the mods API calls. The replay of the
 // focus reference gives a stand-in that records each call (R15.11), so it runs the code of a
 // session.
@@ -24,11 +25,12 @@ import {
   focusValueOf,
   noteActionDone,
   noteBand,
+  noteFacts,
   notePaneClosed,
   paneAction,
   toggleFocus,
 } from "./focus";
-import type { BandFacts, FocusMemory, FocusState } from "./focus";
+import type { BandFacts, FocusMemory, FocusState, ValueFacts } from "./focus";
 
 /**
  * Draws the site again now (`$.ui.invalidate`), so that a value of the session that an action
@@ -101,9 +103,10 @@ async function changeFocus<Result>(
  * the next one starts (DEC-189). A failed action draws nothing and writes one line to the debug
  * log (agent's choice 33), and the next action runs. The memory hears each action whose call
  * worked. The first call starts before this function gives its promise. It never rejects.
- * After an action that is no call of the pane, the site draws again, so that a new value of the
- * session shows at once: the draw still reads fast mode and the model with a call. A call of
- * the pane follows a change of the focus, whose write draws each site.
+ * After an action that is no call of the pane, the site draws again: the draw learns the effort
+ * level that an effort call set, which the memory holds. A new value of the session, such as
+ * fast mode, shows when the next session read wrote it (R16.1). A call of the pane follows a
+ * change of the focus, whose write draws each site.
  */
 export async function runActions(
   memory: FocusMemory,
@@ -158,10 +161,10 @@ export async function takeKey(
 /**
  * A run of the command of the keyboard focus (R15.1): the focus starts on the directory pill, or
  * ends. While the mod does not draw, nothing changes (agent's choice 41). When the focus starts,
- * the command writes the facts of the last draw into the value, for the keys and the dialogs
- * (R16.8). The end of the focus closes an open dialog, and so the pane of a dialog: the pane
- * follows the focus state after a change that is no key (R15.5). The promise ends when the call
- * of the pane ended. It never rejects.
+ * the command writes the facts that the memory holds into the value, for the keys and the
+ * dialogs (R16.8, `noteFacts`). The end of the focus closes an open dialog, and so the pane of a
+ * dialog: the pane follows the focus state after a change that is no key (R15.5). The promise
+ * ends when the call of the pane ended. It never rejects.
  */
 export async function runFocusCommand(
   memory: ModMemory,
@@ -169,13 +172,35 @@ export async function runFocusCommand(
 ): Promise<void> {
   const pane = await changeFocus(memory.writer, calls, (state) => {
     const isChanged = toggleFocus(state);
-    if (state.stop !== undefined) {
-      state.facts = memory.focus.facts;
-    }
+    noteFacts(state, memory.focus);
     return isChanged ? paneAction(state) : undefined;
   });
   if (pane !== undefined) {
     await runAction(calls, pane);
+  }
+}
+
+/**
+ * The session read or the gate read made the facts of its two state values (R16.8). At a change
+ * of them, while the focus is on, the facts of the focus value are written again, so a key and a
+ * dialog read no second value. With the focus off nothing is written: the value has no facts
+ * then, and the command of the focus writes them when the focus starts. Before the first draw of
+ * this copy of the mod the facts of a draw are absent, and the write waits for that draw. It
+ * never rejects.
+ */
+export async function writeFocusFacts(
+  memory: ModMemory,
+  calls: FocusCalls,
+  valueFacts: ValueFacts,
+): Promise<void> {
+  if (isSameValue(memory.focus.valueFacts, valueFacts)) {
+    return;
+  }
+  memory.focus.valueFacts = valueFacts;
+  if (memory.focus.drawFacts !== undefined) {
+    await changeFocus(memory.writer, calls, (state) => {
+      noteFacts(state, memory.focus);
+    });
   }
 }
 

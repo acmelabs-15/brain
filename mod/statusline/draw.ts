@@ -14,8 +14,8 @@ import type { SessionValue, StateRead, StateWriter } from "./atoms";
 import { effortLevel } from "./effort";
 import type { EffortSources } from "./effort";
 import { accountCanRunFastMode } from "./fast-mode";
-import { focusRows, focusStateOf, focusValueOf, noteDraw, noteNoDraw } from "./focus";
-import type { FocusFacts, FocusMemory } from "./focus";
+import { focusRows, focusStateOf, focusValueOf, noteDraw, noteFacts, noteNoDraw } from "./focus";
+import type { DrawFacts, FocusMemory } from "./focus";
 import type { FocusCalls } from "./focus-hooks";
 import { readRepo } from "./git";
 import type { GitCalls } from "./git";
@@ -25,7 +25,7 @@ import { keptRead, newKeptRead } from "./kept-read";
 import type { KeptRead } from "./kept-read";
 import { statuslineRows } from "./layout";
 import type { Cell } from "./layout";
-import { isDirectoryNameLong, leftPills } from "./pills-left";
+import { leftPills } from "./pills-left";
 import type { RepoInput } from "./pills-left";
 import { rightPills } from "./pills-right";
 import { newPullRequestState, pullRequestOf } from "./pull-request";
@@ -245,8 +245,8 @@ function withPullRequest(
   return pullRequest === undefined ? repo : { ...repo, pullRequest };
 }
 
-/** The rows of a draw, and the facts of the draw for the keyboard focus (R15.4). */
-type Drawn = { readonly rows: Cell[][]; readonly focusFacts: FocusFacts };
+/** The rows of a draw, and the facts that the draw learned for the keyboard focus (R15.4). */
+type Drawn = { readonly rows: Cell[][]; readonly facts: DrawFacts };
 
 /**
  * A draw that has no rows of the mod: a gate of R1.2 fails, or a state value that the draw needs
@@ -325,16 +325,10 @@ async function drawRows(
   });
   return {
     rows: statuslineRows({ left, right, columns: props.columns, maxRows: props.maxRows }),
-    focusFacts: {
-      directory,
-      directoryNameIsLong: isDirectoryNameLong(directory, options),
+    facts: {
       directoryCutOn: fixedCutOf(leftOptions, "statuslineDirectoryCut").on,
-      ...(host.platform === undefined ? {} : { platform: host.platform }),
-      ...(session.fast === undefined ? {} : { fastRow: session.fast }),
-      ...(modelId === undefined ? {} : { modelId }),
       ...(effort === undefined ? {} : { effort }),
       accountCanRunFastMode: accountCanRunFastMode({ facts, options, now }),
-      testDialog: host.testDialog,
     },
   };
 }
@@ -369,9 +363,10 @@ async function rowsAtSite(
  * site: a write of one of them draws it again (R16.1). While the session value or the host value
  * is absent, the draw gives the rows of its last draw, and `next(e)` with no last draw (R16.5,
  * agent's choice 78); it learns nothing then.
- * Else it learns the focus stops that the rows show and the facts for the keys, or that the mod
- * does not draw, which ends the focus. It uses them at once, and the write goes after the draw,
- * only at a change (R16.4).
+ * Else it learns the focus stops that the rows show and its part of the facts for the keys, or
+ * that the mod does not draw, which ends the focus. It uses them at once, and the write goes
+ * after the draw, only at a change (R16.4). The other part of the facts comes from the session
+ * read and the gate read (R16.8, `noteFacts`).
  */
 export async function drawAtSite<Tree>(input: {
   readonly state: DrawState;
@@ -401,11 +396,12 @@ export async function drawAtSite<Tree>(input: {
     if (drawn === "gate") {
       // No pill shows the focus now, so the focus ends and the command does nothing (R15.1).
       noteNoDraw(focus);
-      state.focus.facts = undefined;
+      state.focus.drawFacts = undefined;
       state.lastRows = undefined;
     } else {
-      noteDraw(focus, drawn.rows, drawn.focusFacts);
-      state.focus.facts = drawn.focusFacts;
+      noteDraw(focus, drawn.rows);
+      state.focus.drawFacts = drawn.facts;
+      noteFacts(focus, state.focus);
       state.lastRows = focusRows(focus, drawn.rows, props);
     }
     writeStateAfterDraw(state.writer, calls, "statuslineFocus", focusValueOf(focus), read);

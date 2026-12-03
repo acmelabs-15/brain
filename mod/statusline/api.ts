@@ -333,12 +333,13 @@ function valueReadCalls($: EngineInterface): ValueReadCalls {
 
 /**
  * The mods API calls of the session read and of the gate read, with the read of each of their
- * state values and the calls of the writer (R16.1, R16.3). Each call is spelled at its call site.
- * `session.start` and the timer start the reads; no draw makes one of these calls.
+ * state values and the calls of the writer (R16.1, R16.3). The calls of the focus value are for
+ * the facts that the two reads write while the focus is on (R16.8). Each call is spelled at its
+ * call site. `session.start` and the timer start the reads; no draw makes one of these calls.
  */
 function valueCalls($: EngineInterface): ValueCalls {
   return {
-    ...writerCalls($),
+    ...focusCalls($),
     ...valueReadCalls($),
     cwd: () => $.session.cwd(),
     model: () => $.session.model(),
@@ -562,7 +563,7 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
     // After a reload the focus value stays: a dialog in the pane closes (R16.8). It never rejects.
     void startFocus(drawState, focusHookCalls($));
     // Each read runs one time and writes its state value (R16.5). It never rejects.
-    void startValues(drawState, valueCalls($));
+    void startValues(drawState, valueCalls($), options);
   }
   try {
     await starter.start(
@@ -573,10 +574,10 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
         },
         // Neither read rejects, and the timer does not wait for one.
         readSession: () => {
-          void readSession(drawState, valueCalls($));
+          void readSession(drawState, valueCalls($), options);
         },
         readGates: () => {
-          void readGates(drawState, valueCalls($));
+          void readGates(drawState, valueCalls($), options);
         },
         log: (text) => {
           $.ui.log(text, { to: "debug" });

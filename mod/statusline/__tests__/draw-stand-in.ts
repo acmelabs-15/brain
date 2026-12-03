@@ -240,8 +240,12 @@ export function standIn(
  * The session read and the gate read, as `session.start` and the timer start them beside the
  * draws: each one writes its state value at a change (SPEC-010 R16.3).
  */
-export async function readValues(calls: StandInCalls, state: DrawState): Promise<void> {
-  await Promise.all([readSession(state, calls), readGates(state, calls)]);
+export async function readValues(
+  calls: StandInCalls,
+  state: DrawState,
+  options: Record<string, unknown> = ON,
+): Promise<void> {
+  await Promise.all([readSession(state, calls, options), readGates(state, calls, options)]);
 }
 
 /** One draw at the site with the stand-in for the elements; `next(e)` gives `ENGINE`. */
@@ -271,7 +275,7 @@ export async function readAndDraw(
   props: SiteProps = PROPS,
   state: DrawState = newDrawState(),
 ): Promise<Node> {
-  await readValues(calls, state);
+  await readValues(calls, state, options);
   return draw(calls, options, props, state);
 }
 

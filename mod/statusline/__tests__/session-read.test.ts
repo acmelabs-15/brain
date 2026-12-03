@@ -5,7 +5,7 @@ import { hostAtom, sessionAtom } from "../atoms";
 import type { HostValue } from "../atoms";
 import { newDrawState } from "../draw";
 import { readGates, readSession, startValues } from "../session-read";
-import { RESET_5H, RESET_7D, ROOT, standIn, typicalFacts } from "./draw-stand-in";
+import { ON, RESET_5H, RESET_7D, ROOT, standIn, typicalFacts } from "./draw-stand-in";
 
 // SPEC-010 R16.1 and R16.3: the session read and the gate read give the state values
 // `statuslineSession` and `statuslineHost`, at seam 2: the stand-in for the mods API has the
@@ -15,7 +15,7 @@ describe("the session read (R16.1)", () => {
   test("writes the directory, the model, fast mode, the context and the usage limits as one value", async () => {
     const calls = standIn();
 
-    await readSession(newDrawState(), calls);
+    await readSession(newDrawState(), calls, ON);
 
     expect(await calls.host.state.get(sessionAtom.ref)).toEqual({
       value: {
@@ -41,12 +41,12 @@ describe("the session read (R16.1)", () => {
     const nameReads = (): number =>
       calls.asked.filter((name) => name === "session.usage summary").length;
 
-    await readSession(memory, calls);
-    await readSession(memory, calls);
+    await readSession(memory, calls, ON);
+    await readSession(memory, calls, ON);
     expect(nameReads()).toBe(1);
 
     model = "claude-haiku-5-5";
-    await readSession(memory, calls);
+    await readSession(memory, calls, ON);
     expect(nameReads()).toBe(2);
   });
 });
@@ -55,7 +55,7 @@ describe("the gate read (R16.3)", () => {
   test("writes the two gates of R1.2 and the facts of the process as one value", async () => {
     const calls = standIn({}, { ...typicalFacts, testDialogVariable: "1" });
 
-    await readGates(newDrawState(), calls);
+    await readGates(newDrawState(), calls, ON);
 
     expect(await calls.host.state.get(hostAtom.ref)).toEqual({
       value: {
@@ -74,8 +74,8 @@ describe("the gate read (R16.3)", () => {
     const memory = newDrawState();
     const reads = (name: string): number => calls.asked.filter((asked) => asked === name).length;
 
-    await readGates(memory, calls);
-    await readGates(memory, calls);
+    await readGates(memory, calls, ON);
+    await readGates(memory, calls, ON);
 
     expect(reads("session.version")).toBe(1);
     expect(reads("session.info platform")).toBe(1);
@@ -90,7 +90,7 @@ describe("the start of the two values at session.start (R16.5)", () => {
   test("a new session: each read runs one time and writes its value", async () => {
     const calls = standIn();
 
-    await startValues(newDrawState(), calls);
+    await startValues(newDrawState(), calls, ON);
 
     expect(await calls.host.state.get(sessionAtom.ref)).toMatchObject({ version: 1 });
     expect(await calls.host.state.get(hostAtom.ref)).toMatchObject({ version: 1 });
@@ -101,12 +101,12 @@ describe("the start of the two values at session.start (R16.5)", () => {
   test("a reload of the mod: the new copy takes each value into its writer's copy, then writes only what differs", async () => {
     const host = standInHost({ memory: newDrawState });
     const calls = standIn({}, typicalFacts, host);
-    await startValues(host.memory, calls);
+    await startValues(host.memory, calls, ON);
     const { value: hostValue } = await host.state.get<HostValue>(hostAtom.ref);
 
     host.reload();
     calls.facts = { ...typicalFacts, fast: true };
-    await startValues(host.memory, calls);
+    await startValues(host.memory, calls, ON);
 
     // Fast mode changed in the time of the reload: the session value is written one more time.
     expect(await host.state.get(sessionAtom.ref)).toMatchObject({
