@@ -13,7 +13,7 @@ import { startOneRead } from "./kept-read";
 import type { OneRead } from "./kept-read";
 import { isGitHubRemote } from "./pills-left";
 import type { RepoInput } from "./pills-left";
-import { writePullRequestEntry } from "./store";
+import { readPullRequestEntry, writePullRequestEntry } from "./store";
 import type { StoreCalls } from "./store";
 import { pickValue } from "./values";
 import type { OptionValues } from "./values";
@@ -52,11 +52,18 @@ export type PullRequestReadCalls = PullRequestCalls &
     readonly now: () => Promise<number>;
   };
 
+/** What the pull request read keeps between two reads. */
+export type PullRequestReadMemory = {
+  /** The pull request read: one at a time, so one git process at a time. */
+  readonly pullRequest: OneRead;
+  /** `readAt` of the entry that the last read of this copy of the mod wrote into the store. */
+  pullRequestReadAt?: number;
+};
+
 /** What the pull request read uses of the memory of one copy of the mod. */
 export type PullRequestMemory = {
   readonly writer: StateWriter;
-  /** The pull request read: one at a time, so one git process at a time. */
-  readonly repo: { readonly pullRequest: OneRead };
+  readonly repo: PullRequestReadMemory;
 };
 
 // A read that takes longer stops: the network is slow or git waits for something.
@@ -211,21 +218,41 @@ async function readAndWritePullRequest(
   options: OptionValues,
 ): Promise<void> {
   try {
-    const { copy } = memory.writer;
-    const before = copy.statuslineRepo;
+    const { writer } = memory;
+    const before = writer.copy.statuslineRepo;
     const target = targetOf(before, options);
     if (target === undefined) {
       return;
     }
+    const { root, branch, remote } = target;
+    /**
+     * Writes the number into the value that the copy has now, with no step between. False when
+     * the copy has no more the working tree, the branch and the remote of the start.
+     */
+    const writeNumber = async (number: number | undefined): Promise<boolean> => {
+      const repo = writer.copy.statuslineRepo;
+      const isSameBranch = pullRequestKey(repo, options) === pullRequestKey(before, options);
+      if (repo === undefined || repo === null || !isSameBranch) {
+        return false;
+      }
+      await writeState(writer, calls, "statuslineRepo", withPullRequest(repo, number));
+      return true;
+    };
+    const stored = await readPullRequestEntry(calls, target);
+    if (stored !== undefined) {
+      await writeNumber(stored.number ?? undefined);
+      // The entry of the last read of this copy does not stop its next read: the timer of the
+      // copy gives the period of that read (R7.3). An entry of another session does.
+      if (stored.readAt !== memory.repo.pullRequestReadAt) {
+        return;
+      }
+    }
     const number = await readPullRequest(calls, target);
-    const repo = copy.statuslineRepo;
-    const isSameBranch = pullRequestKey(repo, options) === pullRequestKey(before, options);
-    if (repo === undefined || repo === null || !isSameBranch) {
+    if (!(await writeNumber(number))) {
       return;
     }
-    await writeState(memory.writer, calls, "statuslineRepo", withPullRequest(repo, number));
-    const { root, branch, remote } = target;
     const entry = { branch, remote, number: number ?? null, readAt: await calls.now() };
+    memory.repo.pullRequestReadAt = entry.readAt;
     if (!(await writePullRequestEntry(calls, root, entry))) {
       calls.log("statusline store statuslinePullRequests: not written");
     }

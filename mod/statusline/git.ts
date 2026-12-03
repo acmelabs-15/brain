@@ -11,7 +11,7 @@ import { newOneRead, startOneRead } from "./kept-read";
 import type { OneRead } from "./kept-read";
 import type { GitMarker, RepoInput } from "./pills-left";
 import { pullRequestKey, readRepoPullRequest, withPullRequest } from "./pull-request";
-import type { PullRequestReadCalls } from "./pull-request";
+import type { PullRequestReadCalls, PullRequestReadMemory } from "./pull-request";
 import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
 
@@ -190,11 +190,9 @@ export type GitReadCalls = GitCalls &
   };
 
 /** What the two reads of the state value `statuslineRepo` keep between two reads. */
-export type RepoReadMemory = {
+export type RepoReadMemory = PullRequestReadMemory & {
   /** The git read: one at a time. */
   readonly git: OneRead;
-  /** The pull request read: one at a time, so one git process at a time. */
-  readonly pullRequest: OneRead;
 };
 
 /** What a read of the state value `statuslineRepo` uses of the memory of one copy of the mod. */

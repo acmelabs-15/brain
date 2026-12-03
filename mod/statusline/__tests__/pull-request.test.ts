@@ -348,4 +348,16 @@ describe("the entry of the working tree in the store (R7.3, R16.6)", () => {
       version: 1,
     });
   });
+
+  test("a new session writes the stored number at the start, and no read starts while the entry is younger than 5 minutes", async () => {
+    const it = session();
+    // A session of this working tree read 40 on the same branch and remote.
+    await it.calls.host.store.set(STORE_KEY, { [ROOT]: { ...entryAt(NOW), number: 40 } });
+    it.calls.time = NOW + 5 * 60_000 - 1;
+
+    await startRepo(it.memory, it.calls, ON);
+
+    expect(await it.repoValueNow()).toEqual({ ...FACTS, pullRequest: 40 });
+    expect(it.ran).toHaveLength(0);
+  });
 });

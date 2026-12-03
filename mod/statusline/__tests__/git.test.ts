@@ -380,9 +380,11 @@ describe("the start of the repo value at session.start (R16.5, R7.3)", () => {
     host.reload();
     await startRepo(host.memory, stand, ON);
 
-    // Each read ran one more time, and the facts are as they were: no write.
+    // The git read ran one more time, and the facts are as they were: no write. The pull request
+    // read of the new copy ran no git command: the store entry of the read before the reload is
+    // younger than 5 minutes (R7.3, R16.6).
     expect(stand.asked.filter((name) => name.startsWith("vcs.detect"))).toHaveLength(2);
-    expect(argvs).toHaveLength(4);
+    expect(argvs).toHaveLength(2);
     expect(await host.state.get(repoAtom.ref)).toEqual(before);
     expect(host.memory.writer.copy.statuslineRepo).toEqual(before.value);
   });

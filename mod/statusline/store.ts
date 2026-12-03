@@ -66,6 +66,19 @@ export async function changeStored<Value>(
 const ENTRY_KEPT_MS = 24 * 60 * 60_000;
 
 /**
+ * The entry of a working tree, when it is of this branch. `undefined` with no entry, and for an
+ * entry of another branch: its number belongs to another pull request (R16.6).
+ */
+export async function readPullRequestEntry(
+  calls: StoreCalls,
+  target: { readonly root: string; readonly branch: string },
+): Promise<PullRequestEntry | undefined> {
+  const { value } = await calls.store.statuslinePullRequests.get();
+  const entry = ((value ?? {}) as PullRequestEntries)[target.root];
+  return entry?.branch === target.branch ? entry : undefined;
+}
+
+/**
  * Writes the entry of a working tree at the end of a pull request read (R16.6). Each entry that
  * is more than 24 hours older than this one goes. It gives false when no write landed.
  */
