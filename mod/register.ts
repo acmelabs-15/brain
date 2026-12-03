@@ -9,6 +9,7 @@ import {
   drawStatuslineBand,
   drawStatuslinePane,
   noteStatuslineCompaction,
+  noteStatuslineConfigSet,
   noteStatuslineFileChanged,
   noteStatuslineMeasure,
   noteStatuslinePaneClosed,
@@ -110,6 +111,9 @@ export function register(on: On, options: PluginOptions): void {
       }
       return next(e);
     });
+    // `config.set`: a change of the `fast` row or of the `model` row by the person. The read
+    // starts after `next(e)` resolved, when the row has its new value.
+    on("config.set", ($, e, next) => noteStatuslineConfigSet($, e, () => next(e), options));
   }
 
   // The two sources of the effort level of the model pill (SPEC-010 R2.3). Each only notes a

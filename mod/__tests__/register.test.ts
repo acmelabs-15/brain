@@ -19,10 +19,13 @@ function hookedEvents(options: Record<string, unknown>): string[] {
 }
 
 describe("the hooks of the events of the session (R16.14)", () => {
-  test.each(["session.state"])("%s has a hook only while the option statusline is on", (event) => {
-    expect(hookedEvents({ statusline: "on" })).toContain(event);
-    expect(hookedEvents({ statusline: "off" })).not.toContain(event);
-    // The default of the option is `off`.
-    expect(hookedEvents({})).not.toContain(event);
-  });
+  test.each(["session.state", "config.set"])(
+    "%s has a hook only while the option statusline is on",
+    (event) => {
+      expect(hookedEvents({ statusline: "on" })).toContain(event);
+      expect(hookedEvents({ statusline: "off" })).not.toContain(event);
+      // The default of the option is `off`.
+      expect(hookedEvents({})).not.toContain(event);
+    },
+  );
 });

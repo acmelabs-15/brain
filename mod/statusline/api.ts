@@ -4,6 +4,8 @@
 // Mod code: no `node:`, no `Bun`, no `setTimeout`, static imports with no extension (RES-295).
 import type {
   ClassicResultOf,
+  ConfigSetInput,
+  ConfigSetResult,
   EngineInterface,
   PaneCloseInput,
   RenderElement,
@@ -45,6 +47,7 @@ import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
 import {
+  afterConfigSet,
   atSessionMeasure,
   atSessionState,
   atTurnStep,
@@ -610,6 +613,19 @@ export function noteStatuslineSessionState(
   options: OptionValues,
 ): void {
   atSessionState(drawState, valueCalls($), options, e);
+}
+
+/**
+ * The answer to `config.set` (R16.3): what `next(e)` gives, unchanged. After a change of the
+ * `fast` row or of the `model` row resolved, the session read starts.
+ */
+export function noteStatuslineConfigSet(
+  $: EngineInterface,
+  e: ConfigSetInput,
+  pass: () => Promise<ConfigSetResult>,
+  options: OptionValues,
+): Promise<ConfigSetResult> {
+  return afterConfigSet(drawState, valueCalls($), options, e, pass);
 }
 
 /**

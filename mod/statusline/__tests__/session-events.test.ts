@@ -4,7 +4,7 @@ import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import { sessionAtom } from "../atoms";
 import type { SessionValue } from "../atoms";
 import { newDrawState } from "../draw";
-import { atSessionMeasure, atSessionState, atTurnStep } from "../session-read";
+import { afterConfigSet, atSessionMeasure, atSessionState, atTurnStep } from "../session-read";
 import type { UsageReading } from "../session-read";
 import {
   ON,
@@ -109,6 +109,35 @@ describe("session.measure (R16.3)", () => {
     } as SessionValue);
     const askedForTheEvent = calls.asked.slice(callsAtTheStart);
     expect(askedForTheEvent.filter((name) => VALUE_CALLS.includes(name))).toEqual([]);
+    expect(site.trees).toHaveLength(draws + 1);
+  });
+});
+
+describe("config.set (R16.3)", () => {
+  test("after a change of the fast row resolved, the session read runs: the session value has fast mode, and the site draws one time", async () => {
+    const { host, calls, site, sessionNow } = await startedSession();
+    const draws = site.trees.length;
+    const fastRowReads = (): number => calls.asked.filter((name) => name === "config.list").length;
+    const readsAtTheStart = fastRowReads();
+
+    // A row that the session value does not hold starts no read.
+    const theme = await afterConfigSet(host.memory, calls, ON, { key: "theme" }, () =>
+      Promise.resolve({ value: "dark" }),
+    );
+    await host.settle();
+    expect(theme).toEqual({ value: "dark" });
+    expect(fastRowReads()).toBe(readsAtTheStart);
+
+    // The person typed `/fast on`: Claude Code writes the row in `next(e)`.
+    const fast = await afterConfigSet(host.memory, calls, ON, { key: "fast" }, () => {
+      calls.facts = { ...typicalFacts, fast: true };
+      return Promise.resolve({ value: true });
+    });
+    await host.settle();
+
+    expect(fast).toEqual({ value: true });
+    expect(fastRowReads()).toBe(readsAtTheStart + 1);
+    expect(await sessionNow()).toMatchObject({ fast: true });
     expect(site.trees).toHaveLength(draws + 1);
   });
 });

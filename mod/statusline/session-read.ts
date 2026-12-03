@@ -380,3 +380,26 @@ export function atSessionState(
     void readSession(memory, calls, options);
   }
 }
+
+/** The rows of `/config` whose value the session value holds: fast mode, and the model. */
+const SESSION_ROWS: ReadonlySet<string> = new Set(["fast", "model"]);
+
+/**
+ * `config.set` (R16.3): the answer of `pass` (`next(e)`), unchanged. After a change of the `fast`
+ * row or of the `model` row resolved, the session read starts: the row then has its new value
+ * (RES-308, run a1). The event comes for a change by the person, not for the mod's own
+ * `$.config.set`, which `runActions` follows with its own read.
+ */
+export async function afterConfigSet<Result>(
+  memory: ValuesMemory,
+  calls: SessionReadCalls & FocusCalls,
+  options: OptionValues,
+  row: { readonly key: string },
+  pass: () => Promise<Result>,
+): Promise<Result> {
+  const result = await pass();
+  if (SESSION_ROWS.has(row.key)) {
+    void readSession(memory, calls, options);
+  }
+  return result;
+}
