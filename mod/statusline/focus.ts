@@ -121,6 +121,22 @@ export function focusFactsOf(
 }
 
 /**
+ * The size and the renderer of the band above the prompt, as a draw of the `AbovePrompt` site
+ * tells them (R15.5): a dialog in the band draws by them.
+ */
+export type BandSize = {
+  /** `bodyColumns` of the site. */
+  readonly columns: number;
+  /** `maxRows` of the site. */
+  readonly maxRows: number;
+  /**
+   * The band is in fullscreen rendering: `isFullscreen` of the viewport of the draw is `true`.
+   * With `false` or with no value there, it is `false` (agent's choice 117).
+   */
+  readonly isFullscreen: boolean;
+};
+
+/**
  * The keyboard focus. The state value `statuslineFocus` holds it as JSON (R16.8), so it stays
  * through a reload of the mod. A hook and a draw each get a copy of the value (`focusStateOf`),
  * change the copy with the functions of this file, and write it as a value (`focusValueOf`).
@@ -150,6 +166,12 @@ export type FocusState = {
    */
   bandHidden: boolean;
   /**
+   * The size and the renderer of the band, by the last draw of the band of the terminal (R16.8,
+   * agent's choice 127). A key of a dialog in the band works out the first body row from it
+   * (R15.5). In the value it is absent while the focus is off, and before the first such draw.
+   */
+  band?: BandSize;
+  /**
    * The open dialog draws in the pane, not in the band: it opened while the band could not show
    * it (R15.5, DEC-183). It stays in the pane until it closes. Read only while a dialog is open.
    */
@@ -171,18 +193,19 @@ export function focusStateOf(value: Readonly<FocusState> | undefined): FocusStat
 }
 
 /**
- * The state value of a focus state (R16.8): JSON, so an absent field has no key. The facts are in
- * the value only while the focus is on: with the focus off no key and no dialog reads them, and a
- * change of them then writes nothing.
+ * The state value of a focus state (R16.8): JSON, so an absent field has no key. The facts and
+ * the size of the band are in the value only while the focus is on: with the focus off no key
+ * and no dialog reads them, and a change of them then writes nothing.
  */
 export function focusValueOf(state: Readonly<FocusState>): Readonly<FocusState> {
-  const { draws, shown, stop, dialog, bandHidden, dialogInPane, paneOpen, facts } = state;
+  const { draws, shown, stop, dialog, bandHidden, band, dialogInPane, paneOpen, facts } = state;
   return {
     draws,
     shown,
     ...(stop === undefined ? {} : { stop }),
     ...(dialog === undefined ? {} : { dialog }),
     bandHidden,
+    ...(stop === undefined || band === undefined ? {} : { band }),
     dialogInPane,
     paneOpen,
     ...(stop === undefined || facts === undefined ? {} : { facts }),
@@ -240,9 +263,9 @@ function closeDialog(state: FocusState, dialog: DialogState): void {
 
 /**
  * What the `AbovePrompt` site tells the mod of the band at a draw (R15.5): `isCollapsed` and
- * `hasSurvey` of its props.
+ * `hasSurvey` of its props, and its size and its renderer.
  */
-export type BandFacts = {
+export type BandFacts = BandSize & {
   /** The person collapsed the band, with its `[-]` mark or with Ctrl+X Ctrl+A. */
   readonly isCollapsed: boolean;
   /** A survey of Claude Code holds the band. */
@@ -250,14 +273,17 @@ export type BandFacts = {
 };
 
 /**
- * A draw of the band (R15.5, DEC-183). While the person has collapsed the band, a tree of the
- * mod is not on the screen. A survey that holds the band acts as a collapse (agent's choice 62).
- * So a dialog in the band closes then, as Esc does: the pill that owns it has the focus again,
- * and no dialog that does not show takes the keys. While the band stays so, a dialog opens in
- * the pane (`openDialog`). A dialog in the pane stays open through a change of the band. It
- * gives true when the dialog closed, so that the site draws again.
+ * A draw of the band (R15.5, DEC-183). The state gets the size and the renderer of the band,
+ * for the keys of a dialog in the band (R16.8). While the person has collapsed the band, a tree
+ * of the mod is not on the screen. A survey that holds the band acts as a collapse (agent's
+ * choice 62). So a dialog in the band closes then, as Esc does: the pill that owns it has the
+ * focus again, and no dialog that does not show takes the keys. While the band stays so, a
+ * dialog opens in the pane (`openDialog`). A dialog in the pane stays open through a change of
+ * the band. It gives true when the dialog closed, so that the site draws again.
  */
 export function noteBand(state: FocusState, band: BandFacts): boolean {
+  const { columns, maxRows, isFullscreen } = band;
+  state.band = { columns, maxRows, isFullscreen };
   state.bandHidden = band.isCollapsed || band.hasSurvey;
   if (!state.bandHidden || state.dialog === undefined || state.dialogInPane) {
     return false;

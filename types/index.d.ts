@@ -133,6 +133,11 @@ declare module "claude-code" {
         dialogInPane: boolean;
         paneOpen: boolean;
         bandHidden: boolean;
+        /**
+         * The size and the renderer of the band, by its last draw (R16.8). Absent while the
+         * focus is off.
+         */
+        band?: { columns: number; maxRows: number; isFullscreen: boolean };
         /** Absent while the focus is off. */
         facts?: {
           directory: string;

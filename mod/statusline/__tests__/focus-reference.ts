@@ -119,23 +119,25 @@ export const REFERENCE_OPTIONS = {
  * does not hold them: they are from the run logs of the prototype (agent's choice 53). A pane has
  * no `maxRows`: the prototype gave its dialog 40 rows there. The pane docks beside the transcript
  * in fullscreen rendering, and it is inline above the prompt in the classic renderer.
+ * The band has the renderer of its screen, as `isFullscreen` of the viewport of its draw gives it
+ * in a session (R15.11, DEC-209).
  */
 export const SCREENS: Readonly<
   Record<string, { statusline: SiteProps; band: DialogSite; pane: DialogSite }>
 > = {
   "full-210x60": {
     statusline: { text: null, isManaged: false, columns: 206, maxRows: 5 },
-    band: { place: "band", columns: 205, maxRows: 23 },
+    band: { place: "band", columns: 205, maxRows: 23, isFullscreen: true },
     pane: { place: "pane", columns: 89, maxRows: 40 },
   },
   "full-160x44": {
     statusline: { text: null, isManaged: false, columns: 156, maxRows: 5 },
-    band: { place: "band", columns: 155, maxRows: 15 },
+    band: { place: "band", columns: 155, maxRows: 15, isFullscreen: true },
     pane: { place: "pane", columns: 71, maxRows: 40 },
   },
   "classic-210x60": {
     statusline: { text: null, isManaged: false, columns: 206, maxRows: 5 },
-    band: { place: "band", columns: 205, maxRows: 60 },
+    band: { place: "band", columns: 205, maxRows: 60, isFullscreen: false },
     pane: { place: "pane", columns: 206, maxRows: 40 },
   },
 };
@@ -295,7 +297,10 @@ export function newMod(screen = "full-210x60", change: Session = {}): Mod {
       band: host.site(() => {
         const { columns, maxRows } = band.site;
         const { isCollapsed, hasSurvey } = band;
-        const props = { surface: "terminal", isCollapsed, hasSurvey, columns, maxRows };
+        // The stand-in for the viewport of the draw: the renderer of the screen (R16.13).
+        const isFullscreen = band.site.isFullscreen === true;
+        const size = { columns, maxRows, isFullscreen };
+        const props = { surface: "terminal", isCollapsed, hasSurvey, ...size };
         return drawBand(host.memory, calls, props, () => uiElements);
       }),
       pane: host.site(() => drawPane(host.memory, hooks, pane, uiElements)),

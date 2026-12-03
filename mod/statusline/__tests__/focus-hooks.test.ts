@@ -36,7 +36,8 @@ const PANE_ID = "brain-statusline-dialog";
 
 /** A draw of the band of a surface, as the `AbovePrompt` site tells it. */
 function bandOf(surface: string, isCollapsed: boolean): BandDraw {
-  return { surface, isCollapsed, hasSurvey: false, columns: band.columns, maxRows: band.maxRows };
+  const { columns, maxRows } = band;
+  return { surface, isCollapsed, hasSurvey: false, columns, maxRows, isFullscreen: true };
 }
 
 /**
@@ -299,6 +300,39 @@ describe("a draw and the focus value (R16.4)", () => {
       writes: 1,
       // The dialog closed as Esc does: its pill has the focus.
       value: { dialog: undefined, stop: "model", bandHidden: true },
+    });
+  });
+
+  test("while the focus is on, a draw of the band writes the columns, the rows and the renderer of the band after the draw, and a second draw writes nothing (R16.8)", async () => {
+    const mod = await startedMod("full-160x44");
+    let writes = focusWrites(mod);
+    /** The writes of the focus value since the step before, and the band in the value now. */
+    const step = async () => {
+      const before = writes;
+      writes = focusWrites(mod);
+      const focus = await focusNow(mod);
+      return { writes: writes - before, band: focus.band };
+    };
+
+    // With the focus off no key reads the band, and a draw of the band writes nothing.
+    await mod.sites.band.draw();
+    await mod.host.settle();
+    const focusOff = await step();
+    await runFocusCommand(mod.host.memory, mod.hooks);
+    const command = await step();
+    // The band read the focus value, so Claude Code draws it again after the write of the command.
+    await mod.host.settle();
+    const afterTheDraw = await step();
+    await mod.sites.band.draw();
+    await mod.host.settle();
+    const secondDraw = await step();
+
+    const learned = { columns: 155, maxRows: 15, isFullscreen: true };
+    expect({ focusOff, command, afterTheDraw, secondDraw }).toEqual({
+      focusOff: { writes: 0, band: undefined },
+      command: { writes: 1, band: undefined },
+      afterTheDraw: { writes: 1, band: learned },
+      secondDraw: { writes: 0, band: learned },
     });
   });
 

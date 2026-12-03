@@ -419,6 +419,11 @@ export type DialogSite = {
   readonly place: DialogPlace;
   readonly columns: number;
   readonly maxRows: number;
+  /**
+   * The site is in fullscreen rendering: `isFullscreen` of the viewport of its draw is `true`.
+   * Only the band reads it (R15.5, agent's choice 117).
+   */
+  readonly isFullscreen?: boolean;
 };
 
 /** The title, the description, the hints and the children of a dialog: the props with no site. */

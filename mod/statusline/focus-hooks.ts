@@ -384,10 +384,6 @@ export async function paneClosed(
 export type BandDraw = BandFacts & {
   /** The surface that draws the band (`e.surface`). */
   readonly surface: string;
-  /** `bodyColumns` of the site. */
-  readonly columns: number;
-  /** `maxRows` of the site. */
-  readonly maxRows: number;
 };
 
 /**
@@ -401,6 +397,8 @@ export type BandDraw = BandFacts & {
  * - Each draw of the band of the terminal learns a collapse and a survey (`isCollapsed` and
  *   `hasSurvey` of the site). A dialog in the band closes then: the pill has the focus, and its
  *   hint row shows. The draw uses that at once, and the write of it goes after the draw (R16.4).
+ *   The draw also learns the size and the renderer of the band, and the same write holds them
+ *   (R16.8).
  * - While the focus is on and the band is collapsed, the hook gives one row: one cell U+2800
  *   with no colors, the empty row of the statusline (DEC-192). Claude Code does not put it on the
  *   screen. It shows its own row "plugin panel hidden" then, and lets Ctrl+X Ctrl+A or a click
