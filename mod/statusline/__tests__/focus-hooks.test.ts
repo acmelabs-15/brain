@@ -615,9 +615,9 @@ describe("a draw and the focus value (R16.4)", () => {
   test("a draw of the pane with no dialog closes the pane, and writes that after the draw", async () => {
     const mod = await startedMod();
     await take(mod, [...OPEN_MODEL, "band-toggle", "return"]);
-    // A `statusLine` command that prints nothing gives the text "": a gate of R1.2 fails. The
-    // draw of the statusline then ends the focus and closes the dialog.
-    mod.statuslineProps = { ...statusline, text: "" };
+    // With a `statusLine` command of the managed settings, a gate of R1.2 fails. The draw of
+    // the statusline then ends the focus and closes the dialog.
+    mod.statuslineProps = { ...statusline, isManaged: true };
     await mod.sites.statusline.draw();
     await mod.host.settle();
     const before = focusWrites(mod);

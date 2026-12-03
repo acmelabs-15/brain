@@ -27,8 +27,8 @@ export function meetsVersionGate(version?: string): boolean {
 }
 
 /**
- * Whether a gate of R1.2 that the host value holds is closed: a `statusLine` command is set, the
- * session is in screen reader mode, or the version of Claude Code is below the version gate. The
+ * Whether a gate of R1.2 that the host value holds is closed: the managed settings name a
+ * `statusLine` command, the session is in screen reader mode, or the version of Claude Code is below the version gate. The
  * draw then gives `next(e)` (R1.3), and only the gate read runs (R16.11, agent's choice 94): the
  * session read, the git read, the pull request read and the account read each ask here at their
  * start, with the host value of the writer's copy. A host value that no gate read wrote yet has

@@ -331,6 +331,7 @@ export function standIn(
       statuslinePullRequests: storeValue("statuslinePullRequests"),
       statuslineAccount: storeValue("statuslineAccount"),
     },
+    // The setting `statusLine` of the managed settings: no value with no managed command.
     statusLineSetting: answer("settings.read statusLine", () => null),
     reducedMotionSetting: answer(
       "settings.read prefersReducedMotion",

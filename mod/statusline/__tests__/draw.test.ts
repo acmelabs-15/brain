@@ -11,7 +11,7 @@ import { statuslineRows } from "../layout";
 import { leftPills } from "../pills-left";
 import { rightPills } from "../pills-right";
 import { readRepoPullRequest } from "../pull-request";
-import { readGates, readSession } from "../session-read";
+import { readGates, readSession, startValues } from "../session-read";
 import { statuslineTree } from "../tree";
 import {
   DRAW_CALLS,
@@ -126,18 +126,17 @@ describe("the gates of R1.2: each one that fails gives next(e)", () => {
     expect(await readAndDraw(standIn(), { statusline: true })).toBe(ENGINE);
   });
 
-  test("a statusLine command in the settings", async () => {
-    const command = { type: "command", command: "echo mine" };
+  test("a statusLine command of the managed settings (agent's choice 187)", async () => {
+    const command = { type: "command", command: "echo managed" };
     const calls = standIn({ statusLineSetting: () => Promise.resolve(command) });
     expect(await readAndDraw(calls)).toBe(ENGINE);
   });
 
-  test("the text of a command, also an empty one, or a managed command", async () => {
-    expect(await readAndDraw(standIn(), ON, { ...PROPS, text: "" })).toBe(ENGINE);
+  test("a managed command at the site: props.isManaged", async () => {
     expect(await readAndDraw(standIn(), ON, { ...PROPS, isManaged: true })).toBe(ENGINE);
   });
 
-  test("a failed read of the statusLine setting counts as a command: the command wins", async () => {
+  test("a failed read of the managed statusLine setting counts as a managed command", async () => {
     const calls = standIn({ statusLineSetting: () => Promise.reject(new Error("refused")) });
     expect(await readAndDraw(calls)).toBe(ENGINE);
   });
@@ -169,6 +168,28 @@ describe("the gates of R1.2: each one that fails gives next(e)", () => {
     };
     expect(await readAndDraw(broken)).toBe(ENGINE);
     expect(calls.asked).toContain("log statusline draw: Error: broken");
+  });
+});
+
+describe("the draw over a statusLine command of the person (R1.3, DEC-216)", () => {
+  /** The props of the site while a command of the person printed its output. */
+  const OVER: SiteProps = { ...PROPS, text: "my statusline" };
+  const EMPTY_BOX = { type: "Box", props: { flexDirection: "column", children: [] } };
+
+  test("with the text of a command and no managed command, the mod draws its rows", async () => {
+    expect(await readAndDraw(standIn(), ON, OVER)).toEqual(expectedTree());
+  });
+
+  test("with no rows yet, the mod gives an empty Box, so the output of the command does not show (agent's choice 188)", async () => {
+    expect(await draw(standIn(), ON, OVER)).toEqual(EMPTY_BOX);
+  });
+
+  test("with a closed gate and no rows yet, the hook gives next(e): the command shows", async () => {
+    const calls = standIn({ isScreenReader: () => Promise.resolve(true) });
+    const state = newDrawState();
+    // With a closed gate only the gate read runs, so the session value stays absent (R16.11).
+    await startValues(state, calls, ON);
+    expect(await draw(calls, ON, OVER, state)).toBe(ENGINE);
   });
 });
 
@@ -246,7 +267,7 @@ describe("the state values of a draw (R16.1, R16.5)", () => {
     const state = newDrawState();
     await readAndDraw(calls, ON, PROPS, state);
 
-    expect(await draw(calls, ON, { ...PROPS, text: "mine" }, state)).toBe(ENGINE);
+    expect(await draw(calls, ON, { ...PROPS, isManaged: true }, state)).toBe(ENGINE);
     calls.host.clear();
 
     expect(await draw(calls, ON, PROPS, state)).toBe(ENGINE);

@@ -398,7 +398,8 @@ function valueCalls($: EngineInterface): ValueCalls {
       const usage = await $.session.usage({ breakdown: "summary" });
       return usage.context.breakdown?.modelLabel;
     },
-    statusLineSetting: () => $.settings.read({ key: "statusLine" }),
+    // The command of the managed settings alone stops the draw (R1.2, agent's choice 187).
+    statusLineSetting: () => $.settings.read({ source: "policy", key: "statusLine" }),
     // The setting "Reduce motion" of `/config`, by the settings reference of Claude Code (R15.5).
     reducedMotionSetting: () => $.settings.read({ key: "prefersReducedMotion" }),
     isScreenReader: async () => {
