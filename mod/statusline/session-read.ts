@@ -74,6 +74,8 @@ type ProcessFacts = Pick<HostValue, "version" | "platform" | "testDialog">;
 export type ReadMemory = {
   /** The read that runs for each state value. One read of a kind at a time. */
   readonly running: Partial<Record<ReadKey, Promise<void>>>;
+  /** The state values whose read was started again while it ran: one more read follows it. */
+  readonly startedAgain: Set<ReadKey>;
   /** The model name, with the model id that it was read for (R16.1). */
   modelName?: { readonly id: string | undefined; readonly name: string };
   /** The facts of the process, read one time for each copy of the mod (R16.3). */
@@ -87,7 +89,7 @@ export type ReadMemory = {
 export type ValuesMemory = ModMemory & { readonly reads: ReadMemory };
 
 export function newReadMemory(): ReadMemory {
-  return { running: {} };
+  return { running: {}, startedAgain: new Set() };
 }
 
 const NO_USAGE: UsageReading = { context: { window: 0 }, rateLimits: [] };
@@ -185,9 +187,10 @@ function valueFactsOf(session: SessionValue, host: HostValue, options: OptionVal
 
 /**
  * One read, the write of its value, and the write of the facts of the focus value that come from
- * the two values (R16.8). The facts wait until the writer has the two values. It never rejects.
+ * the two values (R16.8). The facts wait until the writer has the two values. It never rejects:
+ * an error goes to the debug log, and the value stays.
  */
-async function runRead<Key extends ReadKey>(
+async function readAndWrite<Key extends ReadKey>(
   memory: ValuesMemory,
   calls: FocusCalls,
   options: OptionValues,
@@ -202,15 +205,37 @@ async function runRead<Key extends ReadKey>(
     }
   } catch (error) {
     calls.log(`statusline read of ${key}: ${String(error)}`);
+  }
+}
+
+/**
+ * The reads of a state value, one at a time, until no start came while the last one ran. A read
+ * that ran when an event came can hold a value from before the event, so one more read follows
+ * it: one read for all the starts of that time, not one for each start (R16.1).
+ */
+async function runReads<Key extends ReadKey>(
+  memory: ValuesMemory,
+  calls: FocusCalls,
+  options: OptionValues,
+  key: Key,
+  read: () => Promise<StateValues[Key]>,
+): Promise<void> {
+  const { running, startedAgain } = memory.reads;
+  try {
+    do {
+      startedAgain.delete(key);
+      await readAndWrite(memory, calls, options, key, read);
+    } while (startedAgain.has(key));
   } finally {
-    memory.reads.running[key] = undefined;
+    running[key] = undefined;
   }
 }
 
 /**
  * Starts a read of a state value: one read, and one write when the value changed (R16.4). The
- * write draws each site that read the value. A start while a read of the same value runs joins
- * that read. It never rejects: an error goes to the debug log, and the value stays.
+ * write draws each site that read the value. A start while a read of the same value runs starts
+ * no second read beside it: one more read follows the read that runs (`runReads`), and the
+ * promise ends after that one. It never rejects.
  */
 function startRead<Key extends ReadKey>(
   memory: ValuesMemory,
@@ -219,10 +244,15 @@ function startRead<Key extends ReadKey>(
   key: Key,
   read: () => Promise<StateValues[Key]>,
 ): Promise<void> {
-  const { running } = memory.reads;
-  const reading = running[key] ?? runRead(memory, calls, options, key, read);
-  running[key] = reading;
-  return reading;
+  const { running, startedAgain } = memory.reads;
+  const reading = running[key];
+  if (reading !== undefined) {
+    startedAgain.add(key);
+    return reading;
+  }
+  const started = runReads(memory, calls, options, key, read);
+  running[key] = started;
+  return started;
 }
 
 /**
