@@ -104,7 +104,7 @@ export type AccountFileData = {
   readonly [Address in AccountAddress]: AddressRecord<FiguresOf[Address]>;
 };
 
-export const EMPTY_ACCOUNT_FILE: AccountFileData = { usage: {}, credits: {} };
+const EMPTY_ACCOUNT_FILE: AccountFileData = { usage: {}, credits: {} };
 
 /** The most model limits that the store value keeps; an answer has had 1 (RES-294). */
 const MAX_MODELS = 20;
