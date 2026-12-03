@@ -9,6 +9,8 @@
 // `log` are its calls.
 import type { ActionCalls } from "../../../mod/statusline/actions";
 import type { FocusStateFile } from "./focus-file";
+import { standInHost } from "./state-stand-in";
+import type { StandInHost } from "./state-stand-in";
 
 /** The facts of the session of a state that the stand-in answers. */
 export type FocusSession = {
@@ -38,6 +40,11 @@ export type StandInConfigRow = { readonly key: string; readonly value: unknown }
 
 export type FocusStandIn = ActionCalls & {
   readonly session: FocusSession;
+  /**
+   * The state values and the store, with the rules of Claude Code (SPEC-010 R16.13). The replay
+   * does not compare the writes of the state values of R16.2, so they are not in `calls`.
+   */
+  readonly host: StandInHost<unknown>;
   /** Each call of an action, in the order of the calls. */
   readonly calls: readonly RecordedCall[];
   /** Each line that a failed action wrote to the debug log. */
@@ -49,9 +56,13 @@ export type FocusStandIn = ActionCalls & {
 
 /**
  * A stand-in for the calls of the mods API that the actions of the focus and the dialogs make.
- * Fast mode is off in each state of the reference, because no call changed the session.
+ * Fast mode is off in each state of the reference, because no call changed the session. `host` is
+ * the session of Claude Code; with none, the stand-in has a new one.
  */
-export function focusStandIn(session: FocusSession): FocusStandIn {
+export function focusStandIn(
+  session: FocusSession,
+  host: StandInHost<unknown> = standInHost(),
+): FocusStandIn {
   const calls: RecordedCall[] = [];
   const logged: string[] = [];
   /** Records a call with a copy of its arguments, and gives the answer of a call that worked. */
@@ -61,6 +72,7 @@ export function focusStandIn(session: FocusSession): FocusStandIn {
   }
   return {
     session,
+    host,
     calls,
     logged,
     copy: (args) => record("ui.copy", [args], { isCopied: true }),

@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { runAction } from "../../../../mod/statusline/actions";
 import { loadFocusState } from "../focus-file";
 import { focusSessionOf, focusStandIn } from "../focus-stand-in";
+import { standInHost } from "../state-stand-in";
 
 // The stand-in for the mods API in the replay of the focus reference (SPEC-010 R15.11): it
 // records each call of an action and changes no session, as the prototype only logged its calls.
@@ -54,6 +55,18 @@ describe("focusStandIn", () => {
     expect(before).toEqual([{ key: "fast", value: false }]);
     expect(await standIn.config.list()).toEqual(before);
     expect(standIn.session).toEqual(SESSION);
+  });
+
+  test("has the state values of its host, and the action of the key `t` writes none of them", async () => {
+    const host = standInHost();
+    const standIn = focusStandIn(SESSION, host);
+
+    await standIn.setSessionDirectoryCut("off");
+
+    expect(standIn.host).toBe(host);
+    expect(
+      await standIn.host.state.get({ plugin: "brain", key: "statuslineSessionDirectoryCut" }),
+    ).toEqual({ value: undefined, version: 0 });
   });
 
   test("has no fast row for a session with none", async () => {

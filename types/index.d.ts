@@ -1,5 +1,8 @@
 // The state declaration of the Brain mod. Claude Code reads it only at this path (RES-288).
 // Each key starts with the name of its feature, such as `statuslineTick` (DEC-164).
+// The file imports nothing, so each shape is written here in full. `mod/statusline/atoms.ts` has
+// the same shapes as types of the mod. A value is JSON only, and a field with `?` is absent while
+// the mod does not know it (SPEC-010 R16.2).
 declare module "claude-code" {
   interface PluginState {
     brain: {
@@ -11,6 +14,130 @@ declare module "claude-code" {
        * through a reload of the mod and ends with the session. Absent: the option decides.
        */
       statuslineSessionDirectoryCut: "on" | "off";
+      /**
+       * The values that Claude Code owns (SPEC-010 R16.2): the session read and the hooks of
+       * R16.3 write them, and the draw of the statusline reads them.
+       */
+      statuslineSession: {
+        directory: string;
+        modelId?: string;
+        modelName?: string;
+        /** The last `turn.step` of the main conversation (R16.9). */
+        effortStep?: { level?: string };
+        /** The last text of the live `Welcome` site (R16.9). */
+        effortWelcome?: string;
+        /** The newer one of the two notes of the effort level. */
+        effortNewer?: "step" | "welcome";
+        /** `CLAUDE_CODE_EFFORT_LEVEL`, read at the start. */
+        effortVariable?: string;
+        /** The saved setting of this model. */
+        effortSaved?: string;
+        /** Fast mode is on; absent with no `fast` row. */
+        fast?: boolean;
+        context: { tokens?: number; window: number };
+        usageLimits: readonly { kind: string; percentUsed: number; resetsAt?: string }[];
+      };
+      /**
+       * The git facts of SPEC-010 R2 and the pull request number, as `RepoInput` of
+       * `pills-left.ts` has them, or `null` outside a git working copy (R16.2).
+       */
+      statuslineRepo: {
+        root: string;
+        mainRoot?: string | null;
+        branch?: string | null;
+        revision?: string | null;
+        defaultBranch?: string | null;
+        remote?: string | null;
+        markers: readonly (
+          | "rebase-merge"
+          | "rebase-apply"
+          | "MERGE_HEAD"
+          | "CHERRY_PICK_HEAD"
+          | "REVERT_HEAD"
+          | "BISECT_LOG"
+        )[];
+        savedHead?: string;
+        pullRequest?: number;
+      } | null;
+      /**
+       * Only what the account pills draw (SPEC-010 R16.7, agent's choice 81). Each plugin can read
+       * it, so it holds no token, no handle, no account id and no organization id.
+       */
+      statuslineAccount: {
+        /** The usage credits pill shows: the rule of R2.6 for the login. */
+        creditsPillShows: boolean;
+        /** Usage credits are off (R2.6). */
+        creditsOff: boolean;
+        /** The figures of the last usage answer; absent with no answer. */
+        usage?: {
+          /** The time of the answer, in milliseconds since 1970, for the age limit of R6.6. */
+          answeredAt: number;
+          fiveHour?: { percentUsed: number; resetsAt?: string };
+          sevenDay?: { percentUsed: number; resetsAt?: string };
+          /** The used share of the weekly limit of the model of the session alone (R6.4). */
+          modelWeeklyPercent?: number;
+          /** The used share of the weekly limit for all models (R6.4). */
+          allModelsWeeklyPercent?: number;
+        };
+        /** The amounts of the usage credits pill, in US dollars; absent with no amounts. */
+        credits?: {
+          /** The time of the credits answer, in milliseconds since 1970 (R6.6). */
+          answeredAt: number;
+          usedUsd: number;
+          leftUsd: number;
+          monthlyLimitUsd?: number;
+          autoReloadUsd?: number;
+        };
+      };
+      /**
+       * The two gates of SPEC-010 R1.2 that the mod reads, and three facts that are fixed for a
+       * process (R16.2): the gate read writes them.
+       */
+      statuslineHost: {
+        commandSet: boolean;
+        isScreenReader: boolean;
+        version?: string;
+        platform?: string;
+        testDialog: boolean;
+      };
+      /**
+       * The keyboard focus of SPEC-010 R15 (R16.8): the focus state of `focus.ts` as JSON, with
+       * the dialog of `dialogs.ts` and the facts that a key and a dialog read.
+       */
+      statuslineFocus: {
+        draws: boolean;
+        shown: readonly ("directory" | "model")[];
+        stop?: "directory" | "model";
+        dialog?:
+          | { kind: "directory"; pill: "directory"; chosen: number }
+          | {
+              kind: "multiSelectTest";
+              pill: "directory";
+              chosen: readonly number[];
+              cursor: number;
+            }
+          | {
+              kind: "model";
+              pill: "model";
+              focused: "model" | "effort" | "fastMode";
+              chosen: { model: number; effort: number; fastMode: number };
+            };
+        dialogInPane: boolean;
+        paneOpen: boolean;
+        bandHidden: boolean;
+        /** Absent while the focus is off. */
+        facts?: {
+          directory: string;
+          directoryNameIsLong: boolean;
+          directoryCutOn: boolean;
+          platform?: string;
+          fastRow?: boolean;
+          modelId?: string;
+          effort?: string;
+          accountCanRunFastMode: boolean;
+          testDialog: boolean;
+        };
+      };
     };
   }
 }
