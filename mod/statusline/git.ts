@@ -12,6 +12,7 @@ import type { OneRead } from "./kept-read";
 import type { GitMarker, RepoInput } from "./pills-left";
 import { pullRequestKey, readRepoPullRequest } from "./pull-request";
 import type { PullRequestReadCalls } from "./pull-request";
+import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
 
 /** A working copy as `$.vcs.detect` gives it (`VcsWorkingCopy`). */
@@ -298,4 +299,37 @@ export async function startRepo(
   }
   await readGit(memory, calls, options);
   await readRepoPullRequest(memory, calls, options);
+}
+
+// The hooks of the classic file watch (R2.1, R16.10). Each function is what a hook of `api.ts`
+// does with its event. With the option `statusline` off it makes no call.
+
+/**
+ * `classic.SessionStart`: the watch paths that the hook names, `HEAD` and the six marker files
+ * of the directory of the session (`gitWatchPaths`), each time it runs. Claude Code keeps the
+ * watch list through a reload of the mod and through `/clear` (RES-307).
+ */
+export async function sessionWatchPaths(
+  calls: GitCalls & Pick<GitReadCalls, "cwd">,
+  options: OptionValues,
+): Promise<string[]> {
+  return isStatuslineOn(options) ? gitWatchPaths(calls, await calls.cwd()) : [];
+}
+
+/**
+ * `classic.FileChanged`: one git read starts beside the draws, and the hook does not wait for
+ * it. The read writes the state value only when the facts changed (agent's choice 71). The hook
+ * has no flag, so it also acts in a copy of the mod that got no `classic.SessionStart`, as after
+ * a reload. It compares no path: Claude Code can write the path in another form, and the mod
+ * hears each event, also for a path that another plugin named.
+ */
+export function atFileChanged(
+  memory: RepoMemory,
+  calls: GitReadCalls,
+  options: OptionValues,
+): void {
+  if (isStatuslineOn(options)) {
+    // The read never rejects.
+    void readGit(memory, calls, options);
+  }
 }

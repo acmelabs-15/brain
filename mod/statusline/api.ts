@@ -47,7 +47,7 @@ import {
   takeKey,
 } from "./focus-hooks";
 import type { FocusCalls } from "./focus-hooks";
-import { gitWatchPaths, readGit, startRepo } from "./git";
+import { atFileChanged, readGit, sessionWatchPaths, startRepo } from "./git";
 import type { GitReadCalls, RepoGetCalls } from "./git";
 import { readRepoPullRequest } from "./pull-request";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
@@ -823,13 +823,11 @@ export async function noteStatuslineCompaction(
   return result;
 }
 
-/** Whether this copy of the mod watches git files: it named some in `watchPaths`. */
-let watchesGit = false;
-
 /**
- * The answer to `classic.SessionStart` (R2.1): what `next(e)` gives, with `HEAD` and the markers
- * of the directory of the session added to `watchPaths`. Nothing is added while the option
- * `statusline` is off. An error goes to the debug log, and the answer of `next(e)` stays.
+ * The answer to `classic.SessionStart` (R2.1, R16.10): what `next(e)` gives, with `HEAD` and the
+ * markers of the directory of the session added to `watchPaths`, each time the hook runs. Nothing
+ * is added while the option `statusline` is off (`sessionWatchPaths`). An error goes to the debug
+ * log, and the answer of `next(e)` stays.
  */
 export async function watchStatuslineGit(
   $: EngineInterface,
@@ -837,16 +835,11 @@ export async function watchStatuslineGit(
   pass: () => Promise<ClassicResultOf["classic.SessionStart"]>,
 ): Promise<ClassicResultOf["classic.SessionStart"]> {
   const result = await pass();
-  if (!isStatuslineOn(options)) {
-    return result;
-  }
   try {
-    const paths = await gitWatchPaths(repoCalls($), await $.session.cwd());
-    if (paths.length === 0) {
-      return result;
-    }
-    watchesGit = true;
-    return { ...result, watchPaths: [...(result.watchPaths ?? []), ...paths] };
+    const paths = await sessionWatchPaths(repoCalls($), options);
+    return paths.length === 0
+      ? result
+      : { ...result, watchPaths: [...(result.watchPaths ?? []), ...paths] };
   } catch (error) {
     $.ui.log(`statusline watch: ${String(error)}`, { to: "debug" });
     return result;
@@ -854,15 +847,11 @@ export async function watchStatuslineGit(
 }
 
 /**
- * A watched file changed (`classic.FileChanged`): one git read starts beside the draws, and its
- * write draws the site when the facts changed (R2.1, R16.10). The path is not compared, because
- * Claude Code can write it in another form; a change of a file that another plugin watches costs
- * one more read.
+ * A watched file changed (`classic.FileChanged`, R2.1, R16.10): while the option `statusline` is
+ * on, one git read starts beside the draws, and its write draws the site when the facts changed
+ * (`atFileChanged`). The hook keeps no flag, so it acts in each copy of the mod, also after a
+ * reload.
  */
 export function noteStatuslineFileChanged($: EngineInterface, options: OptionValues): void {
-  if (!watchesGit) {
-    return;
-  }
-  // The read never rejects, and the hook does not wait for it.
-  void readGit(drawState, repoCalls($), options);
+  atFileChanged(drawState, repoCalls($), options);
 }

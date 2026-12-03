@@ -4,7 +4,14 @@ import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import { repoAtom } from "../atoms";
 import type { RepoValue } from "../atoms";
 import { newDrawState } from "../draw";
-import { gitWatchPaths, readGit, readRepo, startRepo } from "../git";
+import {
+  atFileChanged,
+  gitWatchPaths,
+  readGit,
+  readRepo,
+  sessionWatchPaths,
+  startRepo,
+} from "../git";
 import type { GitCalls, GitWorkingCopy } from "../git";
 import type { PullRequestRun } from "../pull-request";
 import {
@@ -286,17 +293,47 @@ describe("the git read (R16.10)", () => {
     // A new copy of the mod, as after a reload: nothing but its new memory.
     const memory = newDrawState();
 
-    const running = readGit(memory, stand, ON);
-    void readGit(memory, stand, ON);
-    void readGit(memory, stand, ON);
+    atFileChanged(memory, stand, ON);
+    atFileChanged(memory, stand, ON);
+    atFileChanged(memory, stand, ON);
     firstAnswer.resolve(sessionCopy);
-    await running;
+    await memory.repo.git.running;
 
     expect(reads).toBe(2);
     expect(await stand.host.state.get(repoAtom.ref)).toMatchObject({
       value: { branch: "fix/new-branch" },
       version: 2,
     });
+  });
+});
+
+describe("the hooks of the git watch with the option statusline off (R16.10)", () => {
+  test("classic.FileChanged starts no read and makes no call", async () => {
+    const stand = standIn();
+    const memory = newDrawState();
+
+    atFileChanged(memory, stand, { statusline: "off" });
+    // The default of the option is `off`.
+    atFileChanged(memory, stand, {});
+    await memory.repo.git.running;
+
+    expect(stand.asked).toEqual([]);
+  });
+
+  test("classic.SessionStart names no watch path and makes no call; with the option on it names the paths of the directory of the session", async () => {
+    const off = standIn();
+    expect(await sessionWatchPaths(off, { statusline: "off" })).toEqual([]);
+    expect(off.asked).toEqual([]);
+
+    expect(await sessionWatchPaths(standIn(), ON)).toEqual([
+      `${SESSION_ROOT}/.git/HEAD`,
+      `${SESSION_ROOT}/.git/rebase-merge`,
+      `${SESSION_ROOT}/.git/rebase-apply`,
+      `${SESSION_ROOT}/.git/MERGE_HEAD`,
+      `${SESSION_ROOT}/.git/CHERRY_PICK_HEAD`,
+      `${SESSION_ROOT}/.git/REVERT_HEAD`,
+      `${SESSION_ROOT}/.git/BISECT_LOG`,
+    ]);
   });
 });
 

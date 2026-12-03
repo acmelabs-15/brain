@@ -154,7 +154,8 @@ export function register(on: On, options: PluginOptions): void {
     return yield* next(e);
   });
 
-  // The git state is read again at a change of a watched git file (SPEC-010 R2.1, RES-272).
+  // The classic file watch of git (SPEC-010 R2.1, R16.10): `classic.SessionStart` names the watch
+  // paths, and each `classic.FileChanged` starts one git read while the option `statusline` is on.
   on("classic.SessionStart", ($, e, next) => watchStatuslineGit($, options, () => next(e)));
   on("classic.FileChanged", ($, e, next) => {
     try {
