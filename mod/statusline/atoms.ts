@@ -81,7 +81,10 @@ export type AccountValue = {
   };
 };
 
-/** The two gates of R1.2 that the mod reads, and three facts that are fixed for a process. */
+/**
+ * The two gates of R1.2 that the mod reads, three facts that are fixed for a process, and reduced
+ * motion.
+ */
 export type HostValue = {
   /** The settings name a `statusLine` command. */
   readonly commandSet: boolean;
@@ -92,6 +95,11 @@ export type HostValue = {
   readonly platform?: string;
   /** The session has `BRAIN_STATUSLINE_TEST_DIALOG=1` (agent's choice 44). */
   readonly testDialog: boolean;
+  /**
+   * The setting `prefersReducedMotion` of Claude Code is `true`: the body of a dialog jumps to
+   * its row in one step (R15.5, DEC-209, agent's choice 126).
+   */
+  readonly reducedMotion: boolean;
 };
 
 /** The keyboard focus of R15 (R16.8): the focus state of `focus.ts` as JSON. */

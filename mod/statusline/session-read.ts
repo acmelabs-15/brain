@@ -57,6 +57,11 @@ export type GateReadCalls = {
   readonly statusLineSetting: () => Promise<unknown>;
   /** `isScreenReader` of `$.session.info()`; absent reads as false. */
   readonly isScreenReader: () => Promise<boolean>;
+  /**
+   * `$.settings.read({ key: "prefersReducedMotion" })`: `true` while the person has "Reduce
+   * motion" on in `/config`; no value while the setting is not set (R15.5, agent's choice 126).
+   */
+  readonly reducedMotionSetting: () => Promise<unknown>;
   /** The version of Claude Code from `$.session.version()`. */
   readonly version: () => Promise<string | undefined>;
   /** `platform` of `$.session.info()`: `macos`, `linux`, `wsl`, `windows` or `unknown`. */
@@ -249,18 +254,26 @@ async function processFacts(calls: GateReadCalls): Promise<ProcessFacts> {
 }
 
 /**
- * One gate read (R16.3): the two gates of R1.2 that the mod reads, which can change, and the
- * facts of the process, which this copy of the mod reads one time.
+ * One gate read (R16.3): the two gates of R1.2 that the mod reads and the setting of reduced
+ * motion, which can change, and the facts of the process, which this copy of the mod reads one
+ * time.
  */
 async function hostValue(reads: ReadMemory, calls: GateReadCalls): Promise<HostValue> {
   reads.processFacts ??= processFacts(calls);
-  const [setting, isScreenReader, facts] = await Promise.all([
+  const [setting, isScreenReader, reducedMotion, facts] = await Promise.all([
     // A failed read counts as a command: the person's command wins (DEC-128).
     settled(calls.statusLineSetting, "unknown"),
     settled(calls.isScreenReader, false),
+    // A failed read counts as no setting: the body of a dialog then moves row by row (R15.5).
+    settled(calls.reducedMotionSetting, undefined),
     reads.processFacts,
   ]);
-  return { commandSet: setting !== undefined && setting !== null, isScreenReader, ...facts };
+  return {
+    commandSet: setting !== undefined && setting !== null,
+    isScreenReader,
+    ...facts,
+    reducedMotion: reducedMotion === true,
+  };
 }
 
 /**
@@ -278,6 +291,7 @@ function valueFactsOf(session: SessionValue, host: HostValue, options: OptionVal
     ...(session.modelId === undefined ? {} : { modelId: session.modelId }),
     ...(effort === undefined ? {} : { effort }),
     testDialog: host.testDialog,
+    reducedMotion: host.reducedMotion,
   };
 }
 

@@ -97,6 +97,11 @@ export type SessionFacts = {
   readonly testDialogVariable?: string;
   /** The variable `CLAUDE_CODE_EFFORT_LEVEL` of the session; absent with no variable (R2.3). */
   readonly effortVariable?: string;
+  /**
+   * The setting `prefersReducedMotion` of Claude Code; absent while the person did not set it
+   * (SPEC-010 R15.5, agent's choice 126).
+   */
+  readonly reducedMotion?: boolean;
 };
 
 /** The typical session: a person with no login and no account data, not in fast mode. */
@@ -265,6 +270,10 @@ export function standIn(
       statuslineAccount: storeValue("statuslineAccount"),
     },
     statusLineSetting: answer("settings.read statusLine", () => null),
+    reducedMotionSetting: answer(
+      "settings.read prefersReducedMotion",
+      () => calls.facts.reducedMotion,
+    ),
     isScreenReader: answer("session.info", () => false),
     // The focus reference ran on macOS. A test of the Linux items gives its own answer.
     platform: answer("session.info platform", () => "macos"),

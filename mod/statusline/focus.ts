@@ -71,6 +71,11 @@ export type FocusFacts = {
    * test dialog of the multi select, and its hint shows (R15.8, agent's choice 44).
    */
   readonly testDialog: boolean;
+  /**
+   * Reduced motion is on, by the setting `prefersReducedMotion` of Claude Code: after a key the
+   * body of a dialog jumps to its row in one step, with no move (R15.5, DEC-209).
+   */
+  readonly reducedMotion: boolean;
 };
 
 /**
@@ -88,6 +93,7 @@ export type ValueFacts = Pick<
   | "modelId"
   | "effort"
   | "testDialog"
+  | "reducedMotion"
 >;
 
 /**
@@ -117,6 +123,7 @@ export function focusFactsOf(
     ...(value.effort === undefined ? {} : { effort: value.effort }),
     accountCanRunFastMode,
     testDialog: value.testDialog,
+    reducedMotion: value.reducedMotion,
   };
 }
 
