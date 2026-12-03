@@ -2,7 +2,7 @@
 
 The statusline is the row of pills that the Brain mod draws under the prompt box of Claude Code. It needs the statusline font `Brain`, which this setup builds on the person's machine. It also needs a terminal that maps the codes of the statusline to that font.
 
-Keep ask-user-question loaded. Read its [Claude Code reference](../ask-user-question/references/claude-code.md) before the first question, and its [selection procedure](../ask-user-question/references/selection.md) before the terminal question. Each write outside the repo waits for a yes to one question that names the file and the change. A yes covers only the writes that its question names. A read-only command and a `--dry-run` need no question.
+Keep ask-user-question loaded. Read its [Claude Code reference](../ask-user-question/references/claude-code.md) before the first question. Each write outside the repo waits for a yes to one question that names the file and the change. A yes covers only the writes that its question names. A read-only command and a `--dry-run` need no question.
 
 Each script prints one JSON answer. Read its `result` and its `message` before the next step. In each command, put the plugin folder in place of `${CLAUDE_PLUGIN_ROOT}` and the plugin data folder in place of `${CLAUDE_PLUGIN_DATA}`. The main skill gives both paths; the shell does not have them. Write each path outside the repo with `$HOME`, not `~`: the shell does not expand `~` inside quotes.
 
@@ -59,7 +59,12 @@ On Linux:
 command -v ghostty kitty
 ```
 
-Ask in which of the found terminals the person wants the statusline. The setup writes the config of each terminal that they pick. Tell the person that `statusline` is one switch for all terminals: a terminal that is not set up shows wrong glyphs in place of the pills. This version of the setup does not set up another terminal; say so when the person names one. With no supported terminal found, or none picked, stop: the setup does not enable the statusline.
+The setup writes the config of each picked terminal. The count of the found terminals gives the picked terminals:
+
+- **Two or more:** read the [selection procedure](../ask-user-question/references/selection.md) of ask-user-question, then ask in which of them the person wants the statusline. The person's pick gives the picked terminals.
+- **One:** it is the picked terminal. Go on to step 4 with no terminal question. The plan question of step 5 names this terminal, and a no there stops the setup, so a terminal question adds nothing for the person.
+
+Tell the person that `statusline` is one switch for all terminals: a terminal that is not set up shows wrong glyphs in place of the pills. This version of the setup does not set up another terminal; say so when the person names one. With no supported terminal found, or none picked, stop: the setup does not enable the statusline.
 
 The config file of each terminal:
 
@@ -113,7 +118,7 @@ bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/keybinding.ts" bind --dry-ru
 
 Look in the font folder for `Brain.ttf` and for old `StatuslineBar*` files: `$HOME/Library/Fonts` on macOS, `${XDG_DATA_HOME:-$HOME/.local/share}/fonts` on Linux. When `Brain.ttf` is there before the install, this build is a later build.
 
-Then ask one question that lists each write in order:
+Then ask one question, the plan question. With one found terminal, it first names that terminal as the only supported terminal that the setup found, and gives the sentence of step 3 about the one switch. It lists each write in order:
 
 1. The download into the plugin data folder, when step 4 found no Nerd Font.
 2. The font file `Brain.ttf` in the font folder, and `statusline-font.json` in the plugin data folder. The install also removes each other font file of the family `Brain` in that folder: name each file of the dry run's `removed`, or say so when the dry run waits for the download.
@@ -168,10 +173,10 @@ bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/apple-terminal.ts" profiles
 ```
 
 - `offered`: Apple Terminal is one of the found terminals. `profiles` lists each profile of the person with its `index`, a number.
-- `not-offered`: Apple Terminal shows the colors of the statusline from macOS 26, and this Mac has an older macOS. Leave Apple Terminal out of the terminal question. When the person names it, give the `message`.
-- `error`: give the person the `message`. An Apple Terminal that never ran has no settings file.
+- `not-offered`: Apple Terminal shows the colors of the statusline from macOS 26, and this Mac has an older macOS. Apple Terminal is not one of the found terminals. When the person names it, give the `message`.
+- `error`: Apple Terminal is not one of the found terminals. Give the person the `message`. An Apple Terminal that never ran has no settings file.
 
-**The font question.** When the person picks Apple Terminal, in the terminal question or in the request, ask one question of its own before the plan question. Use the profile with `isDefault`, unless the person names another. Say that the setup makes the new profile from that profile, and that `Brain Mono` at size 16 becomes the font of all text in the new profile. On a no, the setup does not set up Apple Terminal.
+**The font question.** When Apple Terminal is a picked terminal of step 3, or the person names it in the request, ask one question of its own before the plan question. As the one found terminal, Apple Terminal gets this question too: it is about the font, not about the pick. Use the profile with `isDefault`, unless the person names another. Say that the setup makes the new profile from that profile, and that `Brain Mono` at size 16 becomes the font of all text in the new profile. On a no, the setup does not set up Apple Terminal.
 
 A profile with `eastAsianAmbiguousWide` true has the setting "Unicode East Asian Ambiguous characters are wide" on. Each round end, divider and icon of a pill is then two cells wide. So the setup stops for that profile, and `write` answers `stop`. Tell the person to turn the setting off in Terminal > Settings > Profiles > Advanced, or to name another profile.
 
