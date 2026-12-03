@@ -1,8 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
 import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
+import { readAccount } from "../account-facts";
 import type { AccountFileData } from "../account-file";
 import { newDrawState } from "../draw";
+import { readGit } from "../git";
+import { readRepoPullRequest } from "../pull-request";
+import { readGates, readSession } from "../session-read";
 import { checkClock, statuslineStarter } from "../start";
 import type { AccountRound, StartCalls } from "../start";
 import {
@@ -18,56 +22,49 @@ import {
 } from "./draw-stand-in";
 import type { SessionFacts } from "./draw-stand-in";
 
-// SPEC-010 R1.4 and R9.6: the start function of the feature starts one 1-second timer, which
-// repaints the site, starts the reads of R16.3 and runs the account round of R6 each minute. A
-// change of an option reloads the mod and runs the start again, so a start that runs again keeps
-// one timer only.
+// SPEC-010 R1.4, R16.11 and R9.6: the start function of the feature starts one timer of 5
+// seconds, which starts the reads of R16.3 that are due, runs the account round of R6 each minute
+// and checks the texts that follow the clock. It repaints nothing by itself. A change of an option
+// reloads the mod and runs the start again, so a start that runs again keeps one timer only.
 
 type Timer = { readonly fn: () => void; cancelled: boolean };
 
+/** What a tick of the timer started. */
+type Started = "clock" | "session" | "gates" | "git" | "pullRequest" | "account";
+
 type Clock = StartCalls & {
   readonly timers: Timer[];
-  readonly repaints: number[];
-  /** The reads that the timer started, in their order. */
-  readonly reads: ("session" | "gates" | "account")[];
-  /** The reads of the repo value that the timer started, in their order. */
-  readonly repoReads: ("git" | "pullRequest")[];
+  /** What the timer started, in its order. */
+  readonly started: Started[];
   readonly logs: string[];
   /** Runs `count` ticks of each live timer. */
   tick: (count?: number) => void;
   live: () => Timer[];
+  /** How many times the timer started this. */
+  count: (what: Started) => number;
 };
 
 function standInClock(): Clock {
   const timers: Timer[] = [];
-  const repaints: number[] = [];
-  const reads: ("session" | "gates" | "account")[] = [];
-  const repoReads: ("git" | "pullRequest")[] = [];
+  const started: Started[] = [];
   const logs: string[] = [];
   const live = (): Timer[] => timers.filter((timer) => !timer.cancelled);
+  const start = (what: Started) => (): void => {
+    started.push(what);
+  };
   return {
     timers,
-    repaints,
-    reads,
-    repoReads,
+    started,
     logs,
     live,
-    readSession: () => {
-      reads.push("session");
-    },
-    readGates: () => {
-      reads.push("gates");
-    },
-    readGit: () => {
-      repoReads.push("git");
-    },
-    readPullRequest: () => {
-      repoReads.push("pullRequest");
-    },
-    readAccount: () => {
-      reads.push("account");
-    },
-    everySecond: (fn) => {
+    count: (what) => started.filter((one) => one === what).length,
+    checkClock: start("clock"),
+    readSession: start("session"),
+    readGates: start("gates"),
+    readGit: start("git"),
+    readPullRequest: start("pullRequest"),
+    readAccount: start("account"),
+    everyFiveSeconds: (fn) => {
       const timer: Timer = { fn, cancelled: false };
       timers.push(timer);
       return {
@@ -75,9 +72,6 @@ function standInClock(): Clock {
           timer.cancelled = true;
         },
       };
-    },
-    repaint: () => {
-      repaints.push(repaints.length + 1);
     },
     log: (text) => {
       logs.push(text);
@@ -125,56 +119,51 @@ describe("the start function of the statusline (R1.4, R9.6)", () => {
     expect(clock.timers).toEqual([]);
   });
 
-  test("with the option on it starts the one 1-second timer, and each tick repaints the site", async () => {
+  test("with the option on it starts the one timer of 5 seconds, and each tick checks the clock", async () => {
     const clock = standInClock();
     await statuslineStarter().start(clock, ON);
     expect(clock.live()).toHaveLength(1);
     clock.tick(3);
-    expect(clock.repaints).toHaveLength(3);
+    expect(clock.count("clock")).toBe(3);
   });
 
-  test("each tick starts the session read, and each 5th tick the gate read (R16.3)", async () => {
+  test("each tick starts the session read, the gate read and the git read: each 5 seconds (R16.11)", async () => {
     const clock = standInClock();
     await statuslineStarter().start(clock, ON);
-    clock.tick(4);
-    expect(clock.reads).toEqual(["session", "session", "session", "session"]);
     clock.tick();
-    expect(clock.reads.slice(4)).toEqual(["session", "gates"]);
-    clock.tick(5);
-    expect(clock.reads.filter((read) => read === "gates")).toHaveLength(2);
-    expect(clock.reads.filter((read) => read === "session")).toHaveLength(10);
+    expect(clock.started).toEqual(["clock", "session", "gates", "git"]);
+    clock.tick(9);
+    expect([clock.count("session"), clock.count("gates"), clock.count("git")]).toEqual([
+      10, 10, 10,
+    ]);
   });
 
-  test("each 5th tick starts the git read, and each 300th tick the pull request read (R2.1, R7.3)", async () => {
-    const clock = standInClock();
-    await statuslineStarter().start(clock, ON);
-    clock.tick(4);
-    expect(clock.repoReads).toEqual([]);
-    clock.tick();
-    expect(clock.repoReads).toEqual(["git"]);
-    clock.tick(294);
-    expect(clock.repoReads.filter((read) => read === "git")).toHaveLength(59);
-    expect(clock.repoReads).not.toContain("pullRequest");
-    clock.tick();
-    expect(clock.repoReads.slice(-2)).toEqual(["git", "pullRequest"]);
-  });
-
-  test("with no account round, each 60th tick starts the account read (R16.3)", async () => {
+  test("each 60th tick starts the pull request read: each 5 minutes (R7.3)", async () => {
     const clock = standInClock();
     await statuslineStarter().start(clock, ON);
     clock.tick(59);
+    expect(clock.count("pullRequest")).toBe(0);
+    clock.tick();
+    expect(clock.count("pullRequest")).toBe(1);
+    clock.tick(60);
+    expect(clock.count("pullRequest")).toBe(2);
+  });
+
+  test("with no account round, each 12th tick starts the account read: each minute (R16.3)", async () => {
+    const clock = standInClock();
+    await statuslineStarter().start(clock, ON);
+    clock.tick(11);
     await settle();
-    expect(clock.reads).not.toContain("account");
+    expect(clock.count("account")).toBe(0);
     clock.tick();
     await settle();
-    clock.tick(60);
+    clock.tick(12);
     await settle();
-    expect(clock.reads.filter((read) => read === "account")).toHaveLength(2);
+    expect(clock.count("account")).toBe(2);
   });
 
   test("the end of each account round starts the account read, one read for each minute (R16.3)", async () => {
     const clock = standInClock();
-    const accountReads = (): number => clock.reads.filter((read) => read === "account").length;
     const pending = Promise.withResolvers<boolean>();
     let rounds = 0;
     const round = async (): Promise<void> => {
@@ -186,15 +175,15 @@ describe("the start function of the statusline (R1.4, R9.6)", () => {
 
     // The round of the start can save a new answer: the account read follows it.
     await statuslineStarter().start(clock, ON, () => Promise.resolve(round));
-    expect(accountReads()).toBe(1);
+    expect(clock.count("account")).toBe(1);
 
     // The round of the minute still runs: the read waits for its end.
-    clock.tick(60);
+    clock.tick(12);
     await settle();
-    expect(accountReads()).toBe(1);
+    expect(clock.count("account")).toBe(1);
     pending.resolve(true);
     await settle();
-    expect(accountReads()).toBe(2);
+    expect(clock.count("account")).toBe(2);
   });
 
   test("a start that runs again stops the timer of the start before: one timer only", async () => {
@@ -206,7 +195,7 @@ describe("the start function of the statusline (R1.4, R9.6)", () => {
     expect(clock.timers).toHaveLength(3);
     expect(clock.live()).toHaveLength(1);
     clock.tick();
-    expect(clock.repaints).toHaveLength(1);
+    expect(clock.count("session")).toBe(1);
   });
 
   test("a start with the option off after a start with it on stops the timer", async () => {
@@ -217,18 +206,18 @@ describe("the start function of the statusline (R1.4, R9.6)", () => {
     expect(clock.live()).toEqual([]);
   });
 
-  test("the account round runs at the start and each 60 ticks of the one timer", async () => {
+  test("the account round runs at the start and each 12 ticks of the one timer: each minute", async () => {
     const clock = standInClock();
     const account = countedRound();
     await statuslineStarter().start(clock, ON, () => Promise.resolve(account.round));
     expect(account.runs()).toBe(1);
-    clock.tick(59);
+    clock.tick(11);
     await settle();
     expect(account.runs()).toBe(1);
     clock.tick();
     await settle();
     expect(account.runs()).toBe(2);
-    clock.tick(60);
+    clock.tick(12);
     await settle();
     expect(account.runs()).toBe(3);
     expect(clock.timers).toHaveLength(1);
@@ -244,12 +233,12 @@ describe("the start function of the statusline (R1.4, R9.6)", () => {
     };
     const started = statuslineStarter().start(clock, ON, () => Promise.resolve(round));
     await settle();
-    clock.tick(60);
+    clock.tick(12);
     await settle();
     expect(runs).toBe(1);
     pending.resolve(true);
     await started;
-    clock.tick(60);
+    clock.tick(12);
     await settle();
     expect(runs).toBe(2);
   });
@@ -264,18 +253,18 @@ describe("the start function of the statusline (R1.4, R9.6)", () => {
     await starter.start(clock, ON, () => Promise.resolve(second.round));
     ready.resolve(first.round);
     await firstStart;
-    clock.tick(60);
+    clock.tick(12);
     await settle();
     expect(first.runs()).toBe(0);
     expect(second.runs()).toBe(2);
     expect(clock.live()).toHaveLength(1);
   });
 
-  test("an error of the account goes to the debug log, and the repaint goes on", async () => {
+  test("an error of the account goes to the debug log, and the timer goes on", async () => {
     const clock = standInClock();
     await statuslineStarter().start(clock, ON, () => Promise.reject(new Error("no file")));
     clock.tick();
-    expect(clock.repaints).toHaveLength(1);
+    expect(clock.count("session")).toBe(1);
     expect(clock.logs).toEqual(["statusline account data: Error: no file"]);
   });
 
@@ -288,8 +277,8 @@ describe("the start function of the statusline (R1.4, R9.6)", () => {
 
 // SPEC-010 R16.11: the clock is no state value. At each tick the timer works out the texts that
 // follow the clock from the writer's copy, and it asks for a draw only when one differs from the
-// last draw. These tests are at seam 2: the reads and the draw run on the stand-in for the mods
-// API.
+// last draw. These tests are at seam 2: the timer, its reads and the draw run on the stand-in for
+// the mods API, with the calls as `api.ts` gives them to the start function.
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -315,9 +304,9 @@ const withOldCredits: SessionFacts = {
 };
 
 /**
- * A session after its start: each read wrote its state value, and the statusline drew one time,
- * 10 seconds after `NOW`. Each reset time of the stand-in is a count of full minutes after `NOW`,
- * so the time to a reset shows another minute at each full minute after `NOW`.
+ * A session after its start: each read wrote its state value, the statusline drew 10 seconds
+ * after `NOW`, and the timer runs. Each reset time of the stand-in is a count of full minutes
+ * after `NOW`, so the time to a reset shows another minute at each full minute after `NOW`.
  */
 async function drawnSession(facts: SessionFacts = typicalFacts) {
   const host = standInHost({ memory: newDrawState });
@@ -334,14 +323,39 @@ async function drawnSession(facts: SessionFacts = typicalFacts) {
       repaints += 1;
     },
   };
+  /** What a tick started and has not ended. */
+  let running: Promise<void>[] = [];
+  const start = (run: () => Promise<void>) => (): void => {
+    running.push(run());
+  };
+  let runTick: (() => void) | undefined;
+  await statuslineStarter().start(
+    {
+      everyFiveSeconds: (fn) => {
+        runTick = fn;
+        return { cancel: () => {} };
+      },
+      checkClock: start(() => checkClock(host.memory, clockCalls, ON)),
+      readSession: start(() => readSession(host.memory, calls, ON)),
+      readGates: start(() => readGates(host.memory, calls, ON)),
+      readGit: start(() => readGit(host.memory, calls, ON)),
+      readPullRequest: start(() => readRepoPullRequest(host.memory, calls, ON)),
+      readAccount: start(() => readAccount(host.memory, calls, ON)),
+      log: calls.log,
+    },
+    ON,
+  );
   /**
-   * The check of the clock at a tick, `later` milliseconds after the check before. A draw that
-   * the check asked for runs, as `$.ui.invalidate` runs it in a session.
+   * One tick of the timer, `later` milliseconds after the tick before: how many draws it asked
+   * for, and each state value that it wrote. A draw that the tick asked for runs, as
+   * `$.ui.invalidate` runs it in a session.
    */
   async function tick(later: number): Promise<{ repaints: number; stateWrites: string[] }> {
     calls.time += later;
     const before = { repaints, asked: calls.asked.length };
-    await checkClock(host.memory, clockCalls, ON);
+    running = [];
+    runTick?.();
+    await Promise.all(running);
     if (repaints > before.repaints) {
       await site.draw();
     }
@@ -357,7 +371,7 @@ async function drawnSession(facts: SessionFacts = typicalFacts) {
 }
 
 describe("the texts that follow the clock, at a tick of the timer (R16.11)", () => {
-  test("a tick with no changed clock text asks for no draw and writes no state value", async () => {
+  test("a tick with no changed value and no changed clock text asks for no draw and writes no state value", async () => {
     const { tick } = await drawnSession();
 
     expect(await tick(5000)).toEqual({ repaints: 0, stateWrites: [] });

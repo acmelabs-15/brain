@@ -66,8 +66,8 @@ import {
   startValues,
 } from "./session-read";
 import type { CutReadCalls, StateGetCalls, ValueCalls } from "./session-read";
-import { statuslineStarter } from "./start";
-import type { AccountRound } from "./start";
+import { checkClock, statuslineStarter } from "./start";
+import type { AccountRound, ClockCalls } from "./start";
 import type { TreeElements } from "./tree";
 import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
@@ -493,6 +493,21 @@ export function drawStatusline(
   return drawAtSite({ state: drawState, calls, options, props: e.props, elements, pass: next });
 }
 
+/**
+ * The mods API calls of the check of the clock, which the timer starts at each tick (R16.11): the
+ * clock, the `$.ui.invalidate` of a text that follows the clock, and the calls of the focus value
+ * for the rule for fast mode (R16.8).
+ */
+function clockCalls($: EngineInterface): ClockCalls {
+  return {
+    ...focusCalls($),
+    now: () => $.clock.now(),
+    repaint: () => {
+      repaint($);
+    },
+  };
+}
+
 /** The mods API calls of the actions (R15.5 to R15.7). Each call is spelled at its call site. */
 function actionCalls($: EngineInterface): ActionCalls {
   return {
@@ -626,10 +641,10 @@ export async function takeStatuslineKey(
  * The start of the statusline feature, from the one `session.start` hook: the command of the
  * keyboard focus (R15.1), the start of the focus value (R16.8), the session read, the gate read,
  * the git read and the account read with the write of their state values (R16.5), the pull
- * request read (R7.3), and one 1-second timer. The timer repaints the site, starts the session
- * read each second, the gate read and the git read each 5 seconds and the pull request read each
- * 5 minutes, and each minute it runs the account round and then starts the account read (R1.4,
- * R6, R9.6). It never rejects: an error goes to the debug log.
+ * request read (R7.3), and one timer of 5 seconds. Each tick of the timer checks the texts that
+ * follow the clock and starts the session read, the gate read and the git read; each minute it
+ * runs the account round and then starts the account read; each 5 minutes it starts the pull
+ * request read (R1.4, R6, R9.6, R16.11). It never rejects: an error goes to the debug log.
  */
 export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
   // The register call never rejects, and the timer does not wait for it.
@@ -646,11 +661,11 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
   try {
     await starter.start(
       {
-        everySecond: (fn) => $.clock.every(1000, fn),
-        repaint: () => {
-          repaint($);
+        everyFiveSeconds: (fn) => $.clock.every(5000, fn),
+        // The check and each read never reject, and the timer does not wait for one.
+        checkClock: () => {
+          void checkClock(drawState, clockCalls($), options);
         },
-        // No read rejects, and the timer does not wait for one.
         readSession: () => {
           void readSession(drawState, valueCalls($), options);
         },
