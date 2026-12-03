@@ -5,11 +5,24 @@
 //
 // Ghostty keeps a plane-16 glyph inside its cell. The Runic, Glagolitic, Coptic, Canadian
 // Syllabics and Cyrillic Extended-B codes have no such rule: a glyph there reaches the edges of
-// its cell and past them (R15.10).
+// its cell and past them (R15.10). A shape that meets a neighbor cell has such a code: on a
+// screen that draws at 1x, a plane-16 glyph leaves a part of a pixel open at the edges of its
+// cell (DEC-202, RES-309).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 
-/** A blank cell. Right after a plane-16 glyph a blank cell is U+2800, not a space (R15.9). */
+/**
+ * A blank cell. Right after a plane-16 glyph, and right after a shape of `MOVED_SHAPES`, a blank
+ * cell is U+2800, not a space (R15.9).
+ */
 export const BLANK = "\u{2800}";
+
+/**
+ * The codes of the shapes that DEC-202 moved out of plane 16: the segment outline, the chip and
+ * the item boxes, in U+1490 to U+14CD. Each one is its old code less 0xFFC00. The reference has
+ * U+2800 in a blank cell right after one of them, from the time when they were plane-16 glyphs,
+ * and the mod keeps that cell (DEC-185).
+ */
+export const MOVED_SHAPES = { first: 0x14_90, last: 0x14_cd } as const;
 
 /** A set of shapes: each name is one glyph. */
 type ShapeSet = Readonly<Record<string, string>>;
@@ -42,50 +55,50 @@ export const PANEL_EDGES = {
  * (`Side`).
  */
 export const SEGMENT_OUTLINE = {
-  topLeft: "\u{101090}",
-  topRight: "\u{101091}",
-  bottomLeft: "\u{101092}",
-  bottomRight: "\u{101093}",
-  top: "\u{101094}",
-  bottom: "\u{101095}",
-  left: "\u{101096}",
-  right: "\u{101097}",
-  topLeftSide: "\u{101098}",
-  topRightSide: "\u{101099}",
-  bottomLeftSide: "\u{10109A}",
-  bottomRightSide: "\u{10109B}",
-  topLeftNext: "\u{10109C}",
-  topRightNext: "\u{10109D}",
-  bottomLeftNext: "\u{10109E}",
-  bottomRightNext: "\u{10109F}",
+  topLeft: "\u{1490}",
+  topRight: "\u{1491}",
+  bottomLeft: "\u{1492}",
+  bottomRight: "\u{1493}",
+  top: "\u{1494}",
+  bottom: "\u{1495}",
+  left: "\u{1496}",
+  right: "\u{1497}",
+  topLeftSide: "\u{1498}",
+  topRightSide: "\u{1499}",
+  bottomLeftSide: "\u{149A}",
+  bottomRightSide: "\u{149B}",
+  topLeftNext: "\u{149C}",
+  topRightNext: "\u{149D}",
+  bottomLeftNext: "\u{149E}",
+  bottomRightNext: "\u{149F}",
 } as const;
 
 /** The top row and the bottom row of the chip of a chosen value. `Next` is the second cell. */
 export const CHIP = {
-  topLeftNext: "\u{1010A4}",
-  topRightNext: "\u{1010A5}",
-  bottomLeftNext: "\u{1010A6}",
-  bottomRightNext: "\u{1010A7}",
-  top: "\u{1010AC}",
-  bottom: "\u{1010AD}",
-  topLeft: "\u{1010AE}",
-  topRight: "\u{1010AF}",
-  bottomLeft: "\u{1010B0}",
-  bottomRight: "\u{1010B1}",
+  topLeftNext: "\u{14A4}",
+  topRightNext: "\u{14A5}",
+  bottomLeftNext: "\u{14A6}",
+  bottomRightNext: "\u{14A7}",
+  top: "\u{14AC}",
+  bottom: "\u{14AD}",
+  topLeft: "\u{14AE}",
+  topRight: "\u{14AF}",
+  bottomLeft: "\u{14B0}",
+  bottomRight: "\u{14B1}",
 } as const;
 
 /** The top row and the bottom row of the filled box of a chosen item. */
 export const ITEM_BOX_FILL = {
-  topLeft: "\u{1010BA}",
-  topRight: "\u{1010BB}",
-  topLeftNext: "\u{1010BC}",
-  topRightNext: "\u{1010BD}",
-  top: "\u{1010BE}",
-  bottomLeft: "\u{1010BF}",
-  bottomRight: "\u{1010C0}",
-  bottomLeftNext: "\u{1010C1}",
-  bottomRightNext: "\u{1010C2}",
-  bottom: "\u{1010C3}",
+  topLeft: "\u{14BA}",
+  topRight: "\u{14BB}",
+  topLeftNext: "\u{14BC}",
+  topRightNext: "\u{14BD}",
+  top: "\u{14BE}",
+  bottomLeft: "\u{14BF}",
+  bottomRight: "\u{14C0}",
+  bottomLeftNext: "\u{14C1}",
+  bottomRightNext: "\u{14C2}",
+  bottom: "\u{14C3}",
 } as const;
 
 /**
@@ -93,16 +106,16 @@ export const ITEM_BOX_FILL = {
  * are `SEGMENT_OUTLINE.left` and `SEGMENT_OUTLINE.right`.
  */
 export const ITEM_BOX_OUTLINE = {
-  topLeft: "\u{1010C4}",
-  topRight: "\u{1010C5}",
-  topLeftNext: "\u{1010C6}",
-  topRightNext: "\u{1010C7}",
-  top: "\u{1010C8}",
-  bottomLeft: "\u{1010C9}",
-  bottomRight: "\u{1010CA}",
-  bottomLeftNext: "\u{1010CB}",
-  bottomRightNext: "\u{1010CC}",
-  bottom: "\u{1010CD}",
+  topLeft: "\u{14C4}",
+  topRight: "\u{14C5}",
+  topLeftNext: "\u{14C6}",
+  topRightNext: "\u{14C7}",
+  top: "\u{14C8}",
+  bottomLeft: "\u{14C9}",
+  bottomRight: "\u{14CA}",
+  bottomLeftNext: "\u{14CB}",
+  bottomRightNext: "\u{14CC}",
+  bottom: "\u{14CD}",
 } as const;
 
 /**
@@ -204,10 +217,10 @@ export const GLYPH_SETS: Readonly<Record<string, readonly number[]>> = {
   "coptic-arrow-key-letters": letterCodes(KEY_ARROWS),
   "runic-key-ends": shapeCodes(KEY_ENDS),
   "runic-panel-edges": shapeCodes(PANEL_EDGES),
-  "p16-segment-outline": shapeCodes(SEGMENT_OUTLINE),
-  "p16-chip": shapeCodes(CHIP),
-  "p16-option-box-selected": shapeCodes(ITEM_BOX_FILL),
-  "p16-option-box-outline": shapeCodes(ITEM_BOX_OUTLINE),
+  "canadian-segment-outline": shapeCodes(SEGMENT_OUTLINE),
+  "canadian-chip": shapeCodes(CHIP),
+  "canadian-option-box-selected": shapeCodes(ITEM_BOX_FILL),
+  "canadian-option-box-outline": shapeCodes(ITEM_BOX_OUTLINE),
   "p16-small-hint-text": letterCodes(HINT_LETTERS),
   "p16-mid-dot": shapeCodes({ dot: MID_DOT }),
 };

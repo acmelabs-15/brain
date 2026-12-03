@@ -48,7 +48,7 @@ describe("a segment control in a form with blank rows (R15.8)", () => {
     expect(rows).toEqual(goldenPart(onHaiku, { row: 11, column: 49 }, rows));
     const chipTop = rows[2] ?? [];
     const valueRow = rows[3] ?? [];
-    expect(chipTop.find((cell) => cell.char === "\u{1010AE}")?.fg).toBe("#393d46");
+    expect(chipTop.find((cell) => cell.char === "\u{14AE}")?.fg).toBe("#393d46");
     expect(new Set(valueRow.filter((cell) => cell.bold === true).map((cell) => cell.fg))).toEqual(
       new Set(["#7f848e"]),
     );

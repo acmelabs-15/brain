@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 
 import { GLYPH_SETS } from "../../../../mod/ui/glyphs";
-import { glyphFactsOf, glyphSha256 } from "../../golden/focus-glyphs";
+import { glyphFactsOf, glyphHashSets, glyphSha256 } from "../../golden/focus-glyphs";
 import { buildStatuslineFont, statuslineGlyphs } from "../build";
 import { buildFullFont } from "../full-font";
 import { codeText, readSourceFont, writeFont } from "../tables";
@@ -18,16 +18,20 @@ import {
 } from "../ui-glyphs";
 
 // The glyph sets of the keyboard focus and the dialogs that the font build draws from its own
-// geometry (SPEC-010 R15.9). The names are those of the font golden of RES-303.
+// geometry (SPEC-010 R15.9). The names are those of the font golden of RES-303; the four sets
+// that DEC-202 moved out of plane 16 have the name of their new block.
+const MOVED_SET_NAMES = [
+  "canadian-segment-outline",
+  "canadian-chip",
+  "canadian-option-box-selected",
+  "canadian-option-box-outline",
+];
 const SHAPE_SET_NAMES = [
   "canadian-low-key-ends",
   "canadian-low-mid-dot",
   "runic-key-ends",
   "runic-panel-edges",
-  "p16-segment-outline",
-  "p16-chip",
-  "p16-option-box-selected",
-  "p16-option-box-outline",
+  ...MOVED_SET_NAMES,
   "p16-mid-dot",
 ];
 
@@ -73,6 +77,16 @@ describe("the code table of the glyph sets (R15.8, R15.9)", () => {
     const codes = uiGlyphCodes();
     expect(codes).toHaveLength(656);
     expect(new Set(codes).size).toBe(656);
+  });
+
+  test("has the 46 shapes that meet a neighbor cell in U+142C to U+14FF, which Ghostty does not constrain (DEC-202)", () => {
+    const moved = MOVED_SET_NAMES.flatMap((name) => [...(GLYPH_SETS[name] ?? [])]);
+    expect(moved).toHaveLength(46);
+    expect(moved.filter((code) => code < 0x14_2c || code > 0x14_ff)).toEqual([]);
+  });
+
+  test("has no code at the old plane-16 codes of those shapes, U+101090 to U+1010CD", () => {
+    expect(uiGlyphCodes().filter((code) => code >= 0x10_10_90 && code <= 0x10_10_cd)).toEqual([]);
   });
 });
 
@@ -136,22 +150,16 @@ function installed(file: string): string | undefined {
 const MONO = installed("GoogleSansCodeNerdFontMono-SemiBold.ttf");
 const ICONS = installed("GoogleSansCodeNerdFont-SemiBold.ttf");
 
-type HashFile = { sets: Record<string, Record<string, string>> };
-
-/** Each code of the sets `names` whose glyph in `font` does not have the hash of the frozen font. */
-async function wrongGlyphs(
-  font: SourceFont,
-  names: string[],
-): Promise<{ checked: number; wrong: string[] }> {
-  const file = path.join(import.meta.dir, "fixtures/ui-glyph-hashes.json");
-  const hashes = (await Bun.file(file).json()) as HashFile;
+/** Each code of the sets `names` whose glyph in `font` does not have the hash of the font golden. */
+function wrongGlyphs(font: SourceFont, names: string[]): { checked: number; wrong: string[] } {
+  const hashes = glyphHashSets(path.join(import.meta.dir, "../../../.."));
   const wrong: string[] = [];
   let checked = 0;
   for (const name of names) {
     for (const code of GLYPH_SETS[name] ?? []) {
       checked += 1;
       const hash = font.has(code) ? glyphSha256(glyphFactsOf(font, code)) : "no glyph";
-      if (hash !== hashes.sets[name]?.[codeText(code)]) {
+      if (hash !== hashes[name]?.[codeText(code)]) {
         wrong.push(`${name} ${codeText(code)}`);
       }
     }
@@ -173,9 +181,9 @@ describe.skipIf(!(MONO && ICONS))(
       };
     }
 
-    test("each glyph of the shape sets in Brain has the hash of the frozen font's glyph (R15.9)", async () => {
+    test("each glyph of the shape sets in Brain has the hash of the font golden (R15.9)", async () => {
       const brain = buildStatuslineFont({ ...(await sources()), copies: [] });
-      expect(await wrongGlyphs(readSourceFont(brain, "Brain.ttf"), SHAPE_SET_NAMES)).toEqual({
+      expect(wrongGlyphs(readSourceFont(brain, "Brain.ttf"), SHAPE_SET_NAMES)).toEqual({
         checked: 56,
         wrong: [],
       });
@@ -183,7 +191,7 @@ describe.skipIf(!(MONO && ICONS))(
 
     test("each glyph of the letter sets in Brain has the hash of the frozen font's glyph (R15.9)", async () => {
       const brain = buildStatuslineFont({ ...(await sources()), copies: [] });
-      expect(await wrongGlyphs(readSourceFont(brain, "Brain.ttf"), LETTER_SET_NAMES)).toEqual({
+      expect(wrongGlyphs(readSourceFont(brain, "Brain.ttf"), LETTER_SET_NAMES)).toEqual({
         checked: 600,
         wrong: [],
       });
@@ -196,7 +204,7 @@ describe.skipIf(!(MONO && ICONS))(
         statusline: statuslineGlyphs({ terminal, icons, copies: [] }),
       });
       const names = [...SHAPE_SET_NAMES, ...LETTER_SET_NAMES];
-      expect(await wrongGlyphs(readSourceFont(full, "BrainMono.ttf"), names)).toEqual({
+      expect(wrongGlyphs(readSourceFont(full, "BrainMono.ttf"), names)).toEqual({
         checked: 656,
         wrong: [],
       });

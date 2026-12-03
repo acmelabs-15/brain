@@ -26,15 +26,18 @@ export const UI_SHAPE_SETS = {
   "runic-key-ends": run(0x16_d4, 2),
   // The line of the dialog panel: top, bottom, then left, right.
   "runic-panel-edges": [...run(0x16_d6, 2), ...run(0x16_dc, 2)],
+  // The four sets whose shapes meet a neighbor cell (DEC-202): Canadian Syllabics codes, which
+  // Ghostty does not constrain. Each code is the old plane-16 code less 0xFFC00, so U+1010AC is
+  // now U+14AC.
   // The outline of a segment control: the corner cells, the four lines, the side cells of the
   // corners, the next cells of the corners.
-  "p16-segment-outline": run(0x10_10_90, 16),
+  "canadian-segment-outline": run(0x14_90, 16),
   // The chip of a chosen value: the next cells of its corners, then its top and bottom rows.
-  "p16-chip": [...run(0x10_10_a4, 4), ...run(0x10_10_ac, 6)],
+  "canadian-chip": [...run(0x14_a4, 4), ...run(0x14_ac, 6)],
   // The filled box of a chosen item: its top row, then its bottom row.
-  "p16-option-box-selected": run(0x10_10_ba, 10),
+  "canadian-option-box-selected": run(0x14_ba, 10),
   // The outline of an item that is not chosen: its top row, then its bottom row.
-  "p16-option-box-outline": run(0x10_10_c4, 10),
+  "canadian-option-box-outline": run(0x14_c4, 10),
   // The dot between two hints.
   "p16-mid-dot": [0x10_12_b7],
   // The key ends and the mid dot of a hint row that sits 9 px lower.
@@ -540,10 +543,10 @@ export function uiShapeGlyphs(terminal: SourceFont): Glyph[] {
     [
       [UI_SHAPE_SETS["runic-key-ends"], keyEnds],
       [UI_SHAPE_SETS["runic-panel-edges"], panelEdges()],
-      [UI_SHAPE_SETS["p16-segment-outline"], segmentOutline(width)],
-      [UI_SHAPE_SETS["p16-chip"], chip(width)],
-      [UI_SHAPE_SETS["p16-option-box-selected"], itemBoxFill(width)],
-      [UI_SHAPE_SETS["p16-option-box-outline"], itemBoxOutline(width)],
+      [UI_SHAPE_SETS["canadian-segment-outline"], segmentOutline(width)],
+      [UI_SHAPE_SETS["canadian-chip"], chip(width)],
+      [UI_SHAPE_SETS["canadian-option-box-selected"], itemBoxFill(width)],
+      [UI_SHAPE_SETS["canadian-option-box-outline"], itemBoxOutline(width)],
       [UI_SHAPE_SETS["p16-mid-dot"], [dot]],
       [UI_SHAPE_SETS["canadian-low-key-ends"], keyEnds.map((end) => lowered(end, SHIFT))],
       [UI_SHAPE_SETS["canadian-low-mid-dot"], [lowered(dot, SHIFT)]],

@@ -9,6 +9,7 @@ import {
   FOCUS_GLYPH_HASHES,
   contourDirection,
   glyphFactsOf,
+  glyphHashSets,
   glyphHashText,
   glyphSha256,
 } from "../focus-glyphs";
@@ -104,29 +105,32 @@ type HashFile = {
 const REPO_ROOT = path.resolve(import.meta.dir, "../../../..");
 const hashFile = (await Bun.file(path.join(REPO_ROOT, FOCUS_GLYPH_HASHES)).json()) as HashFile;
 
+/** The hashes of the two files: those of the frozen font, and those of the moved shapes. */
+const hashSets = glyphHashSets(REPO_ROOT);
+
 describe("the glyph hashes of the repo", () => {
-  test("hold the 19 glyph sets that version 5.0 draws, with 656 codes (RES-303)", () => {
+  test("hold the 19 glyph sets that version 5.0 draws, with 656 codes (RES-303, DEC-202)", () => {
     const counts = Object.fromEntries(
-      Object.entries(hashFile.sets).map(([set, codes]) => [set, Object.keys(codes).length]),
+      Object.entries(hashSets).map(([set, codes]) => [set, Object.keys(codes).length]),
     );
 
     expect(counts).toEqual({
+      "canadian-chip": 10,
       "canadian-low-arrow-key-letters": 4,
       "canadian-low-key-ends": 2,
       "canadian-low-key-letters": 94,
       "canadian-low-labels": 39,
       "canadian-low-mid-dot": 1,
       "canadian-low-small-hint-text": 94,
+      "canadian-option-box-outline": 10,
+      "canadian-option-box-selected": 10,
       "canadian-raised-description": 94,
+      "canadian-segment-outline": 16,
       "canadian-titles-1.5x": 44,
       "coptic-arrow-key-letters": 4,
       "cyrillic-labels": 39,
       "glagolitic-key-letters": 94,
-      "p16-chip": 10,
       "p16-mid-dot": 1,
-      "p16-option-box-outline": 10,
-      "p16-option-box-selected": 10,
-      "p16-segment-outline": 16,
       "p16-small-hint-text": 94,
       "runic-key-ends": 2,
       "runic-panel-edges": 4,
@@ -135,7 +139,7 @@ describe("the glyph hashes of the repo", () => {
   });
 
   test("hold one SHA-256 for each code, and no outline point", () => {
-    const entries = Object.values(hashFile.sets).flatMap((codes) => Object.entries(codes));
+    const entries = Object.values(hashSets).flatMap((codes) => Object.entries(codes));
 
     expect(new Set(entries.map(([code]) => code)).size).toBe(656);
     for (const [code, hash] of entries) {
@@ -150,7 +154,7 @@ const FROZEN_FONT = path.join(FROZEN_GOLDEN, "../font/BrainR89.ttf");
 describe.skipIf(!existsSync(FROZEN_FONT))(
   "the font of the frozen prototype (skipped without the frozen folder)",
   () => {
-    test("gives the hash of the repo for each code, read as a font test reads a built font", () => {
+    test("gives the hash of the repo for each code of the 15 sets that the build did not move, read as a font test reads a built font", () => {
       const bytes = readFileSync(FROZEN_FONT);
       const font = readSourceFont(new Uint8Array(bytes), "BrainR89.ttf");
       const fromFont = Object.fromEntries(
