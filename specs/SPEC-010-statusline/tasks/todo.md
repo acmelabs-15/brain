@@ -1037,16 +1037,16 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Checkpoint 56: The focus and the dialogs beside the frozen prototype
-- [ ] With the fast mode test of the Model dialog: look if the fast segment goes when Claude Code turns fast mode off for the session (RES-305, not tested at checkpoint 25).
-- [ ] All tests pass, `bun run check`, `bun run validate` and the CI screen test pass; the replay of task 53 passes all 174 states.
-- [ ] The agent opens two Ghostty windows: the frozen prototype (`final/launch.zsh`) and the built mod with the built `Brain` and the new map. Peter compares the focus, the hints and both dialogs in fullscreen rendering and in the classic renderer (DEC-185, R15.12). The agent tells Peter when to load the Ghostty config again and open a new window.
-- [ ] Peter looks at the multi select in its test dialog (`BRAIN_STATUSLINE_TEST_DIALOG=1`, then `g`), beside the 4.21 captures of runs h92 and h93.
-- [ ] With Peter's approval at that time: Open in Finder, Open in Cursor and Copy path on his Mac; a model change, an effort change and, as R14 says, fast mode on his login.
+- [x] With the fast mode test of the Model dialog: look if the fast segment goes when Claude Code turns fast mode off for the session (RES-305, not tested at checkpoint 25).
+- [x] All tests pass, `bun run check`, `bun run validate` and the CI screen test pass; the replay of task 53 passes all 174 states.
+- [x] The agent opens two Ghostty windows: the frozen prototype (`final/launch.zsh`) and the built mod with the built `Brain` and the new map. Peter compares the focus, the hints and both dialogs in fullscreen rendering and in the classic renderer (DEC-185, R15.12). The agent tells Peter when to load the Ghostty config again and open a new window.
+- [x] Peter looks at the multi select in its test dialog (`BRAIN_STATUSLINE_TEST_DIALOG=1`, then `g`), beside the 4.21 captures of runs h92 and h93.
+- [x] With Peter's approval at that time: Open in Finder, Open in Cursor and Copy path on his Mac; a model change, an effort change and, as R14 says, fast mode on his login.
 - [x] One session on Peter's login shows whether the built-in guard loads (R16.16). Answered with no new run: the debug logs of the two approved login runs of RES-305 (checkpoint 25, Claude Code 2.1.334) each say "cc-plugin-sec-default@builtin not seated: no managed settings and not a Team or Enterprise organization (max)", and the machine has no managed settings file and no `managed-mcp.json`. So the guard does not load for Peter, and the `classic.*` hooks and the `session.compact` hook of the mod run. `GUARD-prep-result.md` in `session-6/` of the scratch folder has the log paths.
-- [ ] The second attached surface (the fix round of the focus phase, F1). Peter decided on 2026-12-02 in the question dialog ("Also the login run"): the dry probe runs again (`bun attach-probe.ts attach render` in `session-6/surface-check` of the scratch folder), and one run on his login joins a second surface with Remote Control, with his approval at that time and about 5 minutes of him with his phone or a browser. The run can end with "no surface attached". `SURFACE-prep-result.md` in `session-6/` has the facts and the full list of the run.
+- [x] The second attached surface (the fix round of the focus phase, F1). Peter decided on 2026-12-02 in the question dialog ("Also the login run"): the dry probe runs again (`bun attach-probe.ts attach render` in `session-6/surface-check` of the scratch folder), and one run on his login joins a second surface with Remote Control, with his approval at that time and about 5 minutes of him with his phone or a browser. The run can end with "no surface attached". `SURFACE-prep-result.md` in `session-6/` has the facts and the full list of the run.
 - [x] Peter looks at the two fixes of his look of 2026-12-03, with the test font built again: the dialogs on a 1x screen and on a 2x screen, beside the frozen prototype (task 69, DEC-202), and the hint row under the last pill row in a narrow window (task 70, DEC-203). Done on 2026-12-03: the dialogs of the built mod on the 1x screen, "mod looks correct"; the hint row, "hint row works correctly". The small dip of two outline lines at 1x stays as built.
-- [ ] Peter sees the agent's choices 45 to 85 of the spec.
-- [ ] Review with Peter before the release phase.
+- [x] Peter sees the agent's choices 45 to 85 of the spec.
+- [x] Review with Peter before the release phase.
 
 ## Task 57: The stand-in with state values and a store, and the writer
 
@@ -1498,3 +1498,23 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - `scripts/evals/__tests__/statusline-cases.test.ts`
 
 **Scope:** S
+
+## Task 73: The new dialog: the change of the spec and its plan rows
+
+**Description:** Peter decided the new dialog at checkpoint 56 (DEC-209, RES-310): a dialog in the band always has its full form, with a fixed header and footer and a body that scrolls. He decided its place: after checkpoint 56 and before checkpoint 30. This task is the define and plan step, not the build: change SPEC-010 R15.5 and its neighbors to the ten points of DEC-209, and write the plan rows and the task blocks of the build through the planning skill, with a checkpoint for Peter's look before row 30. The throwaway prototype and its result file are in `session-7/dialog-scroll-proto/` and `session-7/P72-result.md` of the scratch folder.
+
+**Acceptance criteria:**
+- [ ] Peter looked at the last state of the prototype (the wheel by rows, the animation of the focus, EFFORT beside FAST MODE, the minimum height in a low window), and each new answer of his is in a decision record.
+- [ ] SPEC-010 R15.5, R15.8, R15.11, R15.13 and the Testing Strategy say the new dialog with the mark (DEC-209); each rule that the old forms had is changed in place or removed.
+- [ ] The plan has the rows of the build and one checkpoint row for Peter's look, each row with its block; row 30 waits for that checkpoint. Peter approved the size, the edges and the boundaries of the rows.
+- [ ] The golden states that change are counted, and the plan says how the replay treats them (DEC-185).
+
+**Verification:**
+- [ ] `bun run workspace:check`.
+
+**Files likely touched:**
+- `specs/SPEC-010-statusline/spec.md`
+- `specs/SPEC-010-statusline/tasks/plan.md`
+- `specs/SPEC-010-statusline/tasks/todo.md`
+
+**Scope:** M
