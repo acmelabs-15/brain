@@ -388,8 +388,9 @@ export type BandDraw = BandFacts & {
 
 /**
  * A draw of the band above the prompt (`AbovePrompt`, R15.5, DEC-183): the tree of the open
- * dialog, `columns` wide and in the first form that fits `maxRows`, or `undefined` where the hook
- * gives `next(e)`: while no dialog is open, and while the dialog is in the pane.
+ * dialog, `columns` wide, or `undefined` where the hook gives `next(e)`: while no dialog is open,
+ * and while the dialog is in the pane. In fullscreen rendering the dialog has its full form at
+ * each `maxRows` (DEC-209); in the classic renderer it has the first form that fits `maxRows`.
  * - Claude Code raises `AbovePrompt` on each attached surface. Only the terminal has the
  *   statusline, its keys and `Image`, which draws the corners of the panel (R15.13). So only the
  *   band of the terminal counts: on each other surface the hook gives `next(e)` and reads no
@@ -426,8 +427,8 @@ export async function drawBand<Tree>(
   if (state.dialog === undefined) {
     return undefined;
   }
-  const site = { place: "band", columns: band.columns, maxRows: band.maxRows } as const;
-  return dialogTree(state, site, elements());
+  const { columns, maxRows, isFullscreen } = band;
+  return dialogTree(state, { place: "band", columns, maxRows, isFullscreen }, elements());
 }
 
 /**

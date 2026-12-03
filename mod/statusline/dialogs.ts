@@ -504,13 +504,22 @@ function dialogContent(dialog: DialogState, facts: FocusFacts): DialogContent {
   }
 }
 
-/** The props of a dialog for `Dialog` of `mod/ui` at a site of a size (R15.5). */
+/**
+ * The props of a dialog for `Dialog` of `mod/ui` at a site of a size (R15.5). The band in
+ * fullscreen rendering gets the full form at each `maxRows` (DEC-209). Each other site, and a
+ * site with no place, gets the first form that fits it.
+ */
 export function dialogProps(
   dialog: DialogState,
   facts: FocusFacts,
-  site: Pick<DialogSite, "columns" | "maxRows">,
+  site: Pick<DialogSite, "columns" | "maxRows"> & Partial<DialogSite>,
 ): DialogProps {
-  return { ...dialogContent(dialog, facts), columns: site.columns, maxRows: site.maxRows };
+  return {
+    ...dialogContent(dialog, facts),
+    columns: site.columns,
+    maxRows: site.maxRows,
+    fullscreenBand: site.place === "band" && site.isFullscreen === true,
+  };
 }
 
 /**
@@ -535,10 +544,10 @@ export function dialogPane(dialog: DialogState, facts: FocusFacts): DialogPane {
 }
 
 /**
- * The tree of the open dialog at a site, in the first form that fits it (R15.5), or `undefined`
- * while that site does not draw it: while no dialog is open, and at the site that is not the
- * place of the dialog. The band and the pane both draw the dialog with this function; `focus` is
- * the focus state of the mod.
+ * The tree of the open dialog at a site, in the form of that site (R15.5, `dialogProps`), or
+ * `undefined` while that site does not draw it: while no dialog is open, and at the site that is
+ * not the place of the dialog. The band and the pane both draw the dialog with this function;
+ * `focus` is the focus state of the mod.
  */
 export function dialogTree<Tree>(
   focus: {

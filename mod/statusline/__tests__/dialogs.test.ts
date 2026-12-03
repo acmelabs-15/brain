@@ -508,6 +508,8 @@ describe("the test dialog of the multi select (R15.8, agent's choice 44)", () =>
       hints: ["move", "select", "apply", "close"],
       columns: 205,
       maxRows: 23,
+      // The band of this screen is in fullscreen rendering (DEC-209).
+      fullscreenBand: true,
       children: [
         {
           type: "select",
@@ -568,5 +570,25 @@ describe("the test dialog of the multi select (R15.8, agent's choice 44)", () =>
       taken: false,
       dialog: undefined,
     });
+  });
+});
+
+describe("the Model dialog in the band in fullscreen rendering, in a band of 15 rows (R15.5, R15.7, DEC-209)", () => {
+  // The screen of 160 by 44: the dialog of 20 rows does not fit the band. The reference has the
+  // one-row form there, in 8 rows.
+  const SCREEN = "full-160x44";
+  /** The row of the values of MODEL. */
+  const MODEL_VALUES = /Haiku 5\.5.+Sonnet 5\.5.+Opus 5\.5.+Fable 5\.2/u;
+
+  test("the band draws the dialog in its full form: 14 rows and one blank row, with the title in its 1.5x cells and MODEL in the body", async () => {
+    const drawn = await drawnAfter(SCREEN, OPEN_MODEL);
+    const rows = bandText(drawn).split("\n");
+
+    expect(rows).toHaveLength(15);
+    expect(drawn.band?.at(-1)).toEqual([{ char: "\u{2800}" }]);
+    // A form with no 1.5x title has the title as text.
+    expect(rows.some((row) => row.includes("Model"))).toBe(false);
+    expect(rows.filter((row) => MODEL_VALUES.test(row))).toHaveLength(1);
+    expect(rows.some((row) => row.includes("xhigh"))).toBe(false);
   });
 });

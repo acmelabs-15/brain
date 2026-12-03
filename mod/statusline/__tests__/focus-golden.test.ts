@@ -184,7 +184,18 @@ const EXCEPTIONS: readonly Exception[] = [
         (reference === undefined && isDeepStrictEqual(drawn, openPane(MODEL_DIALOG_ROWS)))),
   },
   {
-    states: /^main-[a-z]+-\d+x\d+-(?:32|34|37)-/u,
+    // The 29 states at 160 by 44 in fullscreen rendering that show a dialog in the band: 22 of
+    // the run `main`, 3 of `haiku`, 3 of `nofast` and 1 of `longname`.
+    states:
+      /^(?:main-full-160x44-(?:0[6-9]|1\d|20|2[3-7]|29|32)|(?:haiku|nofast)-full-160x44-0[4-6]|longname-full-160x44-04)-/u,
+    what: "The rows of the dialog in the band at 160 by 44 in fullscreen rendering: the reference has the one-row form, in 8 rows, and the build has the full form with a body of 6 rows. No cell and no picture of the band is compared.",
+    rule: "DEC-209 (R15.5, R15.11, agent's choice 130): in fullscreen rendering a dialog in the band has its full form at each window height, with a fixed header, a fixed footer and a body that scrolls. The dialog does not fit the band of 15 rows. The tests of `Dialog` in `mod/ui` hold the rows of the new dialog. The statusline rows, the pane, each recorded call and the text of the prompt are compared.",
+    names: ({ at }) => at === "band",
+  },
+  {
+    // The state 32 at 160 by 44 in fullscreen rendering is not here: the body of its dialog
+    // shows MODEL, and the exception of DEC-209 holds its band rows (R15.11).
+    states: /^main-(?:[a-z]+-\d+x\d+-(?:34|37)|(?:full|classic)-210x60-32)-/u,
     what: "The chosen value of the EFFORT control of the Model dialog, in the band and in the pane: the build has `medium` chosen, and the reference has `max`.",
     rule: "R16.9 (agent's choice 73): the Model dialog opens with the effort level of the model pill and keeps no effort level of its own. The stand-in changes no session, so no `Welcome` draw follows the effort call of state 21, and the model pill stays at `medium`. Each other cell of the dialog is compared.",
     names: isEffortValueCell,
