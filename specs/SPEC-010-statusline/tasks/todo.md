@@ -1165,14 +1165,14 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R16.9 and the new R2.3. The two notes of the effort level are fields of `statuslineSession`: the effort level of the last `turn.step` of the main conversation, and the text of the last draw of the live `Welcome` site. The newer note wins. The `Welcome` hook writes its note after the draw, only for a new text (agent's choice 69). The mod reads `CLAUDE_CODE_EFFORT_LEVEL` one time at the start (agent's choice 84). The Model dialog opens with the effort level of the model pill, and `effortSet` goes (agent's choice 73).
 
 **Acceptance criteria:**
-- [ ] One test for each row of the case table of R16.9: the newer note wins in both orders; a `Welcome` draw with the same text is no new note; a text with no effort level goes on to the variable, the saved setting and `medium`; after a turn with `ultrathink` the level of that turn stays until the next note (agent's choice 85).
-- [ ] The variable counts only when it holds one of the five effort levels, and `claude plugin validate` lists its name.
-- [ ] `FocusState.effortSet` and `noteActionDone` for the effort level are gone. The Model dialog reads the effort level of the model pill.
-- [ ] The replay passes with one new entry in `EXCEPTIONS` for the 9 states `main` 32, 34 and 37: the EFFORT control has `medium` chosen, and the reference has `max`. The entry names R16.9, and it fails when it names no difference in one of its states. The recorded calls do not change.
-- [ ] The default look check passes with no change of test data.
+- [x] One test for each row of the case table of R16.9: the newer note wins in both orders; a `Welcome` draw with the same text is no new note; a text with no effort level goes on to the variable, the saved setting and `medium`; after a turn with `ultrathink` the level of that turn stays until the next note (agent's choice 85).
+- [x] The variable counts only when it holds one of the five effort levels, and `claude plugin validate` lists its name.
+- [x] `FocusState.effortSet` and `noteActionDone` for the effort level are gone. The Model dialog reads the effort level of the model pill.
+- [x] The replay passes with one new entry in `EXCEPTIONS` for the 9 states `main` 32, 34 and 37: the EFFORT control has `medium` chosen, and the reference has `max`. The entry names R16.9, and it fails when it names no difference in one of its states. The recorded calls do not change.
+- [x] The default look check passes with no change of test data.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate`.
+- [x] `bun test mod/statusline`; `bun run validate`.
 
 **Files likely touched:**
 - `mod/statusline/effort.ts`
@@ -1329,6 +1329,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Task 67: The screen test, the docs and the Changeset
+
+**Notes from task 61:** `T61-result.md` in the build results folder has the part "For task 67: what a screen test plan can type": wait for the model pill, which shows `medium` with no pick and no saved effort level; type `/effort high` and Enter at idle; read `high` in the effort segment of the model pill, and one second is enough. The command saves `high` in the settings of the throwaway config folder. With `CLAUDE_CODE_EFFORT_LEVEL` in the session the pill shows that level. No real session ran for the effort level before this task, so this plan is its first run in Claude Code.
 
 **Notes from task 68:** `T68-result.md` in the build results folder has what the docs must say: the plain text line (DEC-198), the pane rows (DEC-199, agent's choice 89), a pane that Claude Code does not draw (DEC-200), and the description of Open in Finder for a dotted name (agent's choice 87). Two known limits belong in `docs/statusline.md`: in a pane of fewer than 66 columns the last row of the Model dialog does not show; and a plain text line with a character that is 2 cells wide, such as a CJK name, is 1 cell too long for each such character. The screen test has the new plan `focus-pane.json`, which adds one session to the CI workflow.
 
