@@ -1,11 +1,12 @@
-// The one version gate of the statusline feature (SPEC-010 R1.2, agent's choice 23, DEC-147).
-// Below 2.1.334 the mod draws nothing, asks no address, writes no file and sends no session-end
-// message, because on 2.1.332 and older `$.fs.write` ignores `ifVersion` (RES-295). The file also
+// The one version gate of the statusline feature (SPEC-010 R1.2, agent's choice 23; DEC-218, which
+// changes DEC-147). Below 2.1.335 the mod draws nothing, asks no address, writes no file and sends
+// no session-end message. 2.1.334 does not let a hook of `session.start` register a hook
+// (R16.14), and on 2.1.332 and older `$.fs.write` ignores `ifVersion` (RES-295). The file also
 // has the rule of the gates of R1.2 that the host value holds (`isGateClosed`).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import type { HostValue } from "./atoms";
 
-const MINIMUM: readonly [number, number, number] = [2, 1, 334];
+const MINIMUM: readonly [number, number, number] = [2, 1, 335];
 
 /**
  * Whether the Claude Code version passes the gate. A development build counts as the release

@@ -147,8 +147,8 @@ describe("the gates of R1.2: each one that fails gives next(e)", () => {
     );
   });
 
-  test("a Claude Code version below 2.1.334 (DEC-147)", async () => {
-    expect(await readAndDraw(standIn({ version: () => Promise.resolve("2.1.333") }))).toBe(ENGINE);
+  test("a Claude Code version below 2.1.335 (DEC-218)", async () => {
+    expect(await readAndDraw(standIn({ version: () => Promise.resolve("2.1.334") }))).toBe(ENGINE);
   });
 
   test("an unknown version draws (agent's choice 2)", async () => {

@@ -122,7 +122,7 @@ describe("the gate read (R16.3)", () => {
       value: {
         commandSet: false,
         isScreenReader: false,
-        version: "2.1.334",
+        version: "2.1.335",
         platform: "macos",
         testDialog: true,
         reducedMotion: false,
