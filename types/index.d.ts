@@ -118,15 +118,25 @@ declare module "claude-code" {
         draws: boolean;
         shown: readonly ("directory" | "model")[];
         stop?: "directory" | "model";
-        /** `bodyRow` is the first body row of the dialog (R15.5); absent: 0. */
+        /**
+         * `bodyRow` is the first body row of the dialog (R15.5); absent: 0. `bodyTarget` is the
+         * row that the body moves to, only while a move runs (R16.11).
+         */
         dialog?:
-          | { kind: "directory"; pill: "directory"; chosen: number; bodyRow?: number }
+          | {
+              kind: "directory";
+              pill: "directory";
+              chosen: number;
+              bodyRow?: number;
+              bodyTarget?: number;
+            }
           | {
               kind: "multiSelectTest";
               pill: "directory";
               chosen: readonly number[];
               cursor: number;
               bodyRow?: number;
+              bodyTarget?: number;
             }
           | {
               kind: "model";
@@ -134,6 +144,7 @@ declare module "claude-code" {
               focused: "model" | "effort" | "fastMode";
               chosen: { model: number; effort: number; fastMode: number };
               bodyRow?: number;
+              bodyTarget?: number;
             };
         dialogInPane: boolean;
         paneOpen: boolean;
