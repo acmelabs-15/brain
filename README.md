@@ -38,6 +38,32 @@ Codex adapter writes marked blocks only when that host and scope are selected.
 Root-instruction cleanup is a separate explicit request with exact change review.
 `setup-brain --check` reports drift and writes nothing. A missing glossary alone is valid.
 
+## The statusline
+
+On Claude Code, the Brain mod can draw a statusline: a row of pills under the prompt box.
+The pills show the directory, the repo and its branch, the model and its effort level, the
+context, the usage limits and the usage credits. [docs/statusline.md](docs/statusline.md)
+is the user doc: the setup, the keyboard focus, each option and the known limits.
+
+- **It is off until you set it up.** Ask the agent to "set up the statusline". The setup is
+  a part of `setup-brain`. It builds the statusline font on your machine, writes the
+  terminal config and turns the statusline on. It asks before each install and each write.
+- **What it needs.** Claude Code 2.1.334 or newer, macOS, and Ghostty or iTerm2. The plugin
+  as a whole needs Claude Code 2.1.271 or newer.
+- **A `statusLine` command of your own wins.** While one is set, the mod draws nothing. The
+  setup offers the move to the Brain statusline. It keeps your command, so that you can put
+  it back.
+- **It gets account data.** With the login of Claude Code, the mod asks two addresses of
+  Anthropic for the usage and credits figures of your account. It asks the usage address
+  one time each 30 minutes and the credits address one time each 5 minutes. The mod never
+  sees the token of the login: Claude Code adds it to the request. To stop the requests,
+  set the option `statuslineAccountData` to `off`.
+
+```text
+https://api.anthropic.com/api/oauth/usage
+https://api.anthropic.com/api/oauth/organizations/<org>/prepaid/credits
+```
+
 ## What is inside
 
 | Folder | Holds | Owner |
