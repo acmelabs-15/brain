@@ -28,12 +28,16 @@ type ConfigRow = {
  * names the higher file that sets the option, with its value.
  */
 function scopeSentence(field: string, entries: ScopeEntries): string | undefined {
-  const [file, entry] = Object.hasOwn(entries.local, field)
-    ? [".claude/settings.local.json", entries.local]
-    : [".claude/settings.json", entries.project];
-  if (!Object.hasOwn(entry, field)) {
+  // The higher file comes first.
+  const files = [
+    [".claude/settings.local.json", entries.local],
+    [".claude/settings.json", entries.project],
+  ] as const;
+  const setBy = files.find(([, entry]) => Object.hasOwn(entry, field));
+  if (setBy === undefined) {
     return undefined;
   }
+  const [file, entry] = setBy;
   const value = entry[field];
   const text = typeof value === "string" ? value : JSON.stringify(value);
   return `In this project, ${file} sets this option to ${text}. A change here goes to your user settings.`;
@@ -61,16 +65,16 @@ export function describeStatuslineRow<T extends ConfigRow>(
     return row;
   }
   const field = row.key.slice(prefix.length);
-  const hide = detailKeys.has(field) && pickValue(options, "statuslineAllOptions") !== "on";
-  const sentence = entries === undefined ? undefined : scopeSentence(field, entries);
-  if (!hide && sentence === undefined) {
-    return row;
+  let answer = row;
+  if (detailKeys.has(field) && pickValue(options, "statuslineAllOptions") !== "on") {
+    answer = { ...answer, isHidden: true };
   }
-  return {
-    ...row,
-    ...(hide ? { isHidden: true } : {}),
-    ...(sentence === undefined
-      ? {}
-      : { description: [row.description, sentence].filter(Boolean).join(" ") }),
-  };
+  const sentence = entries === undefined ? undefined : scopeSentence(field, entries);
+  if (sentence !== undefined) {
+    const { description } = row;
+    const helpText =
+      description === undefined || description === "" ? sentence : `${description} ${sentence}`;
+    answer = { ...answer, description: helpText };
+  }
+  return answer;
 }
