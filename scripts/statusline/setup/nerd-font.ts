@@ -5,9 +5,8 @@
  *
  *   bun scripts/statusline/setup/nerd-font.ts find [--dir <folder>]... [--dry-run]
  *
- * find looks in the font folders of the platform (macOS: ~/Library/Fonts, /Library/Fonts; Linux:
- * the files that `fc-list` gives, ~/.local/share/fonts and ~/.fonts) and in each --dir. It reads
- * the name table of each file: the family (name ID 16, else 1), the style (17, else 2) and the
+ * find looks in the font folders of macOS, ~/Library/Fonts and /Library/Fonts, and in each --dir.
+ * It reads the name table of each file: the family (name ID 16, else 1), the style (17, else 2) and the
  * release in the version string (5), such as "Version 7.001;Nerd Fonts 3.5.1" (RES-274 part 5).
  * It answers { result: "found" | "none", styles, older } and exits 0. Each style has its release
  * and the two files; older lists the files of a release before 3.5.0. find writes nothing.
@@ -30,7 +29,6 @@ import path from "node:path";
 
 import { nameRecordsOf } from "../font/output";
 import { compareVersions } from "./checks";
-import { commandOutput } from "./command";
 
 /** The oldest Nerd Fonts release with Google Sans Code and U+EC7D (DEC-122, RES-274). */
 export const MINIMUM_RELEASE = "3.5.0";
@@ -53,51 +51,18 @@ export type FindAnswer = {
   styles: NerdFontStyle[];
   older: OlderFile[];
 };
-export type FindOptions = {
-  folders: string[];
-  /** The font files that fontconfig knows (Linux). */
-  fcList?: () => Promise<string[]>;
-};
+export type FindOptions = { folders: string[] };
 
 type FontFile = { file: string; family: string; style: string; release: string | null };
 
-/** The folders where find looks on a platform (R11.5, RES-274 part 5). */
-export function nerdFontFolders(
-  platform: NodeJS.Platform,
-  env: Record<string, string | undefined>,
-  home: string,
-): string[] {
-  if (platform === "darwin") {
-    return [path.join(home, "Library", "Fonts"), "/Library/Fonts"];
-  }
-  // fontconfig reads $XDG_DATA_HOME/fonts, and ~/.local/share/fonts when it is not set. A relative
-  // path is not valid there. Source: https://specifications.freedesktop.org/basedir-spec/latest/
-  const dataHome = env.XDG_DATA_HOME;
-  const data =
-    dataHome && path.isAbsolute(dataHome) ? dataHome : path.join(home, ".local", "share");
-  return [path.join(data, "fonts"), path.join(home, ".fonts")];
+/** The folders where find looks: the font folders of macOS (R11.5, RES-274 part 5). */
+export function nerdFontFolders(home: string): string[] {
+  return [path.join(home, "Library", "Fonts"), "/Library/Fonts"];
 }
 
 /** The folder where the setup installs the font Brain: the first folder of nerdFontFolders. */
-export function fontInstallFolder(
-  platform: NodeJS.Platform,
-  env: Record<string, string | undefined>,
-  home: string,
-): string {
-  return nerdFontFolders(platform, env, home)[0] as string;
-}
-
-/**
- * The font files that `fc-list` gives with Google Sans Code in their family; none without
- * fontconfig. Source: https://www.freedesktop.org/software/fontconfig/fontconfig-user.html
- */
-export async function fcListFiles(): Promise<string[]> {
-  const output = await commandOutput(["fc-list", "--format", "%{file}\t%{family}\n"]);
-  return (output ?? "")
-    .split("\n")
-    .map((line) => line.split("\t"))
-    .filter(([file, families]) => file && families?.includes("GoogleSansCode"))
-    .map(([file]) => file as string);
+export function fontInstallFolder(home: string): string {
+  return nerdFontFolders(home)[0] as string;
 }
 
 /** The paths of the font files under `folder`, to MAX_DEPTH; none for an absent folder. */
@@ -139,9 +104,9 @@ function styleOrder(a: NerdFontStyle, b: NerdFontStyle): number {
 }
 
 /** Finds each style of Google Sans Code Nerd Font 3.5.0 or newer (R11.5). */
-export async function findNerdFont({ folders, fcList }: FindOptions): Promise<FindAnswer> {
+export async function findNerdFont({ folders }: FindOptions): Promise<FindAnswer> {
   const inFolders = await Promise.all(folders.map((folder) => fontFilesIn(folder)));
-  const candidates = [...inFolders.flat(), ...((await fcList?.()) ?? [])];
+  const candidates = inFolders.flat();
   const seen = new Set<string>();
   const fonts: FontFile[] = [];
   for (const candidate of candidates) {
@@ -409,8 +374,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   if (command.name === "find") {
     const answer = await findNerdFont({
-      folders: [...nerdFontFolders(process.platform, process.env, homedir()), ...command.dirs],
-      fcList: process.platform === "linux" ? fcListFiles : undefined,
+      folders: [...nerdFontFolders(homedir()), ...command.dirs],
     });
     console.log(JSON.stringify(answer, null, 2));
     return 0;
