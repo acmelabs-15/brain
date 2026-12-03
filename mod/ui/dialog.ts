@@ -269,16 +269,39 @@ type ChildFrame = {
 };
 
 /**
- * The rows of one child, in units. A unit is the least part of the children that a dialog shows
- * whole (R15.5): a segment control, two controls side by side, or an item of a select.
+ * A unit of the children: the least part that a dialog shows whole after a key (R15.5). It is a
+ * segment control, two controls side by side, or an item of a select. The label row of a select
+ * is in the unit of its first item.
  */
-function childUnits(child: DialogChild, frame: ChildFrame): UiCell[][][] {
+type Unit = {
+  readonly rows: UiCell[][];
+  /**
+   * What a key shows whole: the unit has the focus of the dialog or the cursor of a multi select
+   * (`focus`), or it is the chosen item of a single select (`chosen`).
+   */
+  readonly holds?: "focus" | "chosen";
+};
+
+/** The rows of units, top to bottom. */
+function rowsOf(units: readonly Unit[]): UiCell[][] {
+  return units.flatMap((unit) => unit.rows);
+}
+
+/** The units of one child. */
+function childUnits(child: DialogChild, frame: ChildFrame): Unit[] {
   const { oneRow } = frame.form;
   if (child.type === "select") {
-    return selectItemRows({ ...child, width: frame.width, oneRow });
+    const [item, holds] =
+      child.form === "multi"
+        ? ([child.cursor, "focus"] as const)
+        : ([child.chosen, "chosen"] as const);
+    return selectItemRows({ ...child, width: frame.width, oneRow }).map((rows, index) =>
+      index === item ? { rows, holds } : { rows },
+    );
   }
   if (child.type === "segmentControl") {
-    return [segmentControlRows({ ...child, oneRow, labelWidth: frame.labelWidth })];
+    const rows = segmentControlRows({ ...child, oneRow, labelWidth: frame.labelWidth });
+    return [child.focused === true ? { rows, holds: "focus" } : { rows }];
   }
   const [left, right] = child.children;
   if (!frame.form.sideBySide) {
@@ -288,12 +311,24 @@ function childUnits(child: DialogChild, frame: ChildFrame): UiCell[][][] {
   const rightRows = segmentControlRows(right);
   // The left control is as wide as the first row of its outline, which is longer than its label.
   const leftWidth = (leftRows[1]?.length ?? 0) + SIDE_BY_SIDE_GAP;
-  return [
-    leftRows.map((row, index) => [
-      ...fitCells(row, leftWidth, PANEL_FILL),
-      ...(rightRows[index] ?? []),
-    ]),
-  ];
+  const rows = leftRows.map((row, index) => [
+    ...fitCells(row, leftWidth, PANEL_FILL),
+    ...(rightRows[index] ?? []),
+  ]);
+  return [left.focused === true || right.focused === true ? { rows, holds: "focus" } : { rows }];
+}
+
+/**
+ * The rows of the unit that a key shows whole (R15.5): the first unit with the focus or the
+ * cursor, else the first chosen item of a single select. `undefined` for units with none.
+ */
+function focusRows(units: readonly Unit[]): DialogBody["focus"] {
+  const focus = units.findIndex((unit) => unit.holds === "focus");
+  const index = focus === -1 ? units.findIndex((unit) => unit.holds === "chosen") : focus;
+  const unit = units[index];
+  return unit === undefined
+    ? undefined
+    : { first: rowsOf(units.slice(0, index)).length, rows: unit.rows.length };
 }
 
 /** A select with no label starts with an item box, and each select ends with one. */
@@ -310,8 +345,8 @@ function isItemBox(child: DialogChild | undefined, edge: "top" | "bottom"): bool
 type DialogParts = {
   /** The title, the description, and the blank row of a form with blank rows. */
   readonly header: UiCell[][];
-  /** The rows of the children, top to bottom, in units (`childUnits`). */
-  readonly units: UiCell[][][];
+  /** The children as units, top to bottom. */
+  readonly units: Unit[];
   /** The blank row of a form with blank rows, and the hint row. */
   readonly footer: UiCell[][];
 };
@@ -395,7 +430,7 @@ function panelRows(content: readonly (readonly UiCell[])[], width: number): UiCe
 
 /** The rows of a site that the parts of a dialog take, with the two edge rows of the panel. */
 function rowCount(parts: DialogParts): number {
-  return PANEL_ROWS + parts.header.length + parts.units.flat().length + parts.footer.length;
+  return PANEL_ROWS + parts.header.length + rowsOf(parts.units).length + parts.footer.length;
 }
 
 /** The layout of a dialog that shows each row of its parts. */
@@ -405,7 +440,7 @@ function wholeLayout(
   parts: DialogParts,
   width: number,
 ): DialogLayout {
-  const controls = parts.units.flat();
+  const controls = rowsOf(parts.units);
   const content = [...parts.header, ...controls, ...parts.footer];
   const tallerThanBand = rowCount(parts) > props.maxRows;
   return {
@@ -462,13 +497,17 @@ function fullFormLayout(props: DialogProps, width: number): DialogLayout {
   const { header, footer } = whole;
   // The rows of the band between the header and the footer.
   const room = props.maxRows - PANEL_ROWS - header.length - footer.length;
-  const tallest = Math.max(0, ...whole.units.map((unit) => unit.length));
-  const body = { rows: whole.units.flat().length, shown: Math.max(tallest, room - 1) };
+  const tallest = Math.max(0, ...whole.units.map((unit) => unit.rows.length));
+  const body = {
+    rows: rowsOf(whole.units).length,
+    shown: Math.max(tallest, room - 1),
+    focus: focusRows(whole.units),
+  };
   // A select has the same rows at each width, so the counts of `whole` hold.
   const { units } =
     body.shown < body.rows ? partsOf(props, FULL_FORM, width, width - MARK_CELLS) : whole;
   const first = bodyRowInRange(body, props.bodyRow ?? 0);
-  const shown = units.flat().slice(first, first + body.shown);
+  const shown = rowsOf(units).slice(first, first + body.shown);
   const marks = { above: first > 0, below: first + body.shown < body.rows };
   const panel = panelRows([...header, ...withMarks(shown, marks, width), ...footer], width);
   return {

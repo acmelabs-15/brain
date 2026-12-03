@@ -13,6 +13,13 @@ export type DialogBody = {
   readonly rows: number;
   /** The rows of the controls that the body shows. With each row shown, the body does not scroll. */
   readonly shown: number;
+  /**
+   * The rows of the control or the item that a key shows whole: the control with the focus, the
+   * item at the cursor of a multi select, or the chosen item of a single select. EFFORT and FAST
+   * MODE side by side are in the same rows, and the label of a select counts with its first
+   * item. Absent for a dialog with no such control or item, and for a body that does not scroll.
+   */
+  readonly focus?: { readonly first: number; readonly rows: number };
 };
 
 /**
@@ -22,4 +29,19 @@ export type DialogBody = {
  */
 export function bodyRowInRange(body: DialogBody, bodyRow: number): number {
   return Math.min(Math.max(bodyRow, 0), Math.max(0, body.rows - body.shown));
+}
+
+/**
+ * The first body row after a key (Up, Down, Left, Right or Space), for the body of the dialog
+ * as the key left it. The body moves only when the control or the item of the key does not show
+ * whole, and then by the fewest rows that show it whole.
+ */
+export function bodyRowAfterKey(body: DialogBody, bodyRow: number): number {
+  const { focus, shown } = body;
+  if (focus === undefined) {
+    return bodyRowInRange(body, bodyRow);
+  }
+  // Not after the first row of the focus, and not before the row that shows its last row.
+  const first = Math.min(focus.first, Math.max(bodyRow, focus.first + focus.rows - shown));
+  return bodyRowInRange(body, first);
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { Dialog, dialogLayout } from "../dialog";
-import type { DialogProps } from "../dialog";
+import type { DialogProps, DialogSegmentControl } from "../dialog";
 import { dialogCellsOf, elements, goldenDialogCells, picturesOf, rowNodes } from "./stand-in";
 
 // SPEC-010 R15.5, R15.8 and RES-303, "Dialog". The two dialogs of the golden states are built
@@ -321,6 +321,74 @@ describe("the minimum height of a dialog in the band in fullscreen rendering (R1
       expect(inBand(minimum + 1).rows).toEqual([...exact.rows, [{ char: "\u{2800}" }]]);
       expect(low.rows).toEqual(exact.rows);
       expect(low.tallerThanBand).toBe(true);
+    },
+  );
+});
+
+/** The Model dialog of the golden states with the focus on the control with a label. */
+function modelDialogWithFocus(label: "Model" | "Effort" | "Fast mode"): DialogProps {
+  const props = modelDialog("full-160x44");
+  const withFocus = (control: DialogSegmentControl): DialogSegmentControl => ({
+    ...control,
+    focused: control.label === label,
+  });
+  return {
+    ...props,
+    children: props.children.map((child) => {
+      if (child.type === "sideBySide") {
+        const [left, right] = child.children;
+        return { ...child, children: [withFocus(left), withFocus(right)] };
+      }
+      return child.type === "segmentControl" ? withFocus(child) : child;
+    }),
+  };
+}
+
+/** The body of a dialog in the band in fullscreen rendering. */
+function bodyOf(props: DialogProps) {
+  return dialogLayout({ ...props, fullscreenBand: true }).body;
+}
+
+// Each dialog is in the band of 160 by 44, 15 rows, so its body scrolls.
+describe("the rows of the control or the item that a key shows whole (R15.5, R15.8)", () => {
+  test.each([
+    ["Model", { first: 0, rows: 6 }],
+    ["Effort", { first: 6, rows: 6 }],
+    ["Fast mode", { first: 6, rows: 6 }],
+  ] as const)(
+    "the Model dialog with the focus on %p: EFFORT and FAST MODE are in the same 6 rows",
+    (label, focus) => {
+      expect(bodyOf(modelDialogWithFocus(label))).toEqual({ rows: 12, shown: 6, focus });
+    },
+  );
+
+  test("the Directory dialog: the 4 rows of the chosen item", () => {
+    expect(bodyOf(directoryDialog("full-160x44", 1)).focus).toEqual({ first: 4, rows: 4 });
+  });
+
+  test("the test dialog: the 4 rows of the item at the cursor, which is not a chosen item", () => {
+    const props: DialogProps = {
+      ...multiSelectTestDialog("full-160x44"),
+      children: [
+        { type: "select", form: "multi", chosen: [0, 2], cursor: 1, items: DIRECTORY_ITEMS },
+      ],
+    };
+    expect(bodyOf(props).focus).toEqual({ first: 4, rows: 4 });
+  });
+
+  test.each([
+    [0, { first: 0, rows: 5 }],
+    [1, { first: 5, rows: 4 }],
+  ])(
+    "a select with a label, with the item %p chosen: the label counts with the first item",
+    (chosen, focus) => {
+      const props: DialogProps = {
+        ...directoryDialog("full-160x44", 0),
+        children: [
+          { type: "select", form: "single", label: "Action", chosen, items: DIRECTORY_ITEMS },
+        ],
+      };
+      expect(bodyOf(props).focus).toEqual(focus);
     },
   );
 });
