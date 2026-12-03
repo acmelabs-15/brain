@@ -101,8 +101,10 @@ describe("the text of the statusline setup", () => {
   });
 
   test("the reference file has the three findings of the setup test (R11.7, R11.9)", () => {
-    // The iTerm2 profile gets the font of the round ends of a pill.
+    // The iTerm2 profile gets the font of the round ends of a pill, and the font install puts
+    // that font file into the font folder where the Mac lacks it (DEC-219).
     expect(reference).toContain('write --profile "<guid>" --nerd-font "<terminal file>"');
+    expect(reference).toContain("With iTerm2 picked, add `--iterm2` at the end of the install");
     // The last message: when the statusline works, and how to restart the terminal.
     expect(reference).toContain("work from the next Claude Code session in this project");
     expect(reference).toContain("quit the app, for example with Cmd+Q, open it again");

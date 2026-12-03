@@ -101,7 +101,7 @@ One yes covers each write of the setup. So the setup asks no question before the
 
 | Write | Where |
 |---|---|
-| The Nerd Font | A download of release 3.5.1 into the data folder of the plugin, only when the Mac does not have the font. |
+| The Nerd Font | A download of release 3.5.1 into the data folder of the plugin, only when the Mac does not have the font. When you pick iTerm2, the setup then also puts one file of that font into `~/Library/Fonts`: iTerm2 takes the round ends of each pill from it. |
 | The statusline font | `Brain.ttf` in `~/Library/Fonts`. The setup changes a terminal config only after macOS finds the font. |
 | The map of Ghostty | `font-codepoint-map` lines in the config file of Ghostty, after a copy of the old file. |
 | The map of iTerm2 | A new profile, `<name> (Brain statusline)`, which takes each other setting from your profile. Your profile does not change. The profile also takes the two round ends of each pill from Google Sans Code Nerd Font. |
@@ -122,7 +122,7 @@ After the setup:
 
 - After the first setup, open a new terminal window, and start Claude Code in your project there. The statusline and Ctrl+X S work from that next session, not in the session that ran the setup.
 - With the switch in a settings file of a project, the statusline shows from the next Claude Code session in that project, and in no other project.
-- In iTerm2, pick the profile `<name> (Brain statusline)`, or make it the default profile. An iTerm2 that never ran has no settings file, so open iTerm2 one time before the setup. iTerm2 finds Google Sans Code Nerd Font only when it is installed. After a download by the setup it is not installed, and each pill end shows a box with "?". The last message then names the font file: open it and select "Install".
+- In iTerm2, pick the profile `<name> (Brain statusline)`, or make it the default profile. An iTerm2 that never ran has no settings file, so open iTerm2 one time before the setup. iTerm2 finds Google Sans Code Nerd Font only when macOS has it. So after a download, the setup puts one file of that font into `~/Library/Fonts`, and the last message names the file.
 - A terminal that the setup did not configure shows wrong glyphs in place of the pills.
 - When the options dialog of Claude Code opens, press Esc. Esc keeps each default live. Save stores each default, and a later Brain release then cannot change it.
 - Press Ctrl+X S to give the statusline the keyboard focus.
