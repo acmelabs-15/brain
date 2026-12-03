@@ -1034,7 +1034,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - [ ] The agent opens two Ghostty windows: the frozen prototype (`final/launch.zsh`) and the built mod with the built `Brain` and the new map. Peter compares the focus, the hints and both dialogs in fullscreen rendering and in the classic renderer (DEC-185, R15.12). The agent tells Peter when to load the Ghostty config again and open a new window.
 - [ ] Peter looks at the multi select in its test dialog (`BRAIN_STATUSLINE_TEST_DIALOG=1`, then `g`), beside the 4.21 captures of runs h92 and h93.
 - [ ] With Peter's approval at that time: Open in Finder, Open in Cursor and Copy path on his Mac; a model change, an effort change and, as R14 says, fast mode on his login.
-- [ ] With Peter's approval at that time: one session on his login shows whether the built-in guard loads (R16.16). It needs no model request.
+- [x] One session on Peter's login shows whether the built-in guard loads (R16.16). Answered with no new run: the debug logs of the two approved login runs of RES-305 (checkpoint 25, Claude Code 2.1.334) each say "cc-plugin-sec-default@builtin not seated: no managed settings and not a Team or Enterprise organization (max)", and the machine has no managed settings file and no `managed-mcp.json`. So the guard does not load for Peter, and the `classic.*` hooks and the `session.compact` hook of the mod run. `GUARD-prep-result.md` in `session-6/` of the scratch folder has the log paths.
 - [ ] Peter sees the agent's choices 45 to 85 of the spec.
 - [ ] Review with Peter before the release phase.
 
