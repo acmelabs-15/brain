@@ -7,7 +7,7 @@
  * The three checks, in this order:
  *   host         the script runs inside Claude Code (DEC-131). Claude Code sets CLAUDECODE=1 in each
  *                program that it starts. Source: https://code.claude.com/docs/en/env-vars#variables
- *   claude-code  `claude --version` gives 2.1.334 or newer (DEC-147).
+ *   claude-code  `claude --version` gives 2.1.335 or newer (DEC-218).
  *   platform     the platform is macOS (DEC-211).
  *
  * It prints one JSON answer: { result, platform, claudeCode, message, checks }. result is "ok" or
@@ -17,7 +17,7 @@
  */
 import { commandOutput } from "./command";
 
-export const MINIMUM_CLAUDE_CODE = "2.1.334";
+export const MINIMUM_CLAUDE_CODE = "2.1.335";
 
 const VERSION = /^(?<version>\d+\.\d+\.\d+)\b/u;
 /** The longest wait for `claude --version`. */
@@ -52,7 +52,7 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** The version that `claude --version` prints, such as "2.1.334", or null. */
+/** The version that `claude --version` prints, such as "2.1.335", or null. */
 async function claudeCodeVersion(claude: string): Promise<string | null> {
   const output = await commandOutput([claude, "--version"], VERSION_TIMEOUT_MS);
   return VERSION.exec(output?.trim() ?? "")?.groups?.version ?? null;

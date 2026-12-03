@@ -24,7 +24,7 @@ A branch is complete when the person has its last message, or a stop with its re
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/checks.ts"
 ```
 
-The checks are the host, the Claude Code version (2.1.334 or newer) and the platform (macOS). On `stop`, give the person the `message` and stop. The branch "Turn off" changes only files of Claude Code, so for it only a failed `host` check stops.
+The checks are the host, the Claude Code version (2.1.335 or newer) and the platform (macOS). On `stop`, give the person the `message` and stop. The branch "Turn off" changes only files of Claude Code, so for it only a failed `host` check stops.
 
 ## 2. The settings read
 
