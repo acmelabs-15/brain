@@ -361,6 +361,26 @@ describe("the account read and the state value statuslineAccount (R16.3, R16.7)"
     expect(memory.account.running).toBeUndefined();
   });
 
+  test("a new model of the session value gives the weekly limit of that model, with no account read", async () => {
+    let model = "claude-haiku-5-5";
+    const calls = sharedStandIn({ model: () => Promise.resolve(model) }, fullSession);
+    const memory = newDrawState();
+    const modelWeeklyPercent = async () => {
+      const { value } = await accountNow(calls);
+      return value?.usage?.modelWeeklyPercent;
+    };
+    await readSession(memory, calls, ON);
+    await readAccount(memory, calls, ON);
+    // The shared file has a weekly limit for the model family Fable only.
+    expect(await modelWeeklyPercent()).toBeUndefined();
+
+    model = "claude-fable-5-2";
+    await readSession(memory, calls, ON);
+
+    expect(await modelWeeklyPercent()).toBe(63);
+    expect(calls.asked.filter((name) => name === "account file")).toHaveLength(1);
+  });
+
   test("a reload of the mod: the new copy takes the value into its writer's copy, then writes only what differs", async () => {
     const host = standInHost({ memory: newDrawState });
     const calls = sharedStandIn({}, fullSession, host);
