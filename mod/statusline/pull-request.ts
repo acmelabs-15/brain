@@ -163,8 +163,9 @@ export async function readPullRequest(
   if (remoteBranch?.exitCode === 1) {
     return undefined;
   }
-  const pushed = remoteBranch?.stdout.trim().toLowerCase();
-  if (remoteBranch?.exitCode !== 0 || pushed === undefined || !COMMIT.test(pushed)) {
+  // The commit of the remote branch; empty when the command failed.
+  const pushed = remoteBranch?.exitCode === 0 ? remoteBranch.stdout.trim().toLowerCase() : "";
+  if (!COMMIT.test(pushed)) {
     return "failed";
   }
   const refs = await gitAnswer(calls, target.root, [
