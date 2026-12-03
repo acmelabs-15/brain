@@ -151,11 +151,40 @@ async function noteCutSet(memory: ModMemory, calls: KeyCalls, value: CutSwitch):
 }
 
 /**
+ * True while the key `t` holds the fixed cut of the directory name off (R15.6, DEC-206): the
+ * writer's copy has the value `off` of the session, and the option `statuslineDirectoryCut` has
+ * the cut on. The key holds the cut off for a short time only. With the option off there is no
+ * cut to put back: the value `off` is then what the option says, and it stays.
+ */
+export function isCutHeldOff(writer: StateWriter, options: OptionValues): boolean {
+  return (
+    writer.copy.statuslineSessionDirectoryCut === "off" &&
+    fixedCutOf(options, "statuslineDirectoryCut").on
+  );
+}
+
+/**
+ * Puts the fixed cut of the directory name back where the key `t` holds it off (`isCutHeldOff`):
+ * the value of the session is `on` again, and that write draws the statusline. The memory keeps
+ * no moment of the key then. The timer calls it (`putCutBackWhenDue`), and so does the start of
+ * a copy of the mod: a reload keeps the value `off`, and the new copy has no moment for it, so
+ * the cut is on at once (R16.5). It never rejects.
+ */
+export async function putCutBack(
+  memory: ModMemory,
+  calls: WriterCalls,
+  options: OptionValues,
+): Promise<void> {
+  memory.focus.cutOffAt = undefined;
+  if (isCutHeldOff(memory.writer, options)) {
+    await writeState(memory.writer, calls, "statuslineSessionDirectoryCut", "on");
+  }
+}
+
+/**
  * A tick of the timer, at the clock time `now` (R16.11): when the key `t` turned the fixed cut of
- * the directory name off 15 seconds ago or more, the cut comes back (R15.6, DEC-206). The value
- * of the session is `on` again, and that write draws the statusline. The focus can be on or off.
- * With the option `statuslineDirectoryCut` off there is no cut to put back: the value `off` is
- * then what the option says, and it stays. It never rejects.
+ * the directory name off 15 seconds ago or more, the cut comes back (R15.6, DEC-206,
+ * `putCutBack`). The focus can be on or off. It never rejects.
  */
 export async function putCutBackWhenDue(
   memory: ModMemory,
@@ -164,12 +193,8 @@ export async function putCutBackWhenDue(
   now: number,
 ): Promise<void> {
   const { cutOffAt } = memory.focus;
-  if (cutOffAt === undefined || now - cutOffAt < CUT_OFF_MS) {
-    return;
-  }
-  memory.focus.cutOffAt = undefined;
-  if (fixedCutOf(options, "statuslineDirectoryCut").on) {
-    await writeState(memory.writer, calls, "statuslineSessionDirectoryCut", "on");
+  if (cutOffAt !== undefined && now - cutOffAt >= CUT_OFF_MS) {
+    await putCutBack(memory, calls, options);
   }
 }
 

@@ -630,6 +630,18 @@ describe("session.load (R16.5)", () => {
     expect(await host.state.get(directoryCutAtom.ref)).toEqual({ value: "on", version: 1 });
   });
 
+  test("after a stand-in /clear a cut that the key t turned off is on (DEC-206)", async () => {
+    const { host, calls } = await startedSession();
+    // The key `t` turned the fixed cut off: its action writes the value through the writer.
+    await writeState(host.memory.writer, calls, "statuslineSessionDirectoryCut", "off");
+
+    host.clear();
+    await afterSessionLoad(host.memory, calls, ON, { messages: [] }, loaded);
+    await host.settle();
+
+    expect(await host.state.get(directoryCutAtom.ref)).toEqual({ value: "on", version: 1 });
+  });
+
   test("a resume keeps the token count of the copy until the session read corrects it", async () => {
     let usage: Promise<UsageReading> = Promise.resolve(usageWith(286_000));
     const { host, calls, sessionNow } = await startedSession({ usage: () => usage });
