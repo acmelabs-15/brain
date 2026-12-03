@@ -8,7 +8,7 @@
 import { accountCredits, allModelsLimitOf, modelLimitOf, takesPartInAccountData } from "./account";
 import type { AccountFacts } from "./account-facts";
 import { isAnswerFresh } from "./account-file";
-import type { AccountFileData } from "./account-file";
+import type { AccountAddress, AccountFileData } from "./account-file";
 import type { AccountValue } from "./atoms";
 import type { AccountCredits, AccountFigures, RateLimit } from "./pills-right";
 import { pickValue } from "./values";
@@ -86,27 +86,36 @@ export function accountValueOf(
   };
 }
 
+/** The figures of an answer while the answer is younger than the age limit of its address. */
+function freshAnswer<Answer extends { readonly answeredAt: number }>(
+  address: AccountAddress,
+  answer: Answer | undefined,
+  now: number,
+): Answer | undefined {
+  return answer !== undefined && isAnswerFresh(address, answer.answeredAt, now)
+    ? answer
+    : undefined;
+}
+
+/** The figures of the account value at one clock time; figures that are too old are `undefined`. */
+export type FreshAccount = {
+  readonly usage: AccountValue["usage"];
+  readonly credits: AccountValue["credits"];
+};
+
 /**
  * The figures of the account value that are not too old at `now` (R6.6): usage figures show for 9
  * hours and credits figures for 2 hours; after that the pills act as with no account data
  * (DEC-157). The amount used and the monthly limit are from the usage answer, so they go with it.
  */
-export function freshAccount(
-  account: AccountValue,
-  now: number,
-): Pick<AccountValue, "usage" | "credits"> {
-  const { usage, credits } = account;
-  const isUsageFresh = usage !== undefined && isAnswerFresh("usage", usage.answeredAt, now);
-  if (credits === undefined || !isAnswerFresh("credits", credits.answeredAt, now)) {
-    return isUsageFresh ? { usage } : {};
-  }
-  if (isUsageFresh) {
+export function freshAccount(account: AccountValue, now: number): FreshAccount {
+  const usage = freshAnswer("usage", account.usage, now);
+  const credits = freshAnswer("credits", account.credits, now);
+  if (credits === undefined || usage !== undefined) {
     return { usage, credits };
   }
-  const { answeredAt, leftUsd, autoReloadUsd } = credits;
-  return {
-    credits: { answeredAt, leftUsd, ...(autoReloadUsd === undefined ? {} : { autoReloadUsd }) },
-  };
+  const { usedUsd: _used, monthlyLimitUsd: _limit, ...creditsAnswer } = credits;
+  return { usage, credits: creditsAnswer };
 }
 
 /** What the pills get from the account data at one draw. */
