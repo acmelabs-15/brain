@@ -529,14 +529,15 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Checkpoint 30: The setup and Peter's switch, in Ghostty and iTerm2
-- [ ] `bun run check` and `bun run validate` pass on the merged head. The run of the last merged task counts while the tree is the same (DEC-210).
+- [x] `bun run check` and `bun run validate` pass on the merged head. The run of the last merged task counts while the tree is the same (DEC-210).
 - **Changed by DEC-214 on 2026-12-03:** the setup runs in a throwaway project before the release, on the plugin of the branch with the name `brain@acmelabs`. The config folder of Claude Code, a copy of Peter's `statusLine` command and a copy of his Ghostty config are throwaway; the font file `Brain.ttf` and one new iTerm2 profile are real. Peter's own switch comes with the release (checkpoint 38), so his script and job stay until then.
 - **Changed by DEC-215, DEC-216 and DEC-217 on 2026-12-03:** the plugin is installed in the throwaway project with `--scope project`. Peter runs `/setup-brain` there and answers its questions: the offer, the question for his own statusline, the terminal question.
-- [ ] Before the setup, with the switch `on` in `.claude/settings.json` of the project by hand, a session there shows no pill and the line that names `/setup-brain`.
-- [ ] The setup writes the switch into `.claude/settings.json` of the project and changes no user setting. Its last message lists each file that changed. The copy of Peter's `statusLine` command stays in the throwaway user settings.
-- [ ] In a new session in that project the Brain statusline shows, over his command. In a session in another throwaway project his own statusline shows.
-- [ ] Peter looks at the pills and at the new dialog in Ghostty and in iTerm2, after the setup and after a restart (DEC-148, DEC-158). In iTerm2 he also checks the dividers U+E0D6 and U+E0D7: the statusline profile of task 27 keeps the parent's "Use built-in Powerline glyphs", and iTerm2 draws those codes itself when it is on.
-- [ ] After his look in iTerm2, the line "A person has not yet checked the look of the pills in iTerm2" goes from `docs/statusline.md` (task 35).
+- [x] Before the setup, with the switch `on` in `.claude/settings.json` of the project by hand, a session there shows no pill and the line that names `/setup-brain`.
+- [x] The setup writes the switch into `.claude/settings.json` of the project and changes no user setting. Its last message lists each file that changed. The copy of Peter's `statusLine` command stays in the throwaway user settings.
+- [x] In a new session in that project the Brain statusline shows, over his command. In a session in another throwaway project his own statusline shows.
+- [x] Peter looks at the pills and at the new dialog in Ghostty and in iTerm2, after the setup and after a restart (DEC-148, DEC-158). In iTerm2 he also checks the dividers U+E0D6 and U+E0D7: the statusline profile of task 27 keeps the parent's "Use built-in Powerline glyphs", and iTerm2 draws those codes itself when it is on.
+- [x] After his look in iTerm2, the line "A person has not yet checked the look of the pills in iTerm2" goes from `docs/statusline.md` (task 35).
+- **At the close on 2026-12-03:** Peter did not look at two cases himself. The session with the switch `on` and no font: the screen plan `gates-no-font` shows it, on the Mac and in CI. A second project with his own statusline: his own statusline showed in the test project, in a session with his real config, which has no Brain there. His look in iTerm2 found the boxes at the pill ends, which row 84 fixed; his second look there gave "It looks right".
 
 ## Task 31: The Apple Terminal test
 
@@ -1761,3 +1762,25 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - `skills/setup-brain/STATUSLINE.md`, `docs/statusline.md`, `README.md`, `.changeset/`, `specs/SPEC-010-statusline/spec.md`
 
 **Scope:** S
+
+## Task 84: The findings of Peter's test of the setup
+
+**Description:** Peter ran the setup in the throwaway project of DEC-214 and looked at the built mod in Ghostty and in iTerm2. The setup and the statusline worked. His test found four things, and his answer to one question gave DEC-219. The agents of the tasks 80 and 81 fixed them on their branches.
+
+**Acceptance criteria:**
+- [x] In iTerm2 each pill has its round ends: the profile maps U+E0B4 and U+E0B6 to the Nerd Font of the build (R11.7). Peter's second look: "It looks right".
+- [x] For a person who picks iTerm2 and has no Google Sans Code Nerd Font, the setup installs the `terminal` file of the chosen style (DEC-219).
+- [x] The last message says that the statusline and Ctrl+X S work from the next session in the project, and how to restart the terminal app (R11.9).
+- [x] The command `statusline-focus` is there in each session where the mod is loaded. While the statusline is off, a run of it does nothing, and no "Unknown command" shows (R15.1, R16.14).
+- [x] The marks at the corners of a dialog on a light theme: a read of the cause, and a line in the known limits. No fix.
+
+**Verification:**
+- [x] `bun run check` and `bun run validate` on the merged tree, one time each, by the main session.
+- [x] `bun run statusline:screen` on the Mac by the agent of the mod part, and one run in CI by the main session.
+
+**Files likely touched:**
+- `scripts/statusline/setup/iterm2.ts`, `scripts/statusline/setup/install-font.ts`, their tests, `skills/setup-brain/STATUSLINE.md`
+- `mod/register.ts`, `mod/statusline/api.ts`, `mod/__tests__/register.test.ts`, `scripts/statusline/screen/plans/focus-off.json`
+- `docs/statusline.md`, `specs/SPEC-010-statusline/spec.md`
+
+**Scope:** M
