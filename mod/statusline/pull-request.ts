@@ -173,7 +173,7 @@ export function pullRequestKey(
 }
 
 /** The git facts with this pull request number, or with none. The number is the last field. */
-function withPullRequest(repo: RepoInput, number: number | undefined): RepoInput {
+export function withPullRequest(repo: RepoInput, number: number | undefined): RepoInput {
   const { pullRequest: _before, ...facts } = repo;
   return number === undefined ? facts : { ...facts, pullRequest: number };
 }

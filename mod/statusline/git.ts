@@ -6,11 +6,11 @@
 // `statuslineRepo`: a draw reads that value and makes no call for git.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { writeState } from "./atoms";
-import type { RepoValue, StateRead, StateWriter } from "./atoms";
+import type { StateRead, StateWriter } from "./atoms";
 import { newOneRead, startOneRead } from "./kept-read";
 import type { OneRead } from "./kept-read";
 import type { GitMarker, RepoInput } from "./pills-left";
-import { pullRequestKey, readRepoPullRequest } from "./pull-request";
+import { pullRequestKey, readRepoPullRequest, withPullRequest } from "./pull-request";
 import type { PullRequestReadCalls } from "./pull-request";
 import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
@@ -205,32 +205,14 @@ export function newRepoReadMemory(): RepoReadMemory {
 }
 
 /**
- * The value that a git read writes: its facts, or `null` outside a git working copy. The pull
- * request read owns the pull request number, so the number of the value before stays while it
- * belongs to the same working tree, branch and remote (`pullRequestKey`).
- */
-function repoValueOf(
-  facts: RepoInput | undefined,
-  before: RepoValue | undefined,
-  options: OptionValues,
-): RepoValue {
-  if (facts === undefined) {
-    return null;
-  }
-  const key = pullRequestKey(facts, options);
-  const isKept = key !== undefined && key === pullRequestKey(before, options);
-  return isKept && before?.pullRequest !== undefined
-    ? { ...facts, pullRequest: before.pullRequest }
-    : facts;
-}
-
-/**
  * One git read and the write of its value: the git facts of the directory of the session, or
- * `null` outside a git working copy. The value is made from the writer's copy and written with
- * no step between, so a write of the pull request read is never lost (R16.2). A value for a new
- * working tree, branch or remote starts the pull request read (R7.3); the first value of a copy
- * of the mod does not, because `session.start` starts that read itself. It never rejects: an
- * error goes to the debug log, and the value stays.
+ * `null` outside a git working copy. The pull request read owns the pull request number: the
+ * number of the value before stays while it can show and the working tree, the branch and the
+ * remote are the same (`pullRequestKey`). The value is made from the writer's copy and written
+ * with no step between, so a write of the pull request read is never lost (R16.2). A value for a
+ * new working tree, branch or remote starts the pull request read (R7.3); the first value of a
+ * copy of the mod does not, because `session.start` starts that read itself. It never rejects:
+ * an error goes to the debug log, and the value stays.
  */
 async function readAndWriteGit(
   memory: RepoMemory,
@@ -241,10 +223,12 @@ async function readAndWriteGit(
     const directory = await calls.cwd();
     const facts = directory === "" ? undefined : await readRepo(calls, directory);
     const before = memory.writer.copy.statuslineRepo;
-    const value = repoValueOf(facts, before, options);
-    const key = pullRequestKey(value, options);
+    const key = pullRequestKey(facts, options);
+    const isNewBranch = key !== pullRequestKey(before, options);
+    const keptNumber = key === undefined || isNewBranch ? undefined : before?.pullRequest;
+    const value = facts === undefined ? null : withPullRequest(facts, keptNumber);
     await writeState(memory.writer, calls, "statuslineRepo", value);
-    if (before !== undefined && key !== undefined && key !== pullRequestKey(before, options)) {
+    if (before !== undefined && key !== undefined && isNewBranch) {
       // The read never rejects, and the git read does not wait for it.
       void readRepoPullRequest(memory, calls, options);
     }
