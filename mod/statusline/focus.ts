@@ -441,19 +441,33 @@ function openDialogKey(
 }
 
 /**
+ * The modifier keys that the mod reads of a key at the prompt, as `ui.key` gives them: each one
+ * is there only when the person held it with the key. Ctrl+F is the key `f` with `ctrl` (RES-301).
+ */
+export type Modifiers = { readonly ctrl?: true; readonly meta?: true };
+
+/**
  * A key at the prompt, as `ui.key` names it (R15.3). While the focus is on, Left and Right move
  * the focus between the focus stops (R15.2), and Esc ends the focus. The mod also takes Enter and
  * the hint keys of the focused pill, so the prompt does not get them; a hint key gives its
  * action. Each other key ends the focus and goes on to the prompt. The focused pill is the one
  * that the draw shows as focused (agent's choice 61). Enter opens the dialog of a pill that has
  * one, and while a dialog is open it gets each key (R15.5). The prototype reads a key in lower
- * case and does not read the modifier keys, so this function gets none.
+ * case, and so does this function.
+ * A key with Ctrl or Meta is no key of a pill and no key of a dialog (DEC-205): it ends the
+ * focus, which closes an open dialog, and it goes on to Claude Code. The prototype does not read
+ * the modifier keys, so there Ctrl+F acts as `f`.
  */
-function keyAtFocus(state: FocusState, key: string): KeyResult {
+function keyAtFocus(state: FocusState, key: string, modifiers: Modifiers): KeyResult {
   // While the rows show no focus stop, the keys read the focus stop of the state.
   const stop = shownStop(state) ?? state.stop;
   if (stop === undefined) {
     return { taken: false, changed: false };
+  }
+  if (modifiers.ctrl === true || modifiers.meta === true) {
+    state.stop = undefined;
+    state.dialog = undefined;
+    return { taken: false, changed: true };
   }
   const name = key.toLowerCase();
   if (state.dialog !== undefined && state.facts !== undefined) {
@@ -479,9 +493,10 @@ function keyAtFocus(state: FocusState, key: string): KeyResult {
  * A key can open a dialog in the pane, or close a dialog that is there (R15.5). The call that
  * opens or closes the pane is then the first of the actions, so the pane does not wait for a
  * call of the dialog, such as the effort command, which waits until the session is idle.
+ * `modifiers` are the modifier keys of the event; a key with none is a plain key.
  */
-export function focusKey(state: FocusState, key: string): KeyResult {
-  const result = keyAtFocus(state, key);
+export function focusKey(state: FocusState, key: string, modifiers: Modifiers = {}): KeyResult {
+  const result = keyAtFocus(state, key, modifiers);
   const pane = paneAction(state);
   return pane === undefined ? result : { ...result, actions: [pane, ...(result.actions ?? [])] };
 }

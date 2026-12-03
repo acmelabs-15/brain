@@ -30,7 +30,7 @@ import {
   paneAction,
   toggleFocus,
 } from "./focus";
-import type { BandFacts, FocusMemory, FocusState, ValueFacts } from "./focus";
+import type { BandFacts, FocusMemory, FocusState, Modifiers, ValueFacts } from "./focus";
 
 /**
  * What follows the actions of the mod, as `api.ts` gives it. It does not throw. No action and no
@@ -167,14 +167,19 @@ export type KeyTaken = {
  * the hook must answer in 50 ms (R16.8, `changeFocus`). The actions of a hint key or of an
  * applied dialog run beside the hook; their first call starts before the key answers, so the
  * calls keep the order of the keys. A key whose write did not land is not taken.
+ * `modifiers` are the modifier keys of the event: a key with Ctrl or Meta ends the focus and is
+ * not taken, as each key that is no key of the focus (DEC-205, `focusKey`).
  */
 export async function takeKey(
   memory: ModMemory,
   calls: ActionCalls & FocusCalls,
   after: AfterAction,
   key: string,
+  modifiers?: Modifiers,
 ): Promise<KeyTaken> {
-  const result = await changeFocus(memory.writer, calls, (state) => focusKey(state, key));
+  const result = await changeFocus(memory.writer, calls, (state) =>
+    focusKey(state, key, modifiers),
+  );
   const done =
     result?.actions === undefined
       ? Promise.resolve()

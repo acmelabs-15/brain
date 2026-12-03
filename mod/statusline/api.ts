@@ -588,7 +588,8 @@ export function noteStatuslinePaneClosed($: EngineInterface, e: PaneCloseInput):
  * on to the prompt (`takeKey`). The hook makes one read and one write of the focus value before
  * it answers (R16.8). The actions of the key run beside the hook. After a `$.config.set` of an
  * action the session read starts: the mod's own call raises no `config.set` hook of the mod
- * (R16.1).
+ * (R16.1). The event has the modifier keys that the person held with the key: a key with Ctrl
+ * or Meta is no key of the focus (DEC-205).
  */
 export async function takeStatuslineKey(
   $: EngineInterface,
@@ -601,7 +602,7 @@ export async function takeStatuslineKey(
       void readSession(drawState, valueCalls($), options);
     },
   };
-  const { taken } = await takeKey(drawState, focusHookCalls($), after, e.key);
+  const { taken } = await takeKey(drawState, focusHookCalls($), after, e.key, e);
   return taken;
 }
 
