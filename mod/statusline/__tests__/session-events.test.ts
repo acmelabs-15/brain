@@ -16,6 +16,7 @@ import {
   atSessionState,
   atTurnStep,
   atWelcomeDraw,
+  readGates,
   readSession,
   startValues,
 } from "../session-read";
@@ -145,6 +146,23 @@ describe("the note of turn.step for the effort level (R16.9)", () => {
 
     expect(await sessionNow()).toMatchObject({ effortStep: {}, effortNewer: "step" });
     expect(textOf(site.trees.at(-1) as Node)).not.toContain("max");
+  });
+
+  test("a note that comes while a gate of R1.2 is closed is not written (agent's choice 97)", async () => {
+    let setting: unknown = null;
+    const { host, calls, sessionNow } = await startedSession({
+      statusLineSetting: () => Promise.resolve(setting),
+    });
+    const before = await sessionNow();
+    // The person sets a `statusLine` command of their own, and the gate read finds it.
+    setting = { type: "command", command: "echo mine" };
+    await readGates(host.memory, calls, ON);
+
+    atTurnStep(host.memory, calls, ON, { effort: "low" });
+    await host.settle();
+
+    expect(before).toMatchObject({ directory: ROOT });
+    expect(await sessionNow()).toEqual(before);
   });
 });
 

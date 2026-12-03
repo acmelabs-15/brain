@@ -597,7 +597,9 @@ async function sessionForNote(
  * field stays as the writer's copy has it at the time of the write, so a write of the session
  * read that came first is not lost. The facts of the focus value follow, for the Model dialog
  * (`writeValueFacts`). A `Welcome` text that is the text of the note before is no new note
- * (agent's choice 69): nothing is written then, and it gives false. It never rejects.
+ * (agent's choice 69): nothing is written then, and it gives false. A note that comes while a
+ * gate of R1.2 is closed is not written either, and no read runs for it (R16.11, agent's choice
+ * 97). It never rejects.
  */
 async function noteEffort(
   memory: ValuesMemory,
@@ -605,6 +607,9 @@ async function noteEffort(
   options: OptionValues,
   note: EffortNote,
 ): Promise<boolean> {
+  if (isGateClosed(memory.writer.copy.statuslineHost)) {
+    return false;
+  }
   try {
     const session = await sessionForNote(memory, calls, options);
     const isTextOfBefore = "effortWelcome" in note && note.effortWelcome === session?.effortWelcome;
