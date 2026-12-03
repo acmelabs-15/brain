@@ -40,16 +40,13 @@ const LETTER_CODES = [
 
 /**
  * A Mono source with the characters and the mid dot that the glyph sets of R15.9 read, the
- * capital F among them, and the pill caps and the spacer that Brain Mono needs.
+ * capital F among them.
  */
 function terminalFont(): Uint8Array {
   const glyphs = [
     NOTDEF,
     ...LETTER_CODES.map((cp) => ({ cp, contours: SQUARE, advance: 1200 })),
     { cp: 0xb7, contours: SQUARE, advance: 1200 },
-    { cp: 0x28_00, contours: [], advance: 1200 },
-    { cp: 0xe0_b4, contours: SQUARE, advance: 1200 },
-    { cp: 0xe0_b6, contours: SQUARE, advance: 1200 },
   ];
   return writeFont(glyphs, TERMINAL_METRICS, new Map([[1, "Terminal Test"]]));
 }
@@ -226,7 +223,7 @@ describe("the command bun run statusline:font", () => {
     return { code: result.exitCode, out: result.stdout.toString(), err: result.stderr.toString() };
   }
 
-  test("a second build leaves one file of Brain and one of Brain Mono, and writes statusline-font.json", async () => {
+  test("a second build leaves one file, of the font Brain, and writes statusline-font.json", async () => {
     const [terminal, icons] = await sources();
     const fonts = path.join(work, "cli-fonts");
     const data = path.join(work, "cli-data");
@@ -234,12 +231,9 @@ describe("the command bun run statusline:font", () => {
     const second = run([terminal, icons, fonts], { CLAUDE_PLUGIN_DATA: data });
     expect(second).toMatchObject({ code: 0, err: "" });
     expect(second.out).toContain(`saved ${path.join(fonts, "Brain.ttf")}: the font Brain`);
-    expect(second.out).toContain(`saved ${path.join(fonts, "BrainMono.ttf")}: the font Brain Mono`);
     const files = await readdir(fonts);
-    files.sort();
-    expect(files).toEqual(["Brain.ttf", "BrainMono.ttf"]);
-    const families = await Promise.all(files.map((f) => familyOf(path.join(fonts, f))));
-    expect(families).toEqual(["Brain", "Brain Mono"]);
+    expect(files).toEqual(["Brain.ttf"]);
+    expect(await familyOf(path.join(fonts, "Brain.ttf"))).toBe("Brain");
     expect(await Bun.file(path.join(data, FONT_INFO)).json()).toEqual({
       family: "Brain",
       nerdFonts: "3.5.1",

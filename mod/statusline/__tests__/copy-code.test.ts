@@ -70,7 +70,7 @@ describe("the copy codes of a set of icons", () => {
   });
 });
 
-// The shapes of the statusline font (R10.3) and the shapes that Brain Mono adds (R10.5).
+// The shapes of the statusline font (R10.3), the two pill caps and the spacer.
 function range(first: number, last: number): number[] {
   return Array.from({ length: last - first + 1 }, (_, index) => first + index);
 }

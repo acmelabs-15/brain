@@ -1,20 +1,18 @@
-// The build of the statusline font `Brain` and the full font `Brain Mono` (SPEC-010 R10, DEC-124,
-// DEC-158, DEC-169), on Bun with no library. The metrics come from the Mono file of the person's
-// terminal style, the icons from the normal file of Google Sans Code Nerd Font (R10.2).
+// The build of the statusline font `Brain` (SPEC-010 R10, DEC-124, DEC-158), on Bun with no
+// library. The metrics come from the Mono file of the person's terminal style, the icons from the
+// normal file of Google Sans Code Nerd Font (R10.2).
 //
 // usage: bun run statusline:font -- TERMINAL.ttf ICONS.ttf FONT_FOLDER [DATA_FOLDER]
 //
 // Brain holds the shapes of R10.3, the glyph sets of the keyboard focus and the dialogs (R15.9)
 // and a copy of each icon of the name list of Nerd Fonts (R5.3).
 // It goes to FONT_FOLDER/Brain.ttf; statusline-font.json goes to DATA_FOLDER, by default the data
-// folder of the plugin, CLAUDE_PLUGIN_DATA (R10.6). Brain Mono, for Apple Terminal, holds the
-// letters of the Mono file and each glyph of Brain (R10.5); it goes to FONT_FOLDER/BrainMono.ttf.
+// folder of the plugin, CLAUDE_PLUGIN_DATA (R10.6).
 
-import { buildFullFont, FULL_FAMILY } from "./full-font";
 import { iconCopies, nerdFontsRelease } from "./icons";
 import type { SkippedIcon } from "./icons";
 import { NAME_LIST, nameListCodes } from "./names";
-import { saveFontFile, saveStatuslineFont } from "./output";
+import { saveStatuslineFont } from "./output";
 import { cellOf, statuslineShapes } from "./shapes";
 import {
   codeText,
@@ -61,7 +59,7 @@ export type BuildSources = {
 
 /**
  * The glyphs of the statusline font `Brain`: `.notdef`, the shapes of R10.3, the glyph sets of
- * R15.9 and the given copies. The full font `Brain Mono` holds them too (R10.5).
+ * R15.9 and the given copies.
  */
 export function statuslineGlyphs({ terminal, icons, copies }: BuildSources): Glyph[] {
   checkIconSource(icons);
@@ -124,24 +122,6 @@ export function buildStatuslineFontWithIcons(input: IconSources): BuiltFont {
   return { bytes: writeStatuslineFont(input.terminal, glyphs), ...found };
 }
 
-export type BuiltFonts = BuiltFont & {
-  /** The full font `Brain Mono` for Apple Terminal (R10.5). */
-  full: Uint8Array;
-};
-
-/**
- * Both outputs of the build: the statusline font `Brain` with each icon copy, and the full font
- * `Brain Mono` with the letters of the terminal style and the same glyphs (R10.3, R10.5).
- */
-export function buildFonts(input: IconSources): BuiltFonts {
-  const { glyphs, ...found } = glyphsWithIcons(input);
-  return {
-    bytes: writeStatuslineFont(input.terminal, glyphs),
-    full: buildFullFont({ terminal: input.terminal, statusline: glyphs }),
-    ...found,
-  };
-}
-
 async function readFont(file: string): Promise<SourceFont> {
   const source = Bun.file(file);
   if (!(await source.exists())) {
@@ -172,7 +152,7 @@ async function main(args: string[]): Promise<number> {
     return 2;
   }
   try {
-    const built = buildFonts({
+    const built = buildStatuslineFontWithIcons({
       terminal: await readFont(terminalFile),
       icons: await readFont(iconsFile),
       sources: nameListCodes(await Bun.file(NAME_LIST).text()),
@@ -194,11 +174,6 @@ async function main(args: string[]): Promise<number> {
     console.log(`wrote ${infoFile}`);
     for (const removedFile of removed) {
       console.log(`removed ${removedFile}: an older file of the font ${FAMILY}`);
-    }
-    const full = await saveFontFile({ bytes: built.full, fontFolder, family: FULL_FAMILY });
-    console.log(`saved ${full.file}: the font ${FULL_FAMILY}, ${built.full.length} bytes`);
-    for (const removedFile of full.removed) {
-      console.log(`removed ${removedFile}: an older file of the font ${FULL_FAMILY}`);
     }
     return 0;
   } catch (error) {

@@ -1,8 +1,7 @@
 // The output of the font build (SPEC-010 R10.6, DEC-158, RES-291 A4): the font file, written to
 // a temporary name and renamed, so a terminal never reads a half-written file; the removal of each
 // older file of the same family in the font folder, so two files never share the family; and
-// statusline-font.json, which tells the mod which icons the font holds (R5.4). The full font
-// Brain Mono (R10.5) is a second font file beside Brain, with its own family.
+// statusline-font.json, which tells the mod which icons the font holds (R5.4).
 
 import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -132,9 +131,9 @@ async function removeOlderFonts(folder: string, family: string, keep: string): P
 }
 
 /**
- * Saves a built font as its family name with no spaces and `.ttf`, such as `Brain.ttf` and
- * `BrainMono.ttf`, in the font folder, and removes each older file of the same family there. A
- * file of another family stays: Brain and Brain Mono each have their own file (R10.6).
+ * Saves a built font as its family name with no spaces and `.ttf`, such as `Brain.ttf`, in the
+ * font folder, and removes each older file of the same family there. A file of another family
+ * stays (R10.6).
  */
 export async function saveFontFile({
   bytes,

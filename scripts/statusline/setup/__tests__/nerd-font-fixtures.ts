@@ -50,15 +50,9 @@ export function nerdFontFileName(variant: Variant, style: string): string {
   return `GoogleSansCodeNerdFont${FILE_PARTS[variant]}-${style.replaceAll(" ", "")}.ttf`;
 }
 
-/** The bytes of one file of Google Sans Code Nerd Font of `release`, with a glyph at each more code. */
-export function nerdFontBytes(
-  variant: Variant,
-  style: string,
-  release = "3.5.1",
-  moreCodes: number[] = [],
-): Uint8Array {
-  const codes = [...CODES, ...moreCodes];
-  const glyphs = [NOTDEF, ...codes.map((cp) => ({ cp, contours: SQUARE, advance: 1200 }))];
+/** The bytes of one file of Google Sans Code Nerd Font of `release`. */
+export function nerdFontBytes(variant: Variant, style: string, release = "3.5.1"): Uint8Array {
+  const glyphs = [NOTDEF, ...CODES.map((cp) => ({ cp, contours: SQUARE, advance: 1200 }))];
   const names = new Map<number, string>([
     [1, `GoogleSansCode NF${variant === "normal" ? "" : variant[0]?.toUpperCase()}`],
     [2, BASIC_STYLES.has(style) ? style : "Regular"],
