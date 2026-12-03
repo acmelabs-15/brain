@@ -199,6 +199,23 @@ export function newStateWriter(): StateWriter {
 }
 
 /**
+ * Takes a state value into the writer's copy, as a read gave it: `session.start` does that for
+ * each value that Claude Code kept through a reload of the mod (R16.5). The copy takes the value
+ * only while it has none for that key. A write that came before the answer of the read has the
+ * newer value, and its copy stays: after a reload the `Welcome` site draws before `session.start`,
+ * and its note can write first (R16.4, agent's choice 95).
+ */
+export function takeIntoCopy<Key extends StateKey>(
+  writer: StateWriter,
+  key: Key,
+  value: StateValues[Key] | undefined,
+): void {
+  if (writer.copy[key] === undefined) {
+    writer.copy[key] = value;
+  }
+}
+
+/**
  * Two values are the same JSON text. Claude Code keeps a value as JSON, so a field that is
  * `undefined` is the same as an absent field.
  */

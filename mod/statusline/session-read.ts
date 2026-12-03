@@ -11,7 +11,7 @@
 import { startAccount, writeAccountValue } from "./account-facts";
 import type { AccountGetCalls, AccountReadCalls, AccountReadMemory } from "./account-facts";
 import type { CutSwitch } from "./actions";
-import { writeState, writeStateAgain } from "./atoms";
+import { takeIntoCopy, writeState, writeStateAgain } from "./atoms";
 import type { HostValue, SessionValue, StateRead, WriterCalls } from "./atoms";
 import { effortLevel, savedEffort } from "./effort";
 import type { ValueFacts } from "./focus";
@@ -479,34 +479,36 @@ export type ValueCalls = SessionReadCalls &
   FocusCalls;
 
 /**
- * Takes a state value into the writer's copy, as Claude Code holds it now. After a reload of the
- * mod the value is there, and in a new session it is absent. A failed read leaves the copy as it
- * is, and one line goes to the debug log.
+ * Reads a state value into the writer's copy, as Claude Code holds it now (`takeIntoCopy`). After
+ * a reload of the mod the value is there, and in a new session it is absent. A failed read leaves
+ * the copy as it is, and one line goes to the debug log.
  */
-async function takeIntoCopy<Key extends ReadKey>(
+async function readIntoCopy<Key extends ReadKey>(
   memory: ValuesMemory,
   calls: StateGetCalls & FocusCalls,
   key: Key,
 ): Promise<void> {
   try {
     const { value } = await calls.getState[key]();
-    memory.writer.copy[key] = value;
+    takeIntoCopy(memory.writer, key, value);
   } catch (error) {
     calls.log(`statusline state ${key}: not read, ${String(error)}`);
   }
 }
 
 /**
- * Takes the cut of the key `t` into the writer's copy, as Claude Code holds it now: after a
- * reload of the mod the new copy can then write it again after `/clear` (R16.5, agent's choice
- * 83). A failed read leaves the copy as it is, and one line goes to the debug log.
+ * Reads the cut of the key `t` into the writer's copy, as Claude Code holds it now
+ * (`takeIntoCopy`): after a reload of the mod the new copy can then write it again after `/clear`
+ * (R16.5, agent's choice 83). A failed read leaves the copy as it is, and one line goes to the
+ * debug log.
  */
-async function takeCutIntoCopy(
+async function readCutIntoCopy(
   memory: ValuesMemory,
   calls: CutReadCalls & WriterCalls,
 ): Promise<void> {
   try {
-    memory.writer.copy.statuslineSessionDirectoryCut = await calls.sessionDirectoryCut();
+    const cut = await calls.sessionDirectoryCut();
+    takeIntoCopy(memory.writer, "statuslineSessionDirectoryCut", cut);
   } catch (error) {
     calls.log(`statusline state statuslineSessionDirectoryCut: not read, ${String(error)}`);
   }
@@ -515,8 +517,9 @@ async function takeCutIntoCopy(
 /**
  * The start of the values in a copy of the mod (`session.start`, R16.5). A reload of the mod
  * keeps each state value: the new copy first reads each one into its writer's copy, so each read
- * then writes only what differs. It takes the cut of the key `t` into the copy too. In a new
- * session each value is absent, and each read writes its value.
+ * then writes only what differs. It reads the cut of the key `t` into the copy too. A value that
+ * a hook wrote before the answer of its read stays in the copy (`takeIntoCopy` of `atoms.ts`). In
+ * a new session each value is absent, and each read writes its value.
  * The gate read runs first. Each other read starts when it found the gates of R1.2 open; with a
  * closed gate each one waits for the gate read that finds them open (R16.11, `readGates`). It
  * never rejects.
@@ -527,9 +530,9 @@ export async function startValues(
   options: OptionValues,
 ): Promise<void> {
   await Promise.all([
-    takeIntoCopy(memory, calls, "statuslineSession"),
-    takeIntoCopy(memory, calls, "statuslineHost"),
-    takeCutIntoCopy(memory, calls),
+    readIntoCopy(memory, calls, "statuslineSession"),
+    readIntoCopy(memory, calls, "statuslineHost"),
+    readCutIntoCopy(memory, calls),
   ]);
   await readGates(memory, calls, options);
   if (!memory.reads.readsWait) {

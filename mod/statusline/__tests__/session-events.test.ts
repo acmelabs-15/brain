@@ -317,6 +317,53 @@ describe("the note of the Welcome site for the effort level (R16.9)", () => {
     expect(before).toMatchObject({ effortStep: { level: "xhigh" }, effortNewer: "step" });
     expect(await sessionNow()).toEqual(before);
   });
+
+  test("a reload of the mod: a note of a new text that is written before session.start took the session value stays", async () => {
+    const { host, calls, sessionNow } = await startedSession();
+    await welcomeSite(host, calls)("Fable 5.2 with low effort");
+    await host.settle();
+    // Each read of the session value has the value of its call, and answers when the test lets it.
+    const answers: (() => void)[] = [];
+    const held: StandIn = {
+      ...calls,
+      getState: {
+        ...calls.getState,
+        statuslineSession: async () => {
+          const read = await calls.getState.statuslineSession();
+          const answer = Promise.withResolvers<typeof read>();
+          answers.push(() => {
+            answer.resolve(read);
+          });
+          return answer.promise;
+        },
+      },
+    };
+
+    host.reload();
+    // The effort level changed in the reload: the site draws with a new text before
+    // `session.start` (RES-308), and the note reads the session value.
+    await welcomeSite(host, held)("Fable 5.2 with high effort");
+    await host.runTimers();
+    // `session.start` of the new copy reads the session value too, before the note wrote.
+    const started = startValues(host.memory, held, ON);
+    // The read of the note answers first, and the note writes. Then the read of the start
+    // answers, with the value of before the note.
+    answers[0]?.();
+    await host.runTimers();
+    answers[1]?.();
+    await started;
+    await host.settle();
+    // The next write from the writer's copy.
+    atSessionMeasure(host.memory, calls, usageWith(300_000));
+    await host.settle();
+
+    expect(answers).toHaveLength(2);
+    expect(await sessionNow()).toMatchObject({
+      effortWelcome: "Fable 5.2 with high effort",
+      effortNewer: "welcome",
+      context: { tokens: 300_000 },
+    });
+  });
 });
 
 describe("session.measure (R16.3)", () => {
