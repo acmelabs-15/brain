@@ -47,13 +47,12 @@ export type ScopeEntries = {
   readonly local: OptionValues;
 };
 
-/** The option values at the scope, with the entries of the two files of the project. */
-type ScopeValues = { readonly options: OptionValues; readonly entries: ScopeEntries };
-
 /** What the scope read gives one copy of the mod. */
-export type Scope = ScopeValues & {
+export type Scope = {
   /** The option values of this copy of the mod: the values at the scope, after the font check. */
   readonly options: OptionValues;
+  /** What the two settings files of the project set, for `/config`. */
+  readonly entries: ScopeEntries;
   /**
    * The switch is on at the scope, and the statusline font is not set up on this Mac (R1.7): the
    * options have the switch off.
@@ -120,7 +119,10 @@ function entryOptions(pluginConfigs: unknown): OptionValues {
  * When a read fails, the options are those of `register`, and one line goes to the debug log. It
  * never rejects.
  */
-async function valuesAtScope(calls: ScopeCalls, registered: OptionValues): Promise<ScopeValues> {
+async function valuesAtScope(
+  calls: ScopeCalls,
+  registered: OptionValues,
+): Promise<Pick<Scope, "options" | "entries">> {
   try {
     const [merged, project, local] = await Promise.all([
       calls.pluginConfigs.merged(),
