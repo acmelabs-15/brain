@@ -12,7 +12,7 @@
 // `dialogContent` (what it draws).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import type { Elements } from "../ui/cells";
-import { Dialog } from "../ui/dialog";
+import { Dialog, dialogLayout } from "../ui/dialog";
 import type { DialogProps, DialogSegmentControl } from "../ui/dialog";
 import { valueAfter } from "../ui/segment-control";
 import { itemAfter, toggled } from "../ui/select";
@@ -186,17 +186,24 @@ function hasNameEnding(directory: string): boolean {
 }
 
 /**
- * The call of Open in Finder on macOS (R15.6, DEC-194). `open <directory>` gives the directory
- * to Launch Services, which starts a package directory, such as `tool.app`, as a program. A
+ * The item Open in Finder on macOS (R15.6, DEC-194). `open <directory>` gives the directory to
+ * Launch Services, which starts a package directory, such as `tool.app`, as a program. A
  * directory is a package by the ending of its name. So for a name with an ending the call has
  * `-R`, which shows the directory selected in its parent folder and never starts it. Each other
- * directory opens in a Finder window.
+ * directory opens in a Finder window. The description says what Finder shows (agent's choice 87).
  */
-function openInFinder(directory: string): Action {
-  const argv = hasNameEnding(directory)
-    ? ["/usr/bin/open", "-R", directory]
-    : ["/usr/bin/open", directory];
-  return { call: "process.run", argv };
+function openInFinder(directory: string): DirectoryItem {
+  const selectsOnly = hasNameEnding(directory);
+  return {
+    title: "Open in Finder",
+    description: selectsOnly
+      ? "Shows the directory in its parent folder."
+      : "Shows the directory in a new Finder window.",
+    action: {
+      call: "process.run",
+      argv: selectsOnly ? ["/usr/bin/open", "-R", directory] : ["/usr/bin/open", directory],
+    },
+  };
 }
 
 /**
@@ -215,11 +222,7 @@ function directoryItems(facts: FocusFacts): readonly DirectoryItem[] {
           description: "Shows the directory in the file manager.",
           action: { call: "process.run", argv: ["xdg-open", directory] },
         }
-      : {
-          title: "Open in Finder",
-          description: "Shows the directory in a new Finder window.",
-          action: openInFinder(directory),
-        },
+      : openInFinder(directory),
     {
       title: "Open in Cursor",
       description: "Opens the directory as a project in Cursor.",
@@ -389,8 +392,18 @@ export const DIALOG_PANE = "brain-statusline-dialog";
  */
 export const PANE_MAX_ROWS = 40;
 
-/** The rows that an inline pane asks for: `rows` of `$.ui.open` (R15.5). A docked pane has none. */
+/**
+ * The fewest rows that an inline pane asks for: `rows` of `$.ui.open` (R15.5). The prototype
+ * asked for them for each dialog. A docked pane has no rows of its own.
+ */
 const PANE_ROWS = 24;
+
+/**
+ * The columns of the pane where `dialogPane` counts the rows of a dialog (agent's choice 89).
+ * The mod asks for the pane before Claude Code gives its width, and an inline pane is as wide as
+ * the terminal. At this width the description of the Model dialog takes one line.
+ */
+const PANE_COUNT_COLUMNS = 80;
 
 /**
  * Where a dialog draws (R15.5): the band above the prompt (`AbovePrompt`), or the pane, while
@@ -499,12 +512,17 @@ export function dialogProps(
  * The pane of a dialog, as `$.ui.open` gets it (R15.5, DEC-183): the options of the prototype
  * (`proto.tsx` line 295), with the title of the dialog. Claude Code draws the title only while
  * more than one pane is open.
+ * The pane asks for the rows that the dialog needs (DEC-199, agent's choice 89): the rows that
+ * the dialog takes in a pane of `PANE_COUNT_COLUMNS` columns, 26 for the Model dialog with its
+ * three controls. The prototype asked for 24 rows, and its inline pane cut the last 2 rows of
+ * that dialog. A dialog that needs fewer rows asks for the 24 rows of the prototype.
  */
 export function dialogPane(dialog: DialogState, facts: FocusFacts): DialogPane {
+  const props = dialogProps(dialog, facts, { columns: PANE_COUNT_COLUMNS, maxRows: PANE_MAX_ROWS });
   return {
     id: DIALOG_PANE,
-    title: dialogContent(dialog, facts).title,
-    rows: PANE_ROWS,
+    title: props.title,
+    rows: Math.max(PANE_ROWS, dialogLayout(props).rows.length),
     focus: true,
     closeOnEscape: true,
     holdToasts: true,

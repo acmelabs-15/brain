@@ -218,7 +218,8 @@ export function noteFacts(state: FocusState, memory: FocusMemory): void {
 
 /**
  * Closes the open dialog as Esc does (R15.5): the pill that owns it has the focus again. Esc, a
- * collapse of the band and a close of the pane by the person all close a dialog in this way.
+ * collapse of the band, a close of the pane by the person and a pane that Claude Code does not
+ * draw all close a dialog in this way.
  */
 function closeDialog(state: FocusState, dialog: DialogState): void {
   state.dialog = undefined;
@@ -285,6 +286,20 @@ export function paneAction(state: FocusState): Action | undefined {
   }
   state.paneOpen = pane !== undefined;
   return pane === undefined ? { call: "ui.close", id: DIALOG_PANE } : { call: "ui.open", pane };
+}
+
+/**
+ * Claude Code did not draw the pane of a dialog (R15.5, DEC-200): `$.ui.open` answered that the
+ * pane is not placed, or it rejected. The dialog in the pane closes as Esc does, so no dialog
+ * that does not show takes the keys. It gives the call that closes the pane, as Esc does: a pane
+ * that is not placed is open in Claude Code and not drawn. `undefined` when the dialog closed
+ * before the answer came.
+ */
+export function notePaneNotDrawn(state: FocusState): Action | undefined {
+  if (state.dialog !== undefined && state.dialogInPane) {
+    closeDialog(state, state.dialog);
+  }
+  return paneAction(state);
 }
 
 /**

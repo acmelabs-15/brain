@@ -80,12 +80,20 @@ const OPEN_IN_CURSOR: RecordedCall = {
 };
 /** The pane of a dialog while the band is collapsed, with the fields of R15.5. */
 const PANE_ID = "brain-statusline-dialog";
-const OPEN_PANE: RecordedCall = {
-  call: "ui.open",
-  args: [
-    { id: PANE_ID, title: "Model", rows: 24, focus: true, closeOnEscape: true, holdToasts: true },
-  ],
-};
+/** The rows that the pane of the prototype asked for: its inline pane shows no more. */
+const REFERENCE_PANE_ROWS = 24;
+/** The rows of the Model dialog in the pane, which the pane of the build asks for (DEC-199). */
+const MODEL_DIALOG_ROWS = 26;
+/** The call that opens the pane of the Model dialog, with the rows that it asks for. */
+function openPane(rows: number): RecordedCall {
+  return {
+    call: "ui.open",
+    args: [
+      { id: PANE_ID, title: "Model", rows, focus: true, closeOnEscape: true, holdToasts: true },
+    ],
+  };
+}
+const OPEN_PANE = openPane(REFERENCE_PANE_ROWS);
 const CLOSE_PANE: RecordedCall = { call: "ui.close", args: [{ id: PANE_ID }] };
 const SESSION_CUT = { plugin: "brain", key: "statuslineSessionDirectoryCut" };
 const CUT_OFF: RecordedCall = { call: "state.set", args: [SESSION_CUT, "off"] };
@@ -95,8 +103,6 @@ const CUT_ON: RecordedCall = { call: "state.set", args: [SESSION_CUT, "on"] };
 const ROW_END: FocusCell = { char: "\u{2800}" };
 /** The color that Claude Code paints under the body of a docked pane in fullscreen rendering. */
 const PANE_COLOR = "#262626";
-/** The rows that the pane of a dialog asks for (R15.5): an inline pane shows no more. */
-const PANE_ROWS = 24;
 
 /** The number of columns of the pane in a state. */
 function paneColumns(state: FocusState): number | undefined {
@@ -118,9 +124,21 @@ const EXCEPTIONS: readonly Exception[] = [
   {
     states: /^main-classic-\d+x\d+-(?:34|37)-/u,
     what: "Rows 25 and 26 of the dialog in the inline pane, the hint row and the bottom edge of the panel: the build draws them, and the reference does not have them.",
-    rule: "R15.5: the pane opens with `rows: 24`, and the inline pane of the classic renderer shows 24 rows of the 26 rows of the Model dialog. R15.11 (agent's choice 35): the reference keeps the rows that the screen shows.",
+    rule: "DEC-199 (R15.5): the pane of the prototype opened with `rows: 24`, so its inline pane in the classic renderer shows 24 rows of the 26 rows of the Model dialog. The build asks for 26 rows. R15.11 (agent's choice 35): the reference keeps the rows that the screen shows.",
     names: ({ at, row, column, reference }) =>
-      at === "pane" && column === undefined && (row ?? 0) >= PANE_ROWS && reference === undefined,
+      at === "pane" &&
+      column === undefined &&
+      (row ?? 0) >= REFERENCE_PANE_ROWS &&
+      reference === undefined,
+  },
+  {
+    states: /^main-[a-z]+-\d+x\d+-3[4-9]-/u,
+    what: "The rows of each `$.ui.open` call of the Model dialog, from state 34 on: the prototype asked for `rows: 24`, and the build asks for `rows: 26`.",
+    rule: "DEC-199 (R15.5, agent's choice 89): the mod asks for a pane with the rows that the dialog needs, 26 for the Model dialog. Each other field of the call is compared.",
+    names: ({ at, drawn, reference }) =>
+      at === "calls" &&
+      ((drawn === undefined && isDeepStrictEqual(reference, OPEN_PANE)) ||
+        (reference === undefined && isDeepStrictEqual(drawn, openPane(MODEL_DIALOG_ROWS)))),
   },
   {
     states: /^main-[a-z]+-\d+x\d+-(?:2[1-9]|3\d)-/u,

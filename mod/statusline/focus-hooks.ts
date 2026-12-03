@@ -27,6 +27,7 @@ import {
   noteBand,
   noteFacts,
   notePaneClosed,
+  notePaneNotDrawn,
   paneAction,
   toggleFocus,
 } from "./focus";
@@ -99,25 +100,44 @@ async function changeFocus<Result>(
 }
 
 /**
+ * Claude Code did not draw the pane of a dialog (R15.5, DEC-200): `$.ui.open` answered that the
+ * pane is not placed, or it rejected, and `runAction` wrote the line to the debug log. The
+ * dialog closes as Esc does, with the same change of the focus value: its pill has the focus, and
+ * the mod asks Claude Code to close the pane. It never rejects.
+ */
+async function closeDialogNotDrawn(
+  memory: ModMemory,
+  calls: ActionCalls & FocusCalls,
+): Promise<void> {
+  const close = await changeFocus(memory.writer, calls, notePaneNotDrawn);
+  if (close !== undefined) {
+    await runAction(calls, close);
+  }
+}
+
+/**
  * Runs the actions of a key or of a dialog in their order (R15.6, R15.7): each call ends before
  * the next one starts (DEC-189). A failed action draws nothing and writes one line to the debug
  * log (agent's choice 33), and the next action runs. The memory hears each action whose call
  * worked. The first call starts before this function gives its promise. It never rejects.
+ * When the call that opens the pane of a dialog fails, the dialog closes (`closeDialogNotDrawn`).
  * After an action that is no call of the pane, the site draws again: the draw learns the effort
  * level that an effort call set, which the memory holds. A new value of the session, such as
  * fast mode, shows when the next session read wrote it (R16.1). A call of the pane follows a
  * change of the focus, whose write draws each site.
  */
 export async function runActions(
-  memory: FocusMemory,
-  calls: ActionCalls,
+  memory: ModMemory,
+  calls: ActionCalls & FocusCalls,
   repaint: Repaint,
   actions: readonly Action[],
 ): Promise<void> {
   try {
     for (const action of actions) {
       if (await runAction(calls, action)) {
-        noteActionDone(memory, action);
+        noteActionDone(memory.focus, action);
+      } else if (action.call === "ui.open") {
+        await closeDialogNotDrawn(memory, calls);
       }
     }
   } catch (error) {
@@ -154,7 +174,7 @@ export async function takeKey(
   const done =
     result?.actions === undefined
       ? Promise.resolve()
-      : runActions(memory.focus, calls, repaint, result.actions);
+      : runActions(memory, calls, repaint, result.actions);
   return { taken: result?.taken === true, done };
 }
 

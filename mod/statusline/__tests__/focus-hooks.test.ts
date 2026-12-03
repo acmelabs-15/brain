@@ -338,6 +338,50 @@ describe("a draw and the focus value (R16.4)", () => {
   });
 });
 
+describe("a pane that Claude Code does not draw (R15.5, DEC-200)", () => {
+  /** The steps that open the Model dialog in the pane: the band collapses first. */
+  const OPEN_IN_PANE: readonly Step[] = [...OPEN_MODEL, "band-toggle", "return"];
+
+  // Without this rule the dialog stays open with no site that shows it, and takes each key.
+  test.each([
+    [
+      "answers that the pane is not placed",
+      () => Promise.resolve({ isPlaced: false, reason: "no-surface" }),
+      "statusline action ui.open: no-surface",
+    ],
+    [
+      "rejects",
+      () => Promise.reject(new Error("another plugin holds the pane")),
+      "statusline action ui.open: Error: another plugin holds the pane",
+    ],
+  ])(
+    "when $.ui.open %s, the dialog closes as Esc does: the focus stays on its pill, and one line goes to the debug log",
+    async (_answer, openPane, line) => {
+      const mod = await startedMod("full-210x60", { actions: { openPane } });
+      // A session whose pane opens, and Esc in its dialog.
+      const withEsc = await startedMod();
+      await take(withEsc, [...OPEN_IN_PANE, "escape"]);
+
+      await take(mod, OPEN_IN_PANE);
+
+      const focus = await focusNow(mod);
+      expect({
+        focus,
+        stop: focus.stop,
+        // The mod asks Claude Code to close the pane, as Esc does: a pane that is not placed is
+        // open and not drawn. The stand-in of this test does not record its open call.
+        calls: mod.recorder.calls,
+        logged: mod.recorder.logged,
+      }).toEqual({
+        focus: await focusNow(withEsc),
+        stop: "model",
+        calls: [{ call: "ui.close", args: [{ id: PANE_ID }] }],
+        logged: [line],
+      });
+    },
+  );
+});
+
 describe("a reload of the mod (R16.8, agent's choice 80)", () => {
   test("keeps the focus and a dialog in the band", async () => {
     const mod = await startedMod();

@@ -1035,6 +1035,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - [ ] Peter looks at the multi select in its test dialog (`BRAIN_STATUSLINE_TEST_DIALOG=1`, then `g`), beside the 4.21 captures of runs h92 and h93.
 - [ ] With Peter's approval at that time: Open in Finder, Open in Cursor and Copy path on his Mac; a model change, an effort change and, as R14 says, fast mode on his login.
 - [x] One session on Peter's login shows whether the built-in guard loads (R16.16). Answered with no new run: the debug logs of the two approved login runs of RES-305 (checkpoint 25, Claude Code 2.1.334) each say "cc-plugin-sec-default@builtin not seated: no managed settings and not a Team or Enterprise organization (max)", and the machine has no managed settings file and no `managed-mcp.json`. So the guard does not load for Peter, and the `classic.*` hooks and the `session.compact` hook of the mod run. `GUARD-prep-result.md` in `session-6/` of the scratch folder has the log paths.
+- [ ] The second attached surface (the fix round of the focus phase, F1). Peter decided on 2026-12-02 in the question dialog ("Also the login run"): the dry probe runs again (`bun attach-probe.ts attach render` in `session-6/surface-check` of the scratch folder), and one run on his login joins a second surface with Remote Control, with his approval at that time and about 5 minutes of him with his phone or a browser. The run can end with "no surface attached". `SURFACE-prep-result.md` in `session-6/` has the facts and the full list of the run.
 - [ ] Peter sees the agent's choices 45 to 85 of the spec.
 - [ ] Review with Peter before the release phase.
 
@@ -1307,13 +1308,15 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 ## Task 67: The screen test, the docs and the Changeset
 
-**Description:** Follow `docs/maintainers/changes.md`. Add two plans to the screen test: an effort change, and `/clear`. Add to `docs/statusline.md` when the model pill shows a new effort level, the two store values, what each plugin can read in the state values, and that the cut of the key `t` stays through `/clear`. Write the Changeset. One small change of the Directory dialog comes with the docs: for a directory with a dotted name, the item Open in Finder says what Finder does (DEC-194).
+**Notes from task 68:** `T68-result.md` in the build results folder has what the docs must say: the plain text line (DEC-198), the pane rows (DEC-199, agent's choice 89), a pane that Claude Code does not draw (DEC-200), and the description of Open in Finder for a dotted name (agent's choice 87). Two known limits belong in `docs/statusline.md`: in a pane of fewer than 66 columns the last row of the Model dialog does not show; and a plain text line with a character that is 2 cells wide, such as a CJK name, is 1 cell too long for each such character. The screen test has the new plan `focus-pane.json`, which adds one session to the CI workflow.
+
+**Description:** Follow `docs/maintainers/changes.md`. Add two plans to the screen test: an effort change, and `/clear`. Add to `docs/statusline.md` when the model pill shows a new effort level, the two store values, what each plugin can read in the state values, and that the cut of the key `t` stays through `/clear`. Write the Changeset. The docs also cover what task 68 built: the plain text name, the pane rows, a pane that fails, and the description of Open in Finder for a dotted name.
 
 **Acceptance criteria:**
 - [ ] A plan types `/effort high` at idle and reads the new effort level on the model pill in the next second, in both renderers.
 - [ ] A plan types `/clear` and reads the same pills after it, in both renderers.
 - [ ] `docs/statusline.md` names the two store values, the state values that another plugin can read, with the account figures, and the 5-second read for a change that no event tells, in ASD-STE100 and the glossary's words.
-- [ ] On macOS, for a directory with a dotted name, the item Open in Finder has the description "Shows the directory in its parent folder.", because Finder shows that directory selected in its parent folder and does not open it (DEC-194). Each other directory keeps "Shows the directory in a new Finder window." One test with `/work/x.app`. The text is an agent's choice: the task adds it to the spec at R15.6 with the next free number, and `docs/statusline.md` agrees. No golden state has a dotted name, so the replay does not change.
+- [ ] `docs/statusline.md` agrees with what task 68 built (DEC-198, DEC-199, DEC-200 and the agent's choice 87).
 - [ ] A Changeset names the change for a user.
 
 **Verification:**
@@ -1323,9 +1326,6 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - `scripts/statusline/screen/plans/effort.json` (new)
 - `scripts/statusline/screen/plans/clear.json` (new)
 - `scripts/statusline/screen/run.ts`
-- `mod/statusline/dialogs.ts`
-- `mod/statusline/__tests__/dialogs.test.ts`
-- `specs/SPEC-010-statusline/spec.md`
 - `docs/statusline.md`
 - `.changeset/` (one new file)
 
@@ -1338,14 +1338,15 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Notes from the decision records:** (1) DEC-199 does not say how the mod counts "the rows that the dialog needs"; this task defines it in R15.5, as an agent's choice. (2) The replay already has an exception for the rows 25 and 26 of the dialog in the inline pane (`focus-golden.test.ts`, near lines 118 to 124), and its rule text cites `rows: 24`; this task changes that text.
 
 **Acceptance criteria:**
-- [ ] DEC-198: for a directory name with a character that has no raised glyph in the statusline font (the font has them for "!" to "~"), the description of the Directory dialog is one line of plain text with the complete name, 60 px above the first item. Each other name draws as before. One test with a name such as "café".
-- [ ] DEC-199: the mod asks Claude Code for a pane with the rows that the dialog needs, 26 for the Model dialog. The replay gets one named exception for the rows of the recorded `$.ui.open` call, with DEC-199 as its reason; the entry fails when it names no difference in one of its states.
-- [ ] DEC-199: one session of the screen test in the classic renderer shows whether the inline pane gives the 26 rows. The result file says what the pane shows; if the cut stays, the main session tells Peter.
-- [ ] DEC-200: when `$.ui.open` answers that the pane is not placed, or rejects, the dialog closes as Esc does, the focus stays on its pill, and one line goes to the debug log. One test for each of the two answers.
-- [ ] The replay passes with no other new exception, and the default look check passes with no change of test data.
+- [x] DEC-198: for a directory name with a character that has no raised glyph in the statusline font (the font has them for "!" to "~"), the description of the Directory dialog is one line of plain text with the complete name, 60 px above the first item. Each other name draws as before. One test with a name such as "café".
+- [x] DEC-199: the mod asks Claude Code for a pane with the rows that the dialog needs, 26 for the Model dialog. The replay gets one named exception for the rows of the recorded `$.ui.open` call, with DEC-199 as its reason; the entry fails when it names no difference in one of its states.
+- [x] DEC-199: one session of the screen test in the classic renderer shows whether the inline pane gives the 26 rows. The result file says what the pane shows; if the cut stays, the main session tells Peter.
+- [x] DEC-200: when `$.ui.open` answers that the pane is not placed, or rejects, the dialog closes as Esc does, the focus stays on its pill, and one line goes to the debug log. One test for each of the two answers.
+- [x] On macOS, for a directory with a dotted name, the item Open in Finder has the description "Shows the directory in its parent folder.", because Finder shows that directory selected in its parent folder and does not open it (DEC-194). Each other directory keeps "Shows the directory in a new Finder window." One test with `/work/x.app`. The text is the agent's choice 87: the task adds it to the spec at R15.6. No golden state has a dotted name, so the replay does not change.
+- [x] The replay passes with no other new exception, and the default look check passes with no change of test data.
 
 **Verification:**
-- [ ] `bun test mod/statusline mod/ui`; `bun run validate`; `bun run statusline:screen` with the focus plan in both renderers.
+- [x] `bun test mod/statusline mod/ui`; `bun run validate`; `bun run statusline:screen` with the focus plan in both renderers.
 
 **Files likely touched:**
 - `mod/statusline/dialogs.ts`
