@@ -8,6 +8,8 @@ This plan builds the statusline feature of SPEC-010 in six phases, as DEC-126 as
 
 Rows 39 to 56 add the answers of rows 80 to 92 of IDEA-022 (row 87, a draft for Peter's review). Three small slices change the pills: the fixed cuts of the three names with the mark `…`, and the warning colors with the effort `medium`. The focus phase then moves the frozen reference into the repo, builds the shared components of `mod/ui/`, adds the glyph sets to the font build, and builds the focus, the pill hints, the two dialogs and the pane. It ends with the replay of the 174 golden states, the setup of the focus key, and a checkpoint where Peter compares the build with the frozen prototype. Peter chose the place on 2026-12-02 (option B): rows 39 to 41 come before checkpoint 25, and the focus rows 42 to 56 come after checkpoint 25 and before checkpoint 30. So Peter's switch at checkpoint 30 already sets up the focus key and the new code ranges. Each focus row lists task 23 beside checkpoint 25, because it builds on the finished pills.
 
+Rows 57 to 67 build SPEC-010 R16 "State and events" (DEC-195, DEC-196): the stand-in with state values and a store, then the focus, the session values, the events, the effort level, git, the account value, the timer, the two store values, and last the screen test, the docs and the Changeset. Peter approved their order on 2026-12-02 ("this order looks good") and moved checkpoint 56 behind them. Each task from 58 to 66 changes `mod/statusline/api.ts`, so each of these rows also lists the row before it, and the rows run one at a time. The replay of the 174 golden states and the default look check pass after each task.
+
 ## Decisions
 - DEC-122: The worktree icon is nf-cod-worktree_small
 - DEC-123: The mod draws all of the statusline
@@ -141,19 +143,41 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 53 | The replay of the 174 golden states, and the focus plan of the screen test | task | resolved | 16, 20, 25, 52 | 6b0d8859 (merge of bd6cf322); `bun test mod/statusline/__tests__/focus-golden.test.ts`: 174 of 174 states pass, with 4 exceptions in one table, each with its rule; `bun run statusline:screen` on macOS: pass, 18 sessions, 129 PASS lines, the focus plan with 29 PASS lines in each renderer; CI run https://github.com/acmelabs-15/brain/actions/runs/46982728259 on 6b0d8859 with one temporary trigger commit: success on both legs, each on 2.1.334, because `latest` on npm is 2.1.334; `bun run check` on 6b0d8859: 2484 tests pass, 0 fail; 136 older golden tests that the replay covers are removed |
 | 54 | The setup: the Ctrl+X S binding and the four new code ranges | task | resolved | 23, 25 | b1bb83b2 (merge of fda683d3), then a3e8ece0 (the two defects of the five-axis review); `bun test scripts/statusline/setup`: 141 pass, 3 skip; `bun run check` on a3e8ece0: 2191 tests pass, 0 fail; Peter's real config files have the same SHA-256 before and after |
 | 55 | `STATUSLINE.md`, the docs and the evaluation for the cuts and the focus | task | resolved | 20, 25, 39, 54 | 10dd7334 (merge of fe7f4c53); evaluation on Peter's login, with his approval: `setup/statusline-setup` and `setup/statusline-off`, 2 runs each on Opus 5.5, each grader passes, $1.50; `bun run check` on 10dd7334: 2204 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; the wave review has not run (Open questions) |
-| 56 | Checkpoint 5: the focus and the dialogs beside the frozen prototype | checkpoint | open | 25, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55 | — |
+| 56 | Checkpoint 5: the focus and the dialogs beside the frozen prototype | checkpoint | open | 25, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67 | — |
+| 57 | The stand-in with state values and a store, and the writer | task | open | — | — |
+| 58 | The focus as a state value | task | open | 57 | — |
+| 59 | The session value and the session read | task | open | 57, 58 | — |
+| 60 | The event hooks and the events of the session | task | open | 58, 59 | — |
+| 61 | The effort level | task | open | 58, 60 | — |
+| 62 | Git and the pull request number as a state value | task | open | 59, 60, 61 | — |
+| 63 | The account value | task | open | 58, 59, 62 | — |
+| 64 | The timer and the clock | task | open | 59, 62, 63 | — |
+| 65 | The store: the pull request entries | task | open | 62, 64 | — |
+| 66 | The store: the account data moves | task | open | 63, 64, 65 | — |
+| 67 | The screen test, the docs and the Changeset | task | open | 57, 58, 59, 60, 61, 62, 63, 64, 65, 66 | — |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 56 (checkpoint) |
-| 2 | 30 (checkpoint) |
-| 3 | 33, 35 |
-| 4 | 34 (checkpoint) |
-| 5 | 37 |
-| 6 | 38 (checkpoint) |
+| 1 | 57 |
+| 2 | 58 |
+| 3 | 59 |
+| 4 | 60 |
+| 5 | 61 |
+| 6 | 62 |
+| 7 | 63 |
+| 8 | 64 |
+| 9 | 65 |
+| 10 | 66 |
+| 11 | 67 |
+| 12 | 56 (checkpoint) |
+| 13 | 30 (checkpoint) |
+| 14 | 33, 35 |
+| 15 | 34 (checkpoint) |
+| 16 | 37 |
+| 17 | 38 (checkpoint) |
 
-Critical path, 6 rows: 56, 30, 33, 34, 37, 38.
+Critical path, 17 rows: 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
@@ -184,5 +208,5 @@ Phases that share a wave: none.
 - The two questions of task 51 are decided: the effort level by DEC-195 and SPEC-010 R16.9 (the events of RES-307 write its state value), and fast mode off by DEC-193.
 - The fix round is merged as `472b5753` (merge of `d7c17e81`), after the one review of the focus phase on `9b7fca13..6b0d8859` (`W56-merged-list.md` and `W56-fix-result.md` in the build results folder): the four required findings of the review, DEC-192, DEC-193, DEC-194 and the defect of task 55, each as one commit. `bun run check` on `472b5753`: 2491 tests pass, 0 fail; `bun run validate` on `d7c17e81`: accepted with one approved warning; `bun run statusline:screen`: pass, 129 PASS lines; the 174 states pass with no new exception. A real session must still show three things at checkpoint 56: the row "plugin panel hidden" with the one-cell row of the build, a second attached surface, and Open in Finder on a folder `x.app`. Not built: the effort level (RES-307), which waits for the spec part "State and events". What the round built: DEC-194: Open in Finder runs `open -R` for a directory with a dotted name (`directoryItems` of `dialogs.ts`, one test with `/work/x.app`). DEC-192 (RES-306): while the focus is on and the band is collapsed, the band hook gives one row; the replay keeps its band collapsed. DEC-193: while fast mode is on, `f`, its hint and the FAST MODE control stay usable for the change to off (`canSwitchFastMode` of `focus.ts`, `modelControls` of `dialogs.ts`). The fix round runs after the merge of task 53, with the findings of the review.
 - For checkpoint 56, from task 52 (`T52-result.md`, part "Questions"): in the classic renderer the inline pane shows 24 of the 26 rows of the Model dialog: the hint row and the bottom edge of the panel are cut, in the reference too. Peter sees it at his look.
-- SPEC-010 R16 "State and events" is in the spec since 2026-12-02 (DEC-195, DEC-196, RES-307, RES-308), with the older rules changed in place. Its 11 tasks have no rows in this plan yet: their blocks are in `SPEC-state-tasks.md` in the build results folder, as tasks 57 to 67, and Peter approved their order in the question dialog ("this order looks good"). The rows come first, then the build starts when Peter says so. Checkpoint 56 comes after task 67.
+- SPEC-010 R16 "State and events" is in the spec since 2026-12-02 (DEC-195, DEC-196, RES-307, RES-308), with the older rules changed in place. Its 11 tasks are the rows 57 to 67, with their blocks in `todo.md`, from `SPEC-state-tasks.md` in the build results folder. Peter approved their order in the question dialog ("this order looks good"). The edge from each row of 59 to 66 to the row before it is the main session's addition for the shared file `mod/statusline/api.ts`; Peter has not reviewed the size and the boundaries of these rows. The build starts when Peter says so. Checkpoint 56 comes after task 67. Task 67 also changes the description of Open in Finder for a directory with a dotted name (Peter, 2026-12-02).
 - Row 36 is closed with both cases marked as not tested (R14): Peter's kick-off prompt of 2026-12-02 gave no seat and no key. When a person with a Team or Enterprise seat or a Console API key is available, the tests of RES-284 can still run, with Peter's approval.

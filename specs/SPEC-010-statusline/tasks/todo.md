@@ -1034,4 +1034,295 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - [ ] The agent opens two Ghostty windows: the frozen prototype (`final/launch.zsh`) and the built mod with the built `Brain` and the new map. Peter compares the focus, the hints and both dialogs in fullscreen rendering and in the classic renderer (DEC-185, R15.12). The agent tells Peter when to load the Ghostty config again and open a new window.
 - [ ] Peter looks at the multi select in its test dialog (`BRAIN_STATUSLINE_TEST_DIALOG=1`, then `g`), beside the 4.21 captures of runs h92 and h93.
 - [ ] With Peter's approval at that time: Open in Finder, Open in Cursor and Copy path on his Mac; a model change, an effort change and, as R14 says, fast mode on his login.
+- [ ] With Peter's approval at that time: one session on his login shows whether the built-in guard loads (R16.16). It needs no model request.
+- [ ] Peter sees the agent's choices 45 to 85 of the spec.
 - [ ] Review with Peter before the release phase.
+
+## Task 57: The stand-in with state values and a store, and the writer
+
+**Note for tasks 57 to 67:** these tasks build SPEC-010 R16 "State and events" (DEC-195, DEC-196). The replay of the 174 golden states (R15.11) and the default look check (R13) pass after each task; only task 61 adds an exception to the replay. A task reads RES-307 and RES-308 for its facts, and it runs no session on a login. Each task from 58 to 66 changes `mod/statusline/api.ts`, so the tasks run one after the other, in the order of their numbers.
+
+**Description:** Give the two stand-ins for the mods API state values and a store, with the rules of Claude Code that SPEC-010 R16.13 names. Write `mod/statusline/atoms.ts`: the five new state values of R16.2 as atoms, the writer's copy of each one (agent's choice 75), and the write after a draw (agent's choice 76). Declare the five values in `types/index.d.ts`. No hook uses the writer in this task, so the mod acts as before.
+
+**Acceptance criteria:**
+- [ ] The stand-in has a version for each state value; a write with a wrong `ifVersion` gives `isSet: false`; a value that is not written reads as absent at version 0.
+- [ ] The stand-in refuses a write while one of its draws runs, and it runs a draw again after a write of a value that the draw read, also for an equal value.
+- [ ] A stand-in `/clear` removes each state value with no `lasts`. A stand-in reload keeps each one and gives the mod a new memory.
+- [ ] The stand-in store has a version for each key, and it stays through a stand-in session end.
+- [ ] The writer writes only a value that differs from its copy. After a refusal it writes again through `$.clock.after(0)`, 5 times at most, and then writes one line to the debug log. It can write each value again from its copy.
+- [ ] `types/index.d.ts` declares `statuslineSession`, `statuslineRepo`, `statuslineAccount`, `statuslineHost` and `statuslineFocus` with the shapes of R16.2, and each call names `plugin` and `key` as literals.
+- [ ] The replay and the default look check pass with no change of test data.
+
+**Verification:**
+- [ ] `bun test mod/statusline scripts/statusline/golden`; `bun run typecheck`; `bun run validate`, which lists the five new state values.
+
+**Files likely touched:**
+- `mod/statusline/atoms.ts` (new)
+- `mod/statusline/__tests__/atoms.test.ts` (new)
+- `mod/statusline/__tests__/draw-stand-in.ts`
+- `scripts/statusline/golden/focus-stand-in.ts`
+- `types/index.d.ts`
+
+**Scope:** M
+
+## Task 58: The focus as a state value
+
+**Description:** Move the focus state into the state value `statuslineFocus` (R16.8, DEC-195). A key makes one read and one write of that value before it answers (agent's choice 79). The facts that a key and a dialog read become the field `facts` of the value: the focus command writes them, and until tasks 59 and 63 a draw writes them after the draw, at a change. The three writes that a draw makes today (`noteDraw`, `noteNoDraw`, `noteBand`) become writes after the draw (R16.4). The plain functions of `focus.ts` and `dialogs.ts` keep their inputs and results.
+
+**Acceptance criteria:**
+- [ ] The `ui.key` hook makes one `$.state.get` and one `$.state.set` with `ifVersion` before it answers; on a miss it reads and writes one more time. The actions run beside the hook, as before.
+- [ ] The draws of the statusline, the band and the pane read `statuslineFocus` and write nothing in the draw. A value that a draw learns is written through the writer, only at a change.
+- [ ] A test of the loop rule: a draw, its write, one more draw, and no further write.
+- [ ] A stand-in reload keeps the focus and a dialog in the band. A dialog in the pane closes: `session.start` calls `$.ui.close` for the pane and writes the dialog as closed, with the focus on its pill (agent's choice 80).
+- [ ] The mod calls no `$.ui.invalidate` for a change of the focus.
+- [ ] The replay passes all 174 states with no new exception. It does not compare the writes of the state value. The default look check passes.
+
+**Verification:**
+- [ ] `bun test mod/statusline`; `bun run validate`; `bun run statusline:screen` with the focus plan in both renderers.
+
+**Files likely touched:**
+- `mod/statusline/focus.ts`
+- `mod/statusline/focus-hooks.ts`
+- `mod/statusline/dialogs.ts`
+- `mod/statusline/api.ts`
+- `mod/statusline/draw.ts`
+- `mod/statusline/__tests__/focus.test.ts`
+- `mod/statusline/__tests__/focus-hooks.test.ts`
+- `mod/statusline/__tests__/focus-golden.test.ts`
+- `mod/statusline/__tests__/focus-reference.ts`
+
+**Scope:** L
+
+## Task 59: The session value and the session read
+
+**Description:** Write `mod/statusline/session-read.ts`: the session read of R16.1 (the directory, the model id, the usage and the `fast` row in one read, and the model name at a new model id), and the gate read. `session.start` makes each read one time and writes `statuslineSession` and `statuslineHost`. The draw reads the two values and makes no call for them. In this task the timer of each second still starts the session read and the gate read, so each value is as fresh as before.
+
+**Acceptance criteria:**
+- [ ] `session.start` writes `statuslineSession` and `statuslineHost`. In a stand-in reload the new copy first reads each value into its writer's copy, then reads and writes only what differs.
+- [ ] A draw makes no call of the stand-in but `$.ui.resolve`, `$.clock.now()` and the reads of its state values, for the values of this task.
+- [ ] The version of Claude Code, the platform and the switch of the test dialog are read one time for each copy of the mod. The two gates are read each 5 seconds.
+- [ ] While `statuslineSession` or `statuslineHost` is absent, the draw gives the tree of its last draw, and `next(e)` with no last draw (agent's choice 78).
+- [ ] The facts of the focus value come from the two state values while the focus is on.
+- [ ] The replay and the default look check pass with no change of test data.
+
+**Verification:**
+- [ ] `bun test mod/statusline`; `bun run validate`.
+
+**Files likely touched:**
+- `mod/statusline/session-read.ts` (new)
+- `mod/statusline/draw.ts`
+- `mod/statusline/api.ts`
+- `mod/statusline/start.ts`
+- `mod/statusline/__tests__/session-read.test.ts` (new)
+- `mod/statusline/__tests__/draw.test.ts`
+- `mod/statusline/__tests__/draw-stand-in.ts`
+
+**Scope:** M
+
+## Task 60: The event hooks and the events of the session
+
+**Description:** Add the events of the table of R16.3 and the cases of R16.5. New hooks `session.state`, `session.load` and `config.set`, registered only while the option `statusline` is `on` (agent's choice 74). `session.measure` writes the context and the usage limits that it carries. `turn.step` of the main conversation starts the session read and does not wait for it. `session.compact` writes the token count as absent (agent's choice 70). After `session.load` the mod writes each state value again from its writer's copy, the cut of the key `t` too (agent's choice 83), and then the session read corrects the context. An action of the mod reads again when its call resolved.
+
+**Acceptance criteria:**
+- [ ] One test for each event of R16.3 that this task adds: the stand-in raises the event, the state value changes, and the site draws one time.
+- [ ] `turn.step` passes its event on before the session read ends.
+- [ ] A stand-in `/clear`: each state value is there again after `session.load`, with the directory, the model, the effort notes, fast mode and the cut of the key `t` of before, and with no token count. The flag of the session-end message is not written again. Until the writes, the draw gives its last tree.
+- [ ] A stand-in compaction: the token count is absent after `session.compact` resolved with no `skip`, and it stays as it is for `trigger: "precompute"` and for a sub-agent.
+- [ ] The mod's own fast mode call and model call are followed by one session read.
+- [ ] With the option `statusline` `off` none of the three new hooks is registered.
+- [ ] The replay and the default look check pass with no change of test data.
+
+**Verification:**
+- [ ] `bun test mod/statusline`; `bun run validate`, which lists the three new hooks.
+
+**Files likely touched:**
+- `mod/register.ts`
+- `mod/statusline/api.ts`
+- `mod/statusline/session-read.ts`
+- `mod/statusline/atoms.ts`
+- `mod/statusline/focus-hooks.ts`
+- `mod/statusline/__tests__/session-events.test.ts` (new)
+
+**Scope:** M
+
+## Task 61: The effort level
+
+**Description:** Write R16.9 and the new R2.3. The two notes of the effort level are fields of `statuslineSession`: the effort level of the last `turn.step` of the main conversation, and the text of the last draw of the live `Welcome` site. The newer note wins. The `Welcome` hook writes its note after the draw, only for a new text (agent's choice 69). The mod reads `CLAUDE_CODE_EFFORT_LEVEL` one time at the start (agent's choice 84). The Model dialog opens with the effort level of the model pill, and `effortSet` goes (agent's choice 73).
+
+**Acceptance criteria:**
+- [ ] One test for each row of the case table of R16.9: the newer note wins in both orders; a `Welcome` draw with the same text is no new note; a text with no effort level goes on to the variable, the saved setting and `medium`; after a turn with `ultrathink` the level of that turn stays until the next note (agent's choice 85).
+- [ ] The variable counts only when it holds one of the five effort levels, and `claude plugin validate` lists its name.
+- [ ] `FocusState.effortSet` and `noteActionDone` for the effort level are gone. The Model dialog reads the effort level of the model pill.
+- [ ] The replay passes with one new entry in `EXCEPTIONS` for the 9 states `main` 32, 34 and 37: the EFFORT control has `medium` chosen, and the reference has `max`. The entry names R16.9, and it fails when it names no difference in one of its states. The recorded calls do not change.
+- [ ] The default look check passes with no change of test data.
+
+**Verification:**
+- [ ] `bun test mod/statusline`; `bun run validate`.
+
+**Files likely touched:**
+- `mod/statusline/effort.ts`
+- `mod/statusline/session-read.ts`
+- `mod/statusline/focus.ts`
+- `mod/statusline/api.ts`
+- `mod/register.ts`
+- `mod/statusline/__tests__/effort.test.ts`
+- `mod/statusline/__tests__/focus.test.ts`
+- `mod/statusline/__tests__/focus-golden.test.ts`
+
+**Scope:** S
+
+## Task 62: Git and the pull request number as a state value
+
+**Description:** Write R16.10. The git read and the pull request read write the state value `statuslineRepo`, and the draw reads it. The module flag `watchesGit` goes: the `classic.FileChanged` hook acts while the option `statusline` is `on`, compares no path, and starts one git read beside the draws (agent's choice 71). A read that changes nothing writes nothing. In this task the timer of each second still starts the git read each 5 seconds and the pull request read each 5 minutes; no draw starts a read.
+
+**Acceptance criteria:**
+- [ ] `watchesGit` is gone. A `classic.FileChanged` in a copy that got no `classic.SessionStart` starts one git read. Two events while a read runs start one more read, not two.
+- [ ] No draw waits for a git read after the first values are there, and no draw starts a read.
+- [ ] A git read with the same facts makes no write and no draw.
+- [ ] A new directory starts a git read. Outside a git working copy the value is `null`, and the repo pill does not show.
+- [ ] With the option `statusline` `off` the hook does nothing and names no watch path.
+- [ ] The replay and the default look check pass with no change of test data.
+
+**Verification:**
+- [ ] `bun test mod/statusline`; `bun run validate`.
+
+**Files likely touched:**
+- `mod/statusline/api.ts`
+- `mod/statusline/git.ts`
+- `mod/statusline/pull-request.ts`
+- `mod/statusline/draw.ts`
+- `mod/statusline/kept-read.ts`
+- `mod/statusline/__tests__/git.test.ts`
+- `mod/statusline/__tests__/pull-request.test.ts`
+- `mod/statusline/__tests__/draw.test.ts`
+
+**Scope:** M
+
+## Task 63: The account value
+
+**Description:** Write R16.7. The account read writes the state value `statuslineAccount`, and the account pills draw from it. The value holds only what the pills draw (agent's choice 81): the share used and the reset time of each usage pill, the figures of the usage credits pill, the weekly limit of the model, each with the time of its answer, and the two facts "the usage credits pill shows" and "usage credits are off". The rule "the account can run fast mode" reads the same value. The rates of R6.3 and the shared file do not change in this task.
+
+**Acceptance criteria:**
+- [ ] A test fails when `statuslineAccount` has a field that is not in the list of R16.7. The value has no token, no handle, no account id and no organization id.
+- [ ] The account pills, the progress icon of the model pill and the rule for fast mode read the state value. No draw reads the login, the config file or the shared file.
+- [ ] The age limits of R6.6 hold at each draw, from the time of each answer in the value.
+- [ ] A session with a token variable, with no login, or with `statuslineAccountData` `off` has the value of "no account data" (R6.7).
+- [ ] The test of success criterion 7 passes with no change.
+- [ ] The replay and the default look check pass with no change of test data.
+
+**Verification:**
+- [ ] `bun test mod/statusline`; `bun run validate`.
+
+**Files likely touched:**
+- `mod/statusline/account-facts.ts`
+- `mod/statusline/account-pills.ts`
+- `mod/statusline/fast-mode.ts`
+- `mod/statusline/draw.ts`
+- `mod/statusline/api.ts`
+- `mod/statusline/__tests__/account-facts.test.ts`
+- `mod/statusline/__tests__/account-pills.test.ts`
+- `mod/statusline/__tests__/fast-mode.test.ts`
+
+**Scope:** M
+
+## Task 64: The timer and the clock
+
+**Description:** Write R16.11 and the new R1.4. The repaint of each second goes. One timer of 5 seconds starts each read that is due: the session read, the git read and the gate read each 5 seconds; the account read and the round of the account data each minute; the pull request read each 5 minutes (agent's choice 68). At each tick the timer works out the texts that follow the clock, with no mods API call, and it calls `$.ui.invalidate("ui.render")` only when one differs from the last draw.
+
+**Acceptance criteria:**
+- [ ] A tick with no changed value and no changed clock text asks for no draw and writes no state value.
+- [ ] A tick at which the time to a reset shows another minute, or an age limit of R6.6 passed, calls `$.ui.invalidate` one time.
+- [ ] Each read runs at its period, with a stand-in clock: 5 seconds, 1 minute, 5 minutes. No read starts from a draw.
+- [ ] The mod calls `$.ui.invalidate` at no other place.
+- [ ] A start that runs again stops the timer of the start before it (R9.6).
+- [ ] The test of success criterion 7 passes: the rates of R6.3 hold with 4 sessions.
+- [ ] The replay and the default look check pass with no change of test data.
+
+**Verification:**
+- [ ] `bun test mod/statusline`; `bun run statusline:screen`.
+
+**Files likely touched:**
+- `mod/statusline/start.ts`
+- `mod/statusline/api.ts`
+- `mod/statusline/kept-read.ts`
+- `mod/statusline/pills-right.ts`
+- `mod/statusline/__tests__/start.test.ts`
+
+**Scope:** M
+
+## Task 65: The store: the pull request entries
+
+**Description:** Write the store value `statuslinePullRequests` of R16.6 (Peter, 2026-12-02; agent's choice 66 for the key and the fields) in `mod/statusline/store.ts`: a map from the root of a working tree to `{ branch, remote, number, readAt }`. `session.start` and a new branch read the entry of this working tree. The end of each pull request read writes it with `ifVersion`.
+
+**Acceptance criteria:**
+- [ ] A new stand-in session of a working tree whose entry has the same branch and remote writes the stored number into `statuslineRepo` at the start, before any read.
+- [ ] No read starts while that entry is younger than 5 minutes. An older entry shows and starts one read.
+- [ ] An entry of another branch or remote is not used.
+- [ ] The write at the end of a read removes each entry that is older than 24 hours.
+- [ ] Two stand-in sessions that write at one time: the write with the older version reads the value again and writes again.
+- [ ] The replay and the default look check pass with no change of test data.
+
+**Verification:**
+- [ ] `bun test mod/statusline`; `bun run validate`, which lists the store calls.
+
+**Files likely touched:**
+- `mod/statusline/store.ts` (new)
+- `mod/statusline/pull-request.ts`
+- `mod/statusline/api.ts`
+- `mod/statusline/__tests__/store.test.ts` (new)
+- `mod/statusline/__tests__/pull-request.test.ts`
+
+**Scope:** S
+
+## Task 66: The store: the account data moves
+
+**Description:** Move the shared account data of R6.5 from the file `statusline-account.json` into the store value `statuslineAccount` (R16.6, agent's choice 82). The fields and the rates of R6.3 do not change. The claim of a round and each answer are writes with `ifVersion`. `session.start` writes the stored figures into the state value `statuslineAccount`. The code for a file that is absent, empty or part-written goes, and so does the `$.process.hookEnv()` read for the data folder of that file.
+
+**Acceptance criteria:**
+- [ ] The claim: two stand-in sessions that claim one address at one time; one gets `isSet: true` and asks, the other reads again and does not ask.
+- [ ] The test of success criterion 7 passes on the store: 4 sessions, at most one usage request in 30 minutes and one credits request in 5 minutes, and a wait of 1 hour after a 429.
+- [ ] A new stand-in session shows the stored figures at once, inside the age limits of R6.6.
+- [ ] A session that takes no part in the account data (R6.2, R6.7) reads and writes no store value.
+- [ ] The mod reads and writes no file `statusline-account.json`. The docs name the old file as one that a person can remove.
+- [ ] The replay and the default look check pass with no change of test data.
+- [ ] With Peter's approval at that time: one session on his login shows the account pills from the store, as at checkpoint 2.
+
+**Verification:**
+- [ ] `bun test mod/statusline`; `bun run validate`; the run on Peter's login, with his approval.
+
+**Files likely touched:**
+- `mod/statusline/store.ts`
+- `mod/statusline/account-file.ts`
+- `mod/statusline/account.ts`
+- `mod/statusline/account-facts.ts`
+- `mod/statusline/api.ts`
+- `mod/statusline/__tests__/account-file.test.ts`
+- `mod/statusline/__tests__/account.test.ts`
+
+**Scope:** M
+
+## Task 67: The screen test, the docs and the Changeset
+
+**Description:** Follow `docs/maintainers/changes.md`. Add two plans to the screen test: an effort change, and `/clear`. Add to `docs/statusline.md` when the model pill shows a new effort level, the two store values, what each plugin can read in the state values, and that the cut of the key `t` stays through `/clear`. Write the Changeset. One small change of the Directory dialog comes with the docs: for a directory with a dotted name, the item Open in Finder says what Finder does (DEC-194).
+
+**Acceptance criteria:**
+- [ ] A plan types `/effort high` at idle and reads the new effort level on the model pill in the next second, in both renderers.
+- [ ] A plan types `/clear` and reads the same pills after it, in both renderers.
+- [ ] `docs/statusline.md` names the two store values, the state values that another plugin can read, with the account figures, and the 5-second read for a change that no event tells, in ASD-STE100 and the glossary's words.
+- [ ] On macOS, for a directory with a dotted name, the item Open in Finder has the description "Shows the directory in its parent folder.", because Finder shows that directory selected in its parent folder and does not open it (DEC-194). Each other directory keeps "Shows the directory in a new Finder window." One test with `/work/x.app`. The text is an agent's choice: the task adds it to the spec at R15.6 with the next free number, and `docs/statusline.md` agrees. No golden state has a dotted name, so the replay does not change.
+- [ ] A Changeset names the change for a user.
+
+**Verification:**
+- [ ] `bun run statusline:screen`; one CI run; `bun run check`; `bun run validate`.
+
+**Files likely touched:**
+- `scripts/statusline/screen/plans/effort.json` (new)
+- `scripts/statusline/screen/plans/clear.json` (new)
+- `scripts/statusline/screen/run.ts`
+- `mod/statusline/dialogs.ts`
+- `mod/statusline/__tests__/dialogs.test.ts`
+- `specs/SPEC-010-statusline/spec.md`
+- `docs/statusline.md`
+- `.changeset/` (one new file)
+
+**Scope:** S
