@@ -14,15 +14,7 @@ import type { SkippedIcon } from "./icons";
 import { NAME_LIST, nameListCodes } from "./names";
 import { saveStatuslineFont } from "./output";
 import { cellOf, statuslineShapes } from "./shapes";
-import {
-  codeText,
-  fontNames,
-  FontBuildError,
-  glyphCodes,
-  readSourceFont,
-  statuslineOs2,
-  writeFont,
-} from "./tables";
+import { codeText, fontNames, FontBuildError, readSourceFont, writeFont } from "./tables";
 import type { Glyph, SourceFont } from "./tables";
 import { uiLetterGlyphs, uiShapeGlyphs } from "./ui-glyphs";
 
@@ -58,40 +50,26 @@ export type BuildSources = {
 };
 
 /**
- * The glyphs of the statusline font `Brain`: `.notdef`, the shapes of R10.3, the glyph sets of
+ * The bytes of the statusline font `Brain`: `.notdef`, the shapes of R10.3, the glyph sets of
  * R15.9 and the given copies.
  */
-export function statuslineGlyphs({ terminal, icons, copies }: BuildSources): Glyph[] {
+export function buildStatuslineFont({ terminal, icons, copies }: BuildSources): Uint8Array {
   checkIconSource(icons);
-  if (icons.metrics().unitsPerEm !== terminal.metrics().unitsPerEm) {
+  const metrics = terminal.metrics();
+  if (icons.metrics().unitsPerEm !== metrics.unitsPerEm) {
     throw new FontBuildError(
       `${terminal.label} and ${icons.label} have different units per em: they are not one font family`,
     );
   }
   const cell = cellOf(terminal);
-  return [
+  const glyphs: Glyph[] = [
     { cp: null, contours: [], advance: cell.width },
     ...statuslineShapes(cell),
     ...uiShapeGlyphs(terminal),
     ...uiLetterGlyphs(terminal),
     ...copies,
   ];
-}
-
-/** The bytes of the statusline font `Brain` with the given glyphs of `statuslineGlyphs`. */
-function writeStatuslineFont(terminal: SourceFont, glyphs: Glyph[]): Uint8Array {
-  const metrics = terminal.metrics();
-  return writeFont(
-    glyphs,
-    metrics,
-    fontNames(FAMILY, terminal, SOURCE_NAME_IDS),
-    statuslineOs2(metrics, glyphCodes(glyphs)),
-  );
-}
-
-/** The bytes of the statusline font `Brain`: the shapes of R10.3 and the given copies. */
-export function buildStatuslineFont(sources: BuildSources): Uint8Array {
-  return writeStatuslineFont(sources.terminal, statuslineGlyphs(sources));
+  return writeFont(glyphs, metrics, fontNames(FAMILY, terminal, SOURCE_NAME_IDS));
 }
 
 export type BuiltFont = {
@@ -106,20 +84,19 @@ export type BuiltFont = {
 /** The two sources and the codes of the icons to copy, such as the codes of the name list. */
 export type IconSources = Omit<BuildSources, "copies"> & { sources: Iterable<number> };
 
-/** The glyphs of the statusline font with a copy of each icon, and what the copy step found. */
-function glyphsWithIcons({ terminal, icons, sources }: IconSources) {
-  const nerdFonts = nerdFontsRelease(icons);
-  const { copies, sourceCodes, skipped } = iconCopies(icons, sources, cellOf(terminal));
-  return { glyphs: statuslineGlyphs({ terminal, icons, copies }), nerdFonts, sourceCodes, skipped };
-}
-
 /**
  * The statusline font with a copy of each icon of `icons` at the codes `sources`, such as the
  * codes of the name list of Nerd Fonts (R10.3, R5.3).
  */
-export function buildStatuslineFontWithIcons(input: IconSources): BuiltFont {
-  const { glyphs, ...found } = glyphsWithIcons(input);
-  return { bytes: writeStatuslineFont(input.terminal, glyphs), ...found };
+export function buildStatuslineFontWithIcons({ terminal, icons, sources }: IconSources): BuiltFont {
+  const nerdFonts = nerdFontsRelease(icons);
+  const { copies, sourceCodes, skipped } = iconCopies(icons, sources, cellOf(terminal));
+  return {
+    bytes: buildStatuslineFont({ terminal, icons, copies }),
+    nerdFonts,
+    sourceCodes,
+    skipped,
+  };
 }
 
 async function readFont(file: string): Promise<SourceFont> {
