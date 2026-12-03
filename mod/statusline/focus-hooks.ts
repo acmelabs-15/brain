@@ -1,8 +1,8 @@
 // What each hook of the keyboard focus does with the focus state (SPEC-010 R15.1, R15.3, R15.5 to
 // R15.7, R16.8; "Code Style"): the run of the actions, a key, a wheel tick, the command of the
 // focus, the start of a copy of the mod, a draw of the band, a draw of the pane, a close of the
-// pane, and the write of the facts that a read of the session made. It also holds the cut that the key `t` turned
-// off and that the timer puts back (R15.6, DEC-206).
+// pane, and the write of the facts that a read of the session made. It also holds the cut that
+// the key `t` turned off and that the timer puts back (R15.6, DEC-206).
 // The focus state is the state value `statuslineFocus` (DEC-195). A key, the command, a close of
 // the pane and a write of the facts read the value, change it and write it with `ifVersion`. A
 // draw reads the value and writes nothing in the draw: what it learned goes through the writer
