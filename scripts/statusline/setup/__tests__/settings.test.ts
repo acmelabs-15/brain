@@ -30,6 +30,49 @@ afterEach(async () => {
   await rm(work, { recursive: true, force: true });
 });
 
+const script = path.join(import.meta.dir, "..", "settings.ts");
+
+/** One install of Brain in the answer of `claude plugin list --json` (Claude Code 2.1.335). */
+function install(scope: string, projectPath?: string): Record<string, unknown> {
+  return {
+    id: "brain@acmelabs",
+    version: "0.13.0",
+    scope,
+    enabled: true,
+    ...(projectPath === undefined ? {} : { projectPath }),
+  };
+}
+
+/**
+ * Runs the script with `plugins` as the answer of `claude plugin list --json`, given as a file. No
+ * test runs `claude`.
+ */
+async function run(
+  plugins: unknown[],
+  ...args: string[]
+): Promise<{ code: number; answer: unknown }> {
+  const pluginList = path.join(work, "plugin-list.json");
+  await Bun.write(pluginList, JSON.stringify(plugins));
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      script,
+      ...args,
+      "--plugin-list",
+      pluginList,
+      "--project",
+      paths.projectDir,
+      "--managed-dir",
+      managedDir,
+      "--managed-plist",
+      path.join(work, "no.plist"),
+    ],
+    { env: { PATH: process.env.PATH, HOME: work, CLAUDE_CONFIG_DIR: paths.configDir } },
+  );
+  const text = await new Response(child.stdout).text();
+  return { code: await child.exited, answer: JSON.parse(text) };
+}
+
 const userSettingsText = `{
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "model": "opus",
@@ -196,39 +239,96 @@ describe("the statusline switch of the user settings", () => {
   });
 });
 
+describe("read: the install scope of the plugin and its settings file", () => {
+  // Each row: the name, the installs of `claude plugin list --json` for a project folder, the
+  // scope that decides, and its settings file below the work folder.
+  const installs: [string, (project: string) => unknown[], string, string][] = [
+    ["a user install", () => [install("user")], "user", "config/settings.json"],
+    [
+      "a project install of this project",
+      (project) => [install("project", project)],
+      "project",
+      "project/.claude/settings.json",
+    ],
+    [
+      "a project install of another project, which does not count",
+      () => [install("project", "/another/project"), install("user")],
+      "user",
+      "config/settings.json",
+    ],
+    [
+      "a local and a project install, where local decides",
+      (project) => [install("project", project), install("local", project)],
+      "local",
+      "project/.claude/settings.local.json",
+    ],
+    [
+      "a managed install, which gives the user settings",
+      () => [install("managed")],
+      "managed",
+      "config/settings.json",
+    ],
+  ];
+
+  test.each(installs)("%s", async (_name, plugins, scope, file) => {
+    const read = await run(plugins(paths.projectDir), "read");
+
+    expect(read.code).toBe(0);
+    expect(read.answer).toMatchObject({ install: { scope, file: path.join(work, file) } });
+  });
+
+  test("no install stops the setup", async () => {
+    const read = await run([{ id: "other@market", scope: "user", enabled: true }], "read");
+
+    expect(read.code).toBe(1);
+    expect(read.answer).toMatchObject({ result: "no-install" });
+  });
+});
+
+describe("read: the switch and the font", () => {
+  const on = JSON.stringify({
+    pluginConfigs: { "brain@acmelabs": { options: { statusline: "on" } } },
+  });
+  const off = on.replace('"on"', '"off"');
+
+  test("gives the value of the switch at the scope, with the highest file that sets it", async () => {
+    const localFile = path.join(paths.projectDir, ".claude", "settings.local.json");
+    await Bun.write(path.join(paths.configDir, "settings.json"), on);
+    await Bun.write(path.join(paths.projectDir, ".claude", "settings.json"), on);
+    await Bun.write(localFile, off);
+
+    const read = await run([install("project", paths.projectDir)], "read");
+
+    expect(read.answer).toMatchObject({ switch: { value: "off", file: localFile } });
+  });
+
+  test("says if the record of the font build is in the plugin data folder", async () => {
+    const dataDir = path.join(work, "data");
+
+    const before = await run([install("user")], "read", "--data-dir", dataDir);
+    await Bun.write(path.join(dataDir, "statusline-font.json"), "{}");
+    const after = await run([install("user")], "read", "--data-dir", dataDir);
+
+    expect(before.answer).toMatchObject({ fontSetUp: false });
+    expect(after.answer).toMatchObject({ fontSetUp: true });
+  });
+});
+
 describe("the command of the setup", () => {
-  const script = path.join(import.meta.dir, "..", "settings.ts");
-
-  async function run(...args: string[]): Promise<{ code: number; answer: unknown }> {
-    const child = Bun.spawn(
-      [
-        process.execPath,
-        script,
-        ...args,
-        "--project",
-        paths.projectDir,
-        "--managed-dir",
-        managedDir,
-        "--managed-plist",
-        path.join(work, "no.plist"),
-      ],
-      { env: { PATH: process.env.PATH, HOME: work, CLAUDE_CONFIG_DIR: paths.configDir } },
-    );
-    const text = await new Response(child.stdout).text();
-    return { code: await child.exited, answer: JSON.parse(text) };
-  }
-
   test("answers in JSON for each step and uses CLAUDE_CONFIG_DIR", async () => {
     const settingsFile = path.join(paths.configDir, "settings.json");
     await Bun.write(settingsFile, userSettingsText);
 
-    const read = await run("read");
-    const enable = await run("enable");
-    const disable = await run("disable");
+    const read = await run([install("user")], "read");
+    const enable = await run([install("user")], "enable");
+    const disable = await run([install("user")], "disable");
 
     expect(read).toEqual({
       code: 0,
       answer: {
+        result: "ok",
+        install: { scope: "user", file: settingsFile },
+        switch: { value: "off", file: null },
         entries: [
           {
             scope: "user",
@@ -236,6 +336,7 @@ describe("the command of the setup", () => {
             statusLine: JSON.parse(userSettingsText).statusLine,
           },
         ],
+        fontSetUp: null,
       },
     });
     expect(enable.answer).toEqual({
@@ -259,7 +360,7 @@ describe("the command of the setup", () => {
     const settingsFile = path.join(paths.configDir, "settings.json");
     await Bun.write(settingsFile, "{ not json");
 
-    const result = await run("enable");
+    const result = await run([install("user")], "enable");
 
     expect(result.code).toBe(1);
     expect(result.answer).toMatchObject({ result: "error", file: settingsFile });
@@ -267,7 +368,7 @@ describe("the command of the setup", () => {
   });
 
   test("exits 2 for an unknown command", async () => {
-    const result = await run("remove-all");
+    const result = await run([install("user")], "remove-all");
 
     expect(result.code).toBe(2);
     expect(result.answer).toMatchObject({ result: "usage" });

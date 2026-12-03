@@ -2,20 +2,36 @@
  * The settings steps of the statusline setup (SPEC-010 R11.3 and R11.8). The setup in
  * skills/setup-brain starts this script only after the person says yes.
  *
- *   bun scripts/statusline/setup/settings.ts <command> [--project <dir>] [--managed-dir <dir>] [--managed-plist <file>]
+ *   bun scripts/statusline/setup/settings.ts <command> [--data-dir <dir>] [--project <dir>]
+ *       [--plugin-list <file>] [--managed-dir <dir>] [--managed-plist <file>]
  *
  * Each command prints one JSON answer:
- *   read       each statusLine entry with its scope and file, the highest scope first: { entries }
+ *   read       what the setup must know before its first question (R11.1):
+ *              { result: "ok", install, switch, entries, fontSetUp }
+ *                install    { scope, file }: the scope where Brain is installed for this project,
+ *                           and the settings file that holds the switch for that scope
+ *                switch     { value, file }: the value of the switch at the scope of this project,
+ *                           "on" or "off", and the highest file that sets it, or null
+ *                entries    each statusLine entry with its scope and file, the highest scope first
+ *                fontSetUp  true when statusline-font.json, the record of the font build, is in
+ *                           the folder of --data-dir (R1.7); null with no --data-dir
  *   enable     sets only pluginConfigs["brain@acmelabs"].options.statusline to "on" (DEC-153)
  *   disable    sets the same option to "off"
  *              enable and disable answer { result: "set" | "unchanged", file, value }
- * Exit 0 after a write or no change; exit 1 when a settings file is not a JSON object (result
- * "error"), with nothing written; exit 2 for a usage error.
+ * Exit 0 after a write or no change; exit 1 with nothing written for result "no-install" (Brain
+ * has no install for this project) and for result "error" (a settings file is not a JSON object,
+ * or the installs cannot be read); exit 2 for a usage error.
+ *
+ * The install scope comes from `claude plugin list --json` (agent's choice 192): each enabled
+ * install of brain@acmelabs of the scope user or managed, and of the scope project or local whose
+ * projectPath is the project folder. With more than one, the first of local, project, user and
+ * managed decides. --plugin-list names a file with that answer in the place of the command; the
+ * tests give one.
  *
  * The config folder is CLAUDE_CONFIG_DIR, else ~/.claude. It holds the user settings. --project is
- * the folder whose .claude/ holds the project and local settings (default: the working folder).
- * --managed-dir and --managed-plist replace the system places of the managed settings; the tests
- * give throwaway ones.
+ * the project folder, whose .claude/ holds the project and local settings (default: the working
+ * folder). --managed-dir and --managed-plist replace the system places of the managed settings;
+ * the tests give throwaway ones.
  *
  * The script moves, changes and removes no statusLine entry (DEC-216): it only reads them.
  *
@@ -27,6 +43,8 @@ import { homedir } from "node:os";
 import path from "node:path";
 
 import { fileNames } from "../../lib/files";
+import { FONT_INFO } from "../font/output";
+import { commandOutput } from "./command";
 
 export type Scope = "managed" | "local" | "project" | "user";
 export type SettingsPaths = {
@@ -40,8 +58,20 @@ export type SettingsPaths = {
   managedPlist: string | null;
 };
 export type StatusLineEntry = { scope: Scope; file: string; statusLine: unknown };
+/** The scope where Brain is installed, and the settings file that holds the switch for it. */
+export type Install = { scope: Scope; file: string };
 
 export type SwitchValue = "on" | "off";
+/** The value of the switch at the scope of this project, and the file that sets it, or null. */
+export type SwitchAtScope = { value: SwitchValue; file: string | null };
+export type ReadAnswer = {
+  result: "ok";
+  install: Install;
+  switch: SwitchAtScope;
+  entries: StatusLineEntry[];
+  /** True when statusline-font.json is in the folder of --data-dir; null with no --data-dir. */
+  fontSetUp: boolean | null;
+};
 export type SwitchResult = {
   result: "set" | "unchanged";
   file: string;
@@ -52,8 +82,12 @@ export type SwitchResult = {
 export const PLUGIN_ID = "brain@acmelabs";
 export const SWITCH_OPTION = "statusline";
 
+/** When Brain has more than one install for a project, the first scope of this list decides. */
+const INSTALL_ORDER: Scope[] = ["local", "project", "user", "managed"];
+
 type JsonObject = Record<string, unknown>;
 type Source = { file: string; value: JsonObject };
+type ScopedSource = [Scope, Source];
 
 /** A settings file that is not a JSON object. The script writes nothing. */
 export class SettingsError extends Error {
@@ -176,8 +210,8 @@ async function projectSource(paths: SettingsPaths, name: string): Promise<Source
   return same ? null : readSource(file);
 }
 
-/** Each statusLine entry with its scope, the highest scope first. */
-export async function statusLineEntries(paths: SettingsPaths): Promise<StatusLineEntry[]> {
+/** Each settings source that exists, with its scope, the highest scope first. */
+async function scopedSources(paths: SettingsPaths): Promise<ScopedSource[]> {
   const managed = await managedSources(paths);
   const scoped: [Scope, Source | null][] = managed.map((source) => ["managed", source]);
   scoped.push(
@@ -185,13 +219,114 @@ export async function statusLineEntries(paths: SettingsPaths): Promise<StatusLin
     ["project", await projectSource(paths, "settings.json")],
     ["user", await readSource(userSettingsFile(paths))],
   );
-  const entries: StatusLineEntry[] = [];
-  for (const [scope, source] of scoped) {
-    if (source?.value.statusLine !== undefined) {
-      entries.push({ scope, file: source.file, statusLine: source.value.statusLine });
+  return scoped.filter((each): each is ScopedSource => each[1] !== null);
+}
+
+function entriesOf(sources: ScopedSource[]): StatusLineEntry[] {
+  return sources
+    .filter(([, source]) => source.value.statusLine !== undefined)
+    .map(([scope, source]) => ({ scope, file: source.file, statusLine: source.value.statusLine }));
+}
+
+/** Each statusLine entry with its scope, the highest scope first. */
+export async function statusLineEntries(paths: SettingsPaths): Promise<StatusLineEntry[]> {
+  return entriesOf(await scopedSources(paths));
+}
+
+/** The options of Brain in a settings object; null when the entry or its options are no object. */
+function brainOptions(settings: JsonObject): JsonObject | null {
+  const plugin = isObject(settings.pluginConfigs) ? settings.pluginConfigs[PLUGIN_ID] : null;
+  return isObject(plugin) && isObject(plugin.options) ? plugin.options : null;
+}
+
+/**
+ * The switch at the scope of this project: the value of the highest source that sets it (R9.5).
+ * A value that is not "on" counts as "off", the default of the option.
+ */
+function switchOf(sources: ScopedSource[]): SwitchAtScope {
+  for (const [, source] of sources) {
+    const value = brainOptions(source.value)?.[SWITCH_OPTION];
+    if (value !== undefined) {
+      return { value: value === "on" ? "on" : "off", file: source.file };
     }
   }
-  return entries;
+  return { value: "off", file: null };
+}
+
+const PLUGIN_LIST = ["claude", "plugin", "list", "--json"];
+
+/**
+ * The answer of `claude plugin list --json`: the content of `file` when the command line names
+ * one, else the output of the command.
+ */
+async function pluginList(file: string | null): Promise<unknown> {
+  try {
+    const text = file === null ? await commandOutput(PLUGIN_LIST) : await Bun.file(file).text();
+    return JSON.parse(text ?? "");
+  } catch {
+    throw new SettingsError(
+      file ?? PLUGIN_LIST.join(" "),
+      "gives no JSON answer, so the setup cannot find where Brain is installed",
+    );
+  }
+}
+
+/** True for a user or managed install, and for a project or local install of `project`. */
+async function isForProject(plugin: JsonObject, project: string): Promise<boolean> {
+  if (plugin.scope !== "project" && plugin.scope !== "local") {
+    return true;
+  }
+  return typeof plugin.projectPath === "string" && (await resolved(plugin.projectPath)) === project;
+}
+
+/**
+ * The settings file that holds the switch for an install of `scope` (R11.8). The setup cannot
+ * write the managed settings, so a managed install gets the user settings.
+ */
+function settingsFileOf(scope: Scope, paths: SettingsPaths): string {
+  if (scope === "local") {
+    return path.join(paths.projectDir, ".claude", "settings.local.json");
+  }
+  return scope === "project"
+    ? path.join(paths.projectDir, ".claude", "settings.json")
+    : userSettingsFile(paths);
+}
+
+/**
+ * The install of Brain that decides for this project, or null with none (agent's choice 192).
+ * `plugins` is the answer of `claude plugin list --json`: one object for each install, with `id`,
+ * `scope`, `enabled`, and `projectPath` for a project or local install.
+ */
+export async function findInstall(plugins: unknown, paths: SettingsPaths): Promise<Install | null> {
+  const project = await resolved(paths.projectDir);
+  const scopes = new Set<unknown>();
+  for (const plugin of Array.isArray(plugins) ? plugins : []) {
+    const counts = isObject(plugin) && plugin.id === PLUGIN_ID && plugin.enabled === true;
+    if (counts && (await isForProject(plugin, project))) {
+      scopes.add(plugin.scope);
+    }
+  }
+  const scope = INSTALL_ORDER.find((each) => scopes.has(each));
+  return scope ? { scope, file: settingsFileOf(scope, paths) } : null;
+}
+
+/**
+ * What the setup must know before its first question (R11.1): the install, the switch, each
+ * statusLine entry, and if the record of the font build is in `dataDir`, the plugin data folder.
+ */
+export async function readSetup(
+  paths: SettingsPaths,
+  install: Install,
+  dataDir: string | null,
+): Promise<ReadAnswer> {
+  const sources = await scopedSources(paths);
+  return {
+    result: "ok",
+    install,
+    switch: switchOf(sources),
+    entries: entriesOf(sources),
+    fontSetUp: dataDir === null ? null : await Bun.file(path.join(dataDir, FONT_INFO)).exists(),
+  };
 }
 
 /** The text of `value` in the indent and the end of line of `like`. */
@@ -266,15 +401,25 @@ export async function setStatusline(
 }
 
 const USAGE =
-  "bun scripts/statusline/setup/settings.ts read|enable|disable [--project <dir>] [--managed-dir <dir>] [--managed-plist <file>]";
+  "bun scripts/statusline/setup/settings.ts read|enable|disable [--data-dir <dir>] [--project <dir>] [--plugin-list <file>] [--managed-dir <dir>] [--managed-plist <file>]";
+
+/** The paths of the command line: the places of the settings, and the two files of a command. */
+type Input = SettingsPaths & {
+  /** A file with the answer of `claude plugin list --json`; null runs the command. */
+  pluginList: string | null;
+  /** The plugin data folder, where the font build writes its record; null for none. */
+  dataDir: string | null;
+};
 
 /** The paths of the command line: the defaults, with each flag in the place of its default. */
-function pathsFromArgs(flags: string[], defaults: SettingsPaths): SettingsPaths | string {
-  const paths = { ...defaults };
-  const names: Record<string, "projectDir" | "managedDir" | "managedPlist"> = {
+function inputFromArgs(flags: string[], defaults: SettingsPaths): Input | string {
+  const input: Input = { ...defaults, pluginList: null, dataDir: null };
+  const names: Record<string, Exclude<keyof Input, "configDir">> = {
     "--project": "projectDir",
     "--managed-dir": "managedDir",
     "--managed-plist": "managedPlist",
+    "--plugin-list": "pluginList",
+    "--data-dir": "dataDir",
   };
   for (let index = 0; index < flags.length; index += 2) {
     const name = names[flags[index] ?? ""];
@@ -282,16 +427,23 @@ function pathsFromArgs(flags: string[], defaults: SettingsPaths): SettingsPaths 
     if (!name || value === undefined) {
       return `unknown flag or flag with no value: ${flags[index]}`;
     }
-    paths[name] = path.resolve(value);
+    input[name] = path.resolve(value);
   }
-  return paths;
+  return input;
 }
 
-const COMMANDS: Record<string, (paths: SettingsPaths) => Promise<unknown>> = {
-  read: async (paths) => ({ entries: await statusLineEntries(paths) }),
-  enable: (paths) => setStatusline(paths, "on"),
-  disable: (paths) => setStatusline(paths, "off"),
+const COMMANDS: Record<string, (input: Input, install: Install) => Promise<unknown>> = {
+  read: (input, install) => readSetup(input, install, input.dataDir),
+  enable: (input) => setStatusline(input, "on"),
+  disable: (input) => setStatusline(input, "off"),
 };
+
+const NO_INSTALL = {
+  result: "no-install",
+  message: `Brain is not installed as ${PLUGIN_ID} for this project, so the setup has no settings file for the switch of the statusline. A plugin that --plugin-dir loads is no install.`,
+};
+/** The answers after which the setup stops: nothing was written. */
+const STOPS = new Set(["error", "no-install"]);
 
 /** Runs one command, prints its JSON answer and gives the exit code. */
 export async function main(
@@ -299,21 +451,23 @@ export async function main(
   defaults: SettingsPaths = defaultPaths(),
 ): Promise<number> {
   const [command = "", ...flags] = argv;
-  const paths = pathsFromArgs(flags, defaults);
+  const input = inputFromArgs(flags, defaults);
   const run = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : undefined;
-  if (!run || typeof paths === "string") {
-    const message = typeof paths === "string" ? paths : `unknown command: ${command}`;
+  if (!run || typeof input === "string") {
+    const message = typeof input === "string" ? input : `unknown command: ${command}`;
     console.log(JSON.stringify({ result: "usage", message, usage: USAGE }));
     return 2;
   }
-  const answer = await run(paths).catch((error: unknown) => {
-    if (error instanceof SettingsError) {
-      return { result: "error", file: error.file, message: error.message };
-    }
-    throw error;
-  });
+  const answer = await findInstall(await pluginList(input.pluginList), input)
+    .then((install) => (install ? run(input, install) : NO_INSTALL))
+    .catch((error: unknown) => {
+      if (error instanceof SettingsError) {
+        return { result: "error", file: error.file, message: error.message };
+      }
+      throw error;
+    });
   console.log(JSON.stringify(answer, null, 2));
-  return (answer as { result?: string }).result === "error" ? 1 : 0;
+  return STOPS.has((answer as { result?: string }).result ?? "") ? 1 : 0;
 }
 
 if (import.meta.main) {
