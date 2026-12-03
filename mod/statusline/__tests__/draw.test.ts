@@ -1,10 +1,16 @@
 import { describe, expect, test } from "bun:test";
 
-import { forgetSlowFacts, newDrawState, noteTurnStep, noteWelcome } from "../draw";
+import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
+import { repoAtom } from "../atoms";
+import { newDrawState, noteTurnStep, noteWelcome } from "../draw";
 import type { SiteProps } from "../draw";
+import { readGit } from "../git";
+import type { GitWorkingCopy } from "../git";
 import { statuslineRows } from "../layout";
 import { leftPills } from "../pills-left";
 import { rightPills } from "../pills-right";
+import { readRepoPullRequest } from "../pull-request";
+import { readGates, readSession } from "../session-read";
 import { statuslineTree } from "../tree";
 import {
   ENGINE,
@@ -23,6 +29,7 @@ import {
   readValues,
   standIn,
   textOf,
+  typicalFacts,
   working,
 } from "./draw-stand-in";
 import type { Node, StandIn, StandInCalls } from "./draw-stand-in";
@@ -31,9 +38,9 @@ import type { Node, StandIn, StandInCalls } from "./draw-stand-in";
 // the tree of the layout when the gates of R1.2 hold, and answers `next(e)` when one fails. The
 // stand-in is the typical session of `draw-stand-in.ts`: a person with no login and no account
 // data; `account-pills.test.ts` has the other cases.
-// A draw reads the session value and the host value (R16.1). `readAndDraw` first runs the session
-// read and the gate read, as the timer of a session does, so the draw has the values of the
-// session as the stand-in answers now.
+// A draw reads the session value, the host value and the repo value (R16.1). `readAndDraw` first
+// runs the session read, the gate read and the git read, as the timer of a session does, so the
+// draw has the values of the session as the stand-in answers now.
 
 /**
  * The tree that the layout gives for the inputs of the stand-in, built by hand. With no `effort`
@@ -184,6 +191,17 @@ describe("the state values of a draw (R16.1, R16.5)", () => {
     expect(await draw(calls, ON, PROPS, state)).toBe(ENGINE);
   });
 
+  test("with no repo value the draw gives next(e) while it has no last draw", async () => {
+    const calls = standIn();
+    const state = newDrawState();
+    await Promise.all([readSession(state, calls, ON), readGates(state, calls, ON)]);
+
+    expect(await draw(calls, ON, PROPS, state)).toBe(ENGINE);
+
+    await readGit(state, calls, ON);
+    expect(textOf(await draw(calls, ON, PROPS, state))).toContain("feat/statusline-mod");
+  });
+
   test("while a value is absent the draw gives the tree of its last draw (agent's choice 78)", async () => {
     const calls = standIn();
     const state = newDrawState();
@@ -212,48 +230,122 @@ describe("the state values of a draw (R16.1, R16.5)", () => {
   });
 });
 
-describe("the reads of the inputs (R2, R2.1)", () => {
-  test("the git facts are read again after 5 seconds, not at each draw", async () => {
-    const calls = standIn();
-    const state = newDrawState();
-    await readAndDraw(calls, ON, PROPS, state);
-    calls.time += 4000;
-    await readAndDraw(calls, ON, PROPS, state);
-    expect(calls.asked.filter((name) => name.startsWith("vcs.detect"))).toHaveLength(1);
-    calls.time += 1000;
-    await readAndDraw(calls, ON, PROPS, state);
-    expect(calls.asked.filter((name) => name.startsWith("vcs.detect"))).toHaveLength(2);
-  });
+describe("the repo value of a draw (R16.10)", () => {
+  const pushed = working.revision ?? "";
+  const merge = "c85118e0000000000000000000000000000000bb";
 
-  test("a change of the directory reads git again at once", async () => {
-    let directory = ROOT;
-    const calls = standIn({ cwd: () => Promise.resolve(directory) });
-    const state = newDrawState();
-    await readAndDraw(calls, ON, PROPS, state);
-    directory = `${ROOT}/mod`;
-    await readAndDraw(calls, ON, PROPS, state);
-    expect(calls.asked.filter((name) => name.startsWith("vcs.detect"))).toEqual([
-      `vcs.detect ${ROOT}`,
-      `vcs.detect ${ROOT}/mod`,
-    ]);
-  });
-
-  test("the read after 5 s runs beside the draw: the draw takes the last answer", async () => {
-    let branch = "feat/statusline-mod";
+  /** A stand-in whose made-up `git ls-remote` output has the open pull request 31 of the branch. */
+  function withPullRequest(
+    change: Partial<StandInCalls> = {},
+  ): StandIn & { readonly argvs: string[][] } {
+    const argvs: string[][] = [];
     const calls = standIn({
-      detect: () => Promise.resolve({ ...working, branch }),
+      run: (argv) => {
+        argvs.push([...argv]);
+        const stdout =
+          argv[1] === "rev-parse"
+            ? `${pushed}\n`
+            : `${pushed}\trefs/pull/31/head\n${merge}\trefs/pull/31/merge\n`;
+        return Promise.resolve({ exitCode: 0, stdout });
+      },
+      ...change,
     });
+    return Object.assign(calls, { argvs });
+  }
+
+  test("a draw starts no git read and no pull request read: it reads the repo value", async () => {
+    const calls = withPullRequest();
     const state = newDrawState();
-    await readAndDraw(calls, ON, PROPS, state);
-    branch = "fix/new-branch";
+    await readValues(calls, state);
+    await readRepoPullRequest(state, calls, ON);
+    const callsOfTheReads = calls.asked.length;
+    const commandsOfTheReads = calls.argvs.length;
+
+    // The periods of the two reads pass between the draws: 5 seconds, then 5 minutes.
+    const first = await draw(calls, ON, PROPS, state);
     calls.time += 5000;
-    expect(textOf(await readAndDraw(calls, ON, PROPS, state))).toContain("feat/statusline-mod");
-    // The read beside the draw ends before the next tick, a second later.
-    await Bun.sleep(1);
-    calls.time += 1000;
-    expect(textOf(await readAndDraw(calls, ON, PROPS, state))).toContain("fix/new-branch");
+    await draw(calls, ON, PROPS, state);
+    calls.time += 5 * 60_000;
+    const last = await draw(calls, ON, PROPS, state);
+
+    const text = textOf(last);
+    expect(text).toContain("feat/statusline-mod");
+    expect(text).toContain("#31");
+    expect(textOf(first)).toContain("#31");
+    const askedInTheDraws = calls.asked.slice(callsOfTheReads);
+    expect(askedInTheDraws.filter((name) => name.startsWith("vcs.detect"))).toEqual([]);
+    expect(calls.argvs).toHaveLength(commandsOfTheReads);
   });
 
+  test("a draw does not wait for a git read that runs: it takes the value of the last read", async () => {
+    const answer = Promise.withResolvers<GitWorkingCopy>();
+    let detect: Promise<GitWorkingCopy> = Promise.resolve(working);
+    const calls = standIn({ detect: () => detect });
+    const state = newDrawState();
+    await readAndDraw(calls, ON, PROPS, state);
+
+    // The next git read waits for its answer, as a slow call of Claude Code.
+    detect = answer.promise;
+    const reading = readGit(state, calls, ON);
+    expect(textOf(await draw(calls, ON, PROPS, state))).toContain("feat/statusline-mod");
+
+    answer.resolve({ ...working, branch: "fix/new-branch" });
+    await reading;
+    expect(textOf(await draw(calls, ON, PROPS, state))).toContain("fix/new-branch");
+  });
+
+  test("a git read with new facts draws the site one time, and a read with the same facts makes no write and no draw", async () => {
+    let branch = "feat/statusline-mod";
+    const host = standInHost({ memory: newDrawState });
+    const calls = standIn(
+      { detect: () => Promise.resolve({ ...working, branch }) },
+      typicalFacts,
+      host,
+    );
+    const site = host.site(() => draw(calls, ON, PROPS, host.memory));
+    await readValues(calls, host.memory);
+    await site.draw();
+    await host.settle();
+    const draws = site.trees.length;
+
+    // A `classic.FileChanged` for a path of another plugin: the git facts are the same.
+    await readGit(host.memory, calls, ON);
+    await host.settle();
+    expect(await host.state.get(repoAtom.ref)).toMatchObject({ version: 1 });
+    expect(site.trees).toHaveLength(draws);
+
+    // A checkout: the facts changed.
+    branch = "fix/new-branch";
+    await readGit(host.memory, calls, ON);
+    await host.settle();
+    expect(await host.state.get(repoAtom.ref)).toMatchObject({ version: 2 });
+    expect(site.trees).toHaveLength(draws + 1);
+    expect(textOf(site.trees.at(-1) ?? ENGINE)).toContain("fix/new-branch");
+  });
+
+  test("outside a git working copy the repo pill does not show, and each other pill draws", async () => {
+    const calls = standIn({ detect: () => Promise.resolve(null) });
+
+    const text = textOf(await readAndDraw(calls));
+
+    expect(text).not.toContain("feat/statusline-mod");
+    expect(text).toContain("Fable 5.2");
+    expect(await calls.host.state.get(repoAtom.ref)).toEqual({ value: null, version: 1 });
+  });
+
+  test("the number of the open pull request shows after its read, which no draw waits for", async () => {
+    const state = newDrawState();
+    const calls = withPullRequest();
+    expect(textOf(await readAndDraw(calls, ON, PROPS, state))).not.toContain("#31");
+
+    await readRepoPullRequest(state, calls, ON);
+
+    expect(textOf(await draw(calls, ON, PROPS, state))).toContain("#31");
+    expect(calls.argvs.map((argv) => argv[1])).toEqual(["rev-parse", "ls-remote"]);
+  });
+});
+
+describe("the reads of the inputs (R2, R2.1)", () => {
   test("a change of the model reads its name and its saved effort at once", async () => {
     let model = "claude-fable-5-2";
     const calls = standIn({
@@ -268,17 +360,6 @@ describe("the reads of the inputs (R2, R2.1)", () => {
     const text = textOf(await readAndDraw(calls, ON, PROPS, state));
     expect(text).toContain("Haiku 5.5");
     expect(text).toContain("low");
-  });
-
-  test("after a change of a watched git file the next draw reads git at once", async () => {
-    let branch = "feat/statusline-mod";
-    const calls = standIn({ detect: () => Promise.resolve({ ...working, branch }) });
-    const state = newDrawState();
-    await readAndDraw(calls, ON, PROPS, state);
-    branch = "fix/new-branch";
-    forgetSlowFacts(state);
-    calls.time += 1000;
-    expect(textOf(await readAndDraw(calls, ON, PROPS, state))).toContain("fix/new-branch");
   });
 
   test("a failed read of the name list is tried again at the next draw", async () => {
@@ -362,55 +443,5 @@ describe("the effort chain before the first turn (R2.3, DEC-151, DEC-187)", () =
     const state = newDrawState();
     noteTurnStep(state, { effort: 12 });
     expect(await readAndDraw(standIn(), ON, PROPS, state)).toEqual(expectedTree());
-  });
-});
-
-describe("the pull request number at the site (R7)", () => {
-  const pushed = working.revision ?? "";
-  const merge = "c85118e0000000000000000000000000000000bb";
-
-  /** A stand-in whose made-up `git ls-remote` output has the open pull request 31 of the branch. */
-  function withPullRequest(
-    change: Partial<StandInCalls> = {},
-  ): StandIn & { readonly argvs: string[][] } {
-    const argvs: string[][] = [];
-    const calls = standIn({
-      run: (argv) => {
-        argvs.push([...argv]);
-        const stdout =
-          argv[1] === "rev-parse"
-            ? `${pushed}\n`
-            : `${pushed}\trefs/pull/31/head\n${merge}\trefs/pull/31/merge\n`;
-        return Promise.resolve({ exitCode: 0, stdout });
-      },
-      ...change,
-    });
-    return Object.assign(calls, { argvs });
-  }
-
-  test("the number of the open pull request shows after its read, which the draw does not wait for", async () => {
-    const state = newDrawState();
-    const calls = withPullRequest();
-    expect(textOf(await readAndDraw(calls, ON, PROPS, state))).not.toContain("#31");
-    await state.pullRequest?.reading;
-    expect(textOf(await readAndDraw(calls, ON, PROPS, state))).toContain("#31");
-    expect(calls.argvs.map((argv) => argv[1])).toEqual(["rev-parse", "ls-remote"]);
-  });
-
-  test("with statuslinePullRequest off the draw runs no read and shows no number", async () => {
-    const state = newDrawState();
-    const calls = withPullRequest();
-    const off = { ...ON, statuslinePullRequest: "off" };
-    await readAndDraw(calls, off, PROPS, state);
-    await state.pullRequest?.reading;
-    expect(textOf(await readAndDraw(calls, off, PROPS, state))).not.toContain("#31");
-    expect(calls.argvs).toHaveLength(0);
-  });
-
-  test("a gate of R1.2 that fails runs no read", async () => {
-    const state = newDrawState();
-    const calls = withPullRequest({ isScreenReader: () => Promise.resolve(true) });
-    expect(await readAndDraw(calls, ON, PROPS, state)).toBe(ENGINE);
-    expect(calls.argvs).toHaveLength(0);
   });
 });

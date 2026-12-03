@@ -1,5 +1,6 @@
-// The stand-in for the mods API calls of the draw at the `StatusLine` site, and of the session read
-// and the gate read that give the draw its state values (SPEC-010 Testing Strategy, seam 2).
+// The stand-in for the mods API calls of the draw at the `StatusLine` site, and of the session
+// read, the gate read and the git read that give the draw its state values (SPEC-010 Testing
+// Strategy, seam 2).
 // `draw.test.ts` and `account-pills.test.ts` use this one stand-in, so a new call of `DrawCalls`
 // needs one edit. This file is a helper, not a test file.
 import path from "node:path";
@@ -27,6 +28,7 @@ import type {
 } from "../atoms";
 import { drawAtSite, newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
+import { readGit } from "../git";
 import type { GitReadCalls, GitWorkingCopy, RepoGetCalls } from "../git";
 import { parseNameList } from "../icons";
 import type { RateLimit } from "../pills-right";
@@ -260,15 +262,19 @@ export function standIn(
 }
 
 /**
- * The session read and the gate read, as `session.start` and the timer start them beside the
- * draws: each one writes its state value at a change (SPEC-010 R16.3).
+ * The session read, the gate read and the git read, as `session.start` and the timer start them
+ * beside the draws: each one writes its state value at a change (SPEC-010 R16.3).
  */
 export async function readValues(
   calls: StandInCalls,
   state: DrawState,
   options: Record<string, unknown> = ON,
 ): Promise<void> {
-  await Promise.all([readSession(state, calls, options), readGates(state, calls, options)]);
+  await Promise.all([
+    readSession(state, calls, options),
+    readGates(state, calls, options),
+    readGit(state, calls, options),
+  ]);
 }
 
 /** One draw at the site with the stand-in for the elements; `next(e)` gives `ENGINE`. */
@@ -289,8 +295,8 @@ export function draw(
 }
 
 /**
- * The two reads, then one draw at the site: what a session does at a tick of its timer. The draw
- * then has the values of the session as the stand-in answers now.
+ * The three reads, then one draw at the site: what a session does at a tick of its timer. The
+ * draw then has the values of the session as the stand-in answers now.
  */
 export async function readAndDraw(
   calls: StandInCalls,

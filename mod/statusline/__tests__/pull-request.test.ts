@@ -6,16 +6,8 @@ import { newDrawState } from "../draw";
 import type { DrawState } from "../draw";
 import { readGit } from "../git";
 import type { GitWorkingCopy } from "../git";
-import type { RepoInput } from "../pills-left";
-import {
-  newPullRequestState,
-  openPullRequest,
-  PULL_REQUEST_READ_MS,
-  pullRequestOf,
-  readPullRequest,
-  readRepoPullRequest,
-} from "../pull-request";
-import type { PullRequestCalls, PullRequestRun, PullRequestState } from "../pull-request";
+import { openPullRequest, readPullRequest, readRepoPullRequest } from "../pull-request";
+import type { PullRequestCalls, PullRequestRun } from "../pull-request";
 import { standIn as sessionStandIn, working } from "./draw-stand-in";
 import type { StandIn } from "./draw-stand-in";
 
@@ -27,7 +19,6 @@ const BRANCH = "feat/statusline-mod";
 const PUSHED = "920777f0000000000000000000000000000000aa";
 const OTHER = "1111111111111111111111111111111111111111";
 const MERGE = "c85118e0000000000000000000000000000000bb";
-const NOW = Date.UTC(2026, 11, 1, 12, 0, 0);
 const ON = { statusline: "on" } as const;
 
 /** `git ls-remote` output as GitHub gives it: open 31 with the pushed commit, closed 30. */
@@ -38,16 +29,6 @@ const LS_REMOTE = [
   `${MERGE}\trefs/pull/31/merge`,
   "",
 ].join("\n");
-
-const repo: RepoInput = {
-  root: ROOT,
-  mainRoot: ROOT,
-  branch: BRANCH,
-  revision: PUSHED,
-  defaultBranch: "main",
-  remote: "git@github.com:example/brain.git",
-  markers: [],
-};
 
 type Ran = { readonly argv: readonly string[]; readonly init: Parameters<PullRequestRun>[1] };
 
@@ -81,13 +62,6 @@ function standIn(answers: { revParse?: Answer; lsRemote?: Answer } = {}): PullRe
         : answer(answers.lsRemote, argv, LS_REMOTE);
     },
   };
-}
-
-/** Each read that a call of `pullRequestOf` started is done. */
-async function settle(state: PullRequestState): Promise<void> {
-  while (state.reading !== undefined) {
-    await state.reading;
-  }
 }
 
 describe("the rule of the pull request number (R7.2)", () => {
@@ -171,105 +145,6 @@ describe("one read of the pull request number (R7.1)", () => {
     const revParseRejects = standIn({ revParse: new Error("no git") });
     expect(await readPullRequest(revParseRejects, { root: ROOT, branch: BRANCH })).toBeUndefined();
   });
-});
-
-describe("when the mod reads (R7.3) and when it does not (R7.4)", () => {
-  test("the first draw starts a read, and the number shows when the read is done", async () => {
-    const calls = standIn();
-    const state = newPullRequestState();
-    expect(pullRequestOf(state, calls, { repo, options: ON, now: NOW })).toBeUndefined();
-    await settle(state);
-    expect(pullRequestOf(state, calls, { repo, options: ON, now: NOW + 1000 })).toBe(31);
-    expect(calls.ran).toHaveLength(2);
-  });
-
-  test("it reads again each 5 minutes, not at each draw", async () => {
-    const calls = standIn();
-    const state = newPullRequestState();
-    pullRequestOf(state, calls, { repo, options: ON, now: NOW });
-    await settle(state);
-    pullRequestOf(state, calls, { repo, options: ON, now: NOW + PULL_REQUEST_READ_MS - 1 });
-    expect(calls.ran).toHaveLength(2);
-    pullRequestOf(state, calls, { repo, options: ON, now: NOW + PULL_REQUEST_READ_MS });
-    await settle(state);
-    expect(calls.ran).toHaveLength(4);
-    expect(PULL_REQUEST_READ_MS).toBe(5 * 60_000);
-  });
-
-  test("a change of the branch reads at once, and the number of the old branch goes", async () => {
-    const calls = standIn();
-    const state = newPullRequestState();
-    pullRequestOf(state, calls, { repo, options: ON, now: NOW });
-    await settle(state);
-    const other = { ...repo, branch: "main" };
-    expect(
-      pullRequestOf(state, calls, { repo: other, options: ON, now: NOW + 1000 }),
-    ).toBeUndefined();
-    expect(calls.ran).toHaveLength(3);
-    expect(calls.ran.at(-1)?.argv.at(-1)).toBe("refs/remotes/origin/main");
-  });
-
-  test("the answer of a read for the old branch is dropped", async () => {
-    const calls = standIn();
-    const state = newPullRequestState();
-    pullRequestOf(state, calls, { repo, options: ON, now: NOW });
-    const other = { ...repo, branch: "main" };
-    // The read of the old branch still runs: the new branch waits for it and does not take its answer.
-    expect(pullRequestOf(state, calls, { repo: other, options: ON, now: NOW + 1 })).toBeUndefined();
-    await settle(state);
-    expect(state.number).toBeUndefined();
-    pullRequestOf(state, calls, { repo: other, options: ON, now: NOW + 2 });
-    await settle(state);
-    expect(calls.ran).toHaveLength(4);
-  });
-
-  test("one read at a time: draws during a read start no second read", () => {
-    const calls = standIn();
-    const state = newPullRequestState();
-    pullRequestOf(state, calls, { repo, options: ON, now: NOW });
-    pullRequestOf(state, calls, { repo, options: ON, now: NOW + PULL_REQUEST_READ_MS });
-    expect(calls.ran).toHaveLength(1);
-  });
-
-  test("a failed read after a good one takes the number away", async () => {
-    let answer: unknown = { exitCode: 0, stdout: LS_REMOTE };
-    const calls: PullRequestCalls = {
-      run: (argv) =>
-        argv[1] === "rev-parse"
-          ? Promise.resolve({ exitCode: 0, stdout: PUSHED })
-          : Promise.resolve(answer as never),
-    };
-    const state = newPullRequestState();
-    pullRequestOf(state, calls, { repo, options: ON, now: NOW });
-    await settle(state);
-    expect(state.number).toBe(31);
-    answer = { exitCode: 128, stdout: "" };
-    pullRequestOf(state, calls, { repo, options: ON, now: NOW + PULL_REQUEST_READ_MS });
-    await settle(state);
-    expect(
-      pullRequestOf(state, calls, { repo, options: ON, now: NOW + PULL_REQUEST_READ_MS + 1 }),
-    ).toBeUndefined();
-  });
-
-  const noRead: [string, RepoInput, Record<string, unknown>][] = [
-    ["the switch statuslinePullRequest is off", repo, { ...ON, statuslinePullRequest: "off" }],
-    ["the repo pill is off", repo, { ...ON, statuslineRepo: "off" }],
-    ["a host that is not GitHub", { ...repo, remote: "git@gitlab.com:example/brain.git" }, ON],
-    ["no remote", { ...repo, remote: null }, ON],
-    ["a detached HEAD", { ...repo, branch: null }, ON],
-    ["a branch name that git does not allow", { ...repo, branch: "a..b" }, ON],
-    ["a branch name with a revision form", { ...repo, branch: "main@{1}" }, ON],
-  ];
-  for (const [name, input, options] of noRead) {
-    test(`${name}: no read and no number`, async () => {
-      const calls = standIn();
-      const state = newPullRequestState();
-      state.number = 31;
-      expect(pullRequestOf(state, calls, { repo: input, options, now: NOW })).toBeUndefined();
-      await settle(state);
-      expect(calls.ran).toHaveLength(0);
-    });
-  }
 });
 
 // SPEC-010 R16.2 and R16.10, at seam 2: the pull request read and the git read both write the

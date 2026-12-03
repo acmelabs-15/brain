@@ -158,7 +158,7 @@ export function register(on: On, options: PluginOptions): void {
   on("classic.SessionStart", ($, e, next) => watchStatuslineGit($, options, () => next(e)));
   on("classic.FileChanged", ($, e, next) => {
     try {
-      noteStatuslineFileChanged($);
+      noteStatuslineFileChanged($, options);
     } catch (error) {
       $.ui.log(`statusline file changed: ${String(error)}`, { to: "debug" });
     }

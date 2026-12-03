@@ -42,22 +42,6 @@ export type PullRequestMemory = {
   readonly repo: { readonly pullRequest: OneRead };
 };
 
-/** What the draw keeps between two draws: the last number and the read that runs. */
-export type PullRequestState = {
-  /** The working tree, the branch and the remote of the last read. */
-  key?: string;
-  /** The time the last read started; absent until a read of `key` starts. */
-  readAt?: number;
-  /** The number that the last read of `key` gave; absent with no open pull request. */
-  number?: number;
-  /** The read that runs. One read at a time, so one git process at a time. */
-  reading?: Promise<void>;
-};
-
-// The read at the session start, at a change of the branch, and each 5 minutes (R7.3, agent's
-// choice 11). One read takes about 1 second, almost all of it network (RES-276).
-export const PULL_REQUEST_READ_MS = 5 * 60_000;
-
 // A read that takes longer stops: the network is slow or git waits for something.
 const RUN_TIMEOUT_MS = 15_000;
 
@@ -80,10 +64,6 @@ const PULL_REF =
 // none of `~ ^ : ? * [ \`, no `..` and no `@{`. The name comes from the git dir, which the mod
 // does not trust; it goes to git as one argument, never through a shell.
 const SAFE_BRANCH = /^(?!.*\.\.)(?!.*@\{)[^\s\p{Cc}~^:?*[\\]+$/u;
-
-export function newPullRequestState(): PullRequestState {
-  return {};
-}
 
 /**
  * The number of the open pull request whose `head` is `commit`, from the output of
@@ -243,55 +223,4 @@ export function readRepoPullRequest(
   return startOneRead(memory.repo.pullRequest, () =>
     readAndWritePullRequest(memory, calls, options),
   );
-}
-
-/** One read, kept in the state while its branch is still the branch of the draws. */
-async function keepPullRequest(
-  state: PullRequestState,
-  calls: PullRequestCalls,
-  target: PullRequestTarget,
-  key: string,
-): Promise<void> {
-  try {
-    const number = await readPullRequest(calls, target);
-    // A change of the branch during the read: its answer belongs to the old branch.
-    if (state.key === key) {
-      state.number = number;
-    }
-  } finally {
-    state.reading = undefined;
-  }
-}
-
-/**
- * The pull request number for a draw (R7.3). The first draw of a working tree and branch starts a
- * read; a change of the branch starts a new one; after that one read each 5 minutes runs beside
- * the draws. The repaint of the one 1-second timer of `start.ts` runs the draws, so this read
- * needs no timer of its own (R9.6). The draw never waits: it takes the last answer, and the
- * next repaint shows a new one. Where the number cannot show, no read runs.
- */
-export function pullRequestOf(
-  state: PullRequestState,
-  calls: PullRequestCalls,
-  input: { readonly repo: RepoInput; readonly options: OptionValues; readonly now: number },
-): number | undefined {
-  const target = targetOf(input.repo, input.options);
-  if (target === undefined) {
-    state.key = undefined;
-    state.number = undefined;
-    return undefined;
-  }
-  const key = `${target.root}\n${target.branch}\n${input.repo.remote ?? ""}`;
-  if (key !== state.key) {
-    state.key = key;
-    state.readAt = undefined;
-    state.number = undefined;
-  }
-  // A clock that moves back also starts a read.
-  const age = state.readAt === undefined ? Infinity : input.now - state.readAt;
-  if (state.reading === undefined && (age >= PULL_REQUEST_READ_MS || age < 0)) {
-    state.readAt = input.now;
-    state.reading = keepPullRequest(state, calls, target, key);
-  }
-  return state.number;
 }

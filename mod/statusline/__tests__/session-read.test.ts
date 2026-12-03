@@ -49,6 +49,27 @@ describe("the session read (R16.1)", () => {
     await readSession(memory, calls, ON);
     expect(nameReads()).toBe(2);
   });
+
+  test("a new directory of the session starts one git read (R16.3)", async () => {
+    let directory = ROOT;
+    const calls = standIn({ cwd: () => Promise.resolve(directory) });
+    const memory = newDrawState();
+    const gitReads = (): string[] => calls.asked.filter((name) => name.startsWith("vcs.detect"));
+
+    await readSession(memory, calls, ON);
+    // The first directory of a copy of the mod starts none: `session.start` starts the git read.
+    expect(gitReads()).toEqual([]);
+
+    directory = `${ROOT}/mod`;
+    await readSession(memory, calls, ON);
+    await memory.repo.git.running;
+    expect(gitReads()).toEqual([`vcs.detect ${ROOT}/mod`]);
+
+    // The same directory again starts none.
+    await readSession(memory, calls, ON);
+    await memory.repo.git.running;
+    expect(gitReads()).toHaveLength(1);
+  });
 });
 
 describe("a start of a read while a read of the same value runs (R16.1)", () => {
@@ -69,7 +90,9 @@ describe("a start of a read while a read of the same value runs (R16.1)", () => 
     firstAnswer.resolve(ROOT);
     await running;
 
-    expect(reads).toBe(2);
+    // The git read of the new directory asks for the directory too (R16.3), so the count is of a
+    // call that only the session read makes.
+    expect(calls.asked.filter((name) => name === "session.model")).toHaveLength(2);
     expect(await calls.host.state.get(sessionAtom.ref)).toMatchObject({
       value: { directory: `${ROOT}/mod` },
       version: 2,

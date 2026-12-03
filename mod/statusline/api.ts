@@ -35,14 +35,7 @@ import type {
   sessionAtom,
 } from "./atoms";
 import { DIALOG_PANE, PANE_MAX_ROWS } from "./dialogs";
-import {
-  drawAtSite,
-  forgetSlowFacts,
-  newDrawState,
-  noteAccountRound,
-  noteTurnStep,
-  noteWelcome,
-} from "./draw";
+import { drawAtSite, newDrawState, noteAccountRound, noteTurnStep, noteWelcome } from "./draw";
 import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
 import type { focusCommand } from "./focus";
 import {
@@ -370,6 +363,31 @@ function stateGetCalls($: EngineInterface): StateGetCalls & RepoGetCalls & CutRe
 }
 
 /**
+ * The mods API calls of the git read and of the pull request read (R2, R2.1, R7, R16.10), with
+ * the read of their state value and the calls of the writer. Each call is spelled at its call
+ * site. `session.start`, the hooks of the git watch, a new directory and the timer start the two
+ * reads.
+ */
+function repoCalls($: EngineInterface): GitReadCalls & RepoGetCalls {
+  return {
+    ...writerCalls($),
+    ...stateGetCalls($),
+    cwd: () => $.session.cwd(),
+    detect: (path) => $.vcs.detect({ path }),
+    // A path that does not exist rejects; `git.ts` takes that as no path.
+    kind: async (path) => {
+      const stat = await $.fs.stat(path);
+      return stat.kind;
+    },
+    exists: (path) => $.fs.exists(path),
+    // A git file of one line: a path or a branch. The working tree is not trusted (task 15 review).
+    read: (path) => $.fs.read(path, { length: 1024 }),
+    // The pull request read of R7: `git rev-parse` and `git ls-remote`, no shell (DEC-127).
+    run: (argv, init) => $.process.run(argv, init),
+  };
+}
+
+/**
  * The mods API calls of the session read and of the gate read, with the read of each of their
  * state values and the calls of the writer (R16.1, R16.3). The calls of the focus value are for
  * the facts that the two reads write while the focus is on (R16.8). Each call is spelled at its
@@ -377,9 +395,10 @@ function stateGetCalls($: EngineInterface): StateGetCalls & RepoGetCalls & CutRe
  */
 function valueCalls($: EngineInterface): ValueCalls {
   return {
+    // The session read starts the git read at a new directory (R16.3).
+    ...repoCalls($),
     ...focusCalls($),
     ...stateGetCalls($),
-    cwd: () => $.session.cwd(),
     model: () => $.session.model(),
     usage: () => $.session.usage(),
     fastMode: async () => {
@@ -408,37 +427,11 @@ function valueCalls($: EngineInterface): ValueCalls {
 }
 
 /**
- * The mods API calls of the git read and of the pull request read (R2, R2.1, R7, R16.10), with
- * the read of their state value and the calls of the writer. Each call is spelled at its call
- * site. `session.start`, the hooks of the git watch, a new directory and the timer start the two
- * reads.
- */
-function repoCalls($: EngineInterface): GitReadCalls & RepoGetCalls {
-  return {
-    ...writerCalls($),
-    ...stateGetCalls($),
-    cwd: () => $.session.cwd(),
-    detect: (path) => $.vcs.detect({ path }),
-    // A path that does not exist rejects; `git.ts` takes that as no path.
-    kind: async (path) => {
-      const stat = await $.fs.stat(path);
-      return stat.kind;
-    },
-    exists: (path) => $.fs.exists(path),
-    // A git file of one line: a path or a branch. The working tree is not trusted (task 15 review).
-    read: (path) => $.fs.read(path, { length: 1024 }),
-    // The pull request read of R7: `git rev-parse` and `git ls-remote`, no shell (DEC-127).
-    run: (argv, init) => $.process.run(argv, init),
-  };
-}
-
-/**
- * The mods API calls of a draw (R2, R2.1, R5.5, R16.1). Each call is spelled at its call site.
- * For the session and for the gates of R1.2 a draw has only the reads of their state values.
+ * The mods API calls of a draw (R2, R5.5, R16.1). Each call is spelled at its call site. For
+ * the session, for the gates of R1.2 and for git a draw has only the reads of their state values.
  */
 function drawCalls($: EngineInterface): DrawCalls {
   return {
-    ...repoCalls($),
     ...focusCalls($),
     ...stateGetCalls($),
     nameListText: () => $.fs.read(`${$.plugin.root}/mod/statusline/data/nerd-font-names.txt`),
@@ -848,7 +841,7 @@ export async function watchStatuslineGit(
     return result;
   }
   try {
-    const paths = await gitWatchPaths(drawCalls($), await $.session.cwd());
+    const paths = await gitWatchPaths(repoCalls($), await $.session.cwd());
     if (paths.length === 0) {
       return result;
     }
@@ -861,14 +854,15 @@ export async function watchStatuslineGit(
 }
 
 /**
- * A watched file changed (`classic.FileChanged`): the next draw reads git again, and the site
- * repaints now (R2.1). The path is not compared, because Claude Code can write it in another form;
- * a change of a file that another plugin watches costs one more read.
+ * A watched file changed (`classic.FileChanged`): one git read starts beside the draws, and its
+ * write draws the site when the facts changed (R2.1, R16.10). The path is not compared, because
+ * Claude Code can write it in another form; a change of a file that another plugin watches costs
+ * one more read.
  */
-export function noteStatuslineFileChanged($: EngineInterface): void {
+export function noteStatuslineFileChanged($: EngineInterface, options: OptionValues): void {
   if (!watchesGit) {
     return;
   }
-  forgetSlowFacts(drawState);
-  $.ui.invalidate("ui.render");
+  // The read never rejects, and the hook does not wait for it.
+  void readGit(drawState, repoCalls($), options);
 }

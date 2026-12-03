@@ -1,9 +1,9 @@
 // The draw at the `StatusLine` site (SPEC-010 R1, R2): the gates of R1.2, the reads of the inputs
 // of R2, the layout and the tree. `api.ts` gives the mods API calls and the elements; a test gives
 // a stand-in. When a gate fails, the draw gives what `next(e)` gives, so a person's own command
-// shows unchanged (R1.3). The draw reads the session value, the host value and the focus value,
-// and makes no call for what they hold (R16.1). It writes nothing: what it learned of the focus
-// goes through the writer after the draw (R16.4).
+// shows unchanged (R1.3). The draw reads the session value, the host value, the repo value and
+// the focus value, and makes no call for what they hold (R16.1). It writes nothing: what it
+// learned of the focus goes through the writer after the draw (R16.4).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { accountFacts, markStale, newAccountFactsState } from "./account-facts";
 import type { AccountFactCalls, AccountFactsState } from "./account-facts";
@@ -16,19 +16,14 @@ import { accountCanRunFastMode } from "./fast-mode";
 import { focusRows, focusStateOf, focusValueOf, noteDraw, noteFacts, noteNoDraw } from "./focus";
 import type { DrawFacts, FocusMemory } from "./focus";
 import type { FocusCalls } from "./focus-hooks";
-import { newRepoReadMemory, readRepo } from "./git";
-import type { GitCalls, RepoReadMemory } from "./git";
+import { newRepoReadMemory } from "./git";
+import type { RepoGetCalls, RepoReadMemory } from "./git";
 import { parseFontRecord, parseNameList } from "./icons";
 import type { NameList } from "./icons";
-import { keptRead, newKeptRead } from "./kept-read";
-import type { KeptRead } from "./kept-read";
 import { statuslineRows } from "./layout";
 import type { Cell } from "./layout";
 import { leftPills } from "./pills-left";
-import type { RepoInput } from "./pills-left";
 import { rightPills } from "./pills-right";
-import { newPullRequestState, pullRequestOf } from "./pull-request";
-import type { PullRequestCalls, PullRequestState } from "./pull-request";
 import { newReadMemory } from "./session-read";
 import type { CutReadCalls, ReadMemory, StateGetCalls } from "./session-read";
 import { settled } from "./settled";
@@ -48,15 +43,13 @@ export type SiteProps = {
   readonly columns: number;
 };
 
-/** The calls of the reads beside a draw: the git facts, the pull request number, the account. */
-type ReadCalls = GitCalls & PullRequestCalls & AccountFactCalls;
-
 /**
  * The mods API calls of a draw, each as `api.ts` spells it. The reads of the session value and of
- * the host value are `StateGetCalls`, and the read of the cut of the key `t` is `CutReadCalls`.
- * The read of the focus value and the calls of the writer are `FocusCalls`.
+ * the host value are `StateGetCalls`, the read of the repo value is `RepoGetCalls`, and the read
+ * of the cut of the key `t` is `CutReadCalls`. The read of the focus value and the calls of the
+ * writer are `FocusCalls`. `AccountFactCalls` are the calls of the read of the account facts.
  */
-export type DrawCalls = ReadCalls & {
+export type DrawCalls = AccountFactCalls & {
   /** The text of the name list of the plugin (R5.5). */
   readonly nameListText: () => Promise<string>;
   /** The text of `statusline-font.json` of the font build (R10.6), or `undefined` with none. */
@@ -66,11 +59,9 @@ export type DrawCalls = ReadCalls & {
   /** `$.ui.log(text, { to: "debug" })`. */
   readonly log: (text: string) => void;
 } & StateGetCalls &
+  RepoGetCalls &
   CutReadCalls &
   FocusCalls;
-
-/** The git facts of a directory: read at the first draw, at a change of directory and each 5 s. */
-type SlowFacts = { readonly repo?: RepoInput };
 
 type Icons = { readonly names: NameList; readonly fontCodes?: ReadonlySet<number> };
 
@@ -82,7 +73,7 @@ export type DrawState = {
   readonly focus: FocusMemory;
   /** What the session read and the gate read keep between two reads (R16.1). */
   readonly reads: ReadMemory;
-  /** What the git read keeps between two reads (R16.10). */
+  /** What the git read and the pull request read keep between two reads (R16.10, R7). */
   readonly repo: RepoReadMemory;
   /** The effort of the last `turn.step` of the main conversation; absent before the first. */
   turnStep?: { readonly effort?: string };
@@ -90,9 +81,6 @@ export type DrawState = {
   welcomeText?: string;
   /** The name list and the font record; `undefined` inside after a failed read of the list. */
   icons?: Promise<Icons | undefined>;
-  slow?: SlowRead;
-  /** The pull request number of the branch and its read (R7). */
-  pullRequest?: PullRequestState;
   /** The login, the config file key and the shared account file, and their read (R2.6, R6). */
   account?: AccountFactsState;
   /**
@@ -102,17 +90,11 @@ export type DrawState = {
   lastRows?: Cell[][];
 };
 
-/** The slow facts of one directory: the last answer and a read that runs. */
-type SlowRead = KeptRead<SlowFacts> & { readonly directory: string };
-
 /** The fields of a `turn.step` event that the effort chain reads. */
 export type TurnStep = { readonly effort?: unknown; readonly agentId?: string };
 
 /** The props of the `Welcome` site that the effort chain reads. */
 export type WelcomeProps = { readonly model: string; readonly isLive: boolean };
-
-// The git state is read each 5 seconds (R2.1, agent's choice 3).
-const SLOW_READ_MS = 5000;
 
 export function newDrawState(): DrawState {
   return {
@@ -143,14 +125,6 @@ export function noteWelcome(state: DrawState, props: WelcomeProps): void {
 }
 
 /**
- * A watched git file changed (`classic.FileChanged`, R2.1): the next draw waits for a new read of
- * the slow facts, so a checkout shows at the next tick and not up to 5 s later.
- */
-export function forgetSlowFacts(state: DrawState): void {
-  state.slow = undefined;
-}
-
-/**
  * A round of the account data ended (R6.3): the shared account file can hold a new answer, so the
  * next draw starts a new read of the account facts beside it. Before the first draw there is
  * nothing to read again.
@@ -159,29 +133,6 @@ export function noteAccountRound(state: DrawState): void {
   if (state.account !== undefined) {
     markStale(state.account);
   }
-}
-
-async function readSlowFacts(calls: DrawCalls, directory: string): Promise<SlowFacts> {
-  const repo = directory === "" ? undefined : await readRepo(calls, directory);
-  return repo === undefined ? {} : { repo };
-}
-
-/**
- * The slow facts of a directory (`keptRead`): the git state. The first draw and a change of the
- * directory wait for a new read. After that, a read each 5 s runs beside the draws, and each draw
- * takes the last answer, so no draw waits for git.
- */
-function slowFacts(
-  state: DrawState,
-  calls: DrawCalls,
-  read: { readonly directory: string; readonly now: number },
-): Promise<SlowFacts> {
-  const { directory, now } = read;
-  // A change of the directory drops the last answer: the draw waits for a new read.
-  const slow =
-    state.slow?.directory === directory ? state.slow : { ...newKeptRead<SlowFacts>(), directory };
-  state.slow = slow;
-  return keptRead(slow, () => readSlowFacts(calls, directory), { now, everyMs: SLOW_READ_MS });
 }
 
 const NO_ICONS: Icons = { names: parseNameList("") };
@@ -229,24 +180,6 @@ function effortSourcesOf(state: DrawState, session: SessionValue): EffortSources
   };
 }
 
-/**
- * The git facts with the pull request number of the branch, when a read gave one (R7). The call
- * comes after the gates of R1.2, so a draw that gives `next(e)` starts no read.
- */
-function withPullRequest(
-  state: DrawState,
-  calls: DrawCalls,
-  input: { readonly repo?: RepoInput; readonly options: OptionValues; readonly now: number },
-): RepoInput | undefined {
-  const { repo, options, now } = input;
-  if (repo === undefined) {
-    return undefined;
-  }
-  state.pullRequest ??= newPullRequestState();
-  const pullRequest = pullRequestOf(state.pullRequest, calls, { repo, options, now });
-  return pullRequest === undefined ? repo : { ...repo, pullRequest };
-}
-
 /** The rows of a draw, and the facts that the draw learned for the keyboard focus (R15.4). */
 type Drawn = { readonly rows: Cell[][]; readonly facts: DrawFacts };
 
@@ -263,19 +196,20 @@ async function drawRows(
   options: OptionValues,
   props: SiteProps,
 ): Promise<Drawn | NoRows> {
-  const [{ value: session }, { value: host }, now] = await Promise.all([
+  const [{ value: session }, { value: host }, { value: repo }, now] = await Promise.all([
     calls.getState.statuslineSession(),
     calls.getState.statuslineHost(),
+    calls.getState.statuslineRepo(),
     settled(calls.now, Date.now()),
   ]);
-  if (session === undefined || host === undefined) {
+  // The repo value is `null` outside a git working copy, which is a written value.
+  if (session === undefined || host === undefined || repo === undefined) {
     return "absent";
   }
   if (host.commandSet || host.isScreenReader || !meetsVersionGate(host.version)) {
     return "gate";
   }
   const { directory, modelId } = session;
-  const slow = await slowFacts(state, calls, { directory, now });
   // The account facts come after the gates, so a draw that gives `next(e)` starts no read of them.
   state.account ??= newAccountFactsState();
   const [icon, facts, sessionCut] = await Promise.all([
@@ -295,14 +229,13 @@ async function drawRows(
     ...(modelId === undefined ? {} : { modelId }),
     now,
   });
-  const repo = withPullRequest(state, calls, { repo: slow.repo, options, now });
   const effortSources = effortSourcesOf(state, session);
   // The level of the session for the Model dialog (R15.7): the level that the dialog set, else
   // the level that the model pill shows.
   const effort = state.focus.effortSet ?? effortLevel(effortSources, modelId);
   const left = leftPills({
     directory,
-    ...(repo === undefined ? {} : { repo }),
+    ...(repo === null ? {} : { repo }),
     model: {
       ...(modelId === undefined ? {} : { id: modelId }),
       ...(session.modelName === undefined ? {} : { name: session.modelName }),
@@ -361,10 +294,10 @@ async function rowsAtSite(
  * else what `pass` (`next(e)`) gives. With the option off it calls no API. An error goes to the
  * debug log, and the hook then gives `next(e)`. While the keyboard focus is on, each pill without
  * the focus is dim (R15.2), and the hint row of the focused pill shows (R15.4).
- * The draw reads the session value, the host value and the focus value, which subscribes the
- * site: a write of one of them draws it again (R16.1). While the session value or the host value
- * is absent, the draw gives the rows of its last draw, and `next(e)` with no last draw (R16.5,
- * agent's choice 78); it learns nothing then.
+ * The draw reads the session value, the host value, the repo value and the focus value, which
+ * subscribes the site: a write of one of them draws it again (R16.1). While the session value,
+ * the host value or the repo value is absent, the draw gives the rows of its last draw, and
+ * `next(e)` with no last draw (R16.5, agent's choice 78); it learns nothing then.
  * Else it learns the focus stops that the rows show and its part of the facts for the keys, or
  * that the mod does not draw, which ends the focus. It uses them at once, and the write goes
  * after the draw, only at a change (R16.4). The other part of the facts comes from the session
