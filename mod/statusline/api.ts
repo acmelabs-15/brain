@@ -218,10 +218,9 @@ async function accountRound($: EngineInterface, options: OptionValues): Promise<
 const starter = statuslineStarter();
 
 /**
- * The site draws again now: the timer, and an action of a key that changed a value of the
- * session, which then shows at once. No change of the keyboard focus calls it: a write of the
- * focus value draws each site that read it (R16.1). The timer runs outside each hook, and a key
- * that the mod takes must stay taken, so an error here goes to the debug log (DEC-164).
+ * The site draws again now, for the timer. No key, no action and no change of the keyboard focus
+ * calls it: a write of a state value draws each site that read it (R16.1). The timer runs outside
+ * each hook, so an error here goes to the debug log (DEC-164).
  */
 function repaint($: EngineInterface): void {
   try {
@@ -581,9 +580,6 @@ export async function takeStatuslineKey(
   options: OptionValues,
 ): Promise<boolean> {
   const after = {
-    repaint: () => {
-      repaint($);
-    },
     // The read never rejects, and the actions do not wait for it.
     readSession: () => {
       void readSession(drawState, valueCalls($), options);

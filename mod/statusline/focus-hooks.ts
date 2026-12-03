@@ -32,14 +32,12 @@ import {
 } from "./focus";
 import type { BandFacts, FocusMemory, FocusState, ValueFacts } from "./focus";
 
-/** What follows the actions of the mod, each as `api.ts` gives it. Neither one throws. */
+/**
+ * What follows the actions of the mod, as `api.ts` gives it. It does not throw. No action and no
+ * change of the focus asks for a draw (`$.ui.invalidate`): a write of a state value draws each
+ * site that read the value (R16.1).
+ */
 export type AfterAction = {
-  /**
-   * Draws the site again now (`$.ui.invalidate`), so that the effort level that an effort call
-   * set shows at once. No change of the focus calls it: a write of the focus value draws each
-   * site that read the value (R16.1).
-   */
-  readonly repaint: () => void;
   /**
    * Starts the session read, and does not wait for it. After its own `$.config.set` the mod reads
    * the value again: its `config.set` hook does not hear the mod's own call (R16.1; RES-308, run
@@ -133,8 +131,6 @@ async function closeDialogNotDrawn(
  * mod shows the new value only after Claude Code gave it (R16.1). The mod keeps no effort level
  * of an effort call: the model pill and the Model dialog show the new one when a note of Claude
  * Code gives it (R16.9).
- * After an action that is no call of the pane, the site draws again. A call of the pane follows
- * a change of the focus, whose write draws each site.
  */
 export async function runActions(
   memory: ModMemory,
@@ -153,9 +149,6 @@ export async function runActions(
     }
   } catch (error) {
     calls.log(`statusline action: ${String(error)}`);
-  }
-  if (actions.some((action) => action.call !== "ui.open" && action.call !== "ui.close")) {
-    after.repaint();
   }
 }
 
