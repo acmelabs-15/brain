@@ -4,7 +4,7 @@
 // (R16.1). Two events carry a note of the effort level (R16.9): `turn.step`, and a draw of the
 // `Welcome` site. `api.ts` gives the mods API calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { writeState, writeStateAgain } from "./atoms";
+import { takeIntoCopy, writeState, writeStateAgain } from "./atoms";
 import type { SessionValue, WriterCalls } from "./atoms";
 import type { FocusCalls } from "./focus-hooks";
 import { readSession, sessionValueOf, usageFields, writeValueFacts } from "./session-read";
@@ -53,7 +53,7 @@ async function sessionForNote(
   const { writer, reads } = memory;
   if (writer.copy.statuslineSession === undefined) {
     const held = await settled(calls.getState.statuslineSession, undefined);
-    writer.copy.statuslineSession ??= held?.value;
+    takeIntoCopy(writer, "statuslineSession", held?.value);
   }
   if (writer.copy.statuslineSession === undefined) {
     await (reads.running.statuslineSession ?? readSession(memory, calls, options));
