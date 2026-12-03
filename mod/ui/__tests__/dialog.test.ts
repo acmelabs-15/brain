@@ -98,6 +98,24 @@ describe("a dialog in the form with blank rows and the 1.5x title (R15.8)", () =
   );
 });
 
+describe("a line of the description with a character that has no raised glyph (R15.5, DEC-198)", () => {
+  test('the Directory dialog shows the name "café" in full: that line is plain text, in the row of the raised line', () => {
+    const text = "The directory café of this session: open it or copy its path.";
+    const withAccent = dialogLayout(directoryDialog("full-210x60", 0, "café"));
+    const withAscii = dialogLayout(directoryDialog("full-210x60", 0, "cafe"));
+
+    // Row 3 is the description: after the top edge of the panel and the two rows of the title.
+    // The line of the panel and 2 cells of padding come before its text. Plain text sits 9 px
+    // lower than the raised glyphs, so the line is 60 px above the first item, not 69 px.
+    expect(withAccent.rows[3]?.slice(3, 3 + text.length)).toEqual(
+      [...text].map((char) => ({ char, fg: "#abb2bf", bg: "#2f3239" })),
+    );
+    // The form and each other row are those of a name with raised glyphs only.
+    expect(withAccent.form).toEqual(withAscii.form);
+    expect(withAccent.rows.toSpliced(3, 1)).toEqual(withAscii.rows.toSpliced(3, 1));
+  });
+});
+
 describe('the form of a dialog that fits the band, roomiest first (R15.5; RES-303, "Fitting the band")', () => {
   test("the Model dialog in a band of 60 rows has each control under the one before: the golden state of the classic renderer", () => {
     const rows = dialogCellsOf(Dialog(modelDialog("classic-210x60"), elements));

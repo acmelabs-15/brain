@@ -161,13 +161,22 @@ function wrapped(text: string, width: number, lines: number): string[] {
   return [...all, ...(line === "" ? [] : [line])].slice(0, lines);
 }
 
+/** Whether each character of a line has a raised glyph. A space is a blank cell in each line. */
+function hasRaisedGlyphs(line: string): boolean {
+  return [...line].every(
+    (character) => character === " " || letterGlyph(RAISED_LETTERS, character) !== undefined,
+  );
+}
+
 /**
  * The rows of the description. A raised description sits 9 px higher, so that it is 69 px above
- * an item box, as it is above a label. A character with no raised glyph is a blank cell.
+ * an item box, as it is above a label. The font has raised glyphs only for "!" to "~". So a line
+ * with another character, such as the "é" of a directory name, is plain text (DEC-198): it shows
+ * each character, and it sits 60 px above the item box. Each other line stays raised.
  */
 function descriptionRows(text: string, width: number, raised: boolean): UiCell[][] {
   return wrapped(text, width, DESCRIPTION_LINES).map((line) =>
-    raised
+    raised && hasRaisedGlyphs(line)
       ? [...line].map((character) => ({
           char: letterGlyph(RAISED_LETTERS, character) ?? " ",
           fg: DESCRIPTION_GRAY,

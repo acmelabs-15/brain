@@ -90,6 +90,30 @@ describe("the collapse of the band where the reference has no state (R15.5, DEC-
   });
 });
 
+describe("the rows that the pane of a dialog asks for (R15.5, DEC-199, agent's choice 89)", () => {
+  test("the Directory dialog takes 20 rows, fewer than the 24 rows of the prototype: its pane asks for 24 rows", async () => {
+    // The replay holds the Model dialog, which takes 26 rows and asks for 26.
+    const { pane, calls } = await drawnAfter("classic-210x60", [...OPEN, "band-toggle", "return"]);
+
+    expect(pane).toHaveLength(20);
+    expect(calls).toEqual([
+      {
+        call: "ui.open",
+        args: [
+          {
+            id: PANE_ID,
+            title: "Directory",
+            rows: 24,
+            focus: true,
+            closeOnEscape: true,
+            holdToasts: true,
+          },
+        ],
+      },
+    ]);
+  });
+});
+
 describe("a dialog in the pane when it closes in another way than with a key (R15.1, R15.5)", () => {
   /** The steps that open the Model dialog in the pane: the band collapses first. */
   const OPEN_IN_PANE: readonly Step[] = [...OPEN_MODEL, "band-toggle", "return"];
@@ -414,6 +438,20 @@ function openInFinder(directory: string): unknown {
   return action?.call === "process.run" ? action.argv : action;
 }
 
+/** The description of the item Open in Finder of the Directory dialog for a directory, on macOS. */
+function finderDescription(directory: string): string | undefined {
+  const dialog = { kind: "directory", pill: "directory", chosen: 0 } as const;
+  const facts = {
+    directory,
+    directoryNameIsLong: false,
+    directoryCutOn: false,
+    accountCanRunFastMode: true,
+    testDialog: false,
+  };
+  const [select] = dialogProps(dialog, facts, { columns: 205, maxRows: 23 }).children;
+  return select?.type === "select" ? select.items[0]?.description : undefined;
+}
+
 describe('the actions of the Directory dialog (R15.6; RES-303, "The calls each action makes")', () => {
   test("Enter records the call of the chosen item: Open in Finder, Open in Cursor and Copy path", async () => {
     const finder = await drawnAfter("full-210x60", [...OPEN, "return"]);
@@ -435,6 +473,11 @@ describe('the actions of the Directory dialog (R15.6; RES-303, "The calls each a
     // A dot that is the first character of the name is no ending.
     expect(openInFinder("/work/.config")).toEqual(["/usr/bin/open", "/work/.config"]);
     expect(openInFinder("/work/proj")).toEqual(["/usr/bin/open", "/work/proj"]);
+  });
+
+  test("the description of Open in Finder says what Finder shows: the parent folder for a name with an ending, else a new window (agent's choice 87)", () => {
+    expect(finderDescription("/work/x.app")).toBe("Shows the directory in its parent folder.");
+    expect(finderDescription("/work/proj")).toBe("Shows the directory in a new Finder window.");
   });
 });
 
