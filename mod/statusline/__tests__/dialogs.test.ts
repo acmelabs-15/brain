@@ -361,8 +361,8 @@ describe("an open dialog when the focus ends in another way (R15.1, R15.5)", () 
     await take(mod, OPEN);
     const open = dialogTree(await focusNow(mod), band, uiElements);
 
-    // A `statusLine` command that prints nothing gives the text "": a gate of R1.2 fails.
-    mod.statuslineProps = { ...statusline, text: "" };
+    // With a `statusLine` command of the managed settings, a gate of R1.2 fails.
+    mod.statuslineProps = { ...statusline, isManaged: true };
     await mod.sites.statusline.draw();
     await mod.host.settle();
     mod.statuslineProps = statusline;

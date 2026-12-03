@@ -1,7 +1,8 @@
 // The draw at the `StatusLine` site (SPEC-010 R1, R2): the gates of R1.2, the reads of the inputs
 // of R2, the layout and the tree. `api.ts` gives the mods API calls and the elements; a test gives
 // a stand-in. When a gate fails, the draw gives what `next(e)` gives, so a person's own command
-// shows unchanged (R1.3). The draw reads the session value, the account value, the host value,
+// shows unchanged (R1.3). While each gate holds, the tree of the mod takes the place of the output
+// of such a command (DEC-216). The draw reads the session value, the account value, the host value,
 // the repo value and the focus value, and makes no call for what they hold (R16.1). It writes
 // nothing: what it learned of the focus goes through the writer after the draw (R16.4).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
@@ -22,6 +23,8 @@ import { statuslineRows } from "./layout";
 import type { Cell } from "./layout";
 import { leftPills } from "./pills-left";
 import { rightPills } from "./pills-right";
+import { readScope } from "./scope";
+import type { Scope, ScopeCalls, ScopeMemory } from "./scope";
 import { newReadMemory } from "./session-read";
 import type { CutReadCalls, ReadMemory, StateGetCalls } from "./session-read";
 import { settled } from "./settled";
@@ -33,9 +36,13 @@ import { isGateClosed } from "./version-gate";
 
 /** The props of the `StatusLine` site that the draw reads (RES-270, RES-279). */
 export type SiteProps = {
-  /** The output of a `statusLine` command; null with no command and where `isManaged`. */
+  /**
+   * The output of a `statusLine` command; null with no command, before its first output, when it
+   * printed nothing, and where `isManaged`. A text tells the draw that a command of the person
+   * printed: the mod draws over it (R1.3).
+   */
   readonly text: string | null;
-  /** Managed settings name a command. */
+  /** Managed settings name a command: the one command that stops the draw (R1.2). */
   readonly isManaged: boolean;
   readonly maxRows: number;
   readonly columns: number;
@@ -45,13 +52,12 @@ export type SiteProps = {
  * The mods API calls of a draw, each as `api.ts` spells it. The reads of the session value and of
  * the host value are `StateGetCalls`, the read of the account value is `AccountGetCalls`, the
  * read of the repo value is `RepoGetCalls`, and the read of the cut of the key `t` is
- * `CutReadCalls`. The read of the focus value and the calls of the writer are `FocusCalls`.
+ * `CutReadCalls`. The read of the focus value and the calls of the writer are `FocusCalls`. The
+ * calls of the scope read are `ScopeCalls`: a draw that comes before `session.start` starts it.
  */
 export type DrawCalls = {
   /** The text of the name list of the plugin (R5.5). */
   readonly nameListText: () => Promise<string>;
-  /** The text of `statusline-font.json` of the font build (R10.6), or `undefined` with none. */
-  readonly fontRecordText: () => Promise<string | undefined>;
   /** `$.clock.now()`. */
   readonly now: () => Promise<number>;
   /** `$.ui.log(text, { to: "debug" })`. */
@@ -60,12 +66,16 @@ export type DrawCalls = {
   AccountGetCalls &
   RepoGetCalls &
   CutReadCalls &
-  FocusCalls;
+  FocusCalls &
+  ScopeCalls;
 
 type Icons = { readonly names: NameList; readonly fontCodes?: ReadonlySet<number> };
 
-/** What the draw keeps between two draws in one copy of the mod. */
-export type DrawState = {
+/**
+ * What the draw keeps between two draws in one copy of the mod, with the scope read of the copy
+ * (`ScopeMemory`, R9.5).
+ */
+export type DrawState = ScopeMemory & {
   /** The writer of the state values (R16.4), with its copy of each value. */
   readonly writer: StateWriter;
   /** What the keyboard focus keeps beside its state value (R16.8). */
@@ -102,16 +112,16 @@ export function newDrawState(): DrawState {
 
 const NO_ICONS: Icons = { names: parseNameList("") };
 
-/** The name list and the font record; `undefined` when the name list cannot be read. */
-async function loadIcons(calls: DrawCalls): Promise<Icons | undefined> {
-  const [namesText, recordText] = await Promise.all([
-    settled(calls.nameListText, undefined),
-    settled(calls.fontRecordText, undefined),
-  ]);
+/**
+ * The name list and the font record; `undefined` when the name list cannot be read. The text of
+ * the record comes from the scope read, which read it for the font check (R1.7).
+ */
+async function loadIcons(calls: DrawCalls, fontRecord?: string): Promise<Icons | undefined> {
+  const namesText = await settled(calls.nameListText, undefined);
   if (namesText === undefined) {
     return undefined;
   }
-  const fontCodes = parseFontRecord(recordText);
+  const fontCodes = parseFontRecord(fontRecord);
   return { names: parseNameList(namesText), ...(fontCodes === undefined ? {} : { fontCodes }) };
 }
 
@@ -119,8 +129,8 @@ async function loadIcons(calls: DrawCalls): Promise<Icons | undefined> {
  * The name list and the font record, read once (R5.5). After a failed read of the list the draw
  * shows no icons, and the next draw reads it again.
  */
-async function icons(state: DrawState, calls: DrawCalls): Promise<Icons> {
-  state.icons ??= loadIcons(calls);
+async function icons(state: DrawState, calls: DrawCalls, fontRecord?: string): Promise<Icons> {
+  state.icons ??= loadIcons(calls, fontRecord);
   const loaded = await state.icons;
   if (loaded === undefined) {
     state.icons = undefined;
@@ -145,9 +155,10 @@ type NoRows = "gate" | "absent";
 async function drawRows(
   state: DrawState,
   calls: DrawCalls,
-  options: OptionValues,
+  scope: Scope,
   props: SiteProps,
 ): Promise<Drawn | NoRows> {
+  const { options } = scope;
   const [{ value: session }, { value: host }, { value: repo }, { value: account }, now] =
     await Promise.all([
       calls.getState.statuslineSession(),
@@ -156,16 +167,18 @@ async function drawRows(
       calls.getState.statuslineAccount(),
       settled(calls.now, Date.now()),
     ]);
+  // The gate comes first: while a gate is closed, only the gate read runs (R16.11), so the
+  // other values can stay absent.
+  if (isGateClosed(host)) {
+    return "gate";
+  }
   // The repo value is `null` outside a git working copy, which is a written value.
   if (session === undefined || host === undefined || repo === undefined || account === undefined) {
     return "absent";
   }
-  if (isGateClosed(host)) {
-    return "gate";
-  }
   const { directory, modelId } = session;
   const [icon, sessionCut] = await Promise.all([
-    icons(state, calls),
+    icons(state, calls, scope.fontRecord),
     settled(calls.sessionDirectoryCut, undefined),
   ]);
   // The value `off` of the session holds the fixed cut of the directory name off (R15.6, DEC-206).
@@ -217,14 +230,14 @@ async function drawRows(
 async function rowsAtSite(
   state: DrawState,
   calls: DrawCalls,
-  options: OptionValues,
+  scope: Scope,
   props: SiteProps,
 ): Promise<Drawn | NoRows> {
-  if (props.text !== null || props.isManaged) {
+  if (props.isManaged) {
     return "gate";
   }
   try {
-    return await drawRows(state, calls, options, props);
+    return await drawRows(state, calls, scope, props);
   } catch (error) {
     calls.log(`statusline draw: ${String(error)}`);
     return "gate";
@@ -233,14 +246,18 @@ async function rowsAtSite(
 
 /**
  * The answer of the `StatusLine` hook (R1): the tree of the layout while each gate of R1.2 holds,
- * else what `pass` (`next(e)`) gives. With the option off it calls no API. An error goes to the
- * debug log, and the hook then gives `next(e)`. While the keyboard focus is on, each pill without
+ * else what `pass` (`next(e)`) gives. `options` are the `options` of `register`: the draw waits
+ * for the scope read of this copy of the mod, and uses the options at the scope (R9.5). With the
+ * option off at the scope it makes no other call. An error goes to the debug log, and the hook
+ * then gives `next(e)`. While the keyboard focus is on, each pill without
  * the focus is dim (R15.2), and the hint row of the focused pill shows (R15.4).
  * The draw reads the session value, the host value, the repo value, the account value and the
  * focus value, which subscribes the site: a write of one of them draws it again (R16.1). While
  * the session value, the host value, the repo value or the account value is absent, the draw
  * gives the rows of its last draw, and
- * `next(e)` with no last draw (R16.5, agent's choice 78); it learns nothing then.
+ * `next(e)` with no last draw (R16.5, agent's choice 78); it learns nothing then. One case
+ * differs: over a command of the person, a draw with no rows yet gives an empty `Box`, so that
+ * the output of the command does not show for a moment at each start (R1.3, agent's choice 188).
  * Else it learns the focus stops that the rows show and its part of the facts for the keys, or
  * that the mod does not draw, which ends the focus. It uses them at once, and the write goes
  * after the draw, only at a change (R16.4). The other parts of the facts come from the session
@@ -254,17 +271,16 @@ export async function drawAtSite<Tree>(input: {
   readonly elements: TreeElements<Tree>;
   readonly pass: () => Promise<Tree>;
 }): Promise<Tree> {
-  const { state, calls, options, props, elements, pass } = input;
-  if (!isStatuslineOn(options)) {
+  const { state, calls, props, elements, pass } = input;
+  // The scope read never rejects.
+  const scope = await readScope(state, calls, input.options);
+  if (!isStatuslineOn(scope.options)) {
     return pass();
   }
   let read: StateRead<"statuslineFocus">;
   let drawn: Drawn | NoRows;
   try {
-    [read, drawn] = await Promise.all([
-      calls.readFocus(),
-      rowsAtSite(state, calls, options, props),
-    ]);
+    [read, drawn] = await Promise.all([calls.readFocus(), rowsAtSite(state, calls, scope, props)]);
   } catch (error) {
     calls.log(`statusline draw: ${String(error)}`);
     return pass();
@@ -286,5 +302,8 @@ export async function drawAtSite<Tree>(input: {
     }
     writeStateAfterDraw(state.writer, calls, "statuslineFocus", focusValueOf(focus), read);
   }
-  return state.lastRows === undefined ? pass() : statuslineTree(state.lastRows, elements);
+  if (state.lastRows !== undefined) {
+    return statuslineTree(state.lastRows, elements);
+  }
+  return drawn === "absent" && props.text !== null ? statuslineTree([], elements) : pass();
 }

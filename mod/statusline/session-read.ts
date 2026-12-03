@@ -53,7 +53,11 @@ export type SessionReadCalls = GitReadCalls & {
 
 /** The mods API calls of the gate read, each as `api.ts` spells it. */
 export type GateReadCalls = {
-  /** `$.settings.read({ key: "statusLine" })`: no value with no command (RES-295). */
+  /**
+   * `$.settings.read({ source: "policy", key: "statusLine" })`: the `statusLine` command of the
+   * managed settings, and no value with none (R1.2, agent's choice 187). A command of the person
+   * is no gate: the mod draws over it (DEC-216).
+   */
   readonly statusLineSetting: () => Promise<unknown>;
   /** `isScreenReader` of `$.session.info()`; absent reads as false. */
   readonly isScreenReader: () => Promise<boolean>;
@@ -256,12 +260,13 @@ async function processFacts(calls: GateReadCalls): Promise<ProcessFacts> {
 /**
  * One gate read (R16.3): the two gates of R1.2 that the mod reads and the setting of reduced
  * motion, which can change, and the facts of the process, which this copy of the mod reads one
- * time.
+ * time. The gate of the command is a `statusLine` command of the managed settings: the prop
+ * `isManaged` comes only with a draw, and each read needs this gate with no draw (R16.11).
  */
 async function hostValue(reads: ReadMemory, calls: GateReadCalls): Promise<HostValue> {
   reads.processFacts ??= processFacts(calls);
   const [setting, isScreenReader, reducedMotion, facts] = await Promise.all([
-    // A failed read counts as a command: the person's command wins (DEC-128).
+    // A failed read counts as a managed command: the managed settings win.
     settled(calls.statusLineSetting, "unknown"),
     settled(calls.isScreenReader, false),
     // A failed read counts as no setting: the body of a dialog then moves row by row (R15.5).

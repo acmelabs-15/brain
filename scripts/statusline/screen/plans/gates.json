@@ -1,5 +1,5 @@
 {
-  "description": "The Brain mod draws nothing while a gate of R1.2 fails: the option statusline at its default off, a statusLine command (whose output shows unchanged, R1.3) and screen reader mode (DEC-161). draw.json is the same session with each gate open.",
+  "description": "The Brain mod draws nothing while a gate of R1.2 fails: the option statusline at its default off, the switch on with no record of the font build (R1.7, DEC-217) and screen reader mode (DEC-161). A statusLine command of the person is no gate: the mod draws its pills over it, and no row holds the output of the command (R1.3, DEC-216). With no record of the font build, the session shows the line of R1.7; the snap checks the first words of the line, which a narrow row cannot cut. draw.json is the same session with each gate open.",
   "cols": 120,
   "rows": 30,
   "renderers": ["fullscreen", "classic"],
@@ -18,9 +18,27 @@
         "statusLine": { "type": "command", "command": "echo brain-screen-command" }
       },
       "steps": [
-        { "waitFor": "brain-screen-command", "timeoutMs": 30000 },
+        { "waitFor": "ctx", "timeoutMs": 30000 },
         { "wait": 3000 },
-        { "snap": "idle", "pills": false, "holds": ["brain-screen-command"] }
+        {
+          "snap": "idle",
+          "pills": { "texts": ["project", "ctx"] },
+          "lacks": ["brain-screen-command"]
+        }
+      ]
+    },
+    {
+      "name": "no-font",
+      "settings": { "pluginConfigs": { "brain@inline": { "options": { "statusline": "on" } } } },
+      "fontRecord": false,
+      "steps": [
+        { "waitFor": "The Brain statusline is on for this project", "timeoutMs": 30000 },
+        { "wait": 3000 },
+        {
+          "snap": "idle",
+          "pills": false,
+          "holds": ["The Brain statusline is on for this project", "its font is not set up"]
+        }
       ]
     },
     {

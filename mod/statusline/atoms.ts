@@ -86,7 +86,7 @@ export type AccountValue = {
  * motion.
  */
 export type HostValue = {
-  /** The settings name a `statusLine` command. */
+  /** The managed settings name a `statusLine` command (R1.2, agent's choice 187). */
   readonly commandSet: boolean;
   readonly isScreenReader: boolean;
   /** The version of Claude Code. */

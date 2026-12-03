@@ -223,7 +223,7 @@ describe("the start of the two values at session.start (R16.5)", () => {
 });
 
 /**
- * A session with a `statusLine` command, after `session.start`. `setCommand` changes the setting,
+ * A session with a `statusLine` command of the managed settings, after `session.start`. `setCommand` changes the setting,
  * `started` tells which reads made a call, and `rounds` counts the rounds of the account data.
  */
 async function sessionWithCommand() {
