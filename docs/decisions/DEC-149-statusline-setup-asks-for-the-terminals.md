@@ -24,3 +24,4 @@ His words: "in the setup-brain skill progressively loaded content we create for 
 - Changed by DEC-201 on 2026-12-02: when the setup finds only one supported terminal, it asks no terminal question. It names that terminal in the plan question, and a no there stops the setup.
 - Changed by DEC-210 on 2026-12-03: the setup does not look which terminals are installed, and the supported terminals are Ghostty and iTerm2 only.
 - Changed by DEC-212 on 2026-12-03: the setup asks the terminal question in each run, for Ghostty and iTerm2 only. It checks only a picked terminal, and offers to install one that is not there.
+- Changed by DEC-216 on 2026-12-03: the setup has no plan question. The offer of the statusline is one yes or no question at the end of setup-brain, and the terminal question stays as one short question.

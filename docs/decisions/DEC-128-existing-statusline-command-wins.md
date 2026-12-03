@@ -26,3 +26,4 @@ He also decided how a person with a command gets the Brain statusline. A skill o
 - Peter's own move from the script is the same flow: the setup asks him, and his script stays kept.
 - Where the flow lives, in setup-brain or in a skill of its own, is the agent's choice (IDEA-022#19).
 - Changed by DEC-215 on 2026-12-03: with Brain installed for a project, the setup changes no user setting. What then happens to a person's command in the user settings is open in DEC-215.
+- Changed by DEC-216 on 2026-12-03: the setup moves no command. After the person's yes, the mod draws over the command where the statusline is on, and the person's own statusline shows in each other project.

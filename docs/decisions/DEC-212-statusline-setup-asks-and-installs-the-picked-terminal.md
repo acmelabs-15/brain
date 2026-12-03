@@ -33,3 +33,4 @@ What he decided:
 - The count rule of DEC-149 and DEC-201 is gone: the terminal question comes in each run.
 - The stop "with no supported terminal found" of the setup text goes. The stops that stay: no terminal picked, and a no to the install of the only picked terminal.
 - An install is a new step that changes the person's machine. It needs its own yes, and the plan question names it.
+- Changed by DEC-216 on 2026-12-03: the setup has no plan question. After the yes to the statusline it runs its steps with no more question; only the install of a terminal keeps its own question.
