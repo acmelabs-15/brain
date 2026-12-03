@@ -35,6 +35,7 @@ The directory pill and the model pill are the two focus stops, in that order. Th
 | Esc | Ends the focus. |
 | Ctrl+X S | Ends the focus. |
 | Each other key | Ends the focus and goes on to the prompt. |
+| A key with Ctrl or Meta | Ends the focus and goes on to Claude Code. So Ctrl+F is not `f`, and Ctrl+T is not `t`. |
 
 A hint row under the pills shows the keys of the pill with the focus. Each hint shows only while its action can act.
 
@@ -44,7 +45,8 @@ A hint row under the pills shows the keys of the pill with the focus. Each hint 
 | Model pill | `enter` open, `f` fast mode, `esc` close, `ctrl+x s` toggle |
 
 - `c` copies the path of the directory.
-- `t` turns the fixed cut of the directory name on or off, for this session only. `settings.json` does not change. The choice stays through `/clear` and through a reload of the mod, and it ends with the process of Claude Code. The hint shows while the directory name takes more cells than its cut length.
+- `t` turns the fixed cut of the directory name off, so that the pill shows the full name. The cut comes back by itself 15 to 20 seconds after the key, also when the focus ended. A second `t` before that time puts the cut back at once. `/clear` and a reload of the mod put it back too. `settings.json` does not change. The hint shows while the directory name takes more cells than its cut length.
+- With `statuslineDirectoryCut` set to `off`, `t` turns the cut on for this session only. That choice stays through `/clear` and through a reload of the mod, and it ends with the process of Claude Code.
 - `f` turns fast mode on or off. The hint shows while all of these hold:
   - Claude Code lists fast mode in `/config`.
   - The model of the session is not Haiku.
@@ -137,7 +139,7 @@ The model pill shows the effort level that the session uses, not the effort leve
 
 Three cases have their own rules:
 
-- **`/clear`.** The pills stay. The session keeps its directory, its model, its effort level and fast mode, and the pills show them. The context pill shows the context of the new conversation. The choice of the key `t` stays too.
+- **`/clear`.** The pills stay. The session keeps its directory, its model, its effort level and fast mode, and the pills show them. The context pill shows the context of the new conversation. A cut that the key `t` turned on stays too, and a cut that it turned off is on again.
 - **A reload of the mod.** A change of an option reloads the mod, and the pills show the new option at once. The focus and a dialog in the band stay. A dialog in a pane closes, and the focus stays on its pill.
 - **While the mod draws no statusline.** With `statusline` set to `off`, the mod starts no timer and makes no read. With `on`, the mod draws no statusline while a `statusLine` command is set, in screen reader mode, and on Claude Code before 2.1.334. In that time it makes one read each 5 seconds, of the two conditions. It makes no other read, it runs no git command, and it asks no address of the account data. When the conditions permit the statusline again, each read starts at once.
 
