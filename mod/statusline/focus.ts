@@ -594,11 +594,13 @@ export type FocusSite = { readonly maxRows: number; readonly columns: number };
  * - The focused pill keeps its colors, and each other cell with a color is dim. No outline marks
  *   the focus. When the rows do not show the focused pill, the first focus stop that shows is
  *   drawn as the focused one; when they show no focus stop, no pill is dim.
- * - The hint row of the focused pill comes after its pill row: an empty row, the hint row from
- *   the left edge, and an empty row. An empty row at the end goes while the rows are more than
- *   `maxRows`. When that is not enough, the hint row takes the place of the empty row above it.
- *   When that is not enough either, no hint row shows. While a dialog is open, no hint row shows.
- * The prototype's `drawFocus` and `focusRows` hold each case.
+ * - The hint row of the focused pill comes after the last pill row (DEC-203): an empty row, the
+ *   hint row from the left edge, and an empty row. An empty row at the end goes while the rows
+ *   are more than `maxRows`. When that is not enough, the hint row takes the place of the empty
+ *   row above it. When that is not enough either, no hint row shows. While a dialog is open, no
+ *   hint row shows.
+ * The prototype's `drawFocus` and `focusRows` hold each case of one pill row. With two pill rows
+ * the prototype puts the hint row after the first one.
  */
 export function focusRows(state: Readonly<FocusState>, rows: Cell[][], site: FocusSite): Cell[][] {
   const focus = shownStop(state);
@@ -614,8 +616,9 @@ export function focusRows(state: Readonly<FocusState>, rows: Cell[][], site: Foc
   }
   const hints = hintCells({ hints: pillHints(focus, state.facts) });
   const hintRow: Cell[] = hints.slice(0, site.columns);
+  const lastPillRow = dim.findLastIndex((row) => !isEmptyRow(row));
   for (const form of ["roomy", "tight"] as const) {
-    const withHints = withHintRow(dim, at, hintRow, form);
+    const withHints = withHintRow(dim, lastPillRow, hintRow, form);
     while (withHints.length > site.maxRows && isEmptyRow(withHints.at(-1) ?? dim[at] ?? [])) {
       withHints.pop();
     }

@@ -306,16 +306,31 @@ describe("the rows with the focus for each maxRows (R15.4)", () => {
     });
   });
 
-  test("with two pill rows: the hint row comes after the first pill row and its empty row", async () => {
-    // At 80 columns the right group has a row of its own (R4.3).
+  test("with two pill rows: the hint row shows under the last pill row, from the left edge; the empty row after it goes first, then the empty row above it (DEC-203)", async () => {
+    // At 80 columns the right group has a row of its own (R4.3), while `maxRows` is 4 or more.
     const narrow = { ...WIDE, columns: 80 };
-    const five = await drawAfter(session(), ["statusline-focus"], { props: narrow });
-    const four = await drawAfter(session(), ["statusline-focus"], {
-      props: { ...narrow, maxRows: 4 },
-    });
+    const kinds: Record<number, string[]> = {};
+    const hintRows: Record<number, string> = {};
+    for (const maxRows of [6, 5, 4, 3, 2, 1, 0]) {
+      const tree = await drawAfter(session(), ["statusline-focus"], {
+        props: { ...narrow, maxRows },
+      });
+      kinds[maxRows] = kindsOf(tree);
+      hintRows[maxRows] = hintRowText(tree);
+    }
 
-    expect(kindsOf(five)).toEqual(["pills", "empty", "hints", "empty", "pills"]);
-    // With 4 rows the hint row takes the place of the empty row, as the prototype's `focusRows` has it.
-    expect(kindsOf(four)).toEqual(["pills", "hints", "empty", "pills"]);
+    expect(kinds).toEqual({
+      6: ["pills", "empty", "pills", "empty", "hints", "empty"],
+      5: ["pills", "empty", "pills", "empty", "hints"],
+      4: ["pills", "empty", "pills", "hints"],
+      // Under 4 rows the layout has one pill row (R4.6), and its rules hold.
+      3: ["pills", "empty", "hints"],
+      2: ["pills", "hints"],
+      1: ["pills"],
+      0: [],
+    });
+    // The first cell of the hint row is the first cell of the first hint.
+    const hints = hintText(["open", "copy", "close", "toggle"]);
+    expect([hintRows[5], hintRows[4]]).toEqual([hints, hints]);
   });
 });
