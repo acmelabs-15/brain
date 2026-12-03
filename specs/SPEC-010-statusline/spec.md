@@ -392,7 +392,7 @@ R16 changes how the mod gets and keeps its values. It changes what a person sees
    - The mod shows a value of Claude Code only after an event of Claude Code or a read gave it. After its own call the mod reads the value again: its own `config.set` hook does not hear its own call (RES-308, run a1).
    - A hook notes what its event carries, starts a read where the table names one, and passes the event on at once. It does not wait for the read: `turn.step` comes before each model request.
    - **The session read** is one read of four values: `$.session.cwd()`, `$.session.model()`, `$.session.usage()` and the `fast` row of `$.config.list()`. The model name is read again only at a new model id. The mod makes this one read at each event that names it, not one read for each value **(agent's choice 67)**.
-2. **The atoms.** The mod has seven state values. Each one is declared in `PluginState` of `types/index.d.ts`, and each call names it with literals for `plugin` and `key`. The draw reads a value with `read` and an atom, so a value that is not written reads as "absent", the initial of its atom.
+2. **The atoms.** The mod has seven state values. Each one is declared in `PluginState` of `types/index.d.ts`, and each call names it with literals for `plugin` and `key`. The draw reads a value with `read` and a reference: `api.ts` holds one literal reference for each state value, held to `atoms.ts` with `satisfies` **(agent's choice 86)**. A value that is not written reads as absent, which is `undefined`.
 
    | State value (`plugin: "brain"`) | What it holds | Who reads it | Who writes it |
    |---|---|---|---|
@@ -936,6 +936,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 83 | The cut of the key `t` stays through `/clear` and ends with the process: the mod writes it again after `session.load`, as each other state value | R16.5, R15.6 |
 | 84 | The mod reads `CLAUDE_CODE_EFFORT_LEVEL` one time at the start. It comes after the `Welcome` text and before the saved setting | R2.3, R16.9 |
 | 85 | After a turn with `ultrathink` the model pill keeps the effort level of that turn until the next `turn.step` or the next new `Welcome` text | R16.9 |
+| 86 | `api.ts` holds one literal reference for each state value, held to `atoms.ts` with `satisfies`, and reads it with `read($, REF)`; an absent value is `undefined`. `claude plugin validate` takes a state reference only as a literal at the call or in a const of the file of the call, and `atom(ref, initial)` needs an initial of the declared type, which has no absent member (task 57 asked; task 58 builds it). A write still draws each site that read the value, as DEC-195 asks | R16.2 |
 
 ## Open Questions
 
