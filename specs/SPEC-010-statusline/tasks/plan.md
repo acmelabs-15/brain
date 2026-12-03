@@ -151,11 +151,11 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 58 | The focus as a state value | task | resolved | 57 | db1b7f02 (merge of 51f14120, with the agent's merge of the head, docs only); `bun run check` on b7255312, the same tree as the merge: 2518 tests pass, 0 fail, 4 skip, and no workspace finding; the replay passes its 174 states with no new exception; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`, the focus plan: 61 checks pass in both renderers, after one run that failed and one fix (a write after a draw names the version of the draw's read); the code simplification step ran (3 changes); the agent's choices 86 and 88 answer its two questions |
 | 59 | The session value and the session read | task | resolved | 57, 58 | 429304d3 (merge of 70108984, which holds the merge of the head with task 68); `bun run check` on 70108984, the same tree as the merge: 2536 tests pass, 0 fail, 4 skip, and no workspace finding; `bun run validate`: accepted with one approved warning; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (1 change); the agent's choices 88 and 90 answer its two questions; a limit until task 60: after the key `f` the fast segment shows at the next session read, up to 1 second later |
 | 60 | The event hooks and the events of the session | task | resolved | 58, 59 | c8349a1e (merge of 3bcee9fb); `bun run check` on 3bcee9fb, the same tree as the merge: 2554 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning, and it lists the three new hooks; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (1 change); the cut of the key `t` is a sixth key of the writer; the token count goes from the copy at a clear only, as R16.5 says; a limit: the error guard `afterPass` of the three hooks that give the answer of `next(e)` has no test (note in task 37) |
-| 61 | The effort level | task | open | 58, 60 | — |
+| 61 | The effort level | task | resolved | 58, 60 | 182ef7c0 (merge of 0fc0049a, which holds the merges of the head with tasks 63 and 62); `bun run check` on 0fc0049a: 2577 tests pass, 0 fail; the merge adds docs only, and the workspace check passes on it; `bun run validate`: accepted with one approved warning, with `CLAUDE_CODE_EFFORT_LEVEL` in its list; the replay passes its 174 states with the one new named exception of R16.9, the 9 states `main` 32, 34 and 37; two runs of each long command, the second one after the merge of the head with task 62, because the tree was new; the code simplification step ran (1 change); the agent's choice 95 answers its question; no real session ran |
 | 62 | Git and the pull request number as a state value | task | resolved | 59, 60 | ead8470f (merge of cd559acb, which holds the merge of the head with task 63); `bun run check` on cd559acb, the same tree as the merge: 2571 tests pass, 0 fail, 4 skip, and no workspace finding; `bun run validate`: accepted with one approved warning; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (2 changes; `keptRead` goes with its tests); the agent's choice 94 answers its question, and task 64 builds it; no real session ran for the file watch with no flag |
 | 63 | The account value | task | resolved | 58, 59 | 56faee3f (merge of 822edd8d, which holds the merge of the head with tasks 60 and 33); `bun run check` on 822edd8d: 2569 tests pass, 0 fail; the merge adds docs only, and the workspace check passes on it; `bun run validate`: accepted with one approved warning; the replay and the default look check pass with no change of test data; two runs of each long command, the second one after the merge of the head, because the tree was new; the code simplification step ran (2 changes); the agent's choice 93 answers its three questions |
 | 64 | The timer and the clock | task | open | 59, 62, 63 | — |
-| 65 | The store: the pull request entries | task | open | 62 | — |
+| 65 | The store: the pull request entries | task | resolved | 62 | 1d7bf266 (merge of bec6a8f6, which holds the merge of the head with task 61); `bun run check` on bec6a8f6, the same tree as the merge: 2586 tests pass, 0 fail, 4 skip, and no workspace finding; `bun run validate`: accepted with one approved warning, and it lists `$.store.get` and `$.store.set`; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (3 changes); the agent's choice 96 answers its question; no real session ran with the store |
 | 66 | The store: the account data moves | task | open | 63, 64, 65 | — |
 | 67 | The screen test, the docs and the Changeset | task | open | 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68 | — |
 | 68 | Three differences from the reference: the plain text name, the pane rows and a pane that fails | task | resolved | 58 | 65731453 (merge of f1098e6a); `bun run check` on f1098e6a: 2523 tests pass, 0 fail, 4 skip; the merge adds docs only, and the workspace check passes on it; the replay passes its 174 states with one new named exception, the rows of the `ui.open` call (DEC-199); `bun run validate`: accepted with one approved warning; `bun run statusline:screen` with `focus.json` and the new `focus-pane.json`: pass, 3 sessions, and the inline pane of the classic renderer shows all 26 rows of the Model dialog; each long command ran one time; the code simplification step ran and found nothing to change; the agent's choices 87 and 89 |
@@ -163,7 +163,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 61, 64, 65 |
+| 1 | 64 |
 | 2 | 66 |
 | 3 | 67 |
 | 4 | 56 (checkpoint) |
@@ -175,8 +175,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 
 Critical path, 9 rows: 64, 66, 67, 56, 30, 33, 34, 37, 38.
 
-Files that more than one task in a wave touches:
-- Wave 1: `mod/statusline/api.ts` (61, 64, 65)
+Files that more than one task in a wave touches: none.
 
 Phases that share a wave: none.
 

@@ -37,8 +37,8 @@ import type {
   sessionAtom,
 } from "./atoms";
 import { DIALOG_PANE, PANE_MAX_ROWS } from "./dialogs";
-import { drawAtSite, newDrawState, noteTurnStep, noteWelcome } from "./draw";
-import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
+import { drawAtSite, newDrawState } from "./draw";
+import type { DrawCalls } from "./draw";
 import type { focusCommand } from "./focus";
 import {
   drawBand,
@@ -61,11 +61,19 @@ import {
   atSessionMeasure,
   atSessionState,
   atTurnStep,
+  atWelcomeDraw,
   readGates,
   readSession,
   startValues,
 } from "./session-read";
-import type { CutReadCalls, GateCalls, StateGetCalls, ValueCalls } from "./session-read";
+import type {
+  CutReadCalls,
+  GateCalls,
+  StateGetCalls,
+  TurnStep,
+  ValueCalls,
+  WelcomeProps,
+} from "./session-read";
 import { checkClock, statuslineStarter } from "./start";
 import type { AccountRound, ClockCalls } from "./start";
 import type { TreeElements } from "./tree";
@@ -183,8 +191,8 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
 }
 
 /**
- * What this copy of the mod keeps in its memory: the effort sources, the reads, the writer of the
- * state values, and what the keyboard focus keeps beside its state value.
+ * What this copy of the mod keeps in its memory: the reads, the writer of the state values, and
+ * what the keyboard focus keeps beside its state value.
  */
 const drawState = newDrawState();
 
@@ -355,9 +363,9 @@ function stateGetCalls(
 
 /**
  * The mods API calls of the git read and of the pull request read (R2, R2.1, R7, R16.10), with
- * the read of their state value and the calls of the writer. Each call is spelled at its call
- * site. `session.start`, the hooks of the git watch, a new directory and the timer start the two
- * reads.
+ * the read of their state value, the calls of the writer and the calls of the store value
+ * `statuslinePullRequests` (R16.6). Each call is spelled at its call site. `session.start`, the
+ * hooks of the git watch, a new directory and the timer start the two reads.
  */
 function repoCalls($: EngineInterface): GitReadCalls & RepoGetCalls {
   return {
@@ -375,6 +383,14 @@ function repoCalls($: EngineInterface): GitReadCalls & RepoGetCalls {
     read: (path) => $.fs.read(path, { length: 1024 }),
     // The pull request read of R7: `git rev-parse` and `git ls-remote`, no shell (DEC-127).
     run: (argv, init) => $.process.run(argv, init),
+    now: () => $.clock.now(),
+    // The store value of R16.6: the answer of the last pull request read of each working tree.
+    store: {
+      statuslinePullRequests: {
+        get: () => $.store.get("statuslinePullRequests", { isVersioned: true }),
+        set: (value, options) => $.store.set("statuslinePullRequests", value, options),
+      },
+    },
   };
 }
 
@@ -418,6 +434,8 @@ function valueCalls($: EngineInterface): ValueCalls {
       return row === undefined ? undefined : row.value === true;
     },
     savedSettings: () => $.settings.read({ key: "modelSettings" }),
+    // `$.env.get` takes a literal name, so `claude plugin validate` lists it (R2.3).
+    effortVariable: () => $.env.get("CLAUDE_CODE_EFFORT_LEVEL"),
     modelLabel: async () => {
       const usage = await $.session.usage({ breakdown: "summary" });
       return usage.context.breakdown?.modelLabel;
@@ -727,17 +745,16 @@ export function noteStatuslineSessionLoad(
 }
 
 /**
- * A `turn.step` of the model: its effort is the first source of the effort level (R2.3), and a
- * step of the main conversation starts the session read (R16.3). The hook does not wait for the
- * read: the step comes before each model request. With the option `statusline` off it calls no
- * API.
+ * A `turn.step` of the model: a step of the main conversation writes its effort level into the
+ * session value as the newer note (R16.9), and starts the session read (R16.3). The hook waits
+ * for neither: the step comes before each model request. With the option `statusline` off it
+ * calls no API.
  */
 export function noteStatuslineStep(
   $: EngineInterface,
   step: TurnStep,
   options: OptionValues,
 ): void {
-  noteTurnStep(drawState, step);
   if (isStatuslineOn(options)) {
     atTurnStep(drawState, valueCalls($), options, step);
   }
@@ -758,9 +775,19 @@ export function noteStatuslineMeasure(
   }
 }
 
-/** A draw of the `Welcome` site: its text names the effort before the first turn (R2.3). */
-export function noteStatuslineWelcome(props: WelcomeProps): void {
-  noteWelcome(drawState, props);
+/**
+ * A draw of the `Welcome` site: a new text of the live site is the newer note of the effort level
+ * (R16.9). The hook writes nothing in the draw: the write goes after it, and for a new text the
+ * session read starts (`atWelcomeDraw`). With the option `statusline` off it calls no API.
+ */
+export function noteStatuslineWelcome(
+  $: EngineInterface,
+  props: WelcomeProps,
+  options: OptionValues,
+): void {
+  if (isStatuslineOn(options)) {
+    atWelcomeDraw(drawState, valueCalls($), options, props);
+  }
 }
 
 /** The flag of the session-end message (R8.4). `claude plugin validate` lists it. */

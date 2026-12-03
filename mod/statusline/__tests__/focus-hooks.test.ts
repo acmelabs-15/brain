@@ -6,7 +6,7 @@ import { focusAtom } from "../atoms";
 import { dialogTree } from "../dialogs";
 import { drawBand, runFocusCommand, startFocus, takeKey } from "../focus-hooks";
 import type { BandDraw } from "../focus-hooks";
-import { readSession } from "../session-read";
+import { atTurnStep, readSession } from "../session-read";
 import { draw, readValues } from "./draw-stand-in";
 import type { SessionFacts } from "./draw-stand-in";
 import {
@@ -436,6 +436,22 @@ describe("the facts of the focus value and the session value (R16.8)", () => {
     const { facts: after } = await focusNow(mod);
     expect(before?.fastRow).toBe(false);
     expect(after).toEqual({ ...before, fastRow: true } as typeof after);
+    expect(mod.sites.statusline.trees).toHaveLength(draws);
+  });
+
+  test("while the focus is on, a note of the effort level writes the facts again, before any draw (R16.9)", async () => {
+    const mod = await startedMod();
+    await take(mod, ["statusline-focus"]);
+    const { facts: before } = await focusNow(mod);
+    const draws = mod.sites.statusline.trees.length;
+
+    // A `turn.step` of the main conversation with the effort level `high`. No site draws here.
+    atTurnStep(mod.host.memory, mod.calls, REFERENCE_OPTIONS, { effort: "high" });
+    await mod.host.runTimers();
+
+    const { facts: after } = await focusNow(mod);
+    expect(before?.effort).toBe("medium");
+    expect(after).toEqual({ ...before, effort: "high" } as typeof after);
     expect(mod.sites.statusline.trees).toHaveLength(draws);
   });
 

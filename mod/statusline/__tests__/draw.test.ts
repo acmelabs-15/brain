@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import { readAccount } from "../account-facts";
 import { repoAtom } from "../atoms";
-import { newDrawState, noteTurnStep, noteWelcome } from "../draw";
+import { newDrawState } from "../draw";
 import type { SiteProps } from "../draw";
 import { readGit } from "../git";
 import type { GitWorkingCopy } from "../git";
@@ -45,10 +45,10 @@ import type { Node, StandIn, StandInCalls } from "./draw-stand-in";
 // answers now.
 
 /**
- * The tree that the layout gives for the inputs of the stand-in, built by hand. With no `effort`
- * the first turn gave no effort level, so the model pill has no effort segment.
+ * The tree that the layout gives for the inputs of the stand-in, built by hand. The effort level
+ * is the saved one of the stand-in: the session has no note of the effort level.
  */
-function expectedTree(effort?: string, props: SiteProps = PROPS): Node {
+function expectedTree(props: SiteProps = PROPS): Node {
   const left = leftPills({
     directory: ROOT,
     repo: {
@@ -63,7 +63,7 @@ function expectedTree(effort?: string, props: SiteProps = PROPS): Node {
     model: {
       id: "claude-fable-5-2",
       name: "Fable 5.2",
-      effort: { turnStep: effort === undefined ? {} : { effort } },
+      effort: "max",
       fast: false,
       weeklyPercent: 63,
     },
@@ -87,22 +87,18 @@ function expectedTree(effort?: string, props: SiteProps = PROPS): Node {
 
 describe("the draw at the StatusLine site (R1)", () => {
   test("with each gate open, the hook returns the tree of the layout", async () => {
-    const state = newDrawState();
-    noteTurnStep(state, { effort: "high" });
-    const tree = await readAndDraw(standIn(), ON, PROPS, state);
-    expect(tree).toEqual(expectedTree("high"));
+    const tree = await readAndDraw(standIn());
+    expect(tree).toEqual(expectedTree());
     const text = textOf(tree);
     expect(text).toContain("brain");
     expect(text).toContain("feat/statusline-mod");
     expect(text).toContain("Fable 5.2");
-    expect(text).toContain("high");
+    expect(text).toContain("max");
   });
 
   test("the width and the rows come from the props of the site (R4.1)", async () => {
-    const state = newDrawState();
-    noteTurnStep(state, { effort: "high" });
     const narrow: SiteProps = { ...PROPS, maxRows: 1, columns: 60 };
-    expect(await readAndDraw(standIn(), ON, narrow, state)).toEqual(expectedTree("high", narrow));
+    expect(await readAndDraw(standIn(), ON, narrow)).toEqual(expectedTree(narrow));
   });
 
   test("with maxRows 0 the tree is an empty Box", async () => {
@@ -173,14 +169,13 @@ describe("the state values of a draw (R16.1, R16.5)", () => {
   test("a draw makes no call of the session read and of the gate read: it reads their state values", async () => {
     const calls = standIn();
     const state = newDrawState();
-    noteTurnStep(state, { effort: "high" });
     await readValues(calls, state);
     const callsOfTheReads = calls.asked.length;
 
     const first = await draw(calls, ON, PROPS, state);
     const second = await draw(calls, ON, PROPS, state);
 
-    expect(first).toEqual(expectedTree("high"));
+    expect(first).toEqual(expectedTree());
     expect(second).toEqual(first);
     const askedInTheDraws = calls.asked.slice(callsOfTheReads);
     expect(askedInTheDraws.filter((name) => VALUE_CALLS.includes(name))).toEqual([]);
@@ -413,50 +408,16 @@ describe("the reads of the inputs (R2, R2.1)", () => {
   });
 });
 
-describe("the effort chain before the first turn (R2.3, DEC-151, DEC-187)", () => {
-  test("the Welcome text gives the effort level", async () => {
-    const state = newDrawState();
-    noteWelcome(state, { model: "Fable 5.2 with xhigh effort", isLive: true });
-    expect(textOf(await readAndDraw(standIn(), ON, PROPS, state))).toContain("xhigh");
-  });
-
-  test("a copy of the header (isLive false) is not the session's", async () => {
-    const state = newDrawState();
-    noteWelcome(state, { model: "Fable 5.2 with xhigh effort", isLive: false });
-    const text = textOf(await readAndDraw(standIn(), ON, PROPS, state));
-    expect(text).not.toContain("xhigh");
-    expect(text).toContain("max");
-  });
-
-  test("with no Welcome text the saved setting of the model gives the effort level", async () => {
+// `session-events.test.ts` has the two notes of the effort level, which their hooks write.
+describe("the effort level of a session with no note (R2.3, DEC-151, DEC-187)", () => {
+  test("the saved setting of the model gives the effort level", async () => {
     expect(textOf(await readAndDraw(standIn()))).toContain("max");
   });
 
-  test("with no Welcome text and no saved effort level the model pill shows medium", async () => {
+  test("with no saved effort level the model pill shows medium", async () => {
     for (const savedSettings of [undefined, {}, { "claude-haiku-5-5": { effortLevel: "low" } }]) {
       const calls = standIn({ savedSettings: () => Promise.resolve(savedSettings) });
       expect(textOf(await readAndDraw(calls))).toContain("medium");
     }
-  });
-
-  test("from the first turn.step its typed value wins", async () => {
-    const state = newDrawState();
-    noteWelcome(state, { model: "Fable 5.2 with xhigh effort", isLive: true });
-    noteTurnStep(state, { effort: "low" });
-    const text = textOf(await readAndDraw(standIn(), ON, PROPS, state));
-    expect(text).toContain("low");
-    expect(text).not.toContain("xhigh");
-  });
-
-  test("a step of a subagent does not count", async () => {
-    const state = newDrawState();
-    noteTurnStep(state, { effort: "low", agentId: "a1" });
-    expect(textOf(await readAndDraw(standIn(), ON, PROPS, state))).toContain("max");
-  });
-
-  test("a step with no effort level, or a number, gives no effort segment", async () => {
-    const state = newDrawState();
-    noteTurnStep(state, { effort: 12 });
-    expect(await readAndDraw(standIn(), ON, PROPS, state)).toEqual(expectedTree());
   });
 });

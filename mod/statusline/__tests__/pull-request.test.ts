@@ -1,14 +1,16 @@
 import { describe, expect, test } from "bun:test";
 
+import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
+import type { StandInStore } from "../../../scripts/statusline/golden/state-stand-in";
 import { repoAtom } from "../atoms";
 import type { RepoValue } from "../atoms";
 import { newDrawState } from "../draw";
 import type { DrawState } from "../draw";
-import { readGit } from "../git";
+import { readGit, startRepo } from "../git";
 import type { GitWorkingCopy } from "../git";
 import { openPullRequest, readPullRequest, readRepoPullRequest } from "../pull-request";
 import type { PullRequestCalls, PullRequestRun } from "../pull-request";
-import { standIn as sessionStandIn, working } from "./draw-stand-in";
+import { NOW, standIn as sessionStandIn, typicalFacts, working } from "./draw-stand-in";
 import type { StandIn } from "./draw-stand-in";
 
 // SPEC-010 R7 (DEC-127, RES-276), with made-up `git ls-remote` output and a stand-in for
@@ -176,15 +178,22 @@ type Session = {
   readonly settle: () => Promise<void>;
 };
 
-/** A session of the stand-in of `draw-stand-in.ts`, with the `$.process.run` of this file. */
-function session(answers: Parameters<typeof standIn>[0] = {}): Session {
+/**
+ * A session of the stand-in of `draw-stand-in.ts`, with the `$.process.run` of this file. `store`
+ * is the store of an earlier session; with none, the store is new.
+ */
+function session(answers: Parameters<typeof standIn>[0] = {}, store?: StandInStore): Session {
   const { run, ran } = standIn(answers);
   const memory = newDrawState();
   const it: Session = {
     ran,
     memory,
     copy: working,
-    calls: sessionStandIn({ run, detect: () => Promise.resolve(it.copy) }),
+    calls: sessionStandIn(
+      { run, detect: () => Promise.resolve(it.copy) },
+      typicalFacts,
+      standInHost({ store }),
+    ),
     repoNow: () => it.calls.host.state.get<RepoValue>(repoAtom.ref),
     repoValueNow: async () => {
       const { value } = await it.repoNow();
@@ -316,4 +325,94 @@ describe("when the pull request read runs (R7.3) and when it does not (R7.4)", (
       expect(it.ran).toHaveLength(0);
     });
   }
+});
+
+// SPEC-010 R7.3 and R16.6, at seam 2: the store keeps the answer of the last pull request read of
+// each working tree. A second session of the stand-in is a new host on the store of the first.
+
+const STORE_KEY = "statuslinePullRequests";
+
+/** The entry of the working tree of the stand-in session after a read at `readAt` that gave 31. */
+function entryAt(readAt: number) {
+  return { branch: BRANCH, remote: FACTS.remote, number: 31, readAt };
+}
+
+/** A store call that rejects, as a call that does not get the lock of the store in time. */
+function noLock(): Promise<never> {
+  return Promise.reject(new Error("store: no lock in time"));
+}
+
+describe("the entry of the working tree in the store (R7.3, R16.6)", () => {
+  test("the end of a read writes the entry of the working tree", async () => {
+    const it = session();
+
+    await startRepo(it.memory, it.calls, ON);
+
+    expect(await it.calls.host.store.get(STORE_KEY)).toEqual({
+      value: { [ROOT]: entryAt(NOW) },
+      version: 1,
+    });
+  });
+
+  test("a new session writes the stored number at the start, and no read starts while the entry is younger than 5 minutes", async () => {
+    const it = session();
+    // A session of this working tree read 40 on the same branch and remote.
+    await it.calls.host.store.set(STORE_KEY, { [ROOT]: { ...entryAt(NOW), number: 40 } });
+    it.calls.time = NOW + 5 * 60_000 - 1;
+
+    await startRepo(it.memory, it.calls, ON);
+
+    expect(await it.repoValueNow()).toEqual({ ...FACTS, pullRequest: 40 });
+    expect(it.ran).toHaveLength(0);
+  });
+
+  test("an entry that is 5 minutes old shows at the start and starts one read, which corrects the number", async () => {
+    const answer = Promise.withResolvers<{ exitCode: number; stdout: string }>();
+    const it = session({ revParse: () => answer.promise });
+    await it.calls.host.store.set(STORE_KEY, { [ROOT]: { ...entryAt(NOW), number: 40 } });
+    it.calls.time = NOW + 5 * 60_000;
+
+    const started = startRepo(it.memory, it.calls, ON);
+    // The read runs: it waits for its first git command.
+    while (it.ran.length === 0) {
+      await Bun.sleep(0);
+    }
+
+    expect(await it.repoValueNow()).toEqual({ ...FACTS, pullRequest: 40 });
+    answer.resolve({ exitCode: 0, stdout: `${PUSHED}\n` });
+    await started;
+    expect(await it.repoValueNow()).toEqual({ ...FACTS, pullRequest: 31 });
+    expect(it.ran).toHaveLength(2);
+    expect(await it.calls.host.store.get(STORE_KEY)).toMatchObject({
+      value: { [ROOT]: entryAt(NOW + 5 * 60_000) },
+    });
+  });
+
+  const notUsed: [string, Partial<ReturnType<typeof entryAt>>][] = [
+    ["another branch", { branch: "main" }],
+    ["another remote", { remote: "git@github.com:example/fork.git" }],
+  ];
+  for (const [name, change] of notUsed) {
+    test(`an entry of ${name} is not used: its number does not show, and a read starts`, async () => {
+      const it = session();
+      const entry = { ...entryAt(NOW), number: 40, ...change };
+      await it.calls.host.store.set(STORE_KEY, { [ROOT]: entry });
+
+      await startRepo(it.memory, it.calls, ON);
+
+      // The value had no number until the read gave 31: one write of the git read, one of the
+      // pull request read.
+      expect(await it.repoNow()).toEqual({ value: { ...FACTS, pullRequest: 31 }, version: 2 });
+      expect(it.ran).toHaveLength(2);
+    });
+  }
+
+  test("a store that rejects each call stops no read: the number of the read shows", async () => {
+    const it = session();
+    const calls = { ...it.calls, store: { statuslinePullRequests: { get: noLock, set: noLock } } };
+
+    await startRepo(it.memory, calls, ON);
+
+    expect(await it.repoValueNow()).toEqual({ ...FACTS, pullRequest: 31 });
+  });
 });

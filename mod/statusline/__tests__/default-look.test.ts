@@ -16,7 +16,7 @@ import { decodeRow, encodeRow } from "../../../scripts/statusline/golden/golden-
 import type { GoldenCell, GoldenFile } from "../../../scripts/statusline/golden/golden-file";
 import type { AccountFileData, UsageLimit } from "../account-file";
 import { accountPillInputs, accountValueOf } from "../account-pills";
-import type { EffortSources } from "../effort";
+import { effortLevel } from "../effort";
 import { parseNameList } from "../icons";
 import { statuslineRows } from "../layout";
 import type { Cell } from "../layout";
@@ -430,18 +430,21 @@ function accountFile(entry: GoldenCase): AccountFileData {
   };
 }
 
-/** The effort sources of the case (R2.3). */
-function effortSources(entry: GoldenCase): EffortSources {
-  const { effort, effortSource, id } = entry.model;
+/** The effort level of the case, from the source that the case names (R2.3). */
+function effortOf(entry: GoldenCase): string | undefined {
+  const { effort, effortSource } = entry.model;
   switch (effortSource ?? "turn") {
     case "turn": {
-      return { turnStep: effort === undefined ? {} : { effort } };
+      return effortLevel({
+        effortStep: effort === undefined ? {} : { level: effort },
+        effortNewer: "step",
+      });
     }
     case "saved": {
-      return { savedSettings: { [id]: { effortLevel: effort } } };
+      return effortLevel(effort === undefined ? {} : { effortSaved: effort });
     }
     default: {
-      return {};
+      return effortLevel({});
     }
   }
 }
@@ -517,13 +520,14 @@ function modRows(entry: GoldenCase, golden: GoldenFile): GoldenCell[][] {
     rateLimits: limits,
     now: NOW,
   });
+  const effort = effortOf(entry);
   const left = leftPills({
     directory: `/work/${entry.directory}`,
     repo: repoInput(entry, golden),
     model: {
       id: entry.model.id,
       name: entry.model.name,
-      effort: effortSources(entry),
+      ...(effort === undefined ? {} : { effort }),
       fast: entry.model.fast === true,
       ...(weeklyPercent === undefined ? {} : { weeklyPercent }),
     },

@@ -100,6 +100,8 @@ export type SessionFacts = {
    * dialog of the multi select is off (agent's choice 44).
    */
   readonly testDialogVariable?: string;
+  /** The variable `CLAUDE_CODE_EFFORT_LEVEL` of the session; absent with no variable (R2.3). */
+  readonly effortVariable?: string;
 };
 
 /** The typical session: a person with no login and no account data, not in fast mode. */
@@ -136,6 +138,7 @@ export const VALUE_CALLS: readonly string[] = [
   "session.usage summary",
   "config.list",
   "settings.read modelSettings",
+  "env.get CLAUDE_CODE_EFFORT_LEVEL",
   "settings.read statusLine",
   "session.info",
   "session.info platform",
@@ -219,6 +222,12 @@ export function standIn(
       statuslineAccount: () => host.state.get<AccountValue>(accountAtom.ref),
     },
     readFocus: () => host.state.get<FocusValue>(focusAtom.ref),
+    store: {
+      statuslinePullRequests: {
+        get: () => host.store.get("statuslinePullRequests"),
+        set: (value, options) => host.store.set("statuslinePullRequests", value, options),
+      },
+    },
     statusLineSetting: answer("settings.read statusLine", () => null),
     isScreenReader: answer("session.info", () => false),
     // The focus reference ran on macOS. A test of the Linux items gives its own answer.
@@ -245,6 +254,7 @@ export function standIn(
     savedSettings: answer("settings.read modelSettings", () => ({
       "claude-fable-5-2": { effortLevel: "max" },
     })),
+    effortVariable: answer("env.get CLAUDE_CODE_EFFORT_LEVEL", () => calls.facts.effortVariable),
     nameListText: answer("fs.read names", () => namesText),
     fontRecordText: () => Promise.reject(new Error("no font record")),
     detect: (directory) => {
