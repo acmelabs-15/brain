@@ -37,6 +37,7 @@ import { parseNameList } from "../icons";
 import type { RateLimit } from "../pills-right";
 import { readGates, readSession } from "../session-read";
 import type { GateReadCalls, SessionReadCalls } from "../session-read";
+import { readAccountData } from "../store";
 import type { TreeElements } from "../tree";
 
 export const namesText = await Bun.file(
@@ -87,7 +88,10 @@ export type SessionFacts = {
   readonly rateLimits: readonly RateLimit[];
   /** The text of `.claude.json`. */
   readonly config: string;
-  /** The shared account file; absent with no file. */
+  /**
+   * The shared account data, as the account read gets it. With no fact, the account read gets the
+   * store value `statuslineAccount` of the host (R16.6).
+   */
   readonly data?: AccountFileData;
   /**
    * The `$.state` value that the key `t` of the directory pill sets (R15.6); absent before the
@@ -124,7 +128,7 @@ export const ACCOUNT_CALLS: readonly string[] = [
   "env.get token variables",
   "session.authorize",
   "fs.read .claude.json",
-  "account file",
+  "store.get statuslineAccount",
 ];
 
 /**
@@ -227,6 +231,10 @@ export function standIn(
         get: () => host.store.get("statuslinePullRequests"),
         set: (value, options) => host.store.set("statuslinePullRequests", value, options),
       },
+      statuslineAccount: {
+        get: () => host.store.get("statuslineAccount"),
+        set: (value, options) => host.store.set("statuslineAccount", value, options),
+      },
     },
     statusLineSetting: answer("settings.read statusLine", () => null),
     isScreenReader: answer("session.info", () => false),
@@ -269,7 +277,16 @@ export function standIn(
     tokenVariableSet: answer("env.get token variables", () => calls.facts.tokenVariableSet),
     hasLogin: answer("session.authorize", () => calls.facts.hasLogin),
     configText: answer("fs.read .claude.json", () => calls.facts.config),
-    accountData: answer("account file", () => calls.facts.data),
+    // The fact of a test, else the store value of the host, which a round of the account data
+    // writes.
+    accountData: () => {
+      asked.push("store.get statuslineAccount");
+      return calls.facts.data === undefined
+        ? readAccountData(calls)
+        : Promise.resolve(calls.facts.data);
+    },
+    // No round of the account data in the stand-in: a test of the round gives its own.
+    round: () => Promise.resolve(),
     now: () => Promise.resolve(calls.time),
     log: (text) => {
       asked.push(`log ${text}`);

@@ -1,21 +1,9 @@
-// The shared account file of SPEC-010 R6.5 (DEC-156): `statusline-account.json` in the data folder
-// of the plugin. All sessions of one config folder share it, so the rates of R6.3 hold for all of
-// them, and the age limits of R6.6 (DEC-157) decide how long saved figures show.
-// Mod code: no `node:`, no `Bun`, no mods API (RES-288). `api.ts` gives the file calls.
-
-/** The name of the shared file in the data folder of the plugin (agent's choice 10). */
-export const ACCOUNT_FILE_NAME = "statusline-account.json";
-
-/**
- * The path of the shared file in the data folder (`CLAUDE_PLUGIN_DATA`, which Claude Code keeps
- * per config folder and across updates). No data folder: no file, so no write and no ask.
- */
-export function accountFilePath(dataFolder?: string): string | undefined {
-  if (dataFolder === undefined || dataFolder === "") {
-    return undefined;
-  }
-  return `${dataFolder.replace(/\/+$/u, "")}/${ACCOUNT_FILE_NAME}`;
-}
+// The shared account data of SPEC-010 R6.5 (DEC-156, DEC-196): its fields, the rates of R6.3 and
+// the age limits of R6.6 (DEC-157), which decide how long saved figures show. All sessions of one
+// config folder share the data, so the rates hold for all of them. The data is the store value
+// `statuslineAccount` of the plugin (R16.6); `store.ts` has its reads and its writes. The other
+// rules of R6 say "the shared file" for it.
+// Mod code: no `node:`, no `Bun`, no mods API, no import (RES-288).
 
 /** One of the two addresses of the account data (R6.2). */
 export type AccountAddress = "usage" | "credits";
@@ -34,9 +22,6 @@ export const ASK_INTERVAL: Readonly<Record<AccountAddress, number>> = {
 
 /** After a status 429, no session asks that address for 1 hour (DEC-156), in milliseconds. */
 export const REFUSAL_WAIT = HOUR;
-
-/** How many times a session reads the file again after a write that missed. */
-const MAX_TRIES = 3;
 
 /**
  * How long saved figures show (R6.6, DEC-157), in milliseconds: usage figures 9 hours, credits
@@ -104,7 +89,7 @@ export type FiguresOf = {
   readonly credits: CreditsFigures;
 };
 
-/** What the file holds for one address. Each time is in milliseconds since the epoch. */
+/** What the store value holds for one address. Each time is in milliseconds since the epoch. */
 export type AddressRecord<Figures> = {
   /** When a session last took the turn to ask the address. */
   readonly askedAt?: number;
@@ -119,12 +104,12 @@ export type AccountFileData = {
   readonly [Address in AccountAddress]: AddressRecord<FiguresOf[Address]>;
 };
 
-export const EMPTY_ACCOUNT_FILE: AccountFileData = { usage: {}, credits: {} };
+const EMPTY_ACCOUNT_FILE: AccountFileData = { usage: {}, credits: {} };
 
-/** The most model limits that the file keeps; an answer has had 1 (RES-294). */
+/** The most model limits that the store value keeps; an answer has had 1 (RES-294). */
 const MAX_MODELS = 20;
 
-/** The longest model name or model id that the file keeps. */
+/** The longest model name or model id that the store value keeps. */
 const MAX_TEXT = 100;
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -203,8 +188,8 @@ function defined<Shape extends object>(shape: Shape): Shape {
 }
 
 /**
- * Usage figures in the form of the file, else `undefined`. Each known field keeps a usable value;
- * no other key stays, so the file holds no token, handle or id (R6.5).
+ * Usage figures in the form of the store value, else `undefined`. Each known field keeps a usable
+ * value; no other key stays, so the store holds no token, handle or id (R6.5).
  */
 export function usageFiguresOf(value: unknown): UsageFigures | undefined {
   if (!isPlainObject(value)) {
@@ -224,7 +209,9 @@ export function usageFiguresOf(value: unknown): UsageFigures | undefined {
   });
 }
 
-/** Credits figures in the form of the file, else `undefined`: the amount left is necessary. */
+/**
+ * Credits figures in the form of the store value, else `undefined`: the amount left is necessary.
+ */
 export function creditsFiguresOf(value: unknown): CreditsFigures | undefined {
   if (!isPlainObject(value)) {
     return undefined;
@@ -243,7 +230,7 @@ const figuresCheck: {
   credits: creditsFiguresOf,
 };
 
-/** Keeps only the known fields with a usable value, so no other key goes back into the file. */
+/** Keeps only the known fields with a usable value, so no other key goes back into the store. */
 function recordOf<Address extends AccountAddress>(
   address: Address,
   value: unknown,
@@ -264,30 +251,15 @@ function recordOf<Address extends AccountAddress>(
 }
 
 /**
- * Reads the text of the file. An absent, empty, part-written or unreadable file reads as empty
- * (R6.5): the caller gives `undefined` when it could not read the file.
+ * The data of a stored value. The store is a file that each session and each version of the
+ * plugin writes, so a value of another shape counts as empty (R6.5). Only the known fields with a
+ * usable value stay, so no other key goes back into the store.
  */
-export function parseAccountFile(text: string | undefined): AccountFileData {
-  if (text === undefined || text === "") {
+export function accountDataOf(held: unknown): AccountFileData {
+  if (!isPlainObject(held)) {
     return EMPTY_ACCOUNT_FILE;
   }
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    return EMPTY_ACCOUNT_FILE;
-  }
-  if (!isPlainObject(value)) {
-    return EMPTY_ACCOUNT_FILE;
-  }
-  return { usage: recordOf("usage", value.usage), credits: recordOf("credits", value.credits) };
-}
-
-/** The text to write. Only the known fields go in. */
-export function serializeAccountFile(data: AccountFileData): string {
-  const usage = recordOf("usage", data.usage);
-  const credits = recordOf("credits", data.credits);
-  return `${JSON.stringify({ usage, credits })}\n`;
+  return { usage: recordOf("usage", held.usage), credits: recordOf("credits", held.credits) };
 }
 
 /** What one request to an address gave. `account.ts` makes it from the status and the answer. */
@@ -307,8 +279,8 @@ function withRecord<Address extends AccountAddress>(
 }
 
 /**
- * Whether a time in the file is ahead of the clock by more than `tolerance`. A session takes its
- * clock before its file calls, so a time a little ahead is real: another session wrote it a
+ * Whether a stored time is ahead of the clock by more than `tolerance`. A session takes its
+ * clock before its store calls, so a time a little ahead is real: another session wrote it a
  * moment later. A time far ahead comes from a clock that was set back, and counts as absent.
  */
 function isFarAhead(time: number, now: number, tolerance: number): boolean {
@@ -376,126 +348,4 @@ export function freshFigures<Address extends AccountAddress>(
 ): FiguresOf[Address] | undefined {
   const { answeredAt, figures }: AddressRecord<FiguresOf[Address]> = data[address];
   return answeredAt !== undefined && isAnswerFresh(address, answeredAt, now) ? figures : undefined;
-}
-
-/** The part of `$.fs.stat` that the shared file needs. */
-export type FileStat = { readonly kind: string; readonly version?: number };
-
-/**
- * The three file calls of `$.fs` that the shared file needs. `api.ts` passes `$.fs`; a test
- * passes a stand-in. A write with `ifVersion` answers `{ isSet }` from 2.1.333 on, and nothing on
- * 2.1.332 and older, where the condition has no effect (RES-295).
- */
-export type AccountFileCalls = {
-  readonly stat: (path: string) => Promise<FileStat>;
-  readonly read: (path: string) => Promise<string>;
-  readonly write: (path: string, data: string, options: { ifVersion: number }) => Promise<unknown>;
-};
-
-/** What a read of the shared file gives: the data, and the version to write at. */
-export type AccountFileRead = {
-  readonly data: AccountFileData;
-  /** 0 for an absent file. `undefined` when no write can be conditional: then no write and no ask. */
-  readonly version: number | undefined;
-};
-
-/** The shared file at one path. Each read goes to the file, so a start that runs again reads it again (R9.6). */
-export type AccountFile = {
-  readonly read: () => Promise<AccountFileRead>;
-  /** Writes the data only while the file stands at `ifVersion`. True when the write landed. */
-  readonly write: (data: AccountFileData, ifVersion: number) => Promise<boolean>;
-};
-
-/** The shared file at `path`, through the file calls. No call here throws. */
-export function accountFileAt(calls: AccountFileCalls, path: string): AccountFile {
-  return {
-    async read() {
-      let stat: FileStat;
-      try {
-        stat = await calls.stat(path);
-      } catch {
-        // Absent, or not reachable: a write with 0 creates it, or misses.
-        return { data: EMPTY_ACCOUNT_FILE, version: 0 };
-      }
-      if (stat.kind !== "file" || stat.version === undefined) {
-        return { data: EMPTY_ACCOUNT_FILE, version: undefined };
-      }
-      try {
-        return { data: parseAccountFile(await calls.read(path)), version: stat.version };
-      } catch {
-        return { data: EMPTY_ACCOUNT_FILE, version: stat.version };
-      }
-    },
-    async write(data, ifVersion) {
-      try {
-        const answer = await calls.write(path, serializeAccountFile(data), { ifVersion });
-        // No answer is 2.1.332 or older: the write landed with no check, so it is no claim.
-        return isPlainObject(answer) && answer.isSet === true;
-      } catch {
-        return false;
-      }
-    },
-  };
-}
-
-/**
- * Takes the turn to ask the address now, for all sessions of the config folder (R6.3, R6.5). It
- * reads the file, and while the address is due it writes the time of the ask at the version that
- * it read. A write that misses means another session wrote first: it reads again and decides
- * again. True: this session asks now, and gives the outcome to `recordOutcome` after.
- *
- * Each call costs 2 or 3 file calls, up to 9. A caller on a timer keeps its own next-check time
- * and calls this only after that time, not on each repaint.
- */
-export async function claimAsk(
-  file: AccountFile,
-  address: AccountAddress,
-  now: number,
-): Promise<boolean> {
-  for (let tries = 0; tries < MAX_TRIES; tries += 1) {
-    const { data, version } = await file.read();
-    if (version === undefined || !isAskDue(data, address, now)) {
-      return false;
-    }
-    if (await file.write(withAsked(data, address, now), version)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Saves the outcome of one ask in the shared file: the figures of an answer, or the wait after a
- * status 429. It reads the file again first, so it keeps what other sessions wrote meanwhile.
- * True when the file holds the outcome; a failed request has nothing to save.
- */
-export async function recordOutcome<Address extends AccountAddress>(
-  file: AccountFile,
-  address: Address,
-  outcome: AskOutcome<Address>,
-  now: number,
-): Promise<boolean> {
-  if (outcome.kind === "failed") {
-    return true;
-  }
-  for (let tries = 0; tries < MAX_TRIES; tries += 1) {
-    const { data, version } = await file.read();
-    if (version === undefined) {
-      return false;
-    }
-    if (await file.write(withOutcome(data, address, outcome, now), version)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * The data of the shared file for the pills. It costs 2 file calls, so a caller reads on a slow
- * timer or after an ask. The account read puts the figures into the account value with the time
- * of each answer, and each draw applies the age limits to that value (`isAnswerFresh`).
- */
-export async function readAccountData(file: AccountFile): Promise<AccountFileData> {
-  const { data } = await file.read();
-  return data;
 }

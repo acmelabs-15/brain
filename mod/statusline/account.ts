@@ -1,11 +1,11 @@
 // The account data of SPEC-010 R6.1, R6.2 and R6.4: the gates, the requests to the usage address
 // and the credits address, the parse of their answers, the credits figures and the weekly limit
 // of the model. The answers are not documented (RES-268), so each field is checked, and an answer
-// that the mod cannot use gives no figures. The shared file and the rates are in `account-file.ts`.
+// that the mod cannot use gives no figures. The fields and the rates of the shared account data
+// are in `account-file.ts`, and its store value is in `store.ts`.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288). `api.ts` gives the calls.
 import type {
   AccountAddress,
-  AccountFile,
   AskOutcome,
   CreditsFigures,
   FiguresOf,
@@ -13,20 +13,20 @@ import type {
   UsageLimit,
 } from "./account-file";
 import {
-  claimAsk,
   creditsFiguresOf,
   finiteOf,
   freshFigures,
   isAskDue,
   isPlainObject,
   isoTimeOf,
-  readAccountData,
-  recordOutcome,
   usageFiguresOf,
   usageLimitOf,
 } from "./account-file";
 import { statuslineOptions } from "./options";
 import type { AccountCredits } from "./pills-right";
+import { settled } from "./settled";
+import { claimAsk, readAccountData, recordOutcome } from "./store";
+import type { StoreCalls } from "./store";
 import type { OptionValues } from "./values";
 
 /**
@@ -102,7 +102,7 @@ function extraUsageOf(value: unknown): unknown {
  * The figures of the usage answer (RES-294), or `undefined` for an answer that is not an object.
  * `creditsLeftUsd` is the credits left at the time of the answer, from the credits figures.
  * The parse maps the names of the answer; `usageFiguresOf` then checks the result as it checks the
- * file. That check is the one boundary of R6.5: it caps each text and drops each other key.
+ * stored value. That check is the one boundary of R6.5: it caps each text and drops each other key.
  */
 export function usageAnswerFigures(
   answer: unknown,
@@ -281,11 +281,11 @@ export type AccountSession = {
 /**
  * Whether a session takes part in the account data (R6.1, R6.2, R6.7). It does while the option
  * `statuslineAccountData` is `on`, the person has a login (DEC-157) and no token variable is set
- * (DEC-188). All sessions of a config folder share one account file, and a token of a variable can
+ * (DEC-188). All sessions of a config folder share one store value, and a token of a variable can
  * belong to another account than the stored login; the mod never sees a token, so it cannot tell
  * two accounts apart. A session with an API key has no part in the account of the stored login
- * either. A session that takes no part asks no address, reads and writes no shared file, and its
- * pills act as with no account data, also while the file holds new figures.
+ * either. A session that takes no part asks no address, reads and writes no store value, and its
+ * pills act as with no account data, also while the store holds new figures.
  *
  * This is the one rule of the request gate and the show gate: the round of the account data, the
  * read of the account facts and the account value each use it.
@@ -394,15 +394,15 @@ export type AccountCalls = {
   /** `$.fs.read` of the config file. */
   readonly readText: (path: string) => Promise<string>;
   readonly fetch: (url: string, init: AccountFetchInit) => Promise<FetchAnswer>;
+  /** The version of the plugin from its `plugin.json`, for the client name, or unknown. */
+  readonly pluginVersion: () => Promise<string | undefined>;
 };
 
 /** What one round needs. */
 export type AccountRound = {
-  readonly calls: AccountCalls;
-  readonly file: AccountFile;
+  /** The calls of the round, with those of the store value `statuslineAccount` (R16.6). */
+  readonly calls: AccountCalls & StoreCalls;
   readonly options: OptionValues;
-  /** The version of the plugin, for the client name. */
-  readonly version?: string;
   /** The clock time, in milliseconds since 1970. */
   readonly now: number;
 };
@@ -443,10 +443,10 @@ async function readOrganizationId(
 }
 
 /**
- * Asks one address after it took the turn in the shared file, and saves the outcome. `url` gives
- * the address, or `undefined` when the address cannot be asked: the turn stays taken, so the
- * sessions of the config folder look again only after the interval of R6.3. A rejected request is
- * no answer.
+ * Asks one address after it took the turn in the shared account data, and saves the outcome.
+ * `url` gives the address, or `undefined` when the address cannot be asked: the turn stays taken,
+ * so the sessions of the config folder look again only after the interval of R6.3. A rejected
+ * request is no answer.
  */
 async function ask<Address extends AccountAddress>(
   round: AccountRound,
@@ -454,45 +454,41 @@ async function ask<Address extends AccountAddress>(
   init: AccountFetchInit,
   url: () => Promise<string | undefined>,
 ): Promise<void> {
-  const { calls, file, now } = round;
-  if (!(await claimAsk(file, address, now))) {
+  const { calls, now } = round;
+  if (!(await claimAsk(calls, address, now))) {
     return;
   }
   const target = await url();
-  let answer: FetchAnswer | undefined;
-  try {
-    answer = target === undefined ? undefined : await calls.fetch(target, init);
-  } catch {
-    answer = undefined;
-  }
+  const answer =
+    target === undefined ? undefined : await settled(() => calls.fetch(target, init), undefined);
   // The usage figures keep the credits left of their time, for the credits amounts of the job.
-  const creditsLeft =
-    address === "usage" ? freshFigures(await readAccountData(file), "credits", now) : undefined;
+  const data = address === "usage" ? await readAccountData(calls) : undefined;
+  const creditsLeft = data === undefined ? undefined : freshFigures(data, "credits", now);
   const outcome: AskOutcome<Address> =
     answer === undefined
       ? { kind: "failed" }
       : answerOutcome(address, answer, creditsLeft?.leftUsd);
-  await recordOutcome(file, address, outcome, now);
+  await recordOutcome(calls, address, outcome, now);
 }
 
 /**
  * One round of the account data (R6.1 to R6.3). It asks each address that is due, after it took
- * the turn in the shared file: first the credits address, so that the usage figures keep the
- * credits left of their time. It never throws: a failed call is no answer.
+ * the turn in the shared account data: first the credits address, so that the usage figures keep
+ * the credits left of their time. It never throws: a failed call is no answer.
  *
- * The order keeps a quiet minute cheap, and each gate comes before any request:
+ * Each gate comes before any request, and each gate of `takesPartInAccountData` comes before the
+ * store: a session that takes no part in the account data reads and writes no store value.
  * 1. The two switches.
- * 2. The variables of the environment. A session with a token variable takes no part in the
- *    account data (DEC-188): it reads and writes no shared file, so this part of the rule of
- *    `takesPartInAccountData` ends the round before the file. A set
- *    `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` ends it here too (R6.1).
- * 3. The shared file (2 file calls), which ends a round with no address due.
- * 4. The handle, only for a round that asks: with no login the session takes no part.
+ * 2. The variables of the environment. A session with a token variable takes no part (DEC-188),
+ *    and a set `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` ends the round here too (R6.1).
+ * 3. The handle: with no login the session takes no part (DEC-157).
+ * 4. The store value (1 store call), which ends a round with no address due.
  * The credits address also needs an organization id; the config file is read only after the
- * claim, so at most one time in 5 minutes for the config folder.
+ * claim, so at most one time in 5 minutes for the config folder. The version of the plugin is
+ * read only in a round with an address due.
  */
 export async function askAccountData(round: AccountRound): Promise<void> {
-  const { calls, file, now } = round;
+  const { calls, now } = round;
   if (!isAccountDataOn(round.options)) {
     return;
   }
@@ -506,28 +502,31 @@ export async function askAccountData(round: AccountRound): Promise<void> {
   if (tokenVariableSet || environment.nonessentialTrafficOff) {
     return;
   }
-  const data = await readAccountData(file);
-  if (!isAskDue(data, "credits", now) && !isAskDue(data, "usage", now)) {
-    return;
-  }
   const handle = await loginHandle(calls);
   const session = { hasLogin: handle !== undefined, tokenVariableSet };
   if (handle === undefined || !takesPartInAccountData(round.options, session)) {
     return;
   }
+  const data = await readAccountData(calls);
+  const creditsDue = data !== undefined && isAskDue(data, "credits", now);
+  const usageDue = data !== undefined && isAskDue(data, "usage", now);
+  if (!creditsDue && !usageDue) {
+    return;
+  }
+  const version = await settled(calls.pluginVersion, undefined);
   const init: AccountFetchInit = {
     auth: handle,
-    headers: { "anthropic-beta": "oauth-2025-04-20", "user-agent": userAgent(round.version) },
+    headers: { "anthropic-beta": "oauth-2025-04-20", "user-agent": userAgent(version) },
     timeoutMs: REQUEST_TIMEOUT,
     redirect: "manual",
   };
-  if (isAskDue(data, "credits", now)) {
+  if (creditsDue) {
     await ask(round, "credits", init, async () => {
       const id = await readOrganizationId(calls, environment);
       return id === undefined ? undefined : creditsUrl(id);
     });
   }
-  if (isAskDue(data, "usage", now)) {
+  if (usageDue) {
     await ask(round, "usage", init, () => Promise.resolve(USAGE_URL));
   }
 }

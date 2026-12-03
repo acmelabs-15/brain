@@ -183,16 +183,21 @@ describe("the start of the two values at session.start (R16.5)", () => {
 
 /**
  * A session with a `statusLine` command, after `session.start`. `setCommand` changes the setting,
- * and `started` tells which reads made a call.
+ * `started` tells which reads made a call, and `rounds` counts the rounds of the account data.
  */
 async function sessionWithCommand() {
   let command: unknown = { type: "command", command: "my-statusline" };
   let gitCommands = 0;
+  let rounds = 0;
   const calls = standIn({
     statusLineSetting: () => Promise.resolve(command),
     run: () => {
       gitCommands += 1;
       return Promise.reject(new Error("no git in the stand-in"));
+    },
+    round: () => {
+      rounds += 1;
+      return Promise.resolve();
     },
   });
   const memory = newDrawState();
@@ -200,6 +205,7 @@ async function sessionWithCommand() {
   return {
     calls,
     memory,
+    rounds: () => rounds,
     setCommand: (value: unknown) => {
       command = value;
     },
@@ -251,5 +257,28 @@ describe("the reads and the gates of R1.2 (R16.11, agent's choice 94)", () => {
       pullRequestRead: true,
       accountRead: true,
     });
+  });
+});
+
+describe("the round of the account data and the gates of R1.2 (R16.11, agent's choice 98)", () => {
+  test("while a gate is closed, the round does not run: not at the start and not at a tick of the timer", async () => {
+    const { calls, memory, rounds } = await sessionWithCommand();
+
+    // The tick of each minute starts the account read, which runs the round first.
+    await readAccount(memory, calls, ON);
+
+    expect(rounds()).toBe(0);
+  });
+
+  test("when the gate read finds the gates open, the round runs at once", async () => {
+    const { calls, memory, rounds, setCommand } = await sessionWithCommand();
+
+    // The person removes the command: the next gate read of the timer finds no closed gate.
+    setCommand(null);
+    await readGates(memory, calls, ON);
+    // The gate read does not wait for the reads that it starts.
+    await Bun.sleep(1);
+
+    expect(rounds()).toBe(1);
   });
 });

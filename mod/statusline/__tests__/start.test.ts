@@ -8,7 +8,7 @@ import { readGit } from "../git";
 import { readRepoPullRequest } from "../pull-request";
 import { readGates, readSession } from "../session-read";
 import { checkClock, statuslineStarter } from "../start";
-import type { AccountRound, StartCalls } from "../start";
+import type { StartCalls } from "../start";
 import {
   draw,
   ENGINE,
@@ -24,9 +24,10 @@ import type { SessionFacts } from "./draw-stand-in";
 import { focusNow, REFERENCE_OPTIONS, startedMod, take } from "./focus-reference";
 
 // SPEC-010 R1.4, R16.11 and R9.6: the start function of the feature starts one timer of 5
-// seconds, which starts the reads of R16.3 that are due, runs the account round of R6 each minute
-// and checks the texts that follow the clock. It repaints nothing by itself. A change of an option
-// reloads the mod and runs the start again, so a start that runs again keeps one timer only.
+// seconds, which starts the reads of R16.3 that are due and checks the texts that follow the
+// clock. It repaints nothing by itself. A change of an option reloads the mod and runs the start
+// again, so a start that runs again keeps one timer only. The round of the account data of R6 is
+// a part of the account read: `account-facts.test.ts` and `session-read.test.ts` have its tests.
 
 type Timer = { readonly fn: () => void; cancelled: boolean };
 
@@ -37,7 +38,6 @@ type Clock = StartCalls & {
   readonly timers: Timer[];
   /** What the timer started, in its order. */
   readonly started: Started[];
-  readonly logs: string[];
   /** Runs `count` ticks of each live timer. */
   tick: (count?: number) => void;
   live: () => Timer[];
@@ -48,7 +48,6 @@ type Clock = StartCalls & {
 function standInClock(): Clock {
   const timers: Timer[] = [];
   const started: Started[] = [];
-  const logs: string[] = [];
   const live = (): Timer[] => timers.filter((timer) => !timer.cancelled);
   const start = (what: Started) => (): void => {
     started.push(what);
@@ -56,7 +55,6 @@ function standInClock(): Clock {
   return {
     timers,
     started,
-    logs,
     live,
     count: (what) => started.filter((one) => one === what).length,
     checkClock: start("clock"),
@@ -74,9 +72,6 @@ function standInClock(): Clock {
         },
       };
     },
-    log: (text) => {
-      logs.push(text);
-    },
     tick: (count = 1) => {
       for (let index = 0; index < count; index += 1) {
         for (const timer of live()) {
@@ -87,50 +82,26 @@ function standInClock(): Clock {
   };
 }
 
-/** A made-up account round that counts its runs. */
-function countedRound(): { readonly round: () => Promise<void>; readonly runs: () => number } {
-  let runs = 0;
-  return {
-    round: () => {
-      runs += 1;
-      return Promise.resolve();
-    },
-    runs: () => runs,
-  };
-}
-
-/** A made-up account round that the shared account file refuses. */
-function refusedRound(): Promise<void> {
-  return Promise.reject(new Error("refused"));
-}
-
-/** Lets the promises that wait now run to their end. */
-async function settle(): Promise<void> {
-  for (let index = 0; index < 5; index += 1) {
-    await Promise.resolve();
-  }
-}
-
 describe("the start function of the statusline (R1.4, R9.6)", () => {
-  test("with the option off (the default) it starts no timer", async () => {
+  test("with the option off (the default) it starts no timer", () => {
     const clock = standInClock();
     const starter = statuslineStarter();
-    await starter.start(clock, {});
-    await starter.start(clock, { statusline: "off" });
+    starter.start(clock, {});
+    starter.start(clock, { statusline: "off" });
     expect(clock.timers).toEqual([]);
   });
 
-  test("with the option on it starts the one timer of 5 seconds, and each tick checks the clock", async () => {
+  test("with the option on it starts the one timer of 5 seconds, and each tick checks the clock", () => {
     const clock = standInClock();
-    await statuslineStarter().start(clock, ON);
+    statuslineStarter().start(clock, ON);
     expect(clock.live()).toHaveLength(1);
     clock.tick(3);
     expect(clock.count("clock")).toBe(3);
   });
 
-  test("each tick starts the session read, the gate read and the git read: each 5 seconds (R16.11)", async () => {
+  test("each tick starts the session read, the gate read and the git read: each 5 seconds (R16.11)", () => {
     const clock = standInClock();
-    await statuslineStarter().start(clock, ON);
+    statuslineStarter().start(clock, ON);
     clock.tick();
     expect(clock.started).toEqual(["clock", "session", "gates", "git"]);
     clock.tick(9);
@@ -139,9 +110,9 @@ describe("the start function of the statusline (R1.4, R9.6)", () => {
     ]);
   });
 
-  test("each 60th tick starts the pull request read: each 5 minutes (R7.3)", async () => {
+  test("each 60th tick starts the pull request read: each 5 minutes (R7.3)", () => {
     const clock = standInClock();
-    await statuslineStarter().start(clock, ON);
+    statuslineStarter().start(clock, ON);
     clock.tick(59);
     expect(clock.count("pullRequest")).toBe(0);
     clock.tick();
@@ -150,129 +121,34 @@ describe("the start function of the statusline (R1.4, R9.6)", () => {
     expect(clock.count("pullRequest")).toBe(2);
   });
 
-  test("with no account round, each 12th tick starts the account read: each minute (R16.3)", async () => {
+  test("each 12th tick starts the account read, which runs the round of the account data: each minute (R16.3)", () => {
     const clock = standInClock();
-    await statuslineStarter().start(clock, ON);
+    statuslineStarter().start(clock, ON);
     clock.tick(11);
-    await settle();
     expect(clock.count("account")).toBe(0);
     clock.tick();
-    await settle();
     clock.tick(12);
-    await settle();
     expect(clock.count("account")).toBe(2);
   });
 
-  test("the end of each account round starts the account read, one read for each minute (R16.3)", async () => {
-    const clock = standInClock();
-    const pending = Promise.withResolvers<boolean>();
-    let rounds = 0;
-    const round = async (): Promise<void> => {
-      rounds += 1;
-      if (rounds > 1) {
-        await pending.promise;
-      }
-    };
-
-    // The round of the start can save a new answer: the account read follows it.
-    await statuslineStarter().start(clock, ON, () => Promise.resolve(round));
-    expect(clock.count("account")).toBe(1);
-
-    // The round of the minute still runs: the read waits for its end.
-    clock.tick(12);
-    await settle();
-    expect(clock.count("account")).toBe(1);
-    pending.resolve(true);
-    await settle();
-    expect(clock.count("account")).toBe(2);
-  });
-
-  test("a start that runs again stops the timer of the start before: one timer only", async () => {
+  test("a start that runs again stops the timer of the start before: one timer only", () => {
     const clock = standInClock();
     const starter = statuslineStarter();
-    await starter.start(clock, ON);
-    await starter.start(clock, ON);
-    await starter.start(clock, ON);
+    starter.start(clock, ON);
+    starter.start(clock, ON);
+    starter.start(clock, ON);
     expect(clock.timers).toHaveLength(3);
     expect(clock.live()).toHaveLength(1);
     clock.tick();
     expect(clock.count("session")).toBe(1);
   });
 
-  test("a start with the option off after a start with it on stops the timer", async () => {
+  test("a start with the option off after a start with it on stops the timer", () => {
     const clock = standInClock();
     const starter = statuslineStarter();
-    await starter.start(clock, ON);
-    await starter.start(clock, { statusline: "off" });
+    starter.start(clock, ON);
+    starter.start(clock, { statusline: "off" });
     expect(clock.live()).toEqual([]);
-  });
-
-  test("the account round runs at the start and each 12 ticks of the one timer: each minute", async () => {
-    const clock = standInClock();
-    const account = countedRound();
-    await statuslineStarter().start(clock, ON, () => Promise.resolve(account.round));
-    expect(account.runs()).toBe(1);
-    clock.tick(11);
-    await settle();
-    expect(account.runs()).toBe(1);
-    clock.tick();
-    await settle();
-    expect(account.runs()).toBe(2);
-    clock.tick(12);
-    await settle();
-    expect(account.runs()).toBe(3);
-    expect(clock.timers).toHaveLength(1);
-  });
-
-  test("a round that still runs is not started again", async () => {
-    const clock = standInClock();
-    const pending = Promise.withResolvers<boolean>();
-    let runs = 0;
-    const round = async (): Promise<void> => {
-      runs += 1;
-      await pending.promise;
-    };
-    const started = statuslineStarter().start(clock, ON, () => Promise.resolve(round));
-    await settle();
-    clock.tick(12);
-    await settle();
-    expect(runs).toBe(1);
-    pending.resolve(true);
-    await started;
-    clock.tick(12);
-    await settle();
-    expect(runs).toBe(2);
-  });
-
-  test("a start that runs again before the account is ready leaves the round to the new start", async () => {
-    const clock = standInClock();
-    const starter = statuslineStarter();
-    const first = countedRound();
-    const second = countedRound();
-    const ready = Promise.withResolvers<AccountRound>();
-    const firstStart = starter.start(clock, ON, () => ready.promise);
-    await starter.start(clock, ON, () => Promise.resolve(second.round));
-    ready.resolve(first.round);
-    await firstStart;
-    clock.tick(12);
-    await settle();
-    expect(first.runs()).toBe(0);
-    expect(second.runs()).toBe(2);
-    expect(clock.live()).toHaveLength(1);
-  });
-
-  test("an error of the account goes to the debug log, and the timer goes on", async () => {
-    const clock = standInClock();
-    await statuslineStarter().start(clock, ON, () => Promise.reject(new Error("no file")));
-    clock.tick();
-    expect(clock.count("session")).toBe(1);
-    expect(clock.logs).toEqual(["statusline account data: Error: no file"]);
-  });
-
-  test("an error of a round goes to the debug log", async () => {
-    const clock = standInClock();
-    await statuslineStarter().start(clock, ON, () => Promise.resolve(refusedRound));
-    expect(clock.logs).toEqual(["statusline account data: Error: refused"]);
   });
 });
 
@@ -330,7 +206,7 @@ async function drawnSession(facts: SessionFacts = typicalFacts) {
     running.push(run());
   };
   let runTick: (() => void) | undefined;
-  await statuslineStarter().start(
+  statuslineStarter().start(
     {
       everyFiveSeconds: (fn) => {
         runTick = fn;
@@ -342,7 +218,6 @@ async function drawnSession(facts: SessionFacts = typicalFacts) {
       readGit: start(() => readGit(host.memory, calls, ON)),
       readPullRequest: start(() => readRepoPullRequest(host.memory, calls, ON)),
       readAccount: start(() => readAccount(host.memory, calls, ON)),
-      log: calls.log,
     },
     ON,
   );

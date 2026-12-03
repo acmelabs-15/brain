@@ -64,8 +64,11 @@ function standIn(change: Partial<AccountFactCalls> = {}): StandIn {
       return Promise.resolve(calls.config);
     },
     accountData: () => {
-      asked.push("account file");
+      asked.push("store.get statuslineAccount");
       return Promise.resolve(calls.file);
+    },
+    log: (text) => {
+      asked.push(`log ${text}`);
     },
     ...change,
   };
@@ -172,7 +175,11 @@ describe("what one read gives", () => {
       tokenVariableSet: false,
       data,
     });
-    expect(calls.asked).toEqual(["env.get token variables", "session.authorize", "account file"]);
+    expect(calls.asked).toEqual([
+      "env.get token variables",
+      "session.authorize",
+      "store.get statuslineAccount",
+    ]);
   });
 
   test("a session with a token variable: the mod reads no shared file (DEC-188)", async () => {
@@ -195,11 +202,11 @@ describe("what one read gives", () => {
       hasLogin: true,
       tokenVariableSet: true,
     });
-    expect(calls.asked).not.toContain("account file");
+    expect(calls.asked).not.toContain("store.get statuslineAccount");
   });
 
-  test("a shared file that cannot be read gives no account data", async () => {
-    const calls = standIn({ accountData: () => Promise.reject(new Error("no file")) });
+  test("a store that does not answer the first read gives no account data", async () => {
+    const calls = standIn({ accountData: () => Promise.reject(new Error("no lock")) });
     expect(await readAccountFacts(calls, ON)).toEqual({
       hasLogin: true,
       tokenVariableSet: false,
@@ -338,6 +345,78 @@ describe("the account read and the state value statuslineAccount (R16.3, R16.7)"
     });
   });
 
+  test("the read of each minute runs the round of the account data first: its new answer shows after the same read", async () => {
+    const calls: SharedStandIn = sharedStandIn(
+      {
+        // The round of this session saves a new answer of the credits address.
+        round: () => {
+          const credits = { answeredAt: NOW, figures: { leftUsd: 160 } };
+          calls.facts = { ...fullSession, data: { ...fullFile, credits } };
+          return Promise.resolve();
+        },
+      },
+      fullSession,
+    );
+
+    await readAccount(newDrawState(), calls, ON);
+
+    expect(await accountNow(calls)).toMatchObject({
+      value: { credits: { answeredAt: NOW, leftUsd: 160 } },
+      version: 1,
+    });
+  });
+
+  test("session.start writes the stored figures before the round starts, so no pill waits for a request", async () => {
+    let atTheRound: unknown;
+    const calls: SharedStandIn = sharedStandIn(
+      {
+        round: async () => {
+          atTheRound = await accountNow(calls);
+        },
+      },
+      fullSession,
+    );
+
+    await startAccount(newDrawState(), calls, ON);
+
+    expect(atTheRound).toMatchObject({ value: { credits: { leftUsd: 170 } }, version: 1 });
+  });
+
+  test("an error of a round goes to the debug log, and the read still runs", async () => {
+    const calls = sharedStandIn({ round: () => Promise.reject(new Error("refused")) }, fullSession);
+
+    await readAccount(newDrawState(), calls, ON);
+
+    expect(calls.asked).toContain("log statusline account data: Error: refused");
+    expect(await accountNow(calls)).toMatchObject({ version: 1 });
+  });
+
+  test("a store read that rejects keeps the figures of the read before in the value, and one line goes to the debug log", async () => {
+    let storeRejects = false;
+    const calls = sharedStandIn(
+      {
+        accountData: () =>
+          storeRejects
+            ? Promise.reject(new Error("the store lock timed out"))
+            : Promise.resolve(fullFile),
+      },
+      fullSession,
+    );
+    const memory = newDrawState();
+    await readAccount(memory, calls, ON);
+    const before = await accountNow(calls);
+
+    // Another session holds the lock of the store at the read of the next minute.
+    storeRejects = true;
+    await readAccount(memory, calls, ON);
+
+    expect(before.value?.credits?.leftUsd).toBe(170);
+    expect(await accountNow(calls)).toEqual(before);
+    expect(calls.asked.filter((name) => name.startsWith("log "))).toEqual([
+      "log statusline store statuslineAccount: not read",
+    ]);
+  });
+
   test("a start while a read runs gives one more read after it", async () => {
     const memory = newDrawState();
     let fileReads = 0;
@@ -378,7 +457,7 @@ describe("the account read and the state value statuslineAccount (R16.3, R16.7)"
     await readSession(memory, calls, ON);
 
     expect(await modelWeeklyPercent()).toBe(63);
-    expect(calls.asked.filter((name) => name === "account file")).toHaveLength(1);
+    expect(calls.asked.filter((name) => name === "store.get statuslineAccount")).toHaveLength(1);
   });
 
   test("a reload of the mod: the new copy takes the value into its writer's copy, then writes only what differs", async () => {

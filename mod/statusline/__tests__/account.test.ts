@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import { standInStore } from "../../../scripts/statusline/golden/state-stand-in";
+import type { StandInStore } from "../../../scripts/statusline/golden/state-stand-in";
 import type { AccountCalls, AccountFetchInit, FetchAnswer } from "../account";
 import {
   USAGE_URL,
@@ -18,8 +20,8 @@ import {
   takesPartInAccountData,
   usageAnswerFigures,
 } from "../account";
-import type { AccountFileCalls, UsageFigures } from "../account-file";
-import { accountFileAt, parseAccountFile } from "../account-file";
+import type { AccountFileData, UsageFigures } from "../account-file";
+import type { StoreCalls } from "../store";
 import creditsAnswer from "./fixtures/credits-answer.json";
 import usageAnswer from "./fixtures/usage-answer.json";
 
@@ -249,45 +251,36 @@ const ORG = "00000000-0000-4000-8000-000000000003";
 const HANDLE = "opaque-handle-1";
 const T0 = Date.UTC(2026, 11, 1, 12);
 const MINUTE = 60_000;
-const FILE_PATH = "/data/statusline-account.json";
 const ON = { statusline: "on", statuslineAccountData: "on" };
+const STORE_KEY = "statuslineAccount";
 
-/**
- * A stand-in for `$.fs` with the `ifVersion` rule of 2.1.334, for one shared file. `log` gets the
- * name of each file call.
- */
-function standInFile(log: string[] = []) {
-  const state: { text?: string; version: number } = { version: 0 };
-  const calls: AccountFileCalls = {
-    stat: () => {
-      log.push("stat");
-      return state.text === undefined
-        ? Promise.reject(new Error("ENOENT"))
-        : Promise.resolve({ kind: "file", version: state.version });
+/** The store calls of one session on `store`. `log` gets the name of each call. */
+function storeCalls(store: StandInStore, log: string[]): StoreCalls {
+  const callsOf = (key: string) => ({
+    get: () => {
+      log.push(`store.get ${key}`);
+      return store.get(key);
     },
-    read: () => {
-      log.push("read");
-      return state.text === undefined
-        ? Promise.reject(new Error("ENOENT"))
-        : Promise.resolve(state.text);
+    set: (value: unknown, options: { readonly ifVersion: number }) => {
+      log.push(`store.set ${key}`);
+      return store.set(key, value, options);
     },
-    write: (_path, data, { ifVersion }) => {
-      log.push("write");
-      if (ifVersion !== state.version) {
-        return Promise.resolve({ isSet: false });
-      }
-      state.text = data;
-      state.version += 1;
-      return Promise.resolve({ isSet: true });
+  });
+  return {
+    store: {
+      statuslinePullRequests: callsOf("statuslinePullRequests"),
+      statuslineAccount: callsOf(STORE_KEY),
     },
   };
-  return { state, file: accountFileAt(calls, FILE_PATH) };
 }
 
 type Request = { url: string; init: AccountFetchInit };
 
-/** A stand-in for the calls of one session, which records each call. */
-function standInSession(overrides: Partial<AccountCalls> = {}) {
+/**
+ * A stand-in for the calls of one session, which records each call. `store` is the store of the
+ * plugin, which all sessions of a config folder share; with none, the store is new.
+ */
+function standInSession(overrides: Partial<AccountCalls> = {}, store = standInStore()) {
   const log: string[] = [];
   const requests: Request[] = [];
   const answers: Record<string, FetchAnswer> = {
@@ -317,9 +310,18 @@ function standInSession(overrides: Partial<AccountCalls> = {}) {
       requests.push({ url, init });
       return Promise.resolve(answers[url] ?? { status: 404, text: "" });
     },
+    pluginVersion: () => Promise.resolve("0.13.0"),
     ...overrides,
   };
-  return { calls, log, requests };
+  /** One round of the account data of this session at the clock time `now`. */
+  const round = (now: number, options: Record<string, unknown> = ON): Promise<void> =>
+    askAccountData({ calls: { ...calls, ...storeCalls(store, log) }, options, now });
+  /** The shared account data, as the store holds it now. */
+  const stored = async (): Promise<AccountFileData | undefined> => {
+    const { value } = await store.get<AccountFileData>(STORE_KEY);
+    return value;
+  };
+  return { log, requests, round, stored, store };
 }
 
 describe("the gates (R6.1): no request goes out when a gate fails", () => {
@@ -349,28 +351,44 @@ describe("the gates (R6.1): no request goes out when a gate fails", () => {
   ];
   for (const [name, options, overrides] of gates) {
     test(`${name}: no request`, async () => {
-      const { file } = standInFile();
       const session = standInSession(overrides);
-      await askAccountData({ calls: session.calls, file, options, version: "0.13.0", now: T0 });
+      await session.round(T0, options);
       expect(session.requests).toEqual([]);
     });
   }
 
   test("with a switch off, the mod makes no call at all", async () => {
-    const { file } = standInFile();
     const session = standInSession();
-    const options = { statusline: "off", statuslineAccountData: "on" };
-    await askAccountData({ calls: session.calls, file, options, version: "0.13.0", now: T0 });
+    await session.round(T0, { statusline: "off", statuslineAccountData: "on" });
+    expect(session.log).toEqual([]);
+  });
+
+  test("with the option statuslineAccountData off, the mod reads and writes no store value", async () => {
+    const session = standInSession();
+    await session.round(T0, { statusline: "on", statuslineAccountData: "off" });
+    // No call at all: the store calls of the stand-in log their names too.
     expect(session.log).toEqual([]);
   });
 
   test("with the variable set, the mod does not ask for a handle", async () => {
-    const { file } = standInFile();
     const session = standInSession({
       environment: () => Promise.resolve({ nonessentialTrafficOff: true, tokenVariableSet: false }),
     });
-    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
+    await session.round(T0);
     expect(session.log).toEqual([]);
+  });
+
+  test("a session with no login reads and writes no store value (R6.7)", async () => {
+    const session = standInSession({
+      authorize: () => {
+        session.log.push("authorize");
+        return Promise.resolve({ handle: HANDLE, kind: "api-key" });
+      },
+    });
+    await session.round(T0);
+    // The variables and the handle are read, and nothing after them.
+    expect(session.log).toEqual(["environment", "authorize"]);
+    expect(await session.stored()).toBeUndefined();
   });
 
   test("a switch with a value out of its list takes its default: the statusline stays off", () => {
@@ -399,40 +417,24 @@ describe("a session with a token variable (R6.2, DEC-188)", () => {
       Promise.resolve({ nonessentialTrafficOff: false, tokenVariableSet: true, home: "/h" }),
   };
 
-  test("asks neither address and asks for no handle", async () => {
-    const { file } = standInFile();
+  test("asks neither address, asks for no handle, and reads and writes no store value, not the claim either", async () => {
     const session = standInSession(withToken);
-    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
+    await session.round(T0);
     expect(session.requests).toEqual([]);
+    // No call at all: the store calls of the stand-in log their names too.
     expect(session.log).toEqual([]);
-  });
-
-  test("reads and writes no shared file, not the claim either", async () => {
-    const fileLog: string[] = [];
-    const { file, state } = standInFile(fileLog);
-    const session = standInSession(withToken);
-    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
-    expect(fileLog).toEqual([]);
-    expect(state.text).toBeUndefined();
+    expect(await session.stored()).toBeUndefined();
   });
 
   test("leaves the figures that another session saved as they are", async () => {
-    const { file, state } = standInFile();
     const other = standInSession();
-    await askAccountData({ calls: other.calls, file, options: ON, version: "0.13.0", now: T0 });
-    const saved = state.text;
-    const session = standInSession(withToken);
+    await other.round(T0);
+    const saved = await other.store.get(STORE_KEY);
+    const session = standInSession(withToken, other.store);
     // 31 minutes later each address is due again.
-    const later = T0 + 31 * MINUTE;
-    await askAccountData({
-      calls: session.calls,
-      file,
-      options: ON,
-      version: "0.13.0",
-      now: later,
-    });
+    await session.round(T0 + 31 * MINUTE);
     expect(session.requests).toEqual([]);
-    expect(state.text).toBe(saved);
+    expect(await other.store.get(STORE_KEY)).toEqual(saved);
   });
 
   test("takes no part in the account data, as a session with no login or with the option off", () => {
@@ -446,9 +448,8 @@ describe("a session with a token variable (R6.2, DEC-188)", () => {
 
 describe("the two requests (R6.2)", () => {
   test("each address gets one request with the handle and no client name of Claude Code", async () => {
-    const { file } = standInFile();
     const session = standInSession();
-    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
+    await session.round(T0);
     expect(session.requests.map(({ url }) => url)).toEqual([
       `https://api.anthropic.com/api/oauth/organizations/${ORG}/prepaid/credits`,
       "https://api.anthropic.com/api/oauth/usage",
@@ -469,123 +470,95 @@ describe("the two requests (R6.2)", () => {
   });
 
   test("the organization id comes from .claude.json of the config folder", async () => {
-    const { file } = standInFile();
     const session = standInSession();
-    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
+    await session.round(T0);
     expect(session.log).toContain("read /config/.claude.json");
   });
 
-  test("the file then holds the figures of both answers, and no id and no handle", async () => {
-    const { file, state } = standInFile();
+  test("the store value then holds the figures of both answers, and no id and no handle", async () => {
     const session = standInSession();
-    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
-    const data = parseAccountFile(state.text);
-    expect(data.credits.figures).toEqual({ leftUsd: 40, autoReloadUsd: 25 });
-    expect(data.usage.figures?.models).toEqual([
+    await session.round(T0);
+    const data = await session.stored();
+    expect(data?.credits.figures).toEqual({ leftUsd: 40, autoReloadUsd: 25 });
+    expect(data?.usage.figures?.models).toEqual([
       { modelName: "Fable", percentUsed: 30, resetsAt: RESET_7D },
     ]);
     // The credits answer came first, so the usage figures keep the credits left of that time.
-    expect(data.usage.figures?.creditsLeftUsd).toBe(40);
-    expect(state.text).not.toContain(ORG);
-    expect(state.text).not.toContain(HANDLE);
+    expect(data?.usage.figures?.creditsLeftUsd).toBe(40);
+    const text = JSON.stringify(data);
+    expect(text).not.toContain(ORG);
+    expect(text).not.toContain(HANDLE);
   });
 
   test("a second round a minute later sends no request: the rates hold", async () => {
-    const { file } = standInFile();
     const session = standInSession();
-    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
+    await session.round(T0);
     expect(session.requests).toHaveLength(2);
-    const later = T0 + MINUTE;
-    await askAccountData({
-      calls: session.calls,
-      file,
-      options: ON,
-      version: "0.13.0",
-      now: later,
-    });
+    await session.round(T0 + MINUTE);
     expect(session.requests).toHaveLength(2);
   });
 
   test("with no organization id, only the usage address gets a request", async () => {
-    const { file } = standInFile();
     const session = standInSession({ readText: () => Promise.resolve('{"oauthAccount":{}}') });
-    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
+    await session.round(T0);
     expect(session.requests.map(({ url }) => url)).toEqual([USAGE_URL]);
   });
 
   test("with no organization id, the config file is read at most one time in 5 minutes", async () => {
-    const { file } = standInFile();
-    const session = standInSession({ readText: () => Promise.resolve('{"oauthAccount":{}}') });
-    const round = { calls: session.calls, file, options: ON, version: "0.13.0" };
     let reads = 0;
-    const counted: AccountCalls = {
-      ...session.calls,
-      readText: (path) => {
+    const session = standInSession({
+      readText: () => {
         reads += 1;
-        return session.calls.readText(path);
+        return Promise.resolve('{"oauthAccount":{}}');
       },
-    };
+    });
     for (let minute = 0; minute < 10; minute += 1) {
-      await askAccountData({ ...round, calls: counted, now: T0 + minute * MINUTE });
+      await session.round(T0 + minute * MINUTE);
     }
     expect(reads).toBe(2);
   });
 
-  test("a minute with no address due reads the variables and asks for no handle", async () => {
-    const { file } = standInFile();
+  test("a minute with no address due makes one store read and sends no request", async () => {
     const session = standInSession();
-    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
+    await session.round(T0);
     session.log.length = 0;
-    const later = T0 + MINUTE;
-    await askAccountData({
-      calls: session.calls,
-      file,
-      options: ON,
-      version: "0.13.0",
-      now: later,
-    });
-    // The variables come before the shared file: a session with a token variable reads no file.
-    expect(session.log).toEqual(["environment"]);
+    await session.round(T0 + MINUTE);
+    // The variables and the login come before the store: a session that takes no part in the
+    // account data reads no store value.
+    expect(session.log).toEqual(["environment", "authorize", `store.get ${STORE_KEY}`]);
   });
 
   test("with no config file, only the usage address gets a request", async () => {
-    const { file } = standInFile();
     const session = standInSession({ readText: () => Promise.reject(new Error("ENOENT")) });
-    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
+    await session.round(T0);
     expect(session.requests.map(({ url }) => url)).toEqual([USAGE_URL]);
   });
 
   test("a request that rejects fails, a 429 waits, and the round goes on", async () => {
-    const { file, state } = standInFile();
     const session = standInSession({
       fetch: (url) =>
         url === USAGE_URL
           ? Promise.resolve({ status: 429, text: "" })
           : Promise.reject(new Error("refused: the session's credential is withheld")),
     });
-    await askAccountData({ calls: session.calls, file, options: ON, version: "0.13.0", now: T0 });
-    const data = parseAccountFile(state.text);
-    expect(data.credits).toEqual({ askedAt: T0 });
-    expect(data.usage).toEqual({ askedAt: T0, waitUntil: T0 + 60 * MINUTE });
+    await session.round(T0);
+    expect(await session.stored()).toEqual({
+      credits: { askedAt: T0 },
+      usage: { askedAt: T0, waitUntil: T0 + 60 * MINUTE },
+    });
   });
 
   test("with no plugin version, the client name is still Brain's", async () => {
-    const { file } = standInFile();
-    const session = standInSession();
-    await askAccountData({ calls: session.calls, file, options: ON, now: T0 });
+    const session = standInSession({
+      pluginVersion: () => Promise.reject(new Error("no plugin.json")),
+    });
+    await session.round(T0);
     expect(session.requests[0]?.init.headers["user-agent"]).toBe("brain-statusline");
   });
 
   test("a version that is not a plain version text is left out of the client name", async () => {
-    const { file } = standInFile();
-    const session = standInSession();
-    await askAccountData({
-      calls: session.calls,
-      file,
-      options: ON,
-      version: "1\r\nx: y",
-      now: T0,
-    });
+    const session = standInSession({ pluginVersion: () => Promise.resolve("1\r\nx: y") });
+    await session.round(T0);
     expect(session.requests[0]?.init.headers["user-agent"]).toBe("brain-statusline");
   });
 });

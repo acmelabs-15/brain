@@ -19,12 +19,10 @@ import type {
   UiKeyInput,
 } from "claude-code";
 
-import { askAccountData, configFilePath, isAccountDataOn, isLogin, isVariableSet } from "./account";
+import { askAccountData, configFilePath, isLogin, isVariableSet } from "./account";
 import type { AccountCalls, AccountEnvironment } from "./account";
 import { readAccount } from "./account-facts";
 import type { AccountGetCalls, AccountReadCalls } from "./account-facts";
-import type { AccountFile, AccountFileData } from "./account-file";
-import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
 import type { ActionCalls } from "./actions";
 import { writeState } from "./atoms";
 import type {
@@ -75,11 +73,12 @@ import type {
   WelcomeProps,
 } from "./session-read";
 import { checkClock, statuslineStarter } from "./start";
-import type { AccountRound, ClockCalls } from "./start";
+import type { ClockCalls } from "./start";
+import { readAccountData } from "./store";
+import type { StoreCalls } from "./store";
 import type { TreeElements } from "./tree";
 import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
-import { meetsVersionGate } from "./version-gate";
 
 /** The Claude Code version, as `$.session.version()` gives it (RES-295), or unknown. */
 async function claudeCodeVersion($: EngineInterface): Promise<string | undefined> {
@@ -89,38 +88,6 @@ async function claudeCodeVersion($: EngineInterface): Promise<string | undefined
   } catch {
     return undefined;
   }
-}
-
-/**
- * The shared account file of R6.5, `statusline-account.json` in `CLAUDE_PLUGIN_DATA`, which only
- * `$.process.hookEnv()` gives (RES-295). `undefined` below 2.1.334 (R1.2, agent's choice 23) and
- * when the data folder is not known: the mod then writes no file and asks no address. It makes two
- * API calls, so the start function opens the file once and keeps it. The file keeps no contents
- * in memory, so each read goes to the disk, and a start that runs again reads it again (R9.6).
- */
-export async function openAccountFile($: EngineInterface): Promise<AccountFile | undefined> {
-  if (!meetsVersionGate(await claudeCodeVersion($))) {
-    return undefined;
-  }
-  let env: Record<string, string>;
-  try {
-    env = await $.process.hookEnv();
-  } catch {
-    return undefined;
-  }
-  const path = accountFilePath(env.CLAUDE_PLUGIN_DATA);
-  if (path === undefined) {
-    return undefined;
-  }
-  // `claude plugin validate` refuses `$.fs` as a value: each call is spelled at its call site.
-  return accountFileAt(
-    {
-      stat: (file) => $.fs.stat(file),
-      read: (file) => $.fs.read(file),
-      write: (file, data, options) => $.fs.write(file, data, options),
-    },
-    path,
-  );
 }
 
 /**
@@ -165,16 +132,6 @@ async function accountEnvironment($: EngineInterface): Promise<AccountEnvironmen
   };
 }
 
-/** The mods API calls of one round of the account data. */
-function accountCalls($: EngineInterface): AccountCalls {
-  return {
-    environment: () => accountEnvironment($),
-    authorize: () => $.session.authorize(),
-    readText: (path) => $.fs.read(path),
-    fetch: (url, init) => $.http.fetch(url, { ...init, headers: { ...init.headers } }),
-  };
-}
-
 /** The version of the plugin from its `plugin.json`, for the client name, or unknown. */
 async function pluginVersion($: EngineInterface): Promise<string | undefined> {
   try {
@@ -191,33 +148,45 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
 }
 
 /**
+ * The mods API calls of the two store values (R16.6): the pull request entries and the shared
+ * account data. Each call is spelled at its call site, with its key as a literal. A read gives
+ * the version that a write names as `ifVersion`.
+ */
+function storeCalls($: EngineInterface): StoreCalls {
+  return {
+    store: {
+      statuslinePullRequests: {
+        get: () => $.store.get("statuslinePullRequests", { isVersioned: true }),
+        set: (value, options) => $.store.set("statuslinePullRequests", value, options),
+      },
+      statuslineAccount: {
+        get: () => $.store.get("statuslineAccount", { isVersioned: true }),
+        set: (value, options) => $.store.set("statuslineAccount", value, options),
+      },
+    },
+  };
+}
+
+/**
+ * The mods API calls of one round of the account data, with those of the store value
+ * `statuslineAccount`, which holds the shared account data (R6.5).
+ */
+function accountCalls($: EngineInterface): AccountCalls & StoreCalls {
+  return {
+    ...storeCalls($),
+    environment: () => accountEnvironment($),
+    authorize: () => $.session.authorize(),
+    readText: (path) => $.fs.read(path),
+    fetch: (url, init) => $.http.fetch(url, { ...init, headers: { ...init.headers } }),
+    pluginVersion: () => pluginVersion($),
+  };
+}
+
+/**
  * What this copy of the mod keeps in its memory: the reads, the writer of the state values, and
  * what the keyboard focus keeps beside its state value.
  */
 const drawState = newDrawState();
-
-/**
- * The round of the account data (R6), or `undefined` while a switch is off, below the version gate
- * and with no data folder. A round asks an address only when the shared file says that it is due.
- * The options are fixed for one copy of the mod: a change reloads the mod and runs the start
- * again, which opens the file again (R9.6). So a switch read here holds for each round.
- * After each round the start function starts the account read, which reads the shared file again
- * and writes the account value, so a new answer shows at once (R16.3).
- */
-async function accountRound($: EngineInterface, options: OptionValues): Promise<AccountRound> {
-  if (!isAccountDataOn(options)) {
-    return undefined;
-  }
-  const file = await openAccountFile($);
-  if (file === undefined) {
-    return undefined;
-  }
-  const calls = accountCalls($);
-  const version = await pluginVersion($);
-  return async () => {
-    await askAccountData({ calls, file, options, version, now: await $.clock.now() });
-  };
-}
 
 /** The start function of this copy of the mod: it keeps the one timer (R1.4, R9.6). */
 const starter = statuslineStarter();
@@ -256,17 +225,6 @@ async function configText($: EngineInterface): Promise<string> {
     throw new Error("no config folder of Claude Code");
   }
   return $.fs.read(path);
-}
-
-/**
- * The data of the shared account file for the pills (R6.5), or `undefined` with no file: below
- * the version gate and with no data folder. The account read reads it once a minute, so each
- * read opens the file again (4 API calls) and this file keeps no second state. The draw applies
- * the age limits of R6.6 to the account value.
- */
-async function sharedAccountData($: EngineInterface): Promise<AccountFileData | undefined> {
-  const file = await openAccountFile($);
-  return file === undefined ? undefined : readAccountData(file);
 }
 
 /** The text of a file, or `undefined` when the file does not exist. */
@@ -385,12 +343,7 @@ function repoCalls($: EngineInterface): GitReadCalls & RepoGetCalls {
     run: (argv, init) => $.process.run(argv, init),
     now: () => $.clock.now(),
     // The store value of R16.6: the answer of the last pull request read of each working tree.
-    store: {
-      statuslinePullRequests: {
-        get: () => $.store.get("statuslinePullRequests", { isVersioned: true }),
-        set: (value, options) => $.store.set("statuslinePullRequests", value, options),
-      },
-    },
+    ...storeCalls($),
   };
 }
 
@@ -398,10 +351,15 @@ function repoCalls($: EngineInterface): GitReadCalls & RepoGetCalls {
  * The mods API calls of the account read, with the read of its state value and the calls of the
  * writer (R16.3, R16.7). The calls of the focus value are for the rule for fast mode, which the
  * read writes while the focus is on (R16.8). Each call is spelled at its call site.
- * `session.start`, the timer and the end of a round of the account data start the read; no draw
- * makes one of these calls.
+ * `session.start`, the gate read that finds the gates of R1.2 open, and the timer start the read;
+ * no draw makes one of these calls. The read runs the round of the account data first (R6): the
+ * round has the gate rule of the read (R16.11), and `askAccountData` has each gate of R6.1 and
+ * R6.2. The options are fixed for one copy of the mod: a change reloads the mod (R9.6).
  */
-function accountReadCalls($: EngineInterface): AccountReadCalls & AccountGetCalls {
+function accountReadCalls(
+  $: EngineInterface,
+  options: OptionValues,
+): AccountReadCalls & AccountGetCalls {
   return {
     ...focusCalls($),
     ...stateGetCalls($),
@@ -410,7 +368,11 @@ function accountReadCalls($: EngineInterface): AccountReadCalls & AccountGetCall
     // The read gets only the answer of the login rule (DEC-157): the handle is dropped here.
     hasLogin: async () => isLogin(await $.session.authorize()),
     configText: () => configText($),
-    accountData: () => sharedAccountData($),
+    // The shared account data of R6.5: one read of the store value.
+    accountData: () => readAccountData(storeCalls($)),
+    round: async () => {
+      await askAccountData({ calls: accountCalls($), options, now: await $.clock.now() });
+    },
   };
 }
 
@@ -461,8 +423,8 @@ function valueCalls($: EngineInterface): ValueCalls {
  * R1.2 is closed, only the gate read runs; when it finds the gates open, it starts the others.
  * `session.start` and the timer start the gate read.
  */
-function gateCalls($: EngineInterface): ValueCalls & GateCalls {
-  return { ...valueCalls($), ...accountReadCalls($), ...stateGetCalls($) };
+function gateCalls($: EngineInterface, options: OptionValues): ValueCalls & GateCalls {
+  return { ...valueCalls($), ...accountReadCalls($, options), ...stateGetCalls($) };
 }
 
 /**
@@ -657,21 +619,23 @@ export async function takeStatuslineKey(
  * the git read and the account read with the write of their state values (R16.5), the pull
  * request read (R7.3), and one timer of 5 seconds. Each tick of the timer checks the texts that
  * follow the clock and starts the session read, the gate read and the git read; each minute it
- * runs the account round and then starts the account read; each 5 minutes it starts the pull
- * request read (R1.4, R6, R9.6, R16.11). It never rejects: an error goes to the debug log.
+ * starts the account read, which runs the round of the account data first; each 5 minutes it
+ * starts the pull request read (R1.4, R6, R9.6, R16.11). It waits for no read, and no read
+ * rejects: an error goes to the debug log.
  */
-export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
+export function startStatusline($: EngineInterface, options: OptionValues): void {
   // The register call never rejects, and the timer does not wait for it.
   void registerFocusCommand($, options);
   if (isStatuslineOn(options)) {
     // After a reload the focus value stays: a dialog in the pane closes (R16.8). It never rejects.
     void startFocus(drawState, focusHookCalls($));
     // The gate read runs first. With the gates of R1.2 open, each other read then runs one time
-    // and writes its state value (R16.5, R16.11). It never rejects.
-    void startValues(drawState, gateCalls($), options);
+    // and writes its state value, and the first round of the account data runs (R16.5, R16.11).
+    // It never rejects.
+    void startValues(drawState, gateCalls($, options), options);
   }
   try {
-    await starter.start(
+    starter.start(
       {
         everyFiveSeconds: (fn) => $.clock.every(5000, fn),
         // The check and each read never reject, and the timer does not wait for one.
@@ -682,7 +646,7 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
           void readSession(drawState, valueCalls($), options);
         },
         readGates: () => {
-          void readGates(drawState, gateCalls($), options);
+          void readGates(drawState, gateCalls($, options), options);
         },
         readGit: () => {
           void readGit(drawState, repoCalls($), options);
@@ -691,14 +655,10 @@ export async function startStatusline($: EngineInterface, options: OptionValues)
           void readRepoPullRequest(drawState, repoCalls($), options);
         },
         readAccount: () => {
-          void readAccount(drawState, accountReadCalls($), options);
-        },
-        log: (text) => {
-          $.ui.log(text, { to: "debug" });
+          void readAccount(drawState, accountReadCalls($, options), options);
         },
       },
       options,
-      () => accountRound($, options),
     );
   } catch (error) {
     $.ui.log(`statusline start: ${String(error)}`, { to: "debug" });
