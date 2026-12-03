@@ -1,10 +1,10 @@
 /**
  * The focus key of the statusline setup (SPEC-010 R11.8, DEC-186). A mod cannot declare a key
  * binding (RES-301 point 7), so the setup writes one binding into keybindings.json of the config
- * folder of Claude Code: "ctrl+x s": "command:statusline-focus" in the Chat context. The setup in
- * skills/setup-brain starts a write only after the person says yes.
+ * folder of Claude Code: "ctrl+x s": "command:statusline-focus" in the Chat context. The yes to
+ * the offer of the statusline covers the write (DEC-216).
  *
- *   bun scripts/statusline/setup/keybinding.ts bind [--replace] [--dry-run]
+ *   bun scripts/statusline/setup/keybinding.ts bind [--dry-run]
  *   bun scripts/statusline/setup/keybinding.ts unbind [--dry-run]
  *
  * The config folder is CLAUDE_CONFIG_DIR, else ~/.claude, as in settings.ts. Claude Code reads
@@ -19,10 +19,10 @@
  *             binding, other, notChanged, reformatted }
  *   unbind  { result: "written" | "unchanged" | "would-write", file, backup, removed, fileRemoved,
  *             reformatted }
- * With --dry-run a command writes nothing and answers what the write would do; the setup asks the
- * person with that answer. bind answers "bound-to-other" and writes nothing when the Chat context
- * binds the keys to another action; `other` names each such binding, and only --replace changes
- * it. unbind is the branch "turn it off": it removes only the binding of the setup.
+ * With --dry-run a command writes nothing and answers what the write would do. bind answers
+ * "bound-to-other" and writes nothing when the Chat context binds the keys to another action;
+ * `other` names each such binding, and the setup changes none (agent's choice 194). unbind is the
+ * branch "turn it off": it removes only the binding of the setup.
  *
  * Before a write the script copies the old file to <file>.before-brain-<time>. Exit 0 for
  * "written", "unchanged" and "would-write"; exit 1 for "bound-to-other" and for result "error" (a
@@ -38,20 +38,14 @@ import { stamp, writeWithBackup } from "./write";
 export type Binding = { context: string; keys: string; action: unknown };
 
 export type BindResult = {
-  /**
-   * "bound-to-other": the Chat context binds the keys to another action, and the write did not get
-   * `replace`. Nothing is written.
-   */
+  /** "bound-to-other": the Chat context binds the keys to another action. Nothing is written. */
   result: "written" | "unchanged" | "would-write" | "bound-to-other";
   file: string;
   /** The copy of the old file, or null when nothing was written or there was no old file. */
   backup: string | null;
   /** The binding of the setup. */
   binding: Binding;
-  /**
-   * Each binding of the keys to another action in the Chat context. A write with `replace` puts
-   * the binding of the setup in the place of the first one and removes the rest.
-   */
+  /** Each binding of the keys to another action in the Chat context. The write changes none. */
   other: Binding[];
   /**
    * Each binding that a write leaves as it is, and that the person must know of: the keys in
@@ -252,47 +246,27 @@ function findBindings(blocks: Block[]): Found {
 }
 
 /**
- * The blocks with the binding of the setup and with no binding of the keys to another action in
- * the Chat context. The binding goes to the place of the first such binding. With none, it goes
- * to the end of the first Chat block, or into a new Chat block at the end of the list.
+ * The blocks with the binding of the setup: at the end of the first Chat block, or in a new Chat
+ * block at the end of the list. The caller gives blocks whose Chat context does not bind the keys.
  */
 function withFocusKey(blocks: Block[]): Block[] {
-  let placed = false;
-  const next = blocks.map((block) => {
-    if (block.context !== CONTEXT) {
-      return block;
-    }
-    const kept: [string, Action][] = [];
-    for (const [keys, action] of Object.entries(block.bindings)) {
-      if (!isFocusKeys(keys)) {
-        kept.push([keys, action]);
-      } else if (!placed) {
-        kept.push([FOCUS_KEYS, FOCUS_ACTION]);
-        placed = true;
-      }
-    }
-    return { ...block, bindings: Object.fromEntries(kept) };
-  });
-  if (placed) {
-    return next;
-  }
-  const index = next.findIndex((block) => block.context === CONTEXT);
-  const chat = next[index];
+  const index = blocks.findIndex((block) => block.context === CONTEXT);
+  const chat = blocks[index];
   if (!chat) {
-    return [...next, { context: CONTEXT, bindings: { [FOCUS_KEYS]: FOCUS_ACTION } }];
+    return [...blocks, { context: CONTEXT, bindings: { [FOCUS_KEYS]: FOCUS_ACTION } }];
   }
-  return next.with(index, { ...chat, bindings: { ...chat.bindings, [FOCUS_KEYS]: FOCUS_ACTION } });
+  return blocks.with(index, {
+    ...chat,
+    bindings: { ...chat.bindings, [FOCUS_KEYS]: FOCUS_ACTION },
+  });
 }
 
 /**
  * Writes the binding of the focus key into `file`, or with dryRun only answers what it would do.
- * A binding of the keys to another action stops the write; with `replace` the write changes it.
- * Each other key and value and the key order stay.
+ * A binding of the keys to another action stops the write. Each other key and value and the key
+ * order stay.
  */
-export async function bindFocusKey(
-  file: string,
-  options: WriteOptions & { replace?: boolean } = {},
-): Promise<BindResult> {
+export async function bindFocusKey(file: string, options: WriteOptions = {}): Promise<BindResult> {
   const { text, root, blocks } = await readKeybindings(file);
   const { own, other, notChanged } = findBindings(blocks);
   const answer = {
@@ -303,10 +277,10 @@ export async function bindFocusKey(
     notChanged,
     reformatted: false,
   };
-  if (other.length > 0 && !options.replace) {
+  if (other.length > 0) {
     return { ...answer, result: "bound-to-other" };
   }
-  if (own.length > 0 && other.length === 0) {
+  if (own.length > 0) {
     return { ...answer, result: "unchanged" };
   }
   const reformatted = text !== null && jsonText(root, text) !== text;
@@ -380,12 +354,11 @@ export function keybindingsFile(env: Record<string, string | undefined> = proces
   return path.join(env.CLAUDE_CONFIG_DIR || path.join(homedir(), ".claude"), "keybindings.json");
 }
 
-const USAGE =
-  "bun scripts/statusline/setup/keybinding.ts bind [--replace] [--dry-run] | unbind [--dry-run]";
+const USAGE = "bun scripts/statusline/setup/keybinding.ts bind [--dry-run] | unbind [--dry-run]";
 
 /** The flags that each command takes. */
 const FLAGS: Record<string, string[]> = {
-  bind: ["--replace", "--dry-run"],
+  bind: ["--dry-run"],
   unbind: ["--dry-run"],
 };
 
@@ -403,7 +376,7 @@ export async function main(argv: string[], file: string = keybindingsFile()): Pr
   try {
     const answer =
       command === "bind"
-        ? await bindFocusKey(file, { replace: flags.includes("--replace"), dryRun })
+        ? await bindFocusKey(file, { dryRun })
         : await unbindFocusKey(file, { dryRun });
     console.log(JSON.stringify(answer, null, 2));
     return answer.result === "bound-to-other" ? 1 : 0;

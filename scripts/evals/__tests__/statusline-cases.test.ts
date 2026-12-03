@@ -324,7 +324,7 @@ describe("the write grader and STATUSLINE.md name the same writes", () => {
     expect(grader).toBeDefined();
     const pattern = new RegExp(String(grader?.input_match), "u");
     const commands = await skillCommands();
-    expect(commands.length).toBe(21);
+    expect(commands.length).toBe(14);
     const reads =
       /checks\.ts|settings\.ts" read|nerd-font\.ts" find|iterm2\.ts" profiles|--dry-run/u;
     for (const command of commands) {
