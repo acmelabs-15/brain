@@ -103,6 +103,7 @@ const CUT_ON: RecordedCall = { call: "state.set", args: [SESSION_CUT, "on"] };
 const ROW_END: FocusCell = { char: "\u{2800}" };
 /** The color that Claude Code paints under the body of a docked pane in fullscreen rendering. */
 const PANE_COLOR = "#262626";
+
 /** The number of columns of the pane in a state. */
 function paneColumns(state: FocusState): number | undefined {
   return state.blocks.find((block) => block.site === "pane")?.width;
