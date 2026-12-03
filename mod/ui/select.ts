@@ -280,10 +280,11 @@ function itemRows(item: SelectItem, look: ItemLook, oneRow: boolean): UiCell[][]
 }
 
 /**
- * The rows of a select as cells: the label row when the select has a label, then the rows of
- * each item, with no row between two items. Each item row is `width` cells.
+ * The rows of a select as cells, one list of rows for each item. Each item row is `width` cells.
+ * The label row of a select with a label is the first row of the first list: the label counts
+ * as a row of the first item (R15.8).
  */
-export function selectRows(props: SelectProps): UiCell[][] {
+export function selectItemRows(props: SelectProps): UiCell[][][] {
   const lookOf = (index: number): ItemLook =>
     props.form === "multi"
       ? {
@@ -293,10 +294,20 @@ export function selectRows(props: SelectProps): UiCell[][] {
           width: props.width,
         }
       : { index, isChosen: index === props.chosen, hasCursor: false, width: props.width };
-  return [
-    ...(props.label === undefined ? [] : [labelCells(props.label)]),
-    ...props.items.flatMap((item, index) => itemRows(item, lookOf(index), props.oneRow === true)),
-  ];
+  const items = props.items.map((item, index) =>
+    itemRows(item, lookOf(index), props.oneRow === true),
+  );
+  return props.label === undefined
+    ? items
+    : [[labelCells(props.label), ...(items[0] ?? [])], ...items.slice(1)];
+}
+
+/**
+ * The rows of a select as cells: the label row when the select has a label, then the rows of
+ * each item, with no row between two items.
+ */
+export function selectRows(props: SelectProps): UiCell[][] {
+  return selectItemRows(props).flat();
 }
 
 /** A select as a column of rows of the tree. */

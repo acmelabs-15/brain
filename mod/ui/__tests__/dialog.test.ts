@@ -18,6 +18,13 @@ const BAND = {
 
 type Screen = keyof typeof BAND;
 
+/** The items of the Directory dialog of the golden states. */
+const DIRECTORY_ITEMS = [
+  { title: "Open in Finder", description: "Shows the directory in a new Finder window." },
+  { title: "Open in Cursor", description: "Opens the directory as a project in Cursor." },
+  { title: "Copy path", description: "Puts the full path of the directory on the clipboard." },
+];
+
 /** The Directory dialog of the golden states: one single select, with no label. */
 function directoryDialog(screen: Screen, chosen: number, directory = "proj"): DialogProps {
   return {
@@ -25,20 +32,22 @@ function directoryDialog(screen: Screen, chosen: number, directory = "proj"): Di
     description: `The directory ${directory} of this session: open it or copy its path.`,
     hints: ["move", "apply", "close"],
     ...BAND[screen],
+    children: [{ type: "select", form: "single", chosen, items: DIRECTORY_ITEMS }],
+  };
+}
+
+/**
+ * The test dialog of the multi select as it opens (agent's choice 44): the items of the Directory
+ * dialog in a multi select. Its title has no 1.5x cells, so it is one row.
+ */
+function multiSelectTestDialog(screen: Screen): DialogProps {
+  return {
+    title: "Test: multi select",
+    description: "A test of the multi select: Enter runs no action.",
+    hints: ["move", "select", "apply", "close"],
+    ...BAND[screen],
     children: [
-      {
-        type: "select",
-        form: "single",
-        chosen,
-        items: [
-          { title: "Open in Finder", description: "Shows the directory in a new Finder window." },
-          { title: "Open in Cursor", description: "Opens the directory as a project in Cursor." },
-          {
-            title: "Copy path",
-            description: "Puts the full path of the directory on the clipboard.",
-          },
-        ],
-      },
+      { type: "select", form: "multi", chosen: [0, 2], cursor: 0, items: DIRECTORY_ITEMS },
     ],
   };
 }
@@ -282,6 +291,38 @@ describe("a dialog that does not fit the band in fullscreen rendering (R15.5, DE
       );
     expect(freeCells).toEqual(Array.from({ length: 12 }, () => ({ char: " ", bg: "#2f3239" })));
   });
+});
+
+describe("the minimum height of a dialog in the band in fullscreen rendering (R15.5, DEC-209)", () => {
+  // The minimum height is the header, the footer and the tallest control or item (agent's choice
+  // 123). The Model dialog: 5, 3 and a segment control of 6 rows. The Directory dialog: 5, 3 and
+  // an item box of 4 rows. The test dialog: a header of 4 rows. At 60 columns the description of
+  // the Model dialog takes 2 lines.
+  test.each([
+    ["the Model dialog", 14, modelDialog("full-160x44")],
+    ["the Directory dialog", 12, directoryDialog("full-160x44", 0)],
+    ["the test dialog", 11, multiSelectTestDialog("full-160x44")],
+    [
+      "the Model dialog with a description of 2 lines",
+      15,
+      { ...modelDialog("full-160x44"), columns: 60 },
+    ],
+  ])(
+    "%s has a minimum height of %p rows: in a band of that height it takes each row with no blank row; in a band with fewer rows it keeps that height, and the layout says that it is taller than the band",
+    (_title, minimum, props) => {
+      const inBand = (maxRows: number) => dialogLayout({ ...props, fullscreenBand: true, maxRows });
+      const exact = inBand(minimum);
+      const low = inBand(minimum - 1);
+
+      expect(exact.rows).toHaveLength(minimum);
+      expect(exact.rows.at(-1)).toEqual(inBand(21).rows.at(-1));
+      expect(exact.tallerThanBand).toBe(false);
+      // One row more for the band: the dialog keeps its rows, and the blank row follows it.
+      expect(inBand(minimum + 1).rows).toEqual([...exact.rows, [{ char: "\u{2800}" }]]);
+      expect(low.rows).toEqual(exact.rows);
+      expect(low.tallerThanBand).toBe(true);
+    },
+  );
 });
 
 /** The bytes of the pixels of each picture of the tree of a dialog. */

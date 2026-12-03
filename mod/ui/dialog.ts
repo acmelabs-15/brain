@@ -39,7 +39,7 @@ import { panelCornerPicture } from "./picture";
 import type { PanelCorner } from "./picture";
 import { segmentControlRows } from "./segment-control";
 import type { SegmentControlProps } from "./segment-control";
-import { selectRows } from "./select";
+import { selectItemRows } from "./select";
 import type { MultiSelectProps, SingleSelectProps } from "./select";
 
 /** A segment control of a dialog. The dialog gives it its form. */
@@ -112,6 +112,11 @@ export type DialogLayout = {
   readonly rows: UiCell[][];
   /** The site has the rows of the dialog, and no row of the content is cut at the width. */
   readonly fits: boolean;
+  /**
+   * The dialog has more rows than `maxRows`. In the band in fullscreen rendering that is a low
+   * window: the dialog keeps its minimum height, and Claude Code cuts it at the bottom (R15.5).
+   */
+  readonly tallerThanBand: boolean;
   /** The rows of the controls, and how many of them the dialog shows (R15.5). */
   readonly body: DialogBody;
 };
@@ -263,27 +268,32 @@ type ChildFrame = {
   readonly labelWidth: number;
 };
 
-/** The rows of one child. */
-function childRows(child: DialogChild, frame: ChildFrame): UiCell[][] {
+/**
+ * The rows of one child, in units. A unit is the least part of the children that a dialog shows
+ * whole (R15.5): a segment control, two controls side by side, or an item of a select.
+ */
+function childUnits(child: DialogChild, frame: ChildFrame): UiCell[][][] {
   const { oneRow } = frame.form;
   if (child.type === "select") {
-    return selectRows({ ...child, width: frame.width, oneRow });
+    return selectItemRows({ ...child, width: frame.width, oneRow });
   }
   if (child.type === "segmentControl") {
-    return segmentControlRows({ ...child, oneRow, labelWidth: frame.labelWidth });
+    return [segmentControlRows({ ...child, oneRow, labelWidth: frame.labelWidth })];
   }
   const [left, right] = child.children;
   if (!frame.form.sideBySide) {
-    return [...childRows(left, frame), ...childRows(right, frame)];
+    return [...childUnits(left, frame), ...childUnits(right, frame)];
   }
   const leftRows = segmentControlRows(left);
   const rightRows = segmentControlRows(right);
   // The left control is as wide as the first row of its outline, which is longer than its label.
   const leftWidth = (leftRows[1]?.length ?? 0) + SIDE_BY_SIDE_GAP;
-  return leftRows.map((row, index) => [
-    ...fitCells(row, leftWidth, PANEL_FILL),
-    ...(rightRows[index] ?? []),
-  ]);
+  return [
+    leftRows.map((row, index) => [
+      ...fitCells(row, leftWidth, PANEL_FILL),
+      ...(rightRows[index] ?? []),
+    ]),
+  ];
 }
 
 /** A select with no label starts with an item box, and each select ends with one. */
@@ -300,8 +310,8 @@ function isItemBox(child: DialogChild | undefined, edge: "top" | "bottom"): bool
 type DialogParts = {
   /** The title, the description, and the blank row of a form with blank rows. */
   readonly header: UiCell[][];
-  /** The rows of the children, top to bottom. */
-  readonly controls: UiCell[][];
+  /** The rows of the children, top to bottom, in units (`childUnits`). */
+  readonly units: UiCell[][][];
   /** The blank row of a form with blank rows, and the hint row. */
   readonly footer: UiCell[][];
 };
@@ -326,7 +336,7 @@ function partsOf(
       ...descriptionRows(props.description, width, form.blankRows && isItemBox(children[0], "top")),
       ...blankRow,
     ],
-    controls: children.flatMap((child) => childRows(child, frame)),
+    units: children.flatMap((child) => childUnits(child, frame)),
     footer: [
       ...blankRow,
       hintCells({
@@ -385,7 +395,7 @@ function panelRows(content: readonly (readonly UiCell[])[], width: number): UiCe
 
 /** The rows of a site that the parts of a dialog take, with the two edge rows of the panel. */
 function rowCount(parts: DialogParts): number {
-  return PANEL_ROWS + parts.header.length + parts.controls.length + parts.footer.length;
+  return PANEL_ROWS + parts.header.length + parts.units.flat().length + parts.footer.length;
 }
 
 /** The layout of a dialog that shows each row of its parts. */
@@ -395,12 +405,15 @@ function wholeLayout(
   parts: DialogParts,
   width: number,
 ): DialogLayout {
-  const content = [...parts.header, ...parts.controls, ...parts.footer];
+  const controls = parts.units.flat();
+  const content = [...parts.header, ...controls, ...parts.footer];
+  const tallerThanBand = rowCount(parts) > props.maxRows;
   return {
     form,
     rows: panelRows(content, width),
-    fits: rowCount(parts) <= props.maxRows && content.every((row) => row.length <= width),
-    body: { rows: parts.controls.length, shown: parts.controls.length },
+    fits: !tallerThanBand && content.every((row) => row.length <= width),
+    tallerThanBand,
+    body: { rows: controls.length, shown: controls.length },
   };
 }
 
@@ -436,27 +449,33 @@ function withMarks(
  * - A dialog whose body scrolls takes `maxRows - 1` rows, and one blank row follows it. Claude
  *   Code raises `ui.scroll` only for a tree that is taller than the band, and the blank row is
  *   where its row "n more" then shows (RES-310).
+ * - The minimum height (agent's choice 123): the body is never smaller than the tallest unit of
+ *   the controls. In a band of exactly that height the dialog takes each row, and no blank row
+ *   follows it. In a band with fewer rows, a low window, the dialog keeps that height and is
+ *   taller than the band.
  */
 function fullFormLayout(props: DialogProps, width: number): DialogLayout {
   const whole = partsOf(props, FULL_FORM, width);
   if (rowCount(whole) <= props.maxRows) {
     return wholeLayout(props, FULL_FORM, whole, width);
   }
-  const { header, controls, footer } = partsOf(props, FULL_FORM, width, width - MARK_CELLS);
-  const body = {
-    rows: controls.length,
-    shown: props.maxRows - 1 - PANEL_ROWS - header.length - footer.length,
-  };
+  const { header, footer } = whole;
+  // The rows of the band between the header and the footer.
+  const room = props.maxRows - PANEL_ROWS - header.length - footer.length;
+  const tallest = Math.max(0, ...whole.units.map((unit) => unit.length));
+  const body = { rows: whole.units.flat().length, shown: Math.max(tallest, room - 1) };
+  // A select has the same rows at each width, so the counts of `whole` hold.
+  const { units } =
+    body.shown < body.rows ? partsOf(props, FULL_FORM, width, width - MARK_CELLS) : whole;
   const first = bodyRowInRange(body, props.bodyRow ?? 0);
-  const shown = controls.slice(first, first + body.shown);
+  const shown = units.flat().slice(first, first + body.shown);
   const marks = { above: first > 0, below: first + body.shown < body.rows };
+  const panel = panelRows([...header, ...withMarks(shown, marks, width), ...footer], width);
   return {
     form: FULL_FORM,
-    rows: [
-      ...panelRows([...header, ...withMarks(shown, marks, width), ...footer], width),
-      [{ char: BLANK }],
-    ],
-    fits: [...header, ...shown, ...footer].every((row) => row.length <= width),
+    rows: room > tallest ? [...panel, [{ char: BLANK }]] : panel,
+    fits: room >= tallest && [...header, ...shown, ...footer].every((row) => row.length <= width),
+    tallerThanBand: room < tallest,
     body,
   };
 }
