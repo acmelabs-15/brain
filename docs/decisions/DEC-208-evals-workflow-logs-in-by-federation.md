@@ -25,3 +25,4 @@ The official docs, read on 2026-12-03, name exactly these four variables and say
 - The access lasts 1 hour by default. A run of the whole suite that takes longer needs one more fetch of the token; the docs show no pattern for it.
 - The federation rule on the side of Anthropic decides which branch or event can log in. A run on a temporary branch shows if the rule permits it.
 - The repository secret `ANTHROPIC_API_KEY` is not read any more. Peter can delete it.
+- Changed by DEC-210 on 2026-12-03: the evaluation workflow on GitHub is deleted, the whole file. The change of this record was built on the branch `build/T72` and is not merged.

@@ -25,3 +25,4 @@ The cause was the evaluation of the fix round of the review of R16. One of four 
 - The setup still tells the person that `statusline` is one switch for all terminals (DEC-149). With one found terminal that text is a part of the plan question.
 - The question before the setup sets the font of Apple Terminal (DEC-149) stays, also when Apple Terminal is the one found terminal.
 - `skills/setup-brain/STATUSLINE.md` and SPEC-010 R11.4 get the rule. The change of the text gets one evaluation run of the case, with Peter's approval at that time.
+- Changed by DEC-210 on 2026-12-03: the setup has no search for installed terminals any more, so the case "one found terminal" does not exist.

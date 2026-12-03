@@ -22,3 +22,4 @@ His words: "in the setup-brain skill progressively loaded content we create for 
 - A terminal with one font is Apple Terminal (RES-269). If such a terminal is supported at all is IDEA-022#60, after the research of IDEA-022#59. Until then this rule has no terminal that it applies to.
 - The option `statusline` is one switch for the person, not one for each terminal (DEC-131). A person who enables the statusline and then uses a terminal that is not set up sees wrong glyphs there. The spec says what the setup tells the person about that.
 - Changed by DEC-201 on 2026-12-02: when the setup finds only one supported terminal, it asks no terminal question. It names that terminal in the plan question, and a no there stops the setup.
+- Changed by DEC-210 on 2026-12-03: the setup does not look which terminals are installed, and the supported terminals are Ghostty and iTerm2 only.
