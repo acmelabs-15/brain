@@ -1,12 +1,12 @@
 // The account read (SPEC-010 R2.6, R6, R16.3, R16.7, DEC-157, DEC-188). It reads the account
 // facts: whether a token variable is set, whether the person has a login, the key
 // `cachedExtraUsageDisabledReason` of the config file of Claude Code, and the shared account data
-// of the store (R16.6). It writes the state value `statuslineAccount`, which holds only what the account
-// pills draw (`accountValueOf` of `account-pills.ts`). The facts change slowly, so the read runs
-// at `session.start` and each minute, beside the draws: a draw reads the state value and makes no
-// call for the account. The read runs the round of the account data of this session first (R6),
-// so a new answer of the round shows after the same read, and the round has the gate rule of the
-// read (R16.11). `api.ts` gives the calls; a test gives a stand-in.
+// of the store (R16.6). It writes the state value `statuslineAccount`, which holds only what the
+// account pills draw (`accountValueOf` of `account-pills.ts`). The facts change slowly, so the
+// read runs at `session.start` and each minute, beside the draws: a draw reads the state value
+// and makes no call for the account. The read runs the round of the account data of this session
+// first (R6), so a new answer of the round shows after the same read, and the round has the gate
+// rule of the read (R16.11). `api.ts` gives the calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { takesPartInAccountData } from "./account";
 import type { AccountSession } from "./account";
@@ -206,7 +206,10 @@ export function writeAccountRule(
     : writeAccountFact(memory, calls, accountCanRunFastMode(account, now));
 }
 
-/** One read of the account facts, one write of the account value at a change, and the rule for fast mode. */
+/**
+ * One read of the account facts, one write of the account value at a change, and the rule for
+ * fast mode.
+ */
 async function readAndWrite(
   memory: AccountReadMemory,
   calls: AccountReadCalls,

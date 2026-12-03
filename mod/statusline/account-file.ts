@@ -209,7 +209,9 @@ export function usageFiguresOf(value: unknown): UsageFigures | undefined {
   });
 }
 
-/** Credits figures in the form of the store value, else `undefined`: the amount left is necessary. */
+/**
+ * Credits figures in the form of the store value, else `undefined`: the amount left is necessary.
+ */
 export function creditsFiguresOf(value: unknown): CreditsFigures | undefined {
   if (!isPlainObject(value)) {
     return undefined;
