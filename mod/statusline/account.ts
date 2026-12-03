@@ -512,7 +512,9 @@ export async function askAccountData(round: AccountRound): Promise<void> {
     return;
   }
   const data = await readAccountData(calls);
-  if (data === undefined || (!isAskDue(data, "credits", now) && !isAskDue(data, "usage", now))) {
+  const creditsDue = data !== undefined && isAskDue(data, "credits", now);
+  const usageDue = data !== undefined && isAskDue(data, "usage", now);
+  if (!creditsDue && !usageDue) {
     return;
   }
   const version = await settled(calls.pluginVersion, undefined);
@@ -522,13 +524,13 @@ export async function askAccountData(round: AccountRound): Promise<void> {
     timeoutMs: REQUEST_TIMEOUT,
     redirect: "manual",
   };
-  if (isAskDue(data, "credits", now)) {
+  if (creditsDue) {
     await ask(round, "credits", init, async () => {
       const id = await readOrganizationId(calls, environment);
       return id === undefined ? undefined : creditsUrl(id);
     });
   }
-  if (isAskDue(data, "usage", now)) {
+  if (usageDue) {
     await ask(round, "usage", init, () => Promise.resolve(USAGE_URL));
   }
 }
