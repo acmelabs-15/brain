@@ -86,9 +86,6 @@ export async function changeStored<Value>(
   return false;
 }
 
-/** An entry that is older goes at the next write (R16.6). */
-const ENTRY_KEPT_MS = 24 * 60 * 60_000;
-
 /**
  * The entry of a working tree, when it is of this branch and this remote. `undefined` with no
  * entry, and for an entry of another branch or remote: its number belongs to another pull
@@ -102,6 +99,9 @@ export async function readPullRequestEntry(
   const entry = pullRequestEntries(value)[target.root];
   return entry?.branch === target.branch && entry.remote === target.remote ? entry : undefined;
 }
+
+/** An entry that is older goes at the next write (R16.6). */
+const ENTRY_KEPT_MS = 24 * 60 * 60_000;
 
 /**
  * Writes the entry of a working tree at the end of a pull request read (R16.6). Each entry that
