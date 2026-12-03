@@ -528,10 +528,10 @@ function openDialogKey(
 export function wheelTick(state: FocusState, by: number): boolean {
   const { dialog, facts } = state;
   const site = bandSiteOf(state);
-  const scrolled =
-    dialog === undefined || facts === undefined || site === undefined
-      ? undefined
-      : scrolledByWheel(dialog, by, facts, site);
+  if (dialog === undefined || facts === undefined || site === undefined) {
+    return false;
+  }
+  const scrolled = scrolledByWheel(dialog, by, facts, site);
   if (scrolled === undefined) {
     return false;
   }
