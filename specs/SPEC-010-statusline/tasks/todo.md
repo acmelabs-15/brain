@@ -1423,3 +1423,30 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - `specs/SPEC-010-statusline/spec.md`
 
 **Scope:** M
+
+## Task 70: The hint row under the last pill row
+
+**Description:** Build DEC-203. In a narrow window the pills take two rows, and the hint row of the keyboard focus shows after the first pill row (R15.4, the prototype's `focusRows`). Put the hint row under the last pill row. The full layout is pill row, empty row, pill row, empty row, hint row, empty row. When `maxRows` does not hold it, the empty row after the hint row goes first, then the empty row above the hint row; the empty row between the two pill rows stays. So 5 rows give pill row, empty row, pill row, empty row, hint row, and 4 rows give pill row, empty row, pill row, hint row. The layout with one pill row does not change.
+
+**Acceptance criteria:**
+- [ ] With two pill rows and the focus on, the rows are as DEC-203 says for `maxRows` 5 and 4. The hint row is aligned to the left edge, as before.
+- [ ] With two pill rows, the focus on and `maxRows` under 4, the layout follows the same order of dropped rows, and no pill row is lost before the hint row; a case that DEC-203 does not cover is a question in the result file, with a recommendation, and the build keeps the layout of today for it.
+- [ ] With one pill row, each case of R15.4 is as before, and with the focus off the rows are as R2.6 says.
+- [ ] While a dialog is open in the band, the hint row does not show, as before (R15.4).
+- [ ] The replay passes its 174 states. Each golden state with two pill rows and the focus is in one named exception (DEC-203), with the count of those states in the result file; the golden files do not change, and the other named exceptions stay.
+- [ ] The default look check (R13) passes with no change of test data.
+- [ ] SPEC-010 R15.4 says the new rule with the mark (DEC-203), and R2.6 agrees with it.
+
+**Verification:**
+- [ ] `bun test mod/statusline scripts/statusline/golden`; `bun run typecheck`.
+- [ ] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
+- [ ] Not by the task: Peter's look in a narrow window.
+
+**Files likely touched:**
+- `mod/statusline/focus.ts`
+- `mod/statusline/draw.ts`
+- `mod/statusline/__tests__/` (the tests of the rows)
+- `scripts/statusline/golden/` (the named exception of the replay)
+- `specs/SPEC-010-statusline/spec.md`
+
+**Scope:** S
