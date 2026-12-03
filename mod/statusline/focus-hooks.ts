@@ -21,6 +21,7 @@ import type { StateRead, StateWriter, WriterCalls } from "./atoms";
 import { DIALOG_PANE, dialogTree } from "./dialogs";
 import type { DialogSite } from "./dialogs";
 import {
+  endMove,
   focusKey,
   focusStateOf,
   focusValueOf,
@@ -422,6 +423,8 @@ export async function writeAccountFact(
  * closes the pane: no run tested a pane through a reload. The read takes the value into the
  * writer's copy of the new copy of the mod (R16.5). In a new session the value is absent, and
  * the start writes the focus state of a new session. It never rejects.
+ * A move of the body of a dialog in the band ends: the new copy has no timer, so it writes the
+ * target row as the first body row (agent's choice 128).
  */
 export async function startFocus(
   memory: ModMemory,
@@ -430,6 +433,7 @@ export async function startFocus(
   const wasPaneOpen = await changeFocus(memory.writer, calls, (state) => {
     const { paneOpen } = state;
     notePaneClosed(state);
+    endMove(state);
     return paneOpen;
   });
   if (wasPaneOpen === true) {

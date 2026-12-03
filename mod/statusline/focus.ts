@@ -8,7 +8,14 @@
 import { hintCells } from "../ui/hints";
 import type { HintName } from "../ui/hints";
 import type { Action } from "./actions";
-import { DIALOG_PANE, dialogKey, dialogOf, dialogPane, movedOneRow } from "./dialogs";
+import {
+  DIALOG_PANE,
+  dialogKey,
+  dialogOf,
+  dialogPane,
+  movedOneRow,
+  movedToTarget,
+} from "./dialogs";
 import type { DialogSite, DialogState } from "./dialogs";
 import { canChangeFastMode, isHaiku } from "./fast-mode";
 import type { Cell } from "./layout";
@@ -521,6 +528,17 @@ export function stepMove(state: FocusState): boolean {
     state.dialog = movedOneRow(state.dialog);
   }
   return isBodyMoving(state);
+}
+
+/**
+ * A move with no timer ends (R16.8, agent's choice 128): the body of the open dialog is at its
+ * target row at once. A new copy of the mod calls it at its start: a reload stopped the timer of
+ * the copy before it.
+ */
+export function endMove(state: FocusState): void {
+  if (state.dialog !== undefined) {
+    state.dialog = movedToTarget(state.dialog);
+  }
 }
 
 /**

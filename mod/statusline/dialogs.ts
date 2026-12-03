@@ -559,6 +559,16 @@ export function movedOneRow(dialog: DialogState): DialogState {
 }
 
 /**
+ * A dialog whose move ended with no timer (R16.8, agent's choice 128): its body is at its target
+ * row. A dialog with no move stays as it is.
+ */
+export function movedToTarget(dialog: DialogState): DialogState {
+  return dialog.bodyTarget === undefined
+    ? dialog
+    : movedToward(dialog, dialog.bodyTarget, Number.POSITIVE_INFINITY);
+}
+
+/**
  * A dialog with its body after a key at a site (R15.5, DEC-209). When the control or the item of
  * the key does not show whole, the body scrolls to it, by the fewest rows that show it whole.
  * - The body moves row by row: 1 row with the key, and the dialog holds the target row for the

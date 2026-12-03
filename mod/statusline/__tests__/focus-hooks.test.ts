@@ -300,6 +300,93 @@ describe("the move of the body of a dialog (R15.5, R16.11, DEC-209)", () => {
     // The timer is stopped: no tick of it comes.
     expect(await mod.host.tick()).toBe(false);
   });
+
+  test("a second key in a move moves the focus at once and gives a new target row; the body goes on from its row, with the timer that runs", async () => {
+    const mod = await modWithModelDialog();
+    await press(mod, "down");
+    await mod.host.tick();
+    const beforeTheKey = await bodyNow(mod);
+    const callsBefore = mod.calls.asked.length;
+
+    // Up gives the focus back to MODEL, the rows 0 to 5.
+    await press(mod, "up");
+    const callsOfTheKey = mod.calls.asked.slice(callsBefore);
+    const { dialog } = await focusNow(mod);
+    const frames = await framesOf(mod);
+
+    expect(beforeTheKey).toEqual({ bodyRow: 2, bodyTarget: 6 });
+    expect(dialog).toMatchObject({ focused: "model" });
+    expect(callsOfTheKey).toEqual(["state.get statuslineFocus", "state.set statuslineFocus"]);
+    expect(frames).toEqual([
+      { bodyRow: 1, bodyTarget: 0 },
+      { bodyRow: 0, bodyTarget: undefined },
+    ]);
+  });
+
+  test.each([
+    ["Esc", "escape"],
+    ["Enter", "return"],
+  ])(
+    "%s ends a move: the next tick finds no move, writes nothing and stops the timer",
+    async (_name, key) => {
+      const mod = await modWithModelDialog();
+      await press(mod, "down");
+
+      await press(mod, key);
+      await mod.host.settle();
+      const writesBefore = focusWrites(mod);
+      const ticked = await mod.host.tick();
+
+      const { dialog } = await focusNow(mod);
+      expect({
+        dialog,
+        ticked,
+        writes: focusWrites(mod) - writesBefore,
+        tickedAgain: await mod.host.tick(),
+      }).toEqual({ dialog: undefined, ticked: true, writes: 0, tickedAgain: false });
+    },
+  );
+
+  test("a tick whose write does not land moves nothing, and the next tick tries again", async () => {
+    const mod = await modWithModelDialog();
+    let anotherWriteComes = false;
+    const calls = {
+      ...mod.hooks,
+      readFocus: async () => {
+        const read = await mod.hooks.readFocus();
+        if (anotherWriteComes && read.value !== undefined) {
+          // A write lands between the read and the write of the tick, such as one after a draw.
+          anotherWriteComes = false;
+          await mod.host.state.set(focusAtom.ref, read.value);
+        }
+        return read;
+      },
+    };
+    const { done } = await takeKey(mod.host.memory, calls, mod.after, "down");
+    await done;
+
+    anotherWriteComes = true;
+    await mod.host.tick();
+    const afterTheMiss = await bodyNow(mod);
+    await mod.host.tick();
+
+    expect(afterTheMiss).toEqual({ bodyRow: 1, bodyTarget: 6 });
+    expect(await bodyNow(mod)).toEqual({ bodyRow: 2, bodyTarget: 6 });
+  });
+
+  test("after a reload of the mod in a move, the start of the new copy writes the target row as the first body row (agent's choice 128)", async () => {
+    const mod = await modWithModelDialog();
+    await press(mod, "down");
+    const inTheMove = await bodyNow(mod);
+
+    // A reload stops the timer of the old copy, and the new copy has none.
+    mod.host.reload();
+    await startFocus(mod.host.memory, mod.hooks);
+
+    expect(inTheMove).toEqual({ bodyRow: 1, bodyTarget: 6 });
+    expect(await bodyNow(mod)).toEqual({ bodyRow: 6, bodyTarget: undefined });
+    expect(await mod.host.tick()).toBe(false);
+  });
 });
 
 describe("a draw and the focus value (R16.4)", () => {
