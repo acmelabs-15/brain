@@ -158,15 +158,15 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 65 | The store: the pull request entries | task | open | 62 | — |
 | 66 | The store: the account data moves | task | open | 63, 64, 65 | — |
 | 67 | The screen test, the docs and the Changeset | task | open | 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68 | — |
-| 68 | Three differences from the reference: the plain text name, the pane rows and a pane that fails | task | open | 58, 61 | — |
+| 68 | Three differences from the reference: the plain text name, the pane rows and a pane that fails | task | open | 58 | — |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 59 |
+| 1 | 59, 68 |
 | 2 | 60, 63 |
 | 3 | 61, 62 |
-| 4 | 64, 65, 68 |
+| 4 | 64, 65 |
 | 5 | 66 |
 | 6 | 67 |
 | 7 | 56 (checkpoint) |
@@ -179,9 +179,10 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 Critical path, 12 rows: 59, 60, 62, 64, 66, 67, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
+- Wave 1: `mod/statusline/api.ts` (59, 68)
 - Wave 2: `mod/statusline/api.ts` (60, 63)
 - Wave 3: `mod/statusline/api.ts` (61, 62)
-- Wave 4: `mod/statusline/api.ts` (64, 65, 68)
+- Wave 4: `mod/statusline/api.ts` (64, 65)
 
 Phases that share a wave: none.
 
@@ -206,7 +207,7 @@ Phases that share a wave: none.
 - None for rows 01 to 38. Peter approved the spec and this plan on 2026-12-01: the task size ("Size is correct"), the blocking edges ("Edges are correct") and the task boundaries ("Keep the boundaries"). The build starts when Peter asks.
 - Rows 39 to 56 (row 87 of IDEA-022): Peter chose their place on 2026-12-02, option B: rows 39 to 41 before checkpoint 25, rows 42 to 56 after checkpoint 25 and before checkpoint 30. He also reversed choice 43: `Select` gets its multi form now (task 44). On 2026-12-02 Peter approved the blocking edges of rows 39 to 56, in the chat: "consider all of the later edges approved". He has not reviewed the size and the boundaries of those rows.
 - The one review of the focus phase (tasks 43 to 53 and 55) ran on 2026-12-02, and its fix round is merged: see the line of the fix round below. The rows 43, 44, 46, 48 and 55 say "the wave review has not run"; that text is from before the review.
-- Decided by DEC-198, DEC-199 and DEC-200 on 2026-12-02, and built by row 68: the next line (task 45, the blank cell), the line of task 52 below (the cut of the inline pane), and question 3 of `T52-result.md` (a pane that Claude Code does not draw). Row 68 runs after row 61, beside the rows 64 and 65 or beside row 66.
+- Decided by DEC-198, DEC-199 and DEC-200 on 2026-12-02, and built by row 68: the next line (task 45, the blank cell), the line of task 52 below (the cut of the inline pane), and question 3 of `T52-result.md` (a pane that Claude Code does not draw). Row 68 runs beside row 59 (Peter, 2026-12-02, in the question dialog); it also builds the description of Open in Finder for a dotted name, which moved from row 67.
 - For Peter at checkpoint 56, from task 45: in a dialog form with blank rows, the description above an item box is drawn with raised glyphs, and the font has them for the characters "!" to "~" only. So a directory name with another character, such as "café", shows a blank cell for it in the description of the Directory dialog, as the prototype does (`proto.tsx` lines 1554 to 1559). The build follows the prototype (DEC-185). The agent's recommendation: draw such a line as plain text, 60 px above the first item, not 69 px; the cost is about 3 lines and one test. It is a difference from the reference, so Peter decides. `T45-result.md`, part "Question".
 - The two questions of task 51 are decided: the effort level by DEC-195 and SPEC-010 R16.9 (the events of RES-307 write its state value), and fast mode off by DEC-193.
 - The fix round is merged as `472b5753` (merge of `d7c17e81`), after the one review of the focus phase on `9b7fca13..6b0d8859` (`W56-merged-list.md` and `W56-fix-result.md` in the build results folder): the four required findings of the review, DEC-192, DEC-193, DEC-194 and the defect of task 55, each as one commit. `bun run check` on `472b5753`: 2491 tests pass, 0 fail; `bun run validate` on `d7c17e81`: accepted with one approved warning; `bun run statusline:screen`: pass, 129 PASS lines; the 174 states pass with no new exception. A real session must still show three things at checkpoint 56: the row "plugin panel hidden" with the one-cell row of the build, a second attached surface, and Open in Finder on a folder `x.app`. Not built: the effort level (RES-307), which waits for the spec part "State and events". What the round built: DEC-194: Open in Finder runs `open -R` for a directory with a dotted name (`directoryItems` of `dialogs.ts`, one test with `/work/x.app`). DEC-192 (RES-306): while the focus is on and the band is collapsed, the band hook gives one row; the replay keeps its band collapsed. DEC-193: while fast mode is on, `f`, its hint and the FAST MODE control stay usable for the change to off (`canSwitchFastMode` of `focus.ts`, `modelControls` of `dialogs.ts`). The fix round runs after the merge of task 53, with the findings of the review.

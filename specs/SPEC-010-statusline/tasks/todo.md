@@ -1307,13 +1307,13 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 ## Task 67: The screen test, the docs and the Changeset
 
-**Description:** Follow `docs/maintainers/changes.md`. Add two plans to the screen test: an effort change, and `/clear`. Add to `docs/statusline.md` when the model pill shows a new effort level, the two store values, what each plugin can read in the state values, and that the cut of the key `t` stays through `/clear`. Write the Changeset. One small change of the Directory dialog comes with the docs: for a directory with a dotted name, the item Open in Finder says what Finder does (DEC-194).
+**Description:** Follow `docs/maintainers/changes.md`. Add two plans to the screen test: an effort change, and `/clear`. Add to `docs/statusline.md` when the model pill shows a new effort level, the two store values, what each plugin can read in the state values, and that the cut of the key `t` stays through `/clear`. Write the Changeset. The docs also cover what task 68 built: the plain text name, the pane rows, a pane that fails, and the description of Open in Finder for a dotted name.
 
 **Acceptance criteria:**
 - [ ] A plan types `/effort high` at idle and reads the new effort level on the model pill in the next second, in both renderers.
 - [ ] A plan types `/clear` and reads the same pills after it, in both renderers.
 - [ ] `docs/statusline.md` names the two store values, the state values that another plugin can read, with the account figures, and the 5-second read for a change that no event tells, in ASD-STE100 and the glossary's words.
-- [ ] On macOS, for a directory with a dotted name, the item Open in Finder has the description "Shows the directory in its parent folder.", because Finder shows that directory selected in its parent folder and does not open it (DEC-194). Each other directory keeps "Shows the directory in a new Finder window." One test with `/work/x.app`. The text is an agent's choice: the task adds it to the spec at R15.6 with the next free number, and `docs/statusline.md` agrees. No golden state has a dotted name, so the replay does not change.
+- [ ] `docs/statusline.md` agrees with what task 68 built (DEC-198, DEC-199, DEC-200 and the agent's choice 87).
 - [ ] A Changeset names the change for a user.
 
 **Verification:**
@@ -1323,9 +1323,6 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - `scripts/statusline/screen/plans/effort.json` (new)
 - `scripts/statusline/screen/plans/clear.json` (new)
 - `scripts/statusline/screen/run.ts`
-- `mod/statusline/dialogs.ts`
-- `mod/statusline/__tests__/dialogs.test.ts`
-- `specs/SPEC-010-statusline/spec.md`
 - `docs/statusline.md`
 - `.changeset/` (one new file)
 
@@ -1342,6 +1339,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - [ ] DEC-199: the mod asks Claude Code for a pane with the rows that the dialog needs, 26 for the Model dialog. The replay gets one named exception for the rows of the recorded `$.ui.open` call, with DEC-199 as its reason; the entry fails when it names no difference in one of its states.
 - [ ] DEC-199: one session of the screen test in the classic renderer shows whether the inline pane gives the 26 rows. The result file says what the pane shows; if the cut stays, the main session tells Peter.
 - [ ] DEC-200: when `$.ui.open` answers that the pane is not placed, or rejects, the dialog closes as Esc does, the focus stays on its pill, and one line goes to the debug log. One test for each of the two answers.
+- [ ] On macOS, for a directory with a dotted name, the item Open in Finder has the description "Shows the directory in its parent folder.", because Finder shows that directory selected in its parent folder and does not open it (DEC-194). Each other directory keeps "Shows the directory in a new Finder window." One test with `/work/x.app`. The text is the agent's choice 87: the task adds it to the spec at R15.6. No golden state has a dotted name, so the replay does not change.
 - [ ] The replay passes with no other new exception, and the default look check passes with no change of test data.
 
 **Verification:**
