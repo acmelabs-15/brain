@@ -37,8 +37,8 @@ import type {
   sessionAtom,
 } from "./atoms";
 import { DIALOG_PANE, PANE_MAX_ROWS } from "./dialogs";
-import { drawAtSite, newDrawState, noteTurnStep, noteWelcome } from "./draw";
-import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
+import { drawAtSite, newDrawState } from "./draw";
+import type { DrawCalls } from "./draw";
 import type { focusCommand } from "./focus";
 import {
   drawBand,
@@ -61,11 +61,18 @@ import {
   atSessionMeasure,
   atSessionState,
   atTurnStep,
+  atWelcomeDraw,
   readGates,
   readSession,
   startValues,
 } from "./session-read";
-import type { CutReadCalls, StateGetCalls, ValueCalls } from "./session-read";
+import type {
+  CutReadCalls,
+  StateGetCalls,
+  TurnStep,
+  ValueCalls,
+  WelcomeProps,
+} from "./session-read";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
 import type { TreeElements } from "./tree";
@@ -183,8 +190,8 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
 }
 
 /**
- * What this copy of the mod keeps in its memory: the effort sources, the reads, the writer of the
- * state values, and what the keyboard focus keeps beside its state value.
+ * What this copy of the mod keeps in its memory: the reads, the writer of the state values, and
+ * what the keyboard focus keeps beside its state value.
  */
 const drawState = newDrawState();
 
@@ -215,10 +222,9 @@ async function accountRound($: EngineInterface, options: OptionValues): Promise<
 const starter = statuslineStarter();
 
 /**
- * The site draws again now: the timer, and an action of a key that changed a value of the
- * session, which then shows at once. No change of the keyboard focus calls it: a write of the
- * focus value draws each site that read it (R16.1). The timer runs outside each hook, and a key
- * that the mod takes must stay taken, so an error here goes to the debug log (DEC-164).
+ * The site draws again now, for the timer. No key, no action and no change of the keyboard focus
+ * calls it: a write of a state value draws each site that read it (R16.1). The timer runs outside
+ * each hook, so an error here goes to the debug log (DEC-164).
  */
 function repaint($: EngineInterface): void {
   try {
@@ -440,6 +446,8 @@ function valueCalls($: EngineInterface): ValueCalls {
       return row === undefined ? undefined : row.value === true;
     },
     savedSettings: () => $.settings.read({ key: "modelSettings" }),
+    // `$.env.get` takes a literal name, so `claude plugin validate` lists it (R2.3).
+    effortVariable: () => $.env.get("CLAUDE_CODE_EFFORT_LEVEL"),
     modelLabel: async () => {
       const usage = await $.session.usage({ breakdown: "summary" });
       return usage.context.breakdown?.modelLabel;
@@ -618,9 +626,6 @@ export async function takeStatuslineKey(
   options: OptionValues,
 ): Promise<boolean> {
   const after = {
-    repaint: () => {
-      repaint($);
-    },
     // The read never rejects, and the actions do not wait for it.
     readSession: () => {
       void readSession(drawState, valueCalls($), options);
@@ -726,17 +731,16 @@ export function noteStatuslineSessionLoad(
 }
 
 /**
- * A `turn.step` of the model: its effort is the first source of the effort level (R2.3), and a
- * step of the main conversation starts the session read (R16.3). The hook does not wait for the
- * read: the step comes before each model request. With the option `statusline` off it calls no
- * API.
+ * A `turn.step` of the model: a step of the main conversation writes its effort level into the
+ * session value as the newer note (R16.9), and starts the session read (R16.3). The hook waits
+ * for neither: the step comes before each model request. With the option `statusline` off it
+ * calls no API.
  */
 export function noteStatuslineStep(
   $: EngineInterface,
   step: TurnStep,
   options: OptionValues,
 ): void {
-  noteTurnStep(drawState, step);
   if (isStatuslineOn(options)) {
     atTurnStep(drawState, valueCalls($), options, step);
   }
@@ -757,9 +761,19 @@ export function noteStatuslineMeasure(
   }
 }
 
-/** A draw of the `Welcome` site: its text names the effort before the first turn (R2.3). */
-export function noteStatuslineWelcome(props: WelcomeProps): void {
-  noteWelcome(drawState, props);
+/**
+ * A draw of the `Welcome` site: a new text of the live site is the newer note of the effort level
+ * (R16.9). The hook writes nothing in the draw: the write goes after it, and for a new text the
+ * session read starts (`atWelcomeDraw`). With the option `statusline` off it calls no API.
+ */
+export function noteStatuslineWelcome(
+  $: EngineInterface,
+  props: WelcomeProps,
+  options: OptionValues,
+): void {
+  if (isStatuslineOn(options)) {
+    atWelcomeDraw(drawState, valueCalls($), options, props);
+  }
 }
 
 /** The flag of the session-end message (R8.4). `claude plugin validate` lists it. */
