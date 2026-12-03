@@ -149,9 +149,7 @@ export function standIn(
       statuslineHost: setState(hostAtom),
       statuslineFocus: setState(focusAtom),
     },
-    after: (fn) => {
-      host.after(0, fn);
-    },
+    after: (fn) => host.after(0, fn),
     statusLineSetting: answer("settings.read statusLine", () => null),
     isScreenReader: answer("session.info", () => false),
     // The focus reference ran on macOS. A test of the Linux items gives its own answer.
