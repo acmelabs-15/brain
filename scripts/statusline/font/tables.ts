@@ -26,9 +26,8 @@ export type FontMetrics = {
 };
 
 /**
- * The fields of the OS/2 table beside the metrics. The full font `Brain Mono` copies them from its
- * source, so that it keeps the line of that font (R10.5); the statusline font `Brain` has fixed
- * values (`statuslineOs2`).
+ * The fields of the OS/2 table beside the metrics. The statusline font `Brain` has fixed values
+ * (`statuslineOs2`).
  */
 export type Os2Fields = {
   weightClass: number;
@@ -112,11 +111,9 @@ export type SourceFont = {
   outline: (cp: number) => SourceOutline;
   /**
    * The outline of the glyph of a code, with each component of a composite glyph turned into simple
-   * contours. The box is the box of the points. The full font reads its letters so (R10.5).
+   * contours. The box is the box of the points. The glyph sets of R15.9 read their letters so.
    */
   flatOutline: (cp: number) => SourceOutline;
-  /** Each code that has a glyph, in order. */
-  codes: () => number[];
   /** The fields of the OS/2 table that `writeFont` takes. */
   os2: () => Os2Fields;
   /** A name record of the Windows platform (3, 1, English), or null. */
@@ -185,70 +182,6 @@ function cmapSubtables(r: Reader): { format4: number; format12: number } {
     }
   }
   return { format4, format12 };
-}
-
-/** The last code of Unicode, U+10FFFF. */
-const LAST_CODE = 0x10_ff_ff;
-
-/** The codes of the groups of a format 12 subtable. A group past U+10FFFF stops the build. */
-function format12Codes(r: Reader, sub: number): number[] {
-  const v = r.view;
-  const codes: number[] = [];
-  for (let i = 0; i < v.getUint32(sub + 12); i += 1) {
-    const group = sub + 16 + i * 12;
-    const startCode = v.getUint32(group);
-    const endCode = v.getUint32(group + 4);
-    const startGlyph = v.getUint32(group + 8);
-    // A damaged or hostile group must not start a loop of billions of codes.
-    if (
-      endCode < startCode ||
-      endCode > LAST_CODE ||
-      codes.length + endCode - startCode > LAST_CODE
-    ) {
-      throw new FontBuildError(`${r.label} has a cmap group of codes past U+10FFFF`);
-    }
-    for (let cp = startCode; cp <= endCode; cp += 1) {
-      // A group that starts at glyph 0 maps its first code to no glyph.
-      if (startGlyph !== 0 || cp !== startCode) {
-        codes.push(cp);
-      }
-    }
-  }
-  return codes;
-}
-
-/**
- * The codes of a format 4 subtable. A code belongs to the first segment that ends at or after it,
- * as in `lookupFormat4`, so each code is looked at one time.
- */
-function format4Codes(v: DataView, sub: number): number[] {
-  const segX2 = v.getUint16(sub + 6);
-  const ends = sub + 14;
-  const starts = ends + segX2 + 2;
-  const codes: number[] = [];
-  let next = 0;
-  for (let i = 0; i < segX2; i += 2) {
-    const end = v.getUint16(ends + i);
-    for (let cp = Math.max(next, v.getUint16(starts + i)); cp <= end; cp += 1) {
-      if (cp !== 0xff_ff && format4SegmentGlyph(v, sub, i, cp) !== 0) {
-        codes.push(cp);
-      }
-    }
-    next = Math.max(next, end + 1);
-  }
-  return codes;
-}
-
-/** Each code that has a glyph, in order and one time: from format 12, else from format 4. */
-function readCodes(r: Reader): number[] {
-  const { format4, format12 } = cmapSubtables(r);
-  let codes: number[] = [];
-  if (format12) {
-    codes = format12Codes(r, format12);
-  } else if (format4) {
-    codes = format4Codes(r.view, format4);
-  }
-  return [...new Set(codes)].toSorted((a, b) => a - b);
 }
 
 /** The glyph index of a code: 0 when the font has no glyph for it. */
@@ -648,7 +581,6 @@ export function readSourceFont(bytes: Uint8Array, label: string): SourceFont {
       }),
     outline: (cp) => guarded(label, () => readOutline(reader, cp)),
     flatOutline: (cp) => guarded(label, () => readFlatOutline(reader, cp)),
-    codes: () => guarded(label, () => readCodes(reader)),
     os2: () => guarded(label, () => readOs2(reader)),
     nameRecord: (id) => guarded(label, () => readNameRecord(reader, id)),
   };
@@ -900,7 +832,7 @@ function utf16(text: string): number[] {
   return units;
 }
 
-/** A family name with no spaces, as the PostScript name and the file name hold it: BrainMono. */
+/** A family name with no spaces, as the PostScript name and the file name hold it. */
 export function compactFamily(family: string): string {
   return family.replaceAll(" ", "");
 }
@@ -971,7 +903,7 @@ const UNICODE_RANGE_BLOCKS: [number, number, number][] = [
 
 /**
  * The Unicode range bits of the blocks of `UNICODE_RANGE_BLOCKS` that hold one of the codes, in
- * order. A code of another block sets no bit: the full font takes those bits from its source.
+ * order. A code of another block sets no bit.
  */
 export function unicodeRangeBits(codes: Iterable<number>): number[] {
   const bits = new Set<number>();
