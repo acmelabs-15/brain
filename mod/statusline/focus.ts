@@ -8,14 +8,7 @@
 import { hintCells } from "../ui/hints";
 import type { HintName } from "../ui/hints";
 import type { Action } from "./actions";
-import {
-  DIALOG_PANE,
-  dialogKey,
-  dialogOf,
-  dialogPane,
-  movedOneRow,
-  movedToTarget,
-} from "./dialogs";
+import { DIALOG_PANE, dialogKey, dialogOf, dialogPane, movedToTarget } from "./dialogs";
 import type { DialogSite, DialogState } from "./dialogs";
 import { canChangeFastMode, isHaiku } from "./fast-mode";
 import type { Cell } from "./layout";
@@ -525,7 +518,7 @@ export function isBodyMoving(state: Readonly<FocusState>): boolean {
  */
 export function stepMove(state: FocusState): boolean {
   if (state.dialog !== undefined) {
-    state.dialog = movedOneRow(state.dialog);
+    state.dialog = movedToTarget(state.dialog, 1);
   }
   return isBodyMoving(state);
 }

@@ -551,21 +551,13 @@ function movedToward(dialog: DialogState, target: number, rows: number): DialogS
 }
 
 /**
- * A dialog after a tick of the timer of a move (R16.11): its body is 1 row nearer to its target
- * row, and at the target row the move ends. A dialog with no move stays as it is.
+ * A dialog whose body moved `rows` rows to its target row, and at the target row the move ends.
+ * A tick of the timer of a move is 1 row (R16.11). With no `rows` the body is at its target row
+ * at once: the end of a move with no timer (R16.8, agent's choice 128). A dialog with no move
+ * stays as it is.
  */
-export function movedOneRow(dialog: DialogState): DialogState {
-  return dialog.bodyTarget === undefined ? dialog : movedToward(dialog, dialog.bodyTarget, 1);
-}
-
-/**
- * A dialog whose move ended with no timer (R16.8, agent's choice 128): its body is at its target
- * row. A dialog with no move stays as it is.
- */
-export function movedToTarget(dialog: DialogState): DialogState {
-  return dialog.bodyTarget === undefined
-    ? dialog
-    : movedToward(dialog, dialog.bodyTarget, Number.POSITIVE_INFINITY);
+export function movedToTarget(dialog: DialogState, rows = Number.POSITIVE_INFINITY): DialogState {
+  return dialog.bodyTarget === undefined ? dialog : movedToward(dialog, dialog.bodyTarget, rows);
 }
 
 /**
