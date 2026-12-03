@@ -974,6 +974,14 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 106 | Each `session.load` puts a cut back that the key `t` turned off, not only `/clear` | R16.5 |
 | 107 | With the fixed cut off in the options the mod still takes the key `t`: the focus stays and the prompt gets no `t`, as with `f` while its hint does not show | R15.3, R15.6 |
 | 108 | The option of the fixed cut is one more fact, `directoryCutOptionOn`, in the state value `statuslineFocus` | R16.2 |
+| 109 | A moved code is the plane-16 code of the frozen font less 0xFFC00, so U+1010AC is U+14AC (task 69; the number came after the task) | R15.9 |
+| 110 | The four moved sets at U+1490 to U+14CD have names that start with `canadian-` in `scripts/statusline/font/ui-glyphs.ts` (task 69) | R15.9 |
+| 111 | The 46 hashes of the moved shapes are in a second file, `ui-glyph-hashes-moved.json`, which the import does not write. `ui-glyph-hashes.json` lost the four old sets (task 69) | R15.11 |
+| 112 | `loadReferenceState` stands beside `loadFocusState`: `focus-file.ts` reads a golden state through the one code map `scripts/statusline/golden/moved-shapes.ts`, and no golden file changes (task 69) | R15.11 |
+| 113 | A blank cell right after a moved shape stays U+2800, as the reference has it (task 69) | R15.9 |
+| 114 | A piece of a line that goes on in the row below has no overlap there, because the side line U+1496 is also the white line beside a pink fill (task 69) | R15.9 |
+| 115 | A piece of a fill runs 2 px past the bottom of its cell, to y −625, lower than the descent −572 (task 69) | R15.9 |
+| 116 | A side overlap is 1 px of the reference setup and holds only the pixels that the neighbor piece covers in full (task 69) | R15.9 |
 
 ## Open Questions
 
@@ -986,3 +994,5 @@ Gaps of R16, with the words that it takes from DEC-195 and the mods API: state v
 Peter reviewed the agent's choices of the amendment at checkpoint 25, on 2026-12-02, in the question dialog: choice 34 is confirmed (DEC-189), and the choices 25 to 33, 35 to 42 and 44 to 48 stand ("They stand").
 
 Peter reviewed the agent's choices 49 to 102 at checkpoint 56, on 2026-12-03, in the question dialog: they stand ("They stand, all but 54"). Choice 54 stands too ("It stands", in its own question the same day): after a person adds usage credits, the FAST MODE control can stay disabled for some minutes, until the mod asks the account again; the exact limit is not examined. Choice 64 was replaced by choice 73 before. His decisions of that day change three choices: 83 (DEC-206), 31 (DEC-207) and 89 with 62, which are about the pane (DEC-204). Each choice that the new form of the dialogs changes (RES-310) comes back to him with that decision.
+
+The choices 103 to 108 (task 71) and 109 to 116 (task 69) are the build's own. Peter did not review them as a list.
