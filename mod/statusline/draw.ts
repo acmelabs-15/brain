@@ -286,11 +286,8 @@ async function drawRows(
     sessionCut === undefined ? options : { ...options, statuslineDirectoryCut: sessionCut };
   const rateLimits = session.usageLimits;
   // The age limits of R6.6 hold at each draw: the facts are a minute old at most, the clock is new.
-  const { account, weeklyPercent } = accountPillInputs({
-    account: accountValueOf(facts, options, modelId),
-    rateLimits,
-    now,
-  });
+  const accountValue = accountValueOf(facts, options, modelId);
+  const { account, weeklyPercent } = accountPillInputs({ account: accountValue, rateLimits, now });
   const repo = withPullRequest(state, calls, { repo: slow.repo, options, now });
   const effortSources = effortSourcesOf(state, session);
   // The level of the session for the Model dialog (R15.7): the level that the dialog set, else
@@ -326,7 +323,7 @@ async function drawRows(
     facts: {
       directoryCutOn: fixedCutOf(leftOptions, "statuslineDirectoryCut").on,
       ...(effort === undefined ? {} : { effort }),
-      accountCanRunFastMode: accountCanRunFastMode({ facts, options, now }),
+      accountCanRunFastMode: accountCanRunFastMode(accountValue, now),
     },
   };
 }
