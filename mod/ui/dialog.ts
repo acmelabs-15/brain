@@ -287,6 +287,11 @@ function rowsOf(units: readonly Unit[]): UiCell[][] {
   return units.flatMap((unit) => unit.rows);
 }
 
+/** A unit of one segment control or of two side by side, with the focus of the dialog or not. */
+function controlUnit(rows: UiCell[][], focused: boolean | undefined): Unit {
+  return focused === true ? { rows, holds: "focus" } : { rows };
+}
+
 /** The units of one child. */
 function childUnits(child: DialogChild, frame: ChildFrame): Unit[] {
   const { oneRow } = frame.form;
@@ -301,7 +306,7 @@ function childUnits(child: DialogChild, frame: ChildFrame): Unit[] {
   }
   if (child.type === "segmentControl") {
     const rows = segmentControlRows({ ...child, oneRow, labelWidth: frame.labelWidth });
-    return [child.focused === true ? { rows, holds: "focus" } : { rows }];
+    return [controlUnit(rows, child.focused)];
   }
   const [left, right] = child.children;
   if (!frame.form.sideBySide) {
@@ -315,7 +320,7 @@ function childUnits(child: DialogChild, frame: ChildFrame): Unit[] {
     ...fitCells(row, leftWidth, PANEL_FILL),
     ...(rightRows[index] ?? []),
   ]);
-  return [left.focused === true || right.focused === true ? { rows, holds: "focus" } : { rows }];
+  return [controlUnit(rows, left.focused === true || right.focused === true)];
 }
 
 /**
