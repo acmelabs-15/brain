@@ -13,7 +13,6 @@ import { newStateWriter, writeStateAfterDraw } from "./atoms";
 import type { SessionValue, StateRead, StateWriter } from "./atoms";
 import { effortLevel } from "./effort";
 import type { EffortSources } from "./effort";
-import { accountCanRunFastMode } from "./fast-mode";
 import { focusRows, focusStateOf, focusValueOf, noteDraw, noteFacts, noteNoDraw } from "./focus";
 import type { DrawFacts, FocusMemory } from "./focus";
 import type { FocusCalls } from "./focus-hooks";
@@ -315,7 +314,6 @@ async function drawRows(
     facts: {
       directoryCutOn: fixedCutOf(leftOptions, "statuslineDirectoryCut").on,
       ...(effort === undefined ? {} : { effort }),
-      accountCanRunFastMode: accountCanRunFastMode(account, now),
     },
   };
 }
@@ -352,8 +350,8 @@ async function rowsAtSite(
  * `next(e)` with no last draw (R16.5, agent's choice 78); it learns nothing then.
  * Else it learns the focus stops that the rows show and its part of the facts for the keys, or
  * that the mod does not draw, which ends the focus. It uses them at once, and the write goes
- * after the draw, only at a change (R16.4). The other part of the facts comes from the session
- * read and the gate read (R16.8, `noteFacts`).
+ * after the draw, only at a change (R16.4). The other parts of the facts come from the session
+ * read, the gate read and the account read (R16.8, `noteFacts`).
  */
 export async function drawAtSite<Tree>(input: {
   readonly state: DrawState;

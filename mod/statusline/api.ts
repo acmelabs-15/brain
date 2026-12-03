@@ -307,13 +307,16 @@ function stateGetCalls($: EngineInterface): StateGetCalls & AccountGetCalls {
 
 /**
  * The mods API calls of the account read, with the read of its state value and the calls of the
- * writer (R16.3, R16.7). Each call is spelled at its call site. `session.start`, the timer and
- * the end of a round of the account data start the read; no draw makes one of these calls.
+ * writer (R16.3, R16.7). The calls of the focus value are for the rule for fast mode, which the
+ * read writes while the focus is on (R16.8). Each call is spelled at its call site.
+ * `session.start`, the timer and the end of a round of the account data start the read; no draw
+ * makes one of these calls.
  */
 function accountReadCalls($: EngineInterface): AccountReadCalls & AccountGetCalls {
   return {
-    ...writerCalls($),
+    ...focusCalls($),
     ...stateGetCalls($),
+    now: () => $.clock.now(),
     tokenVariableSet: () => isTokenVariableSet($),
     // The read gets only the answer of the login rule (DEC-157): the handle is dropped here.
     hasLogin: async () => isLogin(await $.session.authorize()),

@@ -14,7 +14,9 @@ import { isPlainObject } from "./account-file";
 import { accountValueOf } from "./account-pills";
 import { writeState } from "./atoms";
 import type { StateRead, WriterCalls } from "./atoms";
-import type { ModMemory } from "./focus-hooks";
+import { accountCanRunFastMode } from "./fast-mode";
+import { writeAccountFact } from "./focus-hooks";
+import type { FocusCalls, ModMemory } from "./focus-hooks";
 import { settled } from "./settled";
 import { pickValue } from "./values";
 import type { OptionValues } from "./values";
@@ -134,8 +136,16 @@ export function newAccountMemory(): AccountMemory {
  */
 export type AccountReadMemory = ModMemory & { readonly account: AccountMemory };
 
-/** The mods API calls of the account read, each as `api.ts` spells it. */
-export type AccountReadCalls = AccountFactCalls & WriterCalls;
+/**
+ * The mods API calls of the account read, each as `api.ts` spells it: the calls of the account
+ * facts, the clock, and the calls of the focus value with those of the writer, for the fact that
+ * the read writes while the focus is on (R16.8).
+ */
+export type AccountReadCalls = AccountFactCalls &
+  FocusCalls & {
+    /** `$.clock.now()`. */
+    readonly now: () => Promise<number>;
+  };
 
 /** The read of the account value, as `api.ts` spells it. */
 export type AccountGetCalls = {
@@ -168,9 +178,28 @@ export function writeAccountValue(
 }
 
 /**
- * The reads of one start: `before`, then one read of the account facts and one write of the
- * account value at a change, and one more of each while a start came in that time. It never
- * rejects: an error goes to the debug log, and the value stays.
+ * Works out whether the account can run fast mode (R15.7), from the account value as the writer's
+ * copy has it and the clock time `now`, in milliseconds since 1970. At a change of the answer,
+ * the facts of the focus value are written again while the focus is on (R16.8). The age limits
+ * of R6.6 follow the clock, so the answer can change with no new account value: each account
+ * read asks here with its clock. Before the first write of the account value it does nothing. It
+ * never rejects.
+ */
+export function writeAccountRule(
+  memory: AccountReadMemory,
+  calls: FocusCalls,
+  now: number,
+): Promise<void> {
+  const account = memory.writer.copy.statuslineAccount;
+  return account === undefined
+    ? Promise.resolve()
+    : writeAccountFact(memory, calls, accountCanRunFastMode(account, now));
+}
+
+/**
+ * The reads of one start: `before`, then one read of the account facts, one write of the account
+ * value at a change and the rule for fast mode, and one more of each while a start came in that
+ * time. It never rejects: an error goes to the debug log, and the value stays.
  */
 async function runAccountReads(
   memory: AccountReadMemory,
@@ -185,6 +214,7 @@ async function runAccountReads(
       account.again = false;
       account.facts = await readAccountFacts(calls, options, account.facts);
       await writeAccountValue(memory, calls, options);
+      await writeAccountRule(memory, calls, await settled(calls.now, Date.now()));
     } while (account.again);
   } catch (error) {
     calls.log(`statusline read of statuslineAccount: ${String(error)}`);
