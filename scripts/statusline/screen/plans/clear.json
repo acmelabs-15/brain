@@ -1,0 +1,25 @@
+{
+  "description": "A typed `/clear` keeps the pills, in both renderers (SPEC-010 R16.5). Claude Code removes each state value of the mod at `/clear`, and the mod writes each one again after `session.load`: the directory pill, the model pill with its effort level and the context pill show as before. A session with a dummy key runs no turn, so its context pill has no token count before the `/clear` and after it. While a state value is absent, a draw gives the rows of its last draw, so the same pills alone do not prove the new writes. The last steps prove them: a change of git after the `/clear` shows with no key. The project has no git at the start, so the git read of the next timer tick finds the branch, and its write draws the repo pill only when each other state value is there again.",
+  "cols": 120,
+  "rows": 30,
+  "renderers": ["fullscreen", "classic"],
+  "mods": [],
+  "settings": { "pluginConfigs": { "brain@inline": { "options": { "statusline": "on" } } } },
+  "steps": [
+    { "waitFor": "ctx", "timeoutMs": 30000 },
+    { "wait": 2500 },
+    { "snap": "before", "pills": { "texts": ["project", "medium", "ctx"] } },
+    { "keys": "/clear" },
+    { "wait": 1500 },
+    { "keys": "\r" },
+    { "wait": 1500 },
+    { "snap": "after", "pills": { "texts": ["project", "medium", "ctx"] } },
+    { "run": ["git", "init", "-q", "-b", "brain-screen-branch"] },
+    { "waitFor": "brain-screen-branch", "timeoutMs": 20000 },
+    { "wait": 1500 },
+    {
+      "snap": "after-git",
+      "pills": { "texts": ["project", "medium", "ctx", "brain-screen-branch"] }
+    }
+  ]
+}
