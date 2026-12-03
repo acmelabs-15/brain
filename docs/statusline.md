@@ -185,7 +185,7 @@ Claude Code keeps the store of the plugin in the config folder. One store is for
 - All sessions of one working tree together run one `git ls-remote` each 5 minutes. One session reads, and each other session takes the number of the entry. So a session that does not read can show an old number for up to 10 minutes.
 - A read that fails, such as a read with no network, writes no entry. The number goes in that session only, and each other session keeps the number of the entry.
 - An entry that is older than 24 hours goes when a session writes an entry.
-- The entry holds the URL of `origin` as git gives it. A URL with a password or a token in it stays in the store as it is.
+- The entry holds the URL of `origin` as `$.vcs.detect` of the mods API gives it. Claude Code takes off each part that can be a credential, such as a password or a token. The state value `statuslineRepo` holds the same URL. This is not tested in a real session.
 - The mods API gives the store of a plugin to that plugin only. The store is a file in the config folder. It is not tested if a plugin that reads files can read that file.
 
 ### The state values that another plugin can read
