@@ -1103,15 +1103,15 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write `mod/statusline/session-read.ts`: the session read of R16.1 (the directory, the model id, the usage and the `fast` row in one read, and the model name at a new model id), and the gate read. `session.start` makes each read one time and writes `statuslineSession` and `statuslineHost`. The draw reads the two values and makes no call for them. In this task the timer of each second still starts the session read and the gate read, so each value is as fresh as before.
 
 **Acceptance criteria:**
-- [ ] `session.start` writes `statuslineSession` and `statuslineHost`. In a stand-in reload the new copy first reads each value into its writer's copy, then reads and writes only what differs.
-- [ ] A draw makes no call of the stand-in but `$.ui.resolve`, `$.clock.now()` and the reads of its state values, for the values of this task.
-- [ ] The version of Claude Code, the platform and the switch of the test dialog are read one time for each copy of the mod. The two gates are read each 5 seconds.
-- [ ] While `statuslineSession` or `statuslineHost` is absent, the draw gives the tree of its last draw, and `next(e)` with no last draw (agent's choice 78).
-- [ ] The facts of the focus value come from the two state values while the focus is on.
-- [ ] The replay and the default look check pass with no change of test data.
+- [x] `session.start` writes `statuslineSession` and `statuslineHost`. In a stand-in reload the new copy first reads each value into its writer's copy, then reads and writes only what differs.
+- [x] A draw makes no call of the stand-in but `$.ui.resolve`, `$.clock.now()` and the reads of its state values, for the values of this task.
+- [x] The version of Claude Code, the platform and the switch of the test dialog are read one time for each copy of the mod. The two gates are read each 5 seconds.
+- [x] While `statuslineSession` or `statuslineHost` is absent, the draw gives the tree of its last draw, and `next(e)` with no last draw (agent's choice 78).
+- [x] The facts of the focus value come from the two state values while the focus is on.
+- [x] The replay and the default look check pass with no change of test data.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate`.
+- [x] `bun test mod/statusline`; `bun run validate`.
 
 **Files likely touched:**
 - `mod/statusline/session-read.ts` (new)
@@ -1125,6 +1125,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Task 60: The event hooks and the events of the session
+
+**Notes from task 59:** `T59-result.md` in the build results folder has the part "The interface, for tasks 60 to 66". A hook starts the session read with `void readSession(drawState, valueCalls($), options)` and does not wait. One read of a kind runs at a time, and a start while one runs joins it: an event that comes while a read runs can get a value from before the event, so this task adds "one more read after it" for a start that comes while a read runs. A hook that carries values, such as `session.measure`, writes with `writeState` and the fields of the writer's copy that it does not own. After the key `f` the fast segment shows only at the next session read: the read after the mod's own call is this task. The session read makes five calls (agent's choice 90).
 
 **Description:** Add the events of the table of R16.3 and the cases of R16.5. New hooks `session.state`, `session.load` and `config.set`, registered only while the option `statusline` is `on` (agent's choice 74). `session.measure` writes the context and the usage limits that it carries. `turn.step` of the main conversation starts the session read and does not wait for it. `session.compact` writes the token count as absent (agent's choice 70). After `session.load` the mod writes each state value again from its writer's copy, the cut of the key `t` too (agent's choice 83), and then the session read corrects the context. An action of the mod reads again when its call resolved.
 
@@ -1151,6 +1153,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Task 61: The effort level
+
+**Notes from tasks 58 and 59:** (1) The session read builds the whole session value from its calls; with this task it must keep the fields of the effort notes, which the hooks own. (2) The note of the `Welcome` text is a write after a draw of a value that hooks write too. A value that the draw makes from the writer's copy can be older than a write of the session read; use the read of the draw (`writeStateAfterDraw` with `read`), or make the value at the time of the write. (3) The draw gives the effort chain the saved level through `effortSourcesOf` in `draw.ts`, and the kept effort level is `FocusMemory.effortSet`; this task removes both. (4) The fact `effort` moves from `DrawFacts` to `ValueFacts`, made by `valueFactsOf` of `session-read.ts`.
 
 **Description:** Write R16.9 and the new R2.3. The two notes of the effort level are fields of `statuslineSession`: the effort level of the last `turn.step` of the main conversation, and the text of the last draw of the live `Welcome` site. The newer note wins. The `Welcome` hook writes its note after the draw, only for a new text (agent's choice 69). The mod reads `CLAUDE_CODE_EFFORT_LEVEL` one time at the start (agent's choice 84). The Model dialog opens with the effort level of the model pill, and `effortSet` goes (agent's choice 73).
 
@@ -1204,6 +1208,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Task 63: The account value
+
+**Notes from task 59:** `T59-result.md` in the build results folder has the part "The interface, for tasks 60 to 66". A draw needs a value when it is in the check `session === undefined || host === undefined` of `drawRows` in `draw.ts`; this task adds the account value there, so that the draw gives its last rows while it is absent. The fact `accountCanRunFastMode` moves from `DrawFacts` to `ValueFacts`: the account read writes it through `writeFocusFacts` of `focus-hooks.ts`. The account read follows the pattern of `readSession` in `session-read.ts`: one read, one write through the writer at a change, and no call in the draw.
 
 **Description:** Write R16.7. The account read writes the state value `statuslineAccount`, and the account pills draw from it. The value holds only what the pills draw (agent's choice 81): the share used and the reset time of each usage pill, the figures of the usage credits pill, the weekly limit of the model, each with the time of its answer, and the two facts "the usage credits pill shows" and "usage credits are off". The rule "the account can run fast mode" reads the same value. The rates of R6.3 and the shared file do not change in this task.
 
