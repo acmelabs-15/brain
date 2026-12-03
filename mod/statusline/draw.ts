@@ -168,9 +168,11 @@ async function drawRows(
     icons(state, calls),
     settled(calls.sessionDirectoryCut, undefined),
   ]);
-  // The value of the session for the fixed cut of the directory name wins over its option (R15.6).
+  // The value `off` of the session holds the fixed cut of the directory name off (R15.6, DEC-206).
+  // The value `on` adds nothing to the option: with the cut off in the options the pill shows
+  // the full name (DEC-207, agent's choice 103).
   const leftOptions: OptionValues =
-    sessionCut === undefined ? options : { ...options, statuslineDirectoryCut: sessionCut };
+    sessionCut === "off" ? { ...options, statuslineDirectoryCut: "off" } : options;
   const rateLimits = session.usageLimits;
   // The age limits of R6.6 hold at each draw: the value has the time of each answer, and the
   // clock is new.

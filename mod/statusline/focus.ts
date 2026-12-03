@@ -45,8 +45,8 @@ export type FocusFacts = {
    */
   readonly directoryCutOptionOn: boolean;
   /**
-   * The fixed cut of the directory name is on at this draw: the value of the session that `t`
-   * sets, else the option `statuslineDirectoryCut` (R15.6).
+   * The fixed cut of the directory name is on at this draw: the option `statuslineDirectoryCut`
+   * has it on, and the value of the session that `t` sets does not hold it off (R15.6).
    */
   readonly directoryCutOn: boolean;
   /**

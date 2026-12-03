@@ -195,6 +195,17 @@ describe("the key t on the directory pill (R15.6, agent's choices 31 and 42)", (
     expect(texts[2]).toContain(" a-directory-with-a-… ");
   });
 
+  test("with the fixed cut off in the options the pill shows the full name, also with the value on of the session (agent's choice 103)", async () => {
+    const calls = session({ directory: LONG_NAME });
+    // The value that a second `t`, the timer or `/clear` left while the option was `on`.
+    calls.facts = { ...calls.facts, sessionDirectoryCut: "on" };
+    const cutOff = { ...NO_REPO, statuslineDirectoryCut: "off" };
+
+    const tree = await drawAfter(calls, [], { options: cutOff });
+
+    expect(pillRowText(tree)).toContain(` ${LONG_NAME} `);
+  });
+
   test("its hint shows only while the name is longer than its cut length, with the cut on or off", async () => {
     const withT = hintText(["open", "copy", "truncate", "close", "toggle"]);
     const withoutT = hintText(["open", "copy", "close", "toggle"]);
