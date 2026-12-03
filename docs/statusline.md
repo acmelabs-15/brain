@@ -467,7 +467,6 @@ The last message of the setup says so.
 - **A later version of Claude Code can change the statusline.** The tests run on 2.1.335. The statusline uses some behavior that the docs of Claude Code do not promise. An example is the count of rows that the statusline gets.
 - **The first moment of a session with the switch in a settings file of a project.** The mod reads the settings files of the project at the start of the session. Until that read ends, it does not note a change that Claude Code tells it. So the model pill can show the saved effort level, or `medium`, until the next change of the effort level. It is not tested if the mod then gets the changes of git from Claude Code. Without them, a change of the branch shows after up to 5 seconds.
 - **The check of the statusline font reads a record, not the font file.** [A Mac with no statusline font](#a-mac-with-no-statusline-font) has its limits.
-- A person has not yet checked the look of the pills in iTerm2.
 
 ## Known limits of the focus and the dialogs
 
@@ -490,7 +489,7 @@ The last message of the setup says so.
 - A line of plain text in a dialog counts one cell for each character. So each character that takes two cells, such as a Chinese, Japanese or Korean character, makes that line one cell longer than the dialog.
 - A dialog title other than "Model" and "Directory" shows as plain bold text.
 - The model list holds four fixed names. With another provider, a name can start another model.
-- A person has not yet checked the look of the focus and the dialogs in each terminal.
+- The dialogs are made for a dark terminal theme. On a light theme, each corner of a dialog can show a small dark mark.
 
 <!-- brain:statusline-options:start -->
 ## Options
