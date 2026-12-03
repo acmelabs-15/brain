@@ -145,10 +145,10 @@ const SYMBOL_BOTTOM = CELL_BOTTOM - 70;
  */
 const CELL_PIXELS = {
   left: CELL_LEFT + 0.25,
-  right: CELL_LEFT + 0.25 + 19 * PIXEL,
+  right: CELL_LEFT + 0.25 + PITCH_X,
   bottom: -500,
-  top: -500 + 40 * PIXEL,
-  rows: 40,
+  top: -500 + PITCH_Y,
+  rows: PITCH_Y / PIXEL,
 } as const;
 /** Far outside each cell: where an area that goes on past its cells ends before the cut. */
 const FAR = 4000;
