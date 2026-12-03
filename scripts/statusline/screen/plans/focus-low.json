@@ -1,0 +1,36 @@
+{
+  "description": "A low window, in fullscreen rendering only (SPEC-010 R15.5, DEC-209 point 9). The band of this screen has 8 rows, and the Model dialog keeps its minimum height of 14 rows. So the dialog is taller than the band: Claude Code shows 7 rows of it, the header of 5 rows and 2 rows of the body, and its row `↓ 7 more`. No value of MODEL shows, such as `Sonnet 5.5`. The mod passes each wheel event on, so the wheel scrolls the band of Claude Code, 1 row for each tick: 8 ticks down get to the hint row of the dialog, and the row of Claude Code reads `↑ 7 more`. {U+101261}{U+101270}{U+101270}{U+10126C}{U+101279} is `apply`, a word of the hint row of a dialog only. The dialog covers the rows 16 to 22 of the screen, so the pointer and the wheel are at row 19. Esc closes the dialog: no step applies it.",
+  "cols": 160,
+  "rows": 30,
+  "renderers": ["fullscreen"],
+  "mods": [],
+  "focusKey": true,
+  "settings": { "pluginConfigs": { "brain@inline": { "options": { "statusline": "on" } } } },
+  "steps": [
+    { "waitFor": "ctx", "timeoutMs": 30000 },
+    { "wait": 2500 },
+    { "keys": "\u0018" },
+    { "wait": 300 },
+    { "keys": "s" },
+    { "wait": 1500 },
+    { "keys": "\u001b[C" },
+    { "wait": 1500 },
+    { "keys": "\r" },
+    { "wait": 1500 },
+    {
+      "snap": "opens",
+      "holds": ["The model and its effort, from the next turn on.", "↓ 7 more"],
+      "lacks": ["Sonnet 5.5", "{U+101261}{U+101270}{U+101270}{U+10126C}{U+101279}"]
+    },
+    { "mouse": "move", "col": 40, "row": 19 },
+    { "wait": 500 },
+    { "mouse": "down", "col": 40, "row": 19, "ticks": 8 },
+    { "wait": 1500 },
+    {
+      "snap": "hint-row",
+      "holds": ["{U+101261}{U+101270}{U+101270}{U+10126C}{U+101279}", "↑ 7 more"]
+    },
+    { "keys": "\u001b" },
+    { "wait": 1000 }
+  ]
+}

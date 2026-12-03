@@ -37,6 +37,10 @@
  *                                  each text must show in a frame, and 1 s must follow the last
  *   {settings: {...}}              write over the user settings file, as a hand edit does
  *   {run: ["git", ...]}            run git in the project, for 10 s at most
+ *   {mouse: "move" | "down" | "up",
+ *    col, row, ticks?}             the mouse at a cell, counted from 1: `move` moves the pointer
+ *                                  there, `down` and `up` are a wheel tick, or `ticks` of them;
+ *                                  in fullscreen rendering only
  *
  * `site` is needed only by a snap with `checkSite`. A snap with `renderers` is taken only in a
  * renderer of that list (`stepsFor` in lib.ts).
@@ -262,6 +266,8 @@ async function runSession(
         await session.changeSettings(step.settings);
       } else if ("run" in step) {
         session.run(step.run);
+      } else if ("mouse" in step) {
+        await session.mouse(step);
       } else {
         throw new Error(`${label}: unknown step ${JSON.stringify(step)}`);
       }
