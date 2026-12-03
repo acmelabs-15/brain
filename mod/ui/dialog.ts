@@ -11,6 +11,10 @@
 // then the plain title, then two controls side by side, then no blank rows, then one row for
 // each control and each item. The blank rows make the 69 px above the first child and below the
 // last one; a form without them does not have these spaces (R15.13).
+//
+// The band in fullscreen rendering is the exception (DEC-209): there the dialog has its full form
+// at each height of the band. A dialog that does not fit the band keeps its header and its
+// footer, and its body between them shows a part of the rows of the controls (R15.5).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import {
   DESCRIPTION_GRAY,
@@ -24,6 +28,8 @@ import {
   textCells,
 } from "./cells";
 import type { Elements, UiCell } from "./cells";
+import { bodyRowInRange } from "./dialog-body";
+import type { DialogBody } from "./dialog-body";
 import { BLANK, PANEL_EDGES, RAISED_LETTERS, TITLE_CELLS, letterGlyph } from "./glyphs";
 import type { TitleCells } from "./glyphs";
 import { hintCells } from "./hints";
@@ -75,6 +81,12 @@ export type DialogProps = {
    * (R15.5, DEC-209). Without it the dialog takes the first form that fits the site.
    */
   readonly fullscreenBand?: boolean;
+  /**
+   * The first body row of a dialog in the band in fullscreen rendering (R15.5): the first row of
+   * the controls that the body shows, counted from 0. The dialog keeps it inside the rows that
+   * its body can show. Without it: 0.
+   */
+  readonly bodyRow?: number;
 };
 
 /** How the rows of a dialog use the rows of the site. */
@@ -90,12 +102,17 @@ export type DialogForm = {
 };
 
 export type DialogLayout = {
-  /** The first form that fits `maxRows`; the one-row form when no form fits. */
+  /**
+   * The form of the rows. For the band in fullscreen rendering: the full form. For each other
+   * site: the first form that fits `maxRows`; the one-row form when no form fits.
+   */
   readonly form: DialogForm;
   /** The rows of the dialog as cells, each `columns` cells. */
   readonly rows: UiCell[][];
   /** The site has the rows of the dialog, and no row of the content is cut at the width. */
   readonly fits: boolean;
+  /** The rows of the controls, and how many of them the dialog shows (R15.5). */
+  readonly body: DialogBody;
 };
 
 const ONE_ROW_FORM: DialogForm = {
@@ -267,28 +284,42 @@ function isItemBox(child: DialogChild | undefined, edge: "top" | "bottom"): bool
 }
 
 /**
- * The rows inside the panel in a form, each as long as its content. An item box has its edge
- * 20 px into its row, and a label or a segment control has 29 px free. So in a form with blank
- * rows the description sits 9 px higher above an item box, and the hint row 9 px lower below
- * one: 69 px at each end of the children.
+ * The rows inside the panel in a form, in three parts, each row as long as its content. An item
+ * box has its edge 20 px into its row, and a label or a segment control has 29 px free. So in a
+ * form with blank rows the description sits 9 px higher above an item box, and the hint row 9 px
+ * lower below one: 69 px at each end of the children.
  */
-function contentRows(props: DialogProps, form: DialogForm, width: number): UiCell[][] {
+type DialogParts = {
+  /** The title, the description, and the blank row of a form with blank rows. */
+  readonly header: UiCell[][];
+  /** The rows of the children, top to bottom. */
+  readonly controls: UiCell[][];
+  /** The blank row of a form with blank rows, and the hint row. */
+  readonly footer: UiCell[][];
+};
+
+/** The three parts of a dialog in a form, for a content of `width` cells. */
+function partsOf(props: DialogProps, form: DialogForm, width: number): DialogParts {
   const children = withOneCursor(props.children);
   const labels = segmentControlsOf(children).map((control) => [...control.label].length);
   const frame = { form, width, labelWidth: Math.max(0, ...labels) + 2 };
   const blankRow = form.blankRows ? [[]] : [];
-  return [
-    ...titleRows(props.title, form),
-    ...descriptionRows(props.description, width, form.blankRows && isItemBox(children[0], "top")),
-    ...blankRow,
-    ...children.flatMap((child) => childRows(child, frame)),
-    ...blankRow,
-    hintCells({
-      hints: props.hints,
-      backgroundColor: PANEL_FILL,
-      low: form.blankRows && isItemBox(children.at(-1), "bottom"),
-    }),
-  ];
+  return {
+    header: [
+      ...titleRows(props.title, form),
+      ...descriptionRows(props.description, width, form.blankRows && isItemBox(children[0], "top")),
+      ...blankRow,
+    ],
+    controls: children.flatMap((child) => childRows(child, frame)),
+    footer: [
+      ...blankRow,
+      hintCells({
+        hints: props.hints,
+        backgroundColor: PANEL_FILL,
+        low: form.blankRows && isItemBox(children.at(-1), "bottom"),
+      }),
+    ],
+  };
 }
 
 /** The forms that differ for a dialog: with no 1.5x cells and no pair, each row count shows once. */
@@ -336,30 +367,78 @@ function panelRows(content: readonly (readonly UiCell[])[], width: number): UiCe
   ].map((row) => [...row, { char: BLANK }]);
 }
 
+/** The rows of a site that the parts of a dialog take, with the two edge rows of the panel. */
+function rowCount(parts: DialogParts): number {
+  return PANEL_ROWS + parts.header.length + parts.controls.length + parts.footer.length;
+}
+
+/** The layout of a dialog that shows each row of its parts. */
+function wholeLayout(
+  props: DialogProps,
+  form: DialogForm,
+  parts: DialogParts,
+  width: number,
+): DialogLayout {
+  const content = [...parts.header, ...parts.controls, ...parts.footer];
+  return {
+    form,
+    rows: panelRows(content, width),
+    fits: rowCount(parts) <= props.maxRows && content.every((row) => row.length <= width),
+    body: { rows: parts.controls.length, shown: parts.controls.length },
+  };
+}
+
 /**
- * The dialog in the first form that fits the rows of the site, roomiest first. A caller gives
- * the size of the site (`columns`, `maxRows`) and gets the form, the rows and whether they fit.
- * When no form fits, the rows are those of the one-row form.
+ * The dialog in the band in fullscreen rendering (R15.5, DEC-209): the full form at each
+ * `maxRows`.
+ * - A dialog that fits the band shows whole, with no other row.
+ * - Each other dialog has three parts. The header and the footer do not move. The body between
+ *   them shows the rows of the controls from the first body row on, and it fills each of its
+ *   rows. So a control can show in part: the cut is at a row edge.
+ * - A dialog whose body scrolls takes `maxRows - 1` rows, and one blank row follows it. Claude
+ *   Code raises `ui.scroll` only for a tree that is taller than the band, and the blank row is
+ *   where its row "n more" then shows (RES-310).
+ */
+function fullFormLayout(props: DialogProps, width: number): DialogLayout {
+  const parts = partsOf(props, FULL_FORM, width);
+  if (rowCount(parts) <= props.maxRows) {
+    return wholeLayout(props, FULL_FORM, parts, width);
+  }
+  const { header, controls, footer } = parts;
+  const body = {
+    rows: controls.length,
+    shown: props.maxRows - 1 - PANEL_ROWS - header.length - footer.length,
+  };
+  const first = bodyRowInRange(body, props.bodyRow ?? 0);
+  const content = [...header, ...controls.slice(first, first + body.shown), ...footer];
+  return {
+    form: FULL_FORM,
+    rows: [...panelRows(content, width), [{ char: BLANK }]],
+    fits: content.every((row) => row.length <= width),
+    body,
+  };
+}
+
+/**
+ * The layout of a dialog at a site. A caller gives the size of the site (`columns`, `maxRows`)
+ * and gets the form, the rows and whether they fit.
+ * - The band in fullscreen rendering (`fullscreenBand`): the full form (`fullFormLayout`).
+ * - Each other site: the first form that fits the rows of the site, roomiest first. When no
+ *   form fits, the rows are those of the one-row form.
  */
 export function dialogLayout(props: DialogProps): DialogLayout {
   // The cells of the content: the columns without U+2800, the two lines and the padding.
   const width = Math.max(MIN_COLUMNS, props.columns) - 1 - 2 - 2 * PADDING;
-  const rowsOf = (form: DialogForm): UiCell[][] => contentRows(props, form, width);
+  if (props.fullscreenBand === true) {
+    return fullFormLayout(props, width);
+  }
   const form =
-    props.fullscreenBand === true
-      ? FULL_FORM
-      : (formsOf(props).find((entry) => rowsOf(entry).length + PANEL_ROWS <= props.maxRows) ??
-        ONE_ROW_FORM);
-  const content = rowsOf(form);
-  return {
-    form,
-    rows: panelRows(content, width),
-    fits:
-      content.length + PANEL_ROWS <= props.maxRows && content.every((row) => row.length <= width),
-  };
+    formsOf(props).find((entry) => rowCount(partsOf(props, entry, width)) <= props.maxRows) ??
+    ONE_ROW_FORM;
+  return wholeLayout(props, form, partsOf(props, form, width), width);
 }
 
-/** A dialog as a column of rows of the tree, in the first form that fits the site. */
+/** A dialog as a column of rows of the tree, in the form of its site (`dialogLayout`). */
 export function Dialog<Tree>(props: DialogProps, elements: Elements<Tree>): Tree {
   return columnTree(dialogLayout(props).rows, elements);
 }

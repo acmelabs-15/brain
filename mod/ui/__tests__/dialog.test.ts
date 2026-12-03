@@ -207,6 +207,41 @@ describe("a dialog that fits the band in fullscreen rendering (R15.5, DEC-209)",
   });
 });
 
+/** The cells of a dialog in the band in fullscreen rendering, in a band of `maxRows` rows. */
+function drawnInBand(props: DialogProps, maxRows: number, bodyRow = 0) {
+  return dialogCellsOf(Dialog({ ...props, fullscreenBand: true, maxRows, bodyRow }, elements));
+}
+
+/** A row with no last cell of its content: the cell of a mark. The panel ends 4 cells after it. */
+function withoutMarkCell<Cell>(row: readonly Cell[]): Cell[] {
+  return row.toSpliced(-5, 1);
+}
+
+describe("a dialog that does not fit the band in fullscreen rendering (R15.5, DEC-209)", () => {
+  // The Model dialog is 20 rows: a header of 5 rows, 12 rows of controls and a footer of 3 rows.
+  // A band of 15 rows gives it 14 rows, so its body shows 6 rows of the controls.
+  test.each([
+    [0, 0],
+    [3, 3],
+    [6, 6],
+    [9, 6],
+  ])(
+    "the Model dialog in a band of 15 rows with the first body row %p: 14 rows and one blank row, the header and the footer of the whole dialog, and 6 rows of its controls from row %p on",
+    (bodyRow, first) => {
+      const whole = drawnInBand(modelDialog("full-160x44"), 20);
+      const rows = drawnInBand(modelDialog("full-160x44"), 15, bodyRow);
+
+      expect(rows).toHaveLength(15);
+      expect(rows.slice(0, 5)).toEqual(whole.slice(0, 5));
+      expect(rows.slice(5, 11).map((row) => withoutMarkCell(row))).toEqual(
+        whole.slice(5 + first, 11 + first).map((row) => withoutMarkCell(row)),
+      );
+      expect(rows.slice(11, 14)).toEqual(whole.slice(17, 20));
+      expect(rows[14]).toEqual([{ char: "\u{2800}" }]);
+    },
+  );
+});
+
 /** The bytes of the pixels of each picture of the tree of a dialog. */
 function imageBytes(props: DialogProps): number[] {
   return rowNodes(Dialog(props, elements))
