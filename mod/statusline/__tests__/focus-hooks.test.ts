@@ -6,7 +6,7 @@ import { focusAtom } from "../atoms";
 import { dialogTree } from "../dialogs";
 import { drawBand, runFocusCommand, startFocus, takeKey } from "../focus-hooks";
 import type { BandDraw } from "../focus-hooks";
-import { readSession } from "../session-read";
+import { atTurnStep, readSession } from "../session-read";
 import { draw, readValues } from "./draw-stand-in";
 import type { SessionFacts } from "./draw-stand-in";
 import {
@@ -86,17 +86,14 @@ describe("the band of a surface that is not the terminal (R15.5)", () => {
   test("its collapsed band does not close a dialog of the terminal band", async () => {
     const mod = await startedMod();
     await take(mod, OPEN_MODEL);
-    const repaintsBefore = mod.repaints;
 
     const other = await desktopBandDraw(mod, true);
     const terminal = await terminalBandDraw(mod, false);
 
     // The hook gives `next(e)` on the other surface, and the terminal keeps its dialog.
-    const repaints = mod.repaints - repaintsBefore;
-    expect({ other, terminalHasDialog: terminal !== undefined, repaints }).toEqual({
+    expect({ other, terminalHasDialog: terminal !== undefined }).toEqual({
       other: undefined,
       terminalHasDialog: true,
-      repaints: 0,
     });
   });
 });
@@ -442,6 +439,22 @@ describe("the facts of the focus value and the session value (R16.8)", () => {
     expect(mod.sites.statusline.trees).toHaveLength(draws);
   });
 
+  test("while the focus is on, a note of the effort level writes the facts again, before any draw (R16.9)", async () => {
+    const mod = await startedMod();
+    await take(mod, ["statusline-focus"]);
+    const { facts: before } = await focusNow(mod);
+    const draws = mod.sites.statusline.trees.length;
+
+    // A `turn.step` of the main conversation with the effort level `high`. No site draws here.
+    atTurnStep(mod.host.memory, mod.calls, REFERENCE_OPTIONS, { effort: "high" });
+    await mod.host.runTimers();
+
+    const { facts: after } = await focusNow(mod);
+    expect(before?.effort).toBe("medium");
+    expect(after).toEqual({ ...before, effort: "high" } as typeof after);
+    expect(mod.sites.statusline.trees).toHaveLength(draws);
+  });
+
   test("with the focus off a new session value writes no focus value", async () => {
     const mod = await startedMod();
     const writes = focusWrites(mod);
@@ -499,23 +512,5 @@ describe("the facts of the focus value and the account value (R15.7, R16.8)", ()
       false,
       true,
     ]);
-  });
-});
-
-describe("a change of the focus and $.ui.invalidate (R16.1)", () => {
-  test("no change of the focus asks for a draw of the site: the write of the value draws it", async () => {
-    const mod = await startedMod();
-
-    // The focus starts and moves, the Model dialog opens in the band, the band collapses, the
-    // dialog opens in the pane, the person closes the pane, and Esc ends the focus.
-    await take(mod, [...OPEN_MODEL, "band-toggle", "return", "pane-close", "escape"]);
-    const afterTheFocus = mod.repaints;
-    // The key `f` changes fast mode: an action that is no call of the pane asks for one draw.
-    await take(mod, ["statusline-focus", "right", "f"]);
-
-    expect({ afterTheFocus, afterTheAction: mod.repaints }).toEqual({
-      afterTheFocus: 0,
-      afterTheAction: 1,
-    });
   });
 });

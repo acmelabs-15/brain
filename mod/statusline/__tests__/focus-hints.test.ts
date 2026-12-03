@@ -88,7 +88,7 @@ type Step = "statusline-focus" | "right";
  * A test has no site to draw again after an action, and the steps of these tests make no call
  * that changes the session: each test draws the statusline itself.
  */
-const NOTHING_AFTER: AfterAction = { repaint: () => {}, readSession: () => {} };
+const NOTHING_AFTER: AfterAction = { readSession: () => {} };
 
 /**
  * The tree that the mod draws after the steps, from the first draw of a session, which comes

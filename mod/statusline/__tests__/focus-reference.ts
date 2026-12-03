@@ -250,13 +250,10 @@ export type Mod = {
   /** The props of the `StatusLine` site at its next draw: a test changes them to close a gate. */
   statuslineProps: SiteProps;
   /**
-   * What follows the actions of a key, as `api.ts` gives it in a session. `repaint` is
-   * `$.ui.invalidate` there. A test has no such draw: `take` draws each site again after each
-   * step, and each call counts in `repaints`. `readSession` starts the session read, which
-   * follows a `$.config.set` of the mod (SPEC-010 R16.1).
+   * What follows the actions of a key, as `api.ts` gives it in a session: `readSession` starts
+   * the session read, which follows a `$.config.set` of the mod (SPEC-010 R16.1).
    */
   readonly after: AfterAction;
-  repaints: number;
   readonly sites: {
     readonly statusline: StandInSite<Node>;
     /** `undefined` where the hook gives `next(e)`. */
@@ -289,14 +286,10 @@ export function newMod(screen = "full-210x60", change: Session = {}): Mod {
     band,
     statuslineProps: statusline,
     after: {
-      repaint: () => {
-        mod.repaints += 1;
-      },
       readSession: () => {
         void readSession(host.memory, calls, REFERENCE_OPTIONS);
       },
     },
-    repaints: 0,
     sites: {
       statusline: host.site(() => draw(calls, REFERENCE_OPTIONS, mod.statuslineProps, host.memory)),
       band: host.site(() => {

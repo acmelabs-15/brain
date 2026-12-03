@@ -9,9 +9,8 @@ import { newAccountMemory } from "./account-facts";
 import type { AccountGetCalls, AccountMemory } from "./account-facts";
 import { accountPillInputs } from "./account-pills";
 import { newStateWriter, writeStateAfterDraw } from "./atoms";
-import type { SessionValue, StateRead, StateWriter } from "./atoms";
+import type { StateRead, StateWriter } from "./atoms";
 import { effortLevel } from "./effort";
-import type { EffortSources } from "./effort";
 import { focusRows, focusStateOf, focusValueOf, noteDraw, noteFacts, noteNoDraw } from "./focus";
 import type { DrawFacts, FocusMemory } from "./focus";
 import type { FocusCalls } from "./focus-hooks";
@@ -77,10 +76,6 @@ export type DrawState = {
   readonly repo: RepoReadMemory;
   /** What the account read keeps between two reads (R16.3). */
   readonly account: AccountMemory;
-  /** The effort of the last `turn.step` of the main conversation; absent before the first. */
-  turnStep?: { readonly effort?: string };
-  /** `props.model` of the last live `Welcome` site. */
-  welcomeText?: string;
   /** The name list and the font record; `undefined` inside after a failed read of the list. */
   icons?: Promise<Icons | undefined>;
   /**
@@ -90,12 +85,6 @@ export type DrawState = {
   lastRows?: Cell[][];
 };
 
-/** The fields of a `turn.step` event that the effort chain reads. */
-export type TurnStep = { readonly effort?: unknown; readonly agentId?: string };
-
-/** The props of the `Welcome` site that the effort chain reads. */
-export type WelcomeProps = { readonly model: string; readonly isLive: boolean };
-
 export function newDrawState(): DrawState {
   return {
     writer: newStateWriter(),
@@ -104,25 +93,6 @@ export function newDrawState(): DrawState {
     repo: newRepoReadMemory(),
     account: newAccountMemory(),
   };
-}
-
-/**
- * A `turn.step` of the main conversation: its typed effort wins from now on (R2.3), also over
- * the level that the Model dialog set before it (R15.7).
- */
-export function noteTurnStep(state: DrawState, step: TurnStep): void {
-  if (step.agentId !== undefined) {
-    return;
-  }
-  state.turnStep = typeof step.effort === "string" ? { effort: step.effort } : {};
-  state.focus.effortSet = undefined;
-}
-
-/** The text of a live `Welcome` site: the first source of the effort chain (R2.3). */
-export function noteWelcome(state: DrawState, props: WelcomeProps): void {
-  if (props.isLive) {
-    state.welcomeText = props.model;
-  }
 }
 
 const NO_ICONS: Icons = { names: parseNameList("") };
@@ -152,22 +122,6 @@ async function icons(state: DrawState, calls: DrawCalls): Promise<Icons> {
     return NO_ICONS;
   }
   return loaded;
-}
-
-/**
- * The sources of the effort chain at a draw (R2.3): what the hooks noted, and the saved effort
- * level of the model, which the session value holds. The chain reads that level from the saved
- * settings, so it gets the one entry of the model.
- */
-function effortSourcesOf(state: DrawState, session: SessionValue): EffortSources {
-  const { modelId, effortSaved } = session;
-  return {
-    ...(state.turnStep === undefined ? {} : { turnStep: state.turnStep }),
-    ...(state.welcomeText === undefined ? {} : { welcomeText: state.welcomeText }),
-    ...(modelId === undefined || effortSaved === undefined
-      ? {}
-      : { savedSettings: { [modelId]: { effortLevel: effortSaved } } }),
-  };
 }
 
 /** The rows of a draw, and the facts that the draw learned for the keyboard focus (R15.4). */
@@ -213,17 +167,15 @@ async function drawRows(
   // The age limits of R6.6 hold at each draw: the value has the time of each answer, and the
   // clock is new.
   const { account: figures, weeklyPercent } = accountPillInputs({ account, rateLimits, now });
-  const effortSources = effortSourcesOf(state, session);
-  // The level of the session for the Model dialog (R15.7): the level that the dialog set, else
-  // the level that the model pill shows.
-  const effort = state.focus.effortSet ?? effortLevel(effortSources, modelId);
+  // The Model dialog opens with the same effort level, a fact of the session value (R16.9).
+  const effort = effortLevel(session);
   const left = leftPills({
     directory,
     ...(repo === null ? {} : { repo }),
     model: {
       ...(modelId === undefined ? {} : { id: modelId }),
       ...(session.modelName === undefined ? {} : { name: session.modelName }),
-      effort: effortSources,
+      ...(effort === undefined ? {} : { effort }),
       fast: session.fast === true,
       ...(weeklyPercent === undefined ? {} : { weeklyPercent }),
     },
@@ -243,10 +195,7 @@ async function drawRows(
   });
   return {
     rows: statuslineRows({ left, right, columns: props.columns, maxRows: props.maxRows }),
-    facts: {
-      directoryCutOn: fixedCutOf(leftOptions, "statuslineDirectoryCut").on,
-      ...(effort === undefined ? {} : { effort }),
-    },
+    facts: { directoryCutOn: fixedCutOf(leftOptions, "statuslineDirectoryCut").on },
   };
 }
 

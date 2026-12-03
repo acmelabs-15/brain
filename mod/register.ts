@@ -121,19 +121,21 @@ export function register(on: On, options: PluginOptions): void {
     on("session.load", ($, e, next) => noteStatuslineSessionLoad($, e, () => next(e), options));
   }
 
-  // The two sources of the effort level of the model pill (SPEC-010 R2.3). Each only notes a
-  // value and passes the event on unchanged.
+  // The two notes of the effort level of the model pill (SPEC-010 R2.3, R16.9): the text of the
+  // `Welcome` site and the effort level of `turn.step`. Each hook passes its event on unchanged.
+  // The `Welcome` hook writes nothing in the draw: the write of its note goes after the draw.
   on("ui.render", { component: "Welcome" }, ($, e, next) => {
     try {
-      noteStatuslineWelcome(e.props);
+      noteStatuslineWelcome($, e.props, options);
     } catch (error) {
       $.ui.log(`statusline welcome: ${String(error)}`, { to: "debug" });
     }
     return next(e);
   });
   // The one `turn.step` hook: a second one with no matcher refuses the full mod, as for
-  // `session.start`. A step of the main conversation also starts the session read, which the
-  // hook does not wait for (SPEC-010 R16.3). It also checks the session-end message (R8.2).
+  // `session.start`. A step of the main conversation writes its note of the effort level and
+  // starts the session read, and the hook waits for neither (SPEC-010 R16.3, R16.9). It also
+  // checks the session-end message (R8.2).
   on("turn.step", async function* noteStep($, e, next) {
     try {
       noteStatuslineStep($, e, options);
