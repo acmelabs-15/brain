@@ -128,10 +128,17 @@ export const focusAtom: StateAtom<"statuslineFocus"> = {
 
 /** The mods API calls of the writer, each as `api.ts` spells it. */
 export type WriterCalls = {
-  /** `$.state.set` of each state value, with no `ifVersion`. */
+  /**
+   * `$.state.set` of each state value, with no `ifVersion`. Claude Code refuses the call while a
+   * render hook of the mod draws: it rejects then (RES-307, run s1).
+   */
   readonly setState: {
     readonly [Key in StateKey]: (value: StateValues[Key]) => Promise<unknown>;
   };
+  /** `$.clock.after(0, fn)`. */
+  readonly after: (fn: () => void) => unknown;
+  /** `$.ui.log(text, { to: "debug" })`. */
+  readonly log: (text: string) => void;
 };
 
 /**
@@ -140,9 +147,15 @@ export type WriterCalls = {
  * value that differs from it (agent's choice 75). No draw and no key reads the copy.
  */
 export type StateWriter = {
-  /** The writer's copy: the last value that the mod wrote to each state value. */
+  /**
+   * The writer's copy: the last value that the mod wrote to each state value, or writes now. A
+   * value that Claude Code did not take is not in the copy.
+   */
   readonly copy: { -readonly [Key in StateKey]?: StateValues[Key] };
 };
+
+/** The most times that a refused write goes again (agent's choice 76). */
+const AGAIN_AT_MOST = 5;
 
 export function newStateWriter(): StateWriter {
   return { copy: {} };
@@ -156,16 +169,50 @@ function isSameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** Writes a state value when it differs from the writer's copy. */
-export async function writeState<Key extends StateKey>(
+/**
+ * Sends the copy of a state value to Claude Code. A write that Claude Code refuses, because a draw
+ * of the mod still runs, goes again through `$.clock.after(0)`, `againAtMost` times; then one line
+ * goes to the debug log, and the copy loses the value, so the next write of it goes out.
+ */
+async function sendCopy<Key extends StateKey>(
+  writer: StateWriter,
+  calls: WriterCalls,
+  key: Key,
+  againAtMost: number,
+): Promise<void> {
+  const value = writer.copy[key];
+  if (value === undefined) {
+    return;
+  }
+  try {
+    await calls.setState[key](value);
+  } catch (error) {
+    if (againAtMost > 0) {
+      calls.after(() => {
+        void sendCopy(writer, calls, key, againAtMost - 1);
+      });
+      return;
+    }
+    calls.log(`statusline state ${key}: not written, ${String(error)}`);
+    if (writer.copy[key] === value) {
+      writer.copy[key] = undefined;
+    }
+  }
+}
+
+/**
+ * Writes a state value when it differs from the writer's copy. It resolves after the first try of
+ * the write, and it never rejects. A hook does not wait for it (R16.1).
+ */
+export function writeState<Key extends StateKey>(
   writer: StateWriter,
   calls: WriterCalls,
   key: Key,
   value: StateValues[Key],
 ): Promise<void> {
   if (isSameValue(writer.copy[key], value)) {
-    return;
+    return Promise.resolve();
   }
   writer.copy[key] = value;
-  await calls.setState[key](value);
+  return sendCopy(writer, calls, key, AGAIN_AT_MOST);
 }

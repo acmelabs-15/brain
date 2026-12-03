@@ -7,7 +7,7 @@ import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import type { StandInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import type { AccountFileData } from "../account-file";
 import { accountAtom, focusAtom, hostAtom, repoAtom, sessionAtom } from "../atoms";
-import type { WriterCalls } from "../atoms";
+import type { StateAtom, StateKey, StateValues, WriterCalls } from "../atoms";
 import { drawAtSite, newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
 import type { GitWorkingCopy } from "../git";
@@ -128,17 +128,29 @@ export function standIn(
       return Promise.resolve(value());
     };
   }
+  /** `$.state.set` of one state value, in the state values of the host. */
+  function setState<Key extends StateKey>(
+    atom: StateAtom<Key>,
+  ): (value: StateValues[Key]) => Promise<unknown> {
+    return (value) => {
+      asked.push(`state.set ${atom.ref.key}`);
+      return host.state.set(atom.ref, value);
+    };
+  }
   const calls: StandIn = {
     asked,
     time: NOW,
     facts,
     host,
     setState: {
-      statuslineSession: (value) => host.state.set(sessionAtom.ref, value),
-      statuslineRepo: (value) => host.state.set(repoAtom.ref, value),
-      statuslineAccount: (value) => host.state.set(accountAtom.ref, value),
-      statuslineHost: (value) => host.state.set(hostAtom.ref, value),
-      statuslineFocus: (value) => host.state.set(focusAtom.ref, value),
+      statuslineSession: setState(sessionAtom),
+      statuslineRepo: setState(repoAtom),
+      statuslineAccount: setState(accountAtom),
+      statuslineHost: setState(hostAtom),
+      statuslineFocus: setState(focusAtom),
+    },
+    after: (fn) => {
+      host.after(0, fn);
     },
     statusLineSetting: answer("settings.read statusLine", () => null),
     isScreenReader: answer("session.info", () => false),

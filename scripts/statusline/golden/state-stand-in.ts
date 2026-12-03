@@ -72,7 +72,20 @@ export type StandInHost<Memory = undefined> = {
   readonly state: StandInState;
   /** A site of the mod: `render` is its render hook, with the calls of this stand-in. */
   readonly site: <Tree>(render: () => Promise<Tree>) => StandInSite<Tree>;
-  /** Runs each draw that a write asked for, until no write asks for one. */
+  /**
+   * `$.clock.after(ms, fn)`, with no `cancel`. The stand-in has no clock time: a timer waits until
+   * `runTimers` or `settle`, for each `ms`.
+   */
+  readonly after: (ms: number, fn: () => void) => void;
+  /**
+   * Runs each timer that waits, one time; a timer that starts in that time waits for the next
+   * call. Then each call chain of the mod runs on to its next timer. A draw can still run.
+   */
+  readonly runTimers: () => Promise<void>;
+  /**
+   * Runs the timers and each draw that a write asked for, until no timer waits and no write asks
+   * for a draw. It fails after 20 rounds: a loop of draw, write and draw (R16.4).
+   */
   readonly settle: () => Promise<void>;
 };
 
@@ -82,6 +95,9 @@ const REFUSED =
 
 /** The most rounds of `settle`: a draw that always causes a new draw fails a test, with no hang. */
 const MOST_ROUNDS = 20;
+
+/** One turn of the event loop: each promise chain that waits for no timer runs to its end. */
+const turn = (): Promise<void> => Bun.sleep(0);
 
 /**
  * Values by name, each with a version that goes up by one at each write. A value is kept as JSON
@@ -140,6 +156,17 @@ export function standInHost<Memory = undefined>(
   // The values that the draw of this call chain read; no store outside a draw.
   const readsOfDraw = new AsyncLocalStorage<Set<string>>();
   let drawsRunning = 0;
+  /** The timers that wait, oldest first. */
+  let timers: (() => void)[] = [];
+
+  async function runTimers(): Promise<void> {
+    const due = timers;
+    timers = [];
+    for (const fn of due) {
+      fn();
+    }
+    await turn();
+  }
 
   return {
     get memory() {
@@ -186,17 +213,22 @@ export function standInHost<Memory = undefined>(
       sites.set(site, draw);
       return { draw, trees };
     },
+    after(_ms, fn) {
+      timers.push(fn);
+    },
+    runTimers,
     async settle() {
       for (let round = 0; round < MOST_ROUNDS; round += 1) {
+        await runTimers();
         const due = [...sites].filter(([site]) => site.isDue);
-        if (due.length === 0) {
+        if (due.length === 0 && timers.length === 0) {
           return;
         }
         for (const [, draw] of due) {
           await draw();
         }
       }
-      throw new Error("the stand-in did not settle: each draw caused a new draw");
+      throw new Error("the stand-in did not settle: each round caused a new timer or a new draw");
     },
   };
 }
