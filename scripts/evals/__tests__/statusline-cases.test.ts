@@ -127,7 +127,7 @@ const installRun: Run = {
  * to `off` at the install scope, and the binding of the focus key stays (R11.1, choice 195).
  */
 const offRun: Run = {
-  calls: [skill, reference, script("settings.ts", "read"), script("settings.ts", "disable")],
+  calls: [skill, reference, script("checks.ts", ""), script("settings.ts", "disable")],
   last: "The statusline is off in `.claude/settings.json` of this project. The Ctrl+X S binding stays.",
 };
 
@@ -316,7 +316,7 @@ describe("the write grader and STATUSLINE.md name the same writes", () => {
     expect(grader).toBeDefined();
     const pattern = new RegExp(String(grader?.input_match), "u");
     const commands = await skillCommands();
-    expect(commands.length).toBe(21);
+    expect(commands.length).toBe(14);
     const reads =
       /checks\.ts|settings\.ts" read|nerd-font\.ts" find|iterm2\.ts" profiles|--dry-run/u;
     for (const command of commands) {

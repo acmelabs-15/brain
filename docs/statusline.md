@@ -113,7 +113,8 @@ The setup changes, moves and removes no `statusLine` command.
 The last message tells you:
 
 - Each file that changed, each copy of an old file, each download and each app that the setup installed.
-- What stayed as it is: a `statusLine` command of your own, and a binding of `ctrl+x s` that another action holds.
+- What stayed as it is: a `statusLine` command of your own, a binding of `ctrl+x s` that another action holds, and each old `StatuslineBar*` font file.
+- Each terminal that the setup did not configure, and why.
 - The settings file that holds the switch.
 - What to do next. The list below has each point.
 
@@ -137,11 +138,13 @@ The setup writes the switch into the settings file of the scope where Brain is i
 | For one project, for you only (the scope `local`) | `.claude/settings.local.json` of the project |
 
 - The setup reads the scope from the answer of `claude plugin list --json`. An install for another project does not count.
+- Start the session in the root folder of the project. In a subfolder or in a git worktree of the project, an install for the project does not count, and the setup stops.
 - With more than one install, the first of `local`, `project` and `user` decides.
 - For an install by an administrator (the scope `managed`), the setup writes the user settings, because it cannot write the managed settings.
 - With no install, such as a Brain that `--plugin-dir` loads, the setup stops and says so.
 - With Brain installed for a project, the setup changes no user setting. It makes the folder `.claude/` and the file when they are absent.
-- "Turn the statusline off" writes `off` into the same file. When a settings file of a higher scope still sets `on`, the last message names that file.
+- "Turn the statusline off" writes `off` into the same file. With a settings file of a project, the statusline is off from the next Claude Code session in that project.
+- A settings file of a higher scope can set the other value, and that value wins. The last message then names that file: the statusline stays as that file sets it until the file changes. [Where an option is set](#where-an-option-is-set) has the order.
 
 **The risk of the shared project file.** `.claude/settings.json` is in the repo, so each person who clones the repo gets it. The switch there turns the statusline on for each of them who has Brain, also for a person with no statusline font. [A Mac with no statusline font](#a-mac-with-no-statusline-font) says what that person sees.
 
