@@ -43,7 +43,7 @@ import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
 import { readGates, readSession, startValues } from "./session-read";
-import type { ValueCalls, ValueReadCalls } from "./session-read";
+import type { ValueCalls, StateGetCalls } from "./session-read";
 import { statuslineStarter } from "./start";
 import type { AccountRound } from "./start";
 import type { TreeElements } from "./tree";
@@ -322,7 +322,7 @@ function focusCalls($: EngineInterface): FocusCalls {
  * The reads of the session value and of the host value (R16.2). In a draw each read subscribes
  * the site, so a write of the value draws the site again, with no `$.ui.invalidate` (R16.1).
  */
-function valueReadCalls($: EngineInterface): ValueReadCalls {
+function stateGetCalls($: EngineInterface): StateGetCalls {
   return {
     getState: {
       statuslineSession: () => $.state.get(SESSION),
@@ -340,7 +340,7 @@ function valueReadCalls($: EngineInterface): ValueReadCalls {
 function valueCalls($: EngineInterface): ValueCalls {
   return {
     ...focusCalls($),
-    ...valueReadCalls($),
+    ...stateGetCalls($),
     cwd: () => $.session.cwd(),
     model: () => $.session.model(),
     usage: () => $.session.usage(),
@@ -376,7 +376,7 @@ function valueCalls($: EngineInterface): ValueCalls {
 function drawCalls($: EngineInterface): DrawCalls {
   return {
     ...focusCalls($),
-    ...valueReadCalls($),
+    ...stateGetCalls($),
     sessionDirectoryCut: async () => {
       const { value } = await $.state.get(SESSION_DIRECTORY_CUT);
       return value;

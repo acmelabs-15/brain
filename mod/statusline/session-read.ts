@@ -59,7 +59,7 @@ export type GateReadCalls = {
 type ReadKey = "statuslineSession" | "statuslineHost";
 
 /** The reads of the two state values, each as `api.ts` spells it. */
-export type ValueReadCalls = {
+export type StateGetCalls = {
   /**
    * `$.state.get` of each of the two state values: absent at version 0 while it is not written.
    * In a draw the call subscribes the site of the draw.
@@ -249,7 +249,7 @@ export function readGates(
 }
 
 /** The mods API calls of the start of the two values: each read, and the writer. */
-export type ValueCalls = SessionReadCalls & GateReadCalls & ValueReadCalls & FocusCalls;
+export type ValueCalls = SessionReadCalls & GateReadCalls & StateGetCalls & FocusCalls;
 
 /**
  * Takes a state value into the writer's copy, as Claude Code holds it now. After a reload of the
@@ -258,7 +258,7 @@ export type ValueCalls = SessionReadCalls & GateReadCalls & ValueReadCalls & Foc
  */
 async function takeIntoCopy<Key extends ReadKey>(
   memory: ValuesMemory,
-  calls: ValueReadCalls & FocusCalls,
+  calls: StateGetCalls & FocusCalls,
   key: Key,
 ): Promise<void> {
   try {

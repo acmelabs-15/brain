@@ -31,7 +31,7 @@ import { rightPills } from "./pills-right";
 import { newPullRequestState, pullRequestOf } from "./pull-request";
 import type { PullRequestCalls, PullRequestState } from "./pull-request";
 import { newReadMemory } from "./session-read";
-import type { ReadMemory, ValueReadCalls } from "./session-read";
+import type { ReadMemory, StateGetCalls } from "./session-read";
 import { settled } from "./settled";
 import { statuslineTree } from "./tree";
 import type { TreeElements } from "./tree";
@@ -54,7 +54,7 @@ type ReadCalls = GitCalls & PullRequestCalls & AccountFactCalls;
 
 /**
  * The mods API calls of a draw, each as `api.ts` spells it. The reads of the session value and of
- * the host value are `ValueReadCalls`. The read of the focus value and the calls of the writer
+ * the host value are `StateGetCalls`. The read of the focus value and the calls of the writer
  * are `FocusCalls`.
  */
 export type DrawCalls = ReadCalls & {
@@ -71,7 +71,7 @@ export type DrawCalls = ReadCalls & {
   readonly now: () => Promise<number>;
   /** `$.ui.log(text, { to: "debug" })`. */
   readonly log: (text: string) => void;
-} & ValueReadCalls &
+} & StateGetCalls &
   FocusCalls;
 
 /** The git facts of a directory: read at the first draw, at a change of directory and each 5 s. */
