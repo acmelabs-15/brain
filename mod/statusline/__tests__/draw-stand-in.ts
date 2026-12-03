@@ -18,7 +18,7 @@ import {
   repoAtom,
   sessionAtom,
 } from "../atoms";
-import type { StateAtom, StateKey, StateValues } from "../atoms";
+import type { StateAtom, StateKey, StateRead, StateValues } from "../atoms";
 import { drawAtSite, newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
 import { readGit } from "../git";
@@ -28,6 +28,7 @@ import type { RateLimit } from "../pills-right";
 import { readGates, readSession } from "../session-read";
 import type { GateReadCalls, SessionReadCalls } from "../session-read";
 import { readAccountData } from "../store";
+import type { StoredCalls } from "../store";
 import type { TreeElements } from "../tree";
 
 export const namesText = await Bun.file(
@@ -205,22 +206,14 @@ export function standIn(
     };
   }
   /** `$.state.get` of one state value, in the state values of the host. */
-  function getState<Key extends StateKey>(
-    atom: StateAtom<Key>,
-  ): () => Promise<{ readonly value: StateValues[Key] | undefined; readonly version: number }> {
+  function getState<Key extends StateKey>(atom: StateAtom<Key>): () => Promise<StateRead<Key>> {
     return () => {
       asked.push(`state.get ${atom.ref.key}`);
       return host.state.get<StateValues[Key]>(atom.ref);
     };
   }
   /** `$.store.get` and `$.store.set` of one store value, in the store of the host. */
-  function storeValue(key: string): {
-    readonly get: <Value>() => ReturnType<typeof host.store.get<Value>>;
-    readonly set: (
-      value: unknown,
-      options?: { readonly ifVersion: number },
-    ) => ReturnType<typeof host.store.set>;
-  } {
+  function storeValue(key: string): StoredCalls<unknown> {
     return {
       get: () => {
         asked.push(`store.get ${key}`);
@@ -341,10 +334,7 @@ export function standIn(
       asked.push("account round");
       return Promise.resolve();
     },
-    now: () => {
-      asked.push("clock.now");
-      return Promise.resolve(calls.time);
-    },
+    now: answer("clock.now", () => calls.time),
     log: (text) => {
       asked.push(`log ${text}`);
     },
