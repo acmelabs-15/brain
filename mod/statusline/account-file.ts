@@ -356,9 +356,18 @@ export function withOutcome<Address extends AccountAddress>(
 }
 
 /**
+ * Whether an answer of the address is younger than the age limit (R6.6). An answer a little ahead
+ * of the clock is new; one ahead by more than the interval of its address is not real.
+ */
+export function isAnswerFresh(address: AccountAddress, answeredAt: number, now: number): boolean {
+  return (
+    !isFarAhead(answeredAt, now, ASK_INTERVAL[address]) && now - answeredAt < AGE_LIMIT[address]
+  );
+}
+
+/**
  * The saved figures of the address while they are younger than the age limit (R6.6), else
- * `undefined`: the pills then act as with no account data (DEC-157). An answer a little ahead of
- * the clock is new; one ahead by more than the interval of its address is not real.
+ * `undefined`: the pills then act as with no account data (DEC-157).
  */
 export function freshFigures<Address extends AccountAddress>(
   data: AccountFileData,
@@ -366,14 +375,7 @@ export function freshFigures<Address extends AccountAddress>(
   now: number,
 ): FiguresOf[Address] | undefined {
   const { answeredAt, figures }: AddressRecord<FiguresOf[Address]> = data[address];
-  if (
-    answeredAt === undefined ||
-    isFarAhead(answeredAt, now, ASK_INTERVAL[address]) ||
-    now - answeredAt >= AGE_LIMIT[address]
-  ) {
-    return undefined;
-  }
-  return figures;
+  return answeredAt !== undefined && isAnswerFresh(address, answeredAt, now) ? figures : undefined;
 }
 
 /** The part of `$.fs.stat` that the shared file needs. */
@@ -489,9 +491,9 @@ export async function recordOutcome<Address extends AccountAddress>(
 }
 
 /**
- * The data of the shared file for the pills; `freshFigures` applies the age limits. It costs 2
- * file calls, so a caller reads on a slow timer or after an ask, keeps the data in memory, and
- * applies `freshFigures` at each repaint.
+ * The data of the shared file for the pills. It costs 2 file calls, so a caller reads on a slow
+ * timer or after an ask. The account read puts the figures into the account value with the time
+ * of each answer, and each draw applies the age limits to that value (`isAnswerFresh`).
  */
 export async function readAccountData(file: AccountFile): Promise<AccountFileData> {
   const { data } = await file.read();

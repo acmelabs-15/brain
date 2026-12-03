@@ -1,6 +1,5 @@
-// Two forms of a read beside the draws. A read that the draw keeps (SPEC-010 R6): the draw takes
-// the last answer, and a new read runs beside the draws after a period, one read at a time. The
-// account facts of `account-facts.ts` use it, so no draw after the first one waits for a file.
+// Two forms of a read beside the draws. A read that the draw keeps (SPEC-010 R2.1): the draw
+// takes the last answer, and a new read runs beside the draws after a period, one read at a time.
 // A read that no draw starts (R16.1, `startOneRead`): one read at a time, with one more read
 // after a start that came while it ran. The git read of `git.ts` and the pull request read of
 // `pull-request.ts` use it.

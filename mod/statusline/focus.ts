@@ -28,7 +28,8 @@ export type FocusStop = (typeof focusStops)[number];
 
 /**
  * The facts that the pill hints, the hint keys and a dialog read (R15.4, R16.8). A hint shows only
- * when its action can act now. `ValueFacts` and `DrawFacts` are their two parts.
+ * when its action can act now. They have three parts, by who makes them: `ValueFacts`, the fact
+ * `accountCanRunFastMode` of the account read, and `DrawFacts`.
  */
 export type FocusFacts = {
   /** `$.session.cwd()`: the full path of the directory of the session. */
@@ -78,13 +79,20 @@ export type ValueFacts = Pick<
 
 /**
  * The facts that a draw of the statusline learns: the effort level, whose notes are in the memory
- * of the mod (R2.3), and the cut of the key `t` and the account rule, whose sources the draw
- * reads itself.
+ * of the mod (R2.3), and the cut of the key `t`, whose source the draw reads itself.
  */
-export type DrawFacts = Pick<FocusFacts, "directoryCutOn" | "effort" | "accountCanRunFastMode">;
+export type DrawFacts = Pick<FocusFacts, "directoryCutOn" | "effort">;
 
-/** The facts from their two parts, with one order of the fields: a value is compared as JSON. */
-export function focusFactsOf(value: ValueFacts, draw: DrawFacts): FocusFacts {
+/**
+ * The facts from their three parts, with one order of the fields: a value is compared as JSON.
+ * `accountCanRunFastMode` is the part of the state value `statuslineAccount` (R16.8): the account
+ * read makes it at each read.
+ */
+export function focusFactsOf(
+  value: ValueFacts,
+  draw: DrawFacts,
+  accountCanRunFastMode: boolean,
+): FocusFacts {
   return {
     directory: value.directory,
     directoryNameIsLong: value.directoryNameIsLong,
@@ -93,7 +101,7 @@ export function focusFactsOf(value: ValueFacts, draw: DrawFacts): FocusFacts {
     ...(value.fastRow === undefined ? {} : { fastRow: value.fastRow }),
     ...(value.modelId === undefined ? {} : { modelId: value.modelId }),
     ...(draw.effort === undefined ? {} : { effort: draw.effort }),
-    accountCanRunFastMode: draw.accountCanRunFastMode,
+    accountCanRunFastMode,
     testDialog: value.testDialog,
   };
 }
@@ -110,9 +118,9 @@ export type FocusState = {
   shown: readonly FocusStop[];
   /**
    * The facts that the keys and a dialog read (R16.8). The command of the focus writes them when
-   * the focus starts. While the focus is on, the session read and the gate read write them again
-   * at a change of their part, and a draw writes them after the draw at a change of its part
-   * (`noteFacts`). In the value they are absent while the focus is off.
+   * the focus starts. While the focus is on, the session read, the gate read and the account read
+   * write them again at a change of their part, and a draw writes them after the draw at a
+   * change of its part (`noteFacts`). In the value they are absent while the focus is off.
    */
   facts?: FocusFacts;
   /** The focus stop that has the focus. Absent while the focus is off. */
@@ -175,6 +183,12 @@ export type FocusMemory = {
    */
   valueFacts?: ValueFacts;
   /**
+   * The account can run fast mode (R15.7), as the last account read of this copy of the mod
+   * worked it out from the account value and its clock. Absent before the first account read
+   * ended.
+   */
+  accountCanRunFastMode?: boolean;
+  /**
    * The facts of the last draw of the statusline. Absent before the first draw, and while the mod
    * does not draw.
    */
@@ -206,13 +220,13 @@ export function noteActionDone(memory: FocusMemory, action: Action): void {
 /**
  * The facts of the memory go into a focus state (R16.8), for the write of the focus value: when
  * the command starts the focus, when a read changed its part, and after a draw. Each of the three
- * writes the two parts as this copy of the mod has them now. While a part is absent, in a new
- * copy of the mod before its first read or its first draw, the facts stay as the value has them.
+ * writes the three parts as this copy of the mod has them now. While a part is absent, in a new
+ * copy of the mod before its first reads or its first draw, the facts stay as the value has them.
  */
 export function noteFacts(state: FocusState, memory: FocusMemory): void {
-  const { valueFacts, drawFacts } = memory;
-  if (valueFacts !== undefined && drawFacts !== undefined) {
-    state.facts = focusFactsOf(valueFacts, drawFacts);
+  const { valueFacts, drawFacts, accountCanRunFastMode } = memory;
+  if (valueFacts !== undefined && drawFacts !== undefined && accountCanRunFastMode !== undefined) {
+    state.facts = focusFactsOf(valueFacts, drawFacts, accountCanRunFastMode);
   }
 }
 

@@ -1220,15 +1220,15 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Write R16.7. The account read writes the state value `statuslineAccount`, and the account pills draw from it. The value holds only what the pills draw (agent's choice 81): the share used and the reset time of each usage pill, the figures of the usage credits pill, the weekly limit of the model, each with the time of its answer, and the two facts "the usage credits pill shows" and "usage credits are off". The rule "the account can run fast mode" reads the same value. The rates of R6.3 and the shared file do not change in this task.
 
 **Acceptance criteria:**
-- [ ] A test fails when `statuslineAccount` has a field that is not in the list of R16.7. The value has no token, no handle, no account id and no organization id.
-- [ ] The account pills, the progress icon of the model pill and the rule for fast mode read the state value. No draw reads the login, the config file or the shared file.
-- [ ] The age limits of R6.6 hold at each draw, from the time of each answer in the value.
-- [ ] A session with a token variable, with no login, or with `statuslineAccountData` `off` has the value of "no account data" (R6.7).
-- [ ] The test of success criterion 7 passes with no change.
-- [ ] The replay and the default look check pass with no change of test data.
+- [x] A test fails when `statuslineAccount` has a field that is not in the list of R16.7. The value has no token, no handle, no account id and no organization id.
+- [x] The account pills, the progress icon of the model pill and the rule for fast mode read the state value. No draw reads the login, the config file or the shared file.
+- [x] The age limits of R6.6 hold at each draw, from the time of each answer in the value.
+- [x] A session with a token variable, with no login, or with `statuslineAccountData` `off` has the value of "no account data" (R6.7).
+- [x] The test of success criterion 7 passes with no change.
+- [x] The replay and the default look check pass with no change of test data.
 
 **Verification:**
-- [ ] `bun test mod/statusline`; `bun run validate`.
+- [x] `bun test mod/statusline`; `bun run validate`.
 
 **Files likely touched:**
 - `mod/statusline/account-facts.ts`
@@ -1243,6 +1243,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Task 64: The timer and the clock
+
+**Notes from task 63:** `T63-result.md` in the build results folder has the part "The interface, for tasks 64 and 66", with the list "What the timer of task 64 must do for the account": (1) ask for a draw when an age limit of R6.6 passes: `accountPillInputs` of the account value in the writer's copy at the clock of the tick differs from the one of the last draw; (2) call `writeAccountRule(drawState, focusCalls($), now)` at each tick, which makes no call while its answer is the same; (3) keep the reset times of the account usage pills in the check of the clock texts. `TICKS_PER_ACCOUNT` is 60 ticks of the 1-second timer; with a period of 5 seconds it is 12. Each session read also calls `writeAccountValue`, with no call for the account.
 
 **Description:** Write R16.11 and the new R1.4. The repaint of each second goes. One timer of 5 seconds starts each read that is due: the session read, the git read and the gate read each 5 seconds; the account read and the round of the account data each minute; the pull request read each 5 minutes (agent's choice 68). At each tick the timer works out the texts that follow the clock, with no mods API call, and it calls `$.ui.invalidate("ui.render")` only when one differs from the last draw.
 
@@ -1292,6 +1294,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** S
 
 ## Task 66: The store: the account data moves
+
+**Notes from task 63:** `T63-result.md` in the build results folder has the part "The interface, for tasks 64 and 66". The account read gets the shared data from one call, `AccountFactCalls.accountData`, which is `sharedAccountData($)` in `api.ts`; the move to the store changes that function and the round. "`session.start` writes a stored value into its atom" is `startAccount`: its read gets the data and writes the value, so no second path is necessary. `readAccountFacts` reads no shared data for a session that takes no part (`takesPartInAccountData`); that rule stays in one place.
 
 **Description:** Move the shared account data of R6.5 from the file `statusline-account.json` into the store value `statuslineAccount` (R16.6, agent's choice 82). The fields and the rates of R6.3 do not change. The claim of a round and each answer are writes with `ifVersion`. `session.start` writes the stored figures into the state value `statuslineAccount`. The code for a file that is absent, empty or part-written goes, and so does the `$.process.hookEnv()` read for the data folder of that file.
 

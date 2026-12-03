@@ -1,18 +1,17 @@
 // The draw at the `StatusLine` site (SPEC-010 R1, R2): the gates of R1.2, the reads of the inputs
 // of R2, the layout and the tree. `api.ts` gives the mods API calls and the elements; a test gives
 // a stand-in. When a gate fails, the draw gives what `next(e)` gives, so a person's own command
-// shows unchanged (R1.3). The draw reads the session value, the host value, the repo value and
-// the focus value, and makes no call for what they hold (R16.1). It writes nothing: what it
-// learned of the focus goes through the writer after the draw (R16.4).
+// shows unchanged (R1.3). The draw reads the session value, the account value, the host value,
+// the repo value and the focus value, and makes no call for what they hold (R16.1). It writes
+// nothing: what it learned of the focus goes through the writer after the draw (R16.4).
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { accountFacts, markStale, newAccountFactsState } from "./account-facts";
-import type { AccountFactCalls, AccountFactsState } from "./account-facts";
+import { newAccountMemory } from "./account-facts";
+import type { AccountGetCalls, AccountMemory } from "./account-facts";
 import { accountPillInputs } from "./account-pills";
 import { newStateWriter, writeStateAfterDraw } from "./atoms";
 import type { SessionValue, StateRead, StateWriter } from "./atoms";
 import { effortLevel } from "./effort";
 import type { EffortSources } from "./effort";
-import { accountCanRunFastMode } from "./fast-mode";
 import { focusRows, focusStateOf, focusValueOf, noteDraw, noteFacts, noteNoDraw } from "./focus";
 import type { DrawFacts, FocusMemory } from "./focus";
 import type { FocusCalls } from "./focus-hooks";
@@ -45,11 +44,11 @@ export type SiteProps = {
 
 /**
  * The mods API calls of a draw, each as `api.ts` spells it. The reads of the session value and of
- * the host value are `StateGetCalls`, the read of the repo value is `RepoGetCalls`, and the read
- * of the cut of the key `t` is `CutReadCalls`. The read of the focus value and the calls of the
- * writer are `FocusCalls`. `AccountFactCalls` are the calls of the read of the account facts.
+ * the host value are `StateGetCalls`, the read of the account value is `AccountGetCalls`, the
+ * read of the repo value is `RepoGetCalls`, and the read of the cut of the key `t` is
+ * `CutReadCalls`. The read of the focus value and the calls of the writer are `FocusCalls`.
  */
-export type DrawCalls = AccountFactCalls & {
+export type DrawCalls = {
   /** The text of the name list of the plugin (R5.5). */
   readonly nameListText: () => Promise<string>;
   /** The text of `statusline-font.json` of the font build (R10.6), or `undefined` with none. */
@@ -59,6 +58,7 @@ export type DrawCalls = AccountFactCalls & {
   /** `$.ui.log(text, { to: "debug" })`. */
   readonly log: (text: string) => void;
 } & StateGetCalls &
+  AccountGetCalls &
   RepoGetCalls &
   CutReadCalls &
   FocusCalls;
@@ -75,14 +75,14 @@ export type DrawState = {
   readonly reads: ReadMemory;
   /** What the git read and the pull request read keep between two reads (R16.10, R7). */
   readonly repo: RepoReadMemory;
+  /** What the account read keeps between two reads (R16.3). */
+  readonly account: AccountMemory;
   /** The effort of the last `turn.step` of the main conversation; absent before the first. */
   turnStep?: { readonly effort?: string };
   /** `props.model` of the last live `Welcome` site. */
   welcomeText?: string;
   /** The name list and the font record; `undefined` inside after a failed read of the list. */
   icons?: Promise<Icons | undefined>;
-  /** The login, the config file key and the shared account file, and their read (R2.6, R6). */
-  account?: AccountFactsState;
   /**
    * The rows of the last draw, with the focus as that draw showed it (R16.5). Absent before the
    * first draw of this copy of the mod, and after a draw that gave `next(e)` for a gate.
@@ -102,6 +102,7 @@ export function newDrawState(): DrawState {
     focus: {},
     reads: newReadMemory(),
     repo: newRepoReadMemory(),
+    account: newAccountMemory(),
   };
 }
 
@@ -121,17 +122,6 @@ export function noteTurnStep(state: DrawState, step: TurnStep): void {
 export function noteWelcome(state: DrawState, props: WelcomeProps): void {
   if (props.isLive) {
     state.welcomeText = props.model;
-  }
-}
-
-/**
- * A round of the account data ended (R6.3): the shared account file can hold a new answer, so the
- * next draw starts a new read of the account facts beside it. Before the first draw there is
- * nothing to read again.
- */
-export function noteAccountRound(state: DrawState): void {
-  if (state.account !== undefined) {
-    markStale(state.account);
   }
 }
 
@@ -196,39 +186,33 @@ async function drawRows(
   options: OptionValues,
   props: SiteProps,
 ): Promise<Drawn | NoRows> {
-  const [{ value: session }, { value: host }, { value: repo }, now] = await Promise.all([
-    calls.getState.statuslineSession(),
-    calls.getState.statuslineHost(),
-    calls.getState.statuslineRepo(),
-    settled(calls.now, Date.now()),
-  ]);
+  const [{ value: session }, { value: host }, { value: repo }, { value: account }, now] =
+    await Promise.all([
+      calls.getState.statuslineSession(),
+      calls.getState.statuslineHost(),
+      calls.getState.statuslineRepo(),
+      calls.getState.statuslineAccount(),
+      settled(calls.now, Date.now()),
+    ]);
   // The repo value is `null` outside a git working copy, which is a written value.
-  if (session === undefined || host === undefined || repo === undefined) {
+  if (session === undefined || host === undefined || repo === undefined || account === undefined) {
     return "absent";
   }
   if (host.commandSet || host.isScreenReader || !meetsVersionGate(host.version)) {
     return "gate";
   }
   const { directory, modelId } = session;
-  // The account facts come after the gates, so a draw that gives `next(e)` starts no read of them.
-  state.account ??= newAccountFactsState();
-  const [icon, facts, sessionCut] = await Promise.all([
+  const [icon, sessionCut] = await Promise.all([
     icons(state, calls),
-    accountFacts(state.account, calls, options, now),
     settled(calls.sessionDirectoryCut, undefined),
   ]);
   // The value of the session for the fixed cut of the directory name wins over its option (R15.6).
   const leftOptions: OptionValues =
     sessionCut === undefined ? options : { ...options, statuslineDirectoryCut: sessionCut };
   const rateLimits = session.usageLimits;
-  // The age limits of R6.6 hold at each draw: the facts are a minute old at most, the clock is new.
-  const { account, weeklyPercent } = accountPillInputs({
-    facts,
-    options,
-    rateLimits,
-    ...(modelId === undefined ? {} : { modelId }),
-    now,
-  });
+  // The age limits of R6.6 hold at each draw: the value has the time of each answer, and the
+  // clock is new.
+  const { account: figures, weeklyPercent } = accountPillInputs({ account, rateLimits, now });
   const effortSources = effortSourcesOf(state, session);
   // The level of the session for the Model dialog (R15.7): the level that the dialog set, else
   // the level that the model pill shows.
@@ -249,11 +233,10 @@ async function drawRows(
   const right = rightPills({
     context: session.context,
     rateLimits,
-    ...(account === undefined ? {} : { account }),
-    ...(facts.extraUsageDisabledReason === undefined
-      ? {}
-      : { extraUsageDisabledReason: facts.extraUsageDisabledReason }),
-    hasLogin: facts.hasLogin,
+    ...(figures === undefined ? {} : { account: figures }),
+    // The account value has the full rule of the usage credits pill (R2.6): the login and the
+    // config file. The pill function reads it as its login fact.
+    hasLogin: account.creditsPillShows,
     now,
     options,
     ...icon,
@@ -263,7 +246,6 @@ async function drawRows(
     facts: {
       directoryCutOn: fixedCutOf(leftOptions, "statuslineDirectoryCut").on,
       ...(effort === undefined ? {} : { effort }),
-      accountCanRunFastMode: accountCanRunFastMode({ facts, options, now }),
     },
   };
 }
@@ -294,14 +276,15 @@ async function rowsAtSite(
  * else what `pass` (`next(e)`) gives. With the option off it calls no API. An error goes to the
  * debug log, and the hook then gives `next(e)`. While the keyboard focus is on, each pill without
  * the focus is dim (R15.2), and the hint row of the focused pill shows (R15.4).
- * The draw reads the session value, the host value, the repo value and the focus value, which
- * subscribes the site: a write of one of them draws it again (R16.1). While the session value,
- * the host value or the repo value is absent, the draw gives the rows of its last draw, and
+ * The draw reads the session value, the host value, the repo value, the account value and the
+ * focus value, which subscribes the site: a write of one of them draws it again (R16.1). While
+ * the session value, the host value, the repo value or the account value is absent, the draw
+ * gives the rows of its last draw, and
  * `next(e)` with no last draw (R16.5, agent's choice 78); it learns nothing then.
  * Else it learns the focus stops that the rows show and its part of the facts for the keys, or
  * that the mod does not draw, which ends the focus. It uses them at once, and the write goes
- * after the draw, only at a change (R16.4). The other part of the facts comes from the session
- * read and the gate read (R16.8, `noteFacts`).
+ * after the draw, only at a change (R16.4). The other parts of the facts come from the session
+ * read, the gate read and the account read (R16.8, `noteFacts`).
  */
 export async function drawAtSite<Tree>(input: {
   readonly state: DrawState;

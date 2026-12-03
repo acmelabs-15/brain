@@ -4,8 +4,9 @@ import { statuslineStarter } from "../start";
 import type { AccountRound, StartCalls } from "../start";
 
 // SPEC-010 R1.4 and R9.6: the start function of the feature starts one 1-second timer, which
-// repaints the site and runs the account round of R6 each minute. A change of an option reloads
-// the mod and runs the start again, so a start that runs again keeps one timer only.
+// repaints the site, starts the reads of R16.3 and runs the account round of R6 each minute. A
+// change of an option reloads the mod and runs the start again, so a start that runs again keeps
+// one timer only.
 
 type Timer = { readonly fn: () => void; cancelled: boolean };
 
@@ -13,7 +14,7 @@ type Clock = StartCalls & {
   readonly timers: Timer[];
   readonly repaints: number[];
   /** The reads that the timer started, in their order. */
-  readonly reads: ("session" | "gates")[];
+  readonly reads: ("session" | "gates" | "account")[];
   /** The reads of the repo value that the timer started, in their order. */
   readonly repoReads: ("git" | "pullRequest")[];
   readonly logs: string[];
@@ -25,7 +26,7 @@ type Clock = StartCalls & {
 function standInClock(): Clock {
   const timers: Timer[] = [];
   const repaints: number[] = [];
-  const reads: ("session" | "gates")[] = [];
+  const reads: ("session" | "gates" | "account")[] = [];
   const repoReads: ("git" | "pullRequest")[] = [];
   const logs: string[] = [];
   const live = (): Timer[] => timers.filter((timer) => !timer.cancelled);
@@ -47,6 +48,9 @@ function standInClock(): Clock {
     },
     readPullRequest: () => {
       repoReads.push("pullRequest");
+    },
+    readAccount: () => {
+      reads.push("account");
     },
     everySecond: (fn) => {
       const timer: Timer = { fn, cancelled: false };
@@ -140,6 +144,44 @@ describe("the start function of the statusline (R1.4, R9.6)", () => {
     expect(clock.repoReads).not.toContain("pullRequest");
     clock.tick();
     expect(clock.repoReads.slice(-2)).toEqual(["git", "pullRequest"]);
+  });
+
+  test("with no account round, each 60th tick starts the account read (R16.3)", async () => {
+    const clock = standInClock();
+    await statuslineStarter().start(clock, ON);
+    clock.tick(59);
+    await settle();
+    expect(clock.reads).not.toContain("account");
+    clock.tick();
+    await settle();
+    clock.tick(60);
+    await settle();
+    expect(clock.reads.filter((read) => read === "account")).toHaveLength(2);
+  });
+
+  test("the end of each account round starts the account read, one read for each minute (R16.3)", async () => {
+    const clock = standInClock();
+    const accountReads = (): number => clock.reads.filter((read) => read === "account").length;
+    const pending = Promise.withResolvers<boolean>();
+    let rounds = 0;
+    const round = async (): Promise<void> => {
+      rounds += 1;
+      if (rounds > 1) {
+        await pending.promise;
+      }
+    };
+
+    // The round of the start can save a new answer: the account read follows it.
+    await statuslineStarter().start(clock, ON, () => Promise.resolve(round));
+    expect(accountReads()).toBe(1);
+
+    // The round of the minute still runs: the read waits for its end.
+    clock.tick(60);
+    await settle();
+    expect(accountReads()).toBe(1);
+    pending.resolve(true);
+    await settle();
+    expect(accountReads()).toBe(2);
   });
 
   test("a start that runs again stops the timer of the start before: one timer only", async () => {

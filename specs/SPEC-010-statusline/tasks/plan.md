@@ -153,7 +153,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 60 | The event hooks and the events of the session | task | resolved | 58, 59 | c8349a1e (merge of 3bcee9fb); `bun run check` on 3bcee9fb, the same tree as the merge: 2554 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning, and it lists the three new hooks; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (1 change); the cut of the key `t` is a sixth key of the writer; the token count goes from the copy at a clear only, as R16.5 says; a limit: the error guard `afterPass` of the three hooks that give the answer of `next(e)` has no test (note in task 37) |
 | 61 | The effort level | task | open | 58, 60 | — |
 | 62 | Git and the pull request number as a state value | task | open | 59, 60 | — |
-| 63 | The account value | task | open | 58, 59 | — |
+| 63 | The account value | task | resolved | 58, 59 | 56faee3f (merge of 822edd8d, which holds the merge of the head with tasks 60 and 33); `bun run check` on 822edd8d: 2569 tests pass, 0 fail; the merge adds docs only, and the workspace check passes on it; `bun run validate`: accepted with one approved warning; the replay and the default look check pass with no change of test data; two runs of each long command, the second one after the merge of the head, because the tree was new; the code simplification step ran (2 changes); the agent's choice 93 answers its three questions |
 | 64 | The timer and the clock | task | open | 59, 62, 63 | — |
 | 65 | The store: the pull request entries | task | open | 62 | — |
 | 66 | The store: the account data moves | task | open | 63, 64, 65 | — |
@@ -163,7 +163,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 61, 62, 63 |
+| 1 | 61, 62 |
 | 2 | 64, 65 |
 | 3 | 66 |
 | 4 | 67 |
@@ -177,8 +177,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 Critical path, 10 rows: 62, 64, 66, 67, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
-- Wave 1: `mod/statusline/api.ts` (61, 62, 63)
-- Wave 1: `mod/statusline/draw.ts` (62, 63)
+- Wave 1: `mod/statusline/api.ts` (61, 62)
 - Wave 2: `mod/statusline/api.ts` (64, 65)
 
 Phases that share a wave: none.
