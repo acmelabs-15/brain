@@ -187,6 +187,26 @@ describe('the form of a dialog that fits the band, roomiest first (R15.5; RES-30
   });
 });
 
+describe("a dialog that fits the band in fullscreen rendering (R15.5, DEC-209)", () => {
+  test.each([
+    ["Model", modelDialog("full-210x60"), "main-full-210x60-06-model-dialog"],
+    ["Directory", directoryDialog("full-210x60", 0), "main-full-210x60-23-directory-dialog"],
+  ])(
+    "the %s dialog in a band of 23 rows draws its full form whole, with no other row: the golden state at 210 by 60",
+    (_title, props, id) => {
+      const rows = dialogCellsOf(Dialog({ ...props, fullscreenBand: true }, elements));
+      expect(rows).toHaveLength(20);
+      expect(rows).toEqual(goldenDialogCells(id, "band"));
+    },
+  );
+
+  test("the Model dialog keeps EFFORT beside FAST MODE in a band of 60 rows, where the reference has each control under the one before", () => {
+    const props = { ...modelDialog("full-210x60"), fullscreenBand: true, maxRows: 60 };
+    const rows = dialogCellsOf(Dialog(props, elements));
+    expect(rows).toEqual(goldenDialogCells("main-full-210x60-06-model-dialog", "band"));
+  });
+});
+
 /** The bytes of the pixels of each picture of the tree of a dialog. */
 function imageBytes(props: DialogProps): number[] {
   return rowNodes(Dialog(props, elements))

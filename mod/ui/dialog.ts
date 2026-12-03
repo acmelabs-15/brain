@@ -70,6 +70,11 @@ export type DialogProps = {
   readonly columns: number;
   /** The most rows that the site gives: `maxRows` of the band. */
   readonly maxRows: number;
+  /**
+   * The site is the band in fullscreen rendering: the dialog has its full form at each `maxRows`
+   * (R15.5, DEC-209). Without it the dialog takes the first form that fits the site.
+   */
+  readonly fullscreenBand?: boolean;
 };
 
 /** How the rows of a dialog use the rows of the site. */
@@ -112,6 +117,17 @@ const FORMS: readonly DialogForm[] = [
   { blankRows: false, sideBySide: true, largeTitle: false, oneRow: false },
   ONE_ROW_FORM,
 ];
+
+/**
+ * The full form (R15.5, DEC-209): the blank rows, the 1.5x title, and the two controls of a
+ * `sideBySide` child side by side. The band in fullscreen rendering has no other form.
+ */
+const FULL_FORM: DialogForm = {
+  blankRows: true,
+  largeTitle: true,
+  sideBySide: true,
+  oneRow: false,
+};
 
 /** The dialog is this many columns wide or more, also in a site with fewer columns. */
 const MIN_COLUMNS = 30;
@@ -330,8 +346,10 @@ export function dialogLayout(props: DialogProps): DialogLayout {
   const width = Math.max(MIN_COLUMNS, props.columns) - 1 - 2 - 2 * PADDING;
   const rowsOf = (form: DialogForm): UiCell[][] => contentRows(props, form, width);
   const form =
-    formsOf(props).find((entry) => rowsOf(entry).length + PANEL_ROWS <= props.maxRows) ??
-    ONE_ROW_FORM;
+    props.fullscreenBand === true
+      ? FULL_FORM
+      : (formsOf(props).find((entry) => rowsOf(entry).length + PANEL_ROWS <= props.maxRows) ??
+        ONE_ROW_FORM);
   const content = rowsOf(form);
   return {
     form,
