@@ -33,12 +33,21 @@ import {
 } from "./focus";
 import type { BandFacts, FocusMemory, FocusState, ValueFacts } from "./focus";
 
-/**
- * Draws the site again now (`$.ui.invalidate`), so that a value of the session that an action
- * changed shows at once. It does not throw. No change of the focus calls it: a write of the focus
- * value draws each site that read the value (R16.1).
- */
-export type Repaint = () => void;
+/** What follows the actions of the mod, each as `api.ts` gives it. Neither one throws. */
+export type AfterAction = {
+  /**
+   * Draws the site again now (`$.ui.invalidate`), so that the effort level that an effort call
+   * set shows at once. No change of the focus calls it: a write of the focus value draws each
+   * site that read the value (R16.1).
+   */
+  readonly repaint: () => void;
+  /**
+   * Starts the session read, and does not wait for it. After its own `$.config.set` the mod reads
+   * the value again: its `config.set` hook does not hear the mod's own call (R16.1; RES-308, run
+   * a1). The write of the read draws the site.
+   */
+  readonly readSession: () => void;
+};
 
 /** What the hooks and the draws of the focus use of the memory of one copy of the mod. */
 export type ModMemory = {
@@ -121,21 +130,25 @@ async function closeDialogNotDrawn(
  * log (agent's choice 33), and the next action runs. The memory hears each action whose call
  * worked. The first call starts before this function gives its promise. It never rejects.
  * When the call that opens the pane of a dialog fails, the dialog closes (`closeDialogNotDrawn`).
+ * When a `config.set` call of fast mode or of the model resolved, the session read starts: the
+ * mod shows the new value only after Claude Code gave it (R16.1).
  * After an action that is no call of the pane, the site draws again: the draw learns the effort
- * level that an effort call set, which the memory holds. A new value of the session, such as
- * fast mode, shows when the next session read wrote it (R16.1). A call of the pane follows a
- * change of the focus, whose write draws each site.
+ * level that an effort call set, which the memory holds. A call of the pane follows a change of
+ * the focus, whose write draws each site.
  */
 export async function runActions(
   memory: ModMemory,
   calls: ActionCalls & FocusCalls,
-  repaint: Repaint,
+  after: AfterAction,
   actions: readonly Action[],
 ): Promise<void> {
   try {
     for (const action of actions) {
       if (await runAction(calls, action)) {
         noteActionDone(memory.focus, action);
+        if (action.call === "config.set") {
+          after.readSession();
+        }
       } else if (action.call === "ui.open") {
         await closeDialogNotDrawn(memory, calls);
       }
@@ -144,7 +157,7 @@ export async function runActions(
     calls.log(`statusline action: ${String(error)}`);
   }
   if (actions.some((action) => action.call !== "ui.open" && action.call !== "ui.close")) {
-    repaint();
+    after.repaint();
   }
 }
 
@@ -167,14 +180,14 @@ export type KeyTaken = {
 export async function takeKey(
   memory: ModMemory,
   calls: ActionCalls & FocusCalls,
-  repaint: Repaint,
+  after: AfterAction,
   key: string,
 ): Promise<KeyTaken> {
   const result = await changeFocus(memory.writer, calls, (state) => focusKey(state, key));
   const done =
     result?.actions === undefined
       ? Promise.resolve()
-      : runActions(memory, calls, repaint, result.actions);
+      : runActions(memory, calls, after, result.actions);
   return { taken: result?.taken === true, done };
 }
 

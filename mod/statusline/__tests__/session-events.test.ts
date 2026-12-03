@@ -1,10 +1,18 @@
 import { describe, expect, test } from "bun:test";
 
+import { focusStandIn } from "../../../scripts/statusline/golden/focus-stand-in";
 import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
 import { sessionAtom } from "../atoms";
 import type { SessionValue } from "../atoms";
 import { newDrawState } from "../draw";
-import { afterConfigSet, atSessionMeasure, atSessionState, atTurnStep } from "../session-read";
+import { runActions } from "../focus-hooks";
+import {
+  afterConfigSet,
+  atSessionMeasure,
+  atSessionState,
+  atTurnStep,
+  readSession,
+} from "../session-read";
 import type { UsageReading } from "../session-read";
 import {
   ON,
@@ -140,6 +148,43 @@ describe("config.set (R16.3)", () => {
     expect(await sessionNow()).toMatchObject({ fast: true });
     expect(site.trees).toHaveLength(draws + 1);
   });
+});
+
+describe("a config.set call of the mod itself (R16.1)", () => {
+  test.each([
+    { call: "config.set", key: "fast", value: true },
+    { call: "config.set", key: "model", value: "sonnet" },
+  ] as const)(
+    "the $key call is followed by one session read, when the call resolved",
+    async (action) => {
+      const { host, calls } = await startedSession();
+      const callsAtTheStart = calls.asked.length;
+      const hooks = {
+        ...calls,
+        ...focusStandIn({ model: "opus", fastRow: true, directory: ROOT }, host),
+        // Claude Code raises no `config.set` event for the mod's own call (RES-308, run a1).
+        setConfig: async () => {
+          await Promise.resolve();
+          calls.asked.push("config.set resolved");
+          return {};
+        },
+      };
+      const after = {
+        repaint: () => {},
+        readSession: () => {
+          void readSession(host.memory, calls, ON);
+        },
+      };
+
+      await runActions(host.memory, hooks, after, [action]);
+      await host.settle();
+
+      const asked = calls.asked.slice(callsAtTheStart);
+      expect(
+        asked.filter((name) => name.startsWith("config.set") || name === "session.cwd"),
+      ).toEqual(["config.set resolved", "session.cwd"]);
+    },
+  );
 });
 
 describe("session.state (R16.3)", () => {

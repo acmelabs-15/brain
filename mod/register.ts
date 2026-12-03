@@ -68,7 +68,7 @@ export function register(on: On, options: PluginOptions): void {
     // waits for one read and one write of the focus value before it answers (R16.8).
     on("ui.key", async ($, e, next) => {
       try {
-        if (await takeStatuslineKey($, e)) {
+        if (await takeStatuslineKey($, e, options)) {
           return {};
         }
       } catch (error) {

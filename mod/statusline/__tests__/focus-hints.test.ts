@@ -9,6 +9,7 @@ import type { DrawState, SiteProps } from "../draw";
 import { focusKey, focusStateOf } from "../focus";
 import type { FocusState } from "../focus";
 import { runFocusCommand, takeKey } from "../focus-hooks";
+import type { AfterAction } from "../focus-hooks";
 import { NOW, draw, readAndDraw, standIn, typicalFacts, working } from "./draw-stand-in";
 import type { Node, SessionFacts, StandIn, StandInCalls } from "./draw-stand-in";
 
@@ -83,10 +84,11 @@ function rowsOf(tree: Node): FocusCell[][] {
 /** A step of a person at the prompt: the command of the focus, or a key as `ui.key` names it. */
 type Step = "statusline-focus" | "right";
 
-/** A test has no site to draw again after an action: each test draws the statusline itself. */
-function noRepaint(): void {
-  // Nothing to draw again.
-}
+/**
+ * A test has no site to draw again after an action, and the steps of these tests make no call
+ * that changes the session: each test draws the statusline itself.
+ */
+const NOTHING_AFTER: AfterAction = { repaint: () => {}, readSession: () => {} };
 
 /**
  * The tree that the mod draws after the steps, from the first draw of a session, which comes
@@ -107,7 +109,7 @@ async function drawAfter(
   for (const step of steps) {
     await (step === "statusline-focus"
       ? runFocusCommand(state, hooks)
-      : takeKey(state, hooks, noRepaint, step));
+      : takeKey(state, hooks, NOTHING_AFTER, step));
   }
   const tree = await draw(calls, options, props, state);
   await calls.host.settle();

@@ -547,17 +547,25 @@ export function noteStatuslinePaneClosed($: EngineInterface, e: PaneCloseInput):
 /**
  * A key at the prompt (`ui.key`, R15.3): true when the mod takes the key, so that it does not go
  * on to the prompt (`takeKey`). The hook makes one read and one write of the focus value before
- * it answers (R16.8). The actions of the key run beside the hook.
+ * it answers (R16.8). The actions of the key run beside the hook. After a `$.config.set` of an
+ * action the session read starts: the mod's own call raises no `config.set` hook of the mod
+ * (R16.1).
  */
-export async function takeStatuslineKey($: EngineInterface, e: UiKeyInput): Promise<boolean> {
-  const { taken } = await takeKey(
-    drawState,
-    focusHookCalls($),
-    () => {
+export async function takeStatuslineKey(
+  $: EngineInterface,
+  e: UiKeyInput,
+  options: OptionValues,
+): Promise<boolean> {
+  const after = {
+    repaint: () => {
       repaint($);
     },
-    e.key,
-  );
+    // The read never rejects, and the actions do not wait for it.
+    readSession: () => {
+      void readSession(drawState, valueCalls($), options);
+    },
+  };
+  const { taken } = await takeKey(drawState, focusHookCalls($), after, e.key);
   return taken;
 }
 

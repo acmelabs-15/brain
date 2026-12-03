@@ -26,7 +26,8 @@ import type { DrawState, SiteProps } from "../draw";
 import { focusStateOf } from "../focus";
 import type { FocusState } from "../focus";
 import { drawBand, drawPane, paneClosed, runFocusCommand, takeKey } from "../focus-hooks";
-import type { FocusCalls } from "../focus-hooks";
+import type { AfterAction, FocusCalls } from "../focus-hooks";
+import { readSession } from "../session-read";
 import { draw, readValues, standIn, typicalFacts, working } from "./draw-stand-in";
 import type { Node, StandIn, StandInCalls } from "./draw-stand-in";
 
@@ -249,11 +250,12 @@ export type Mod = {
   /** The props of the `StatusLine` site at its next draw: a test changes them to close a gate. */
   statuslineProps: SiteProps;
   /**
-   * What a key gets to draw the site again after an action (`$.ui.invalidate` in a session). A
-   * test has no such draw: `take` draws each site again after each step. Each call counts in
-   * `repaints`.
+   * What follows the actions of a key, as `api.ts` gives it in a session. `repaint` is
+   * `$.ui.invalidate` there. A test has no such draw: `take` draws each site again after each
+   * step, and each call counts in `repaints`. `readSession` starts the session read, which
+   * follows a `$.config.set` of the mod (SPEC-010 R16.1).
    */
-  readonly repaint: () => void;
+  readonly after: AfterAction;
   repaints: number;
   readonly sites: {
     readonly statusline: StandInSite<Node>;
@@ -286,8 +288,13 @@ export function newMod(screen = "full-210x60", change: Session = {}): Mod {
     hooks,
     band,
     statuslineProps: statusline,
-    repaint: () => {
-      mod.repaints += 1;
+    after: {
+      repaint: () => {
+        mod.repaints += 1;
+      },
+      readSession: () => {
+        void readSession(host.memory, calls, REFERENCE_OPTIONS);
+      },
     },
     repaints: 0,
     sites: {
@@ -349,7 +356,7 @@ export async function take(
   mod: Mod,
   steps: readonly Step[],
 ): Promise<Pick<Drawn, "lastKeyTaken" | "passedKeys">> {
-  const { host, hooks, band, repaint } = mod;
+  const { host, hooks, band, after } = mod;
   let lastKeyTaken: boolean | undefined;
   const passedKeys: Step[] = [];
   for (const step of steps) {
@@ -374,7 +381,7 @@ export async function take(
     } else if (step === "survey") {
       band.hasSurvey = true;
     } else {
-      const { taken, done } = await takeKey(host.memory, hooks, repaint, step);
+      const { taken, done } = await takeKey(host.memory, hooks, after, step);
       lastKeyTaken = taken;
       if (!taken) {
         passedKeys.push(step);
