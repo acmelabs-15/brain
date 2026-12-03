@@ -111,10 +111,11 @@ https://api.anthropic.com/api/oauth/organizations/<org>/prepaid/credits
 ```
 
 - The mod asks the usage address one time each 30 minutes and the credits address one time each 5 minutes. After an answer with status 429, it waits 1 hour before it asks that address again.
-- All sessions of one config folder share one file, `statusline-account.json` in the data folder of the plugin. So they share these rates.
+- All sessions of one config folder share the saved figures and the time of the last request to each address. So they share these rates. The mod keeps this data in the store of the plugin, which Claude Code keeps in the config folder.
+- Before, the mod kept this data in the file `statusline-account.json` in the data folder of the plugin. The mod does not read or write that file now, and you can remove it.
 - The mod never sees the token of the login. Claude Code adds it to the request.
 - A session with no login gets no account data. While `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set, the mod asks no address.
-- A session with `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` set shows no account data, because the token can belong to another account. Such a session asks no address, and it reads and writes no shared file. It has no usage pills in fast mode, and the progress icon of its model pill shows the 7-day limit of Claude Code, not the weekly limit of the model.
+- A session with `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` set shows no account data, because the token can belong to another account. Such a session asks no address, and it reads and writes no shared data. It has no usage pills in fast mode, and the progress icon of its model pill shows the 7-day limit of Claude Code, not the weekly limit of the model.
 - To stop the requests, set `statuslineAccountData` to `off`.
 
 Two cases of the account data are not tested, because no person with such a seat or key was available for the tests. The text below comes from the docs of Claude Code and from tests with dummy values.
