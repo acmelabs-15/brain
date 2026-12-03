@@ -158,12 +158,12 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 65 | The store: the pull request entries | task | open | 62 | — |
 | 66 | The store: the account data moves | task | open | 63, 64, 65 | — |
 | 67 | The screen test, the docs and the Changeset | task | open | 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68 | — |
-| 68 | Three differences from the reference: the plain text name, the pane rows and a pane that fails | task | open | 58 | — |
+| 68 | Three differences from the reference: the plain text name, the pane rows and a pane that fails | task | resolved | 58 | 65731453 (merge of f1098e6a); `bun run check` on f1098e6a: 2523 tests pass, 0 fail, 4 skip; the merge adds docs only, and the workspace check passes on it; the replay passes its 174 states with one new named exception, the rows of the `ui.open` call (DEC-199); `bun run validate`: accepted with one approved warning; `bun run statusline:screen` with `focus.json` and the new `focus-pane.json`: pass, 3 sessions, and the inline pane of the classic renderer shows all 26 rows of the Model dialog; each long command ran one time; the code simplification step ran and found nothing to change; the agent's choices 87 and 89 |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 59, 68 |
+| 1 | 59 |
 | 2 | 60, 63 |
 | 3 | 61, 62 |
 | 4 | 64, 65 |
@@ -179,7 +179,6 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 Critical path, 12 rows: 59, 60, 62, 64, 66, 67, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches:
-- Wave 1: `mod/statusline/api.ts` (59, 68)
 - Wave 2: `mod/statusline/api.ts` (60, 63)
 - Wave 3: `mod/statusline/api.ts` (61, 62)
 - Wave 4: `mod/statusline/api.ts` (64, 65)
