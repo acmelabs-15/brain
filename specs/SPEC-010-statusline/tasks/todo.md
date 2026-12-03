@@ -1328,3 +1328,32 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - `.changeset/` (one new file)
 
 **Scope:** S
+
+## Task 68: Three differences from the reference: the plain text name, the pane rows and a pane that fails
+
+**Description:** Build Peter's three decisions of 2026-12-02 for the dialogs (DEC-198, DEC-199, DEC-200). Each one is a named difference from the prototype of DEC-185. Change R15.5 and R15.6 of the spec so that each rule names its decision. Task 67 writes the user docs for them.
+
+**Notes from the decision records:** (1) DEC-199 does not say how the mod counts "the rows that the dialog needs"; this task defines it in R15.5, as an agent's choice. (2) The replay already has an exception for the rows 25 and 26 of the dialog in the inline pane (`focus-golden.test.ts`, near lines 118 to 124), and its rule text cites `rows: 24`; this task changes that text.
+
+**Acceptance criteria:**
+- [ ] DEC-198: for a directory name with a character that has no raised glyph in the statusline font (the font has them for "!" to "~"), the description of the Directory dialog is one line of plain text with the complete name, 60 px above the first item. Each other name draws as before. One test with a name such as "café".
+- [ ] DEC-199: the mod asks Claude Code for a pane with the rows that the dialog needs, 26 for the Model dialog. The replay gets one named exception for the rows of the recorded `$.ui.open` call, with DEC-199 as its reason; the entry fails when it names no difference in one of its states.
+- [ ] DEC-199: one session of the screen test in the classic renderer shows whether the inline pane gives the 26 rows. The result file says what the pane shows; if the cut stays, the main session tells Peter.
+- [ ] DEC-200: when `$.ui.open` answers that the pane is not placed, or rejects, the dialog closes as Esc does, the focus stays on its pill, and one line goes to the debug log. One test for each of the two answers.
+- [ ] The replay passes with no other new exception, and the default look check passes with no change of test data.
+
+**Verification:**
+- [ ] `bun test mod/statusline mod/ui`; `bun run validate`; `bun run statusline:screen` with the focus plan in both renderers.
+
+**Files likely touched:**
+- `mod/statusline/dialogs.ts`
+- `mod/ui/dialog.ts`
+- `mod/statusline/focus.ts`
+- `mod/statusline/focus-hooks.ts`
+- `mod/statusline/api.ts`
+- `mod/statusline/__tests__/dialogs.test.ts`
+- `mod/statusline/__tests__/focus-hooks.test.ts`
+- `mod/statusline/__tests__/focus-golden.test.ts`
+- `specs/SPEC-010-statusline/spec.md`
+
+**Scope:** S
