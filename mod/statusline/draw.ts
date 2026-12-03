@@ -64,47 +64,46 @@ type ReadCalls = GitCalls & PullRequestCalls & AccountFactCalls;
  * The mods API calls of a draw, each as `api.ts` spells it. The read of the focus value and the
  * calls of the writer are `FocusCalls`.
  */
-export type DrawCalls = ReadCalls &
-  FocusCalls & {
-    /** `$.settings.read({ key: "statusLine" })`: no value with no command (RES-295). */
-    readonly statusLineSetting: () => Promise<unknown>;
-    /** `isScreenReader` of `$.session.info()`; absent reads as false. */
-    readonly isScreenReader: () => Promise<boolean>;
-    /** `platform` of `$.session.info()`: `macos`, `linux`, `wsl`, `windows` or `unknown`. */
-    readonly platform: () => Promise<string | undefined>;
-    /**
-     * `$.env.get("BRAIN_STATUSLINE_TEST_DIALOG")`: `1` turns on the test dialog of the multi
-     * select (R15.8, agent's choice 44).
-     */
-    readonly testDialogVariable: () => Promise<string | undefined>;
-    /** The version of Claude Code from `$.session.version()`. */
-    readonly version: () => Promise<string | undefined>;
-    /** `$.session.cwd()`. */
-    readonly cwd: () => Promise<string>;
-    /** `$.session.model()`. */
-    readonly model: () => Promise<string>;
-    /** `$.session.usage()`, which costs nothing. */
-    readonly usage: () => Promise<UsageReading>;
-    /** `modelLabel` of `$.session.usage({ breakdown: "summary" })`. */
-    readonly modelLabel: () => Promise<string | undefined>;
-    /** The value of the `fast` row of `$.config.list()`: fast mode is on. `undefined` with no row. */
-    readonly fastMode: () => Promise<boolean | undefined>;
-    /**
-     * `$.state.get` of the value `statuslineSessionDirectoryCut`: the fixed cut of the directory
-     * name for this session, which the key `t` sets (R15.6). `undefined` before the first `t`.
-     */
-    readonly sessionDirectoryCut: () => Promise<CutSwitch | undefined>;
-    /** `$.settings.read({ key: "modelSettings" })`. */
-    readonly savedSettings: () => Promise<unknown>;
-    /** The text of the name list of the plugin (R5.5). */
-    readonly nameListText: () => Promise<string>;
-    /** The text of `statusline-font.json` of the font build (R10.6), or `undefined` with none. */
-    readonly fontRecordText: () => Promise<string | undefined>;
-    /** `$.clock.now()`. */
-    readonly now: () => Promise<number>;
-    /** `$.ui.log(text, { to: "debug" })`. */
-    readonly log: (text: string) => void;
-  };
+export type DrawCalls = ReadCalls & {
+  /** `$.settings.read({ key: "statusLine" })`: no value with no command (RES-295). */
+  readonly statusLineSetting: () => Promise<unknown>;
+  /** `isScreenReader` of `$.session.info()`; absent reads as false. */
+  readonly isScreenReader: () => Promise<boolean>;
+  /** `platform` of `$.session.info()`: `macos`, `linux`, `wsl`, `windows` or `unknown`. */
+  readonly platform: () => Promise<string | undefined>;
+  /**
+   * `$.env.get("BRAIN_STATUSLINE_TEST_DIALOG")`: `1` turns on the test dialog of the multi
+   * select (R15.8, agent's choice 44).
+   */
+  readonly testDialogVariable: () => Promise<string | undefined>;
+  /** The version of Claude Code from `$.session.version()`. */
+  readonly version: () => Promise<string | undefined>;
+  /** `$.session.cwd()`. */
+  readonly cwd: () => Promise<string>;
+  /** `$.session.model()`. */
+  readonly model: () => Promise<string>;
+  /** `$.session.usage()`, which costs nothing. */
+  readonly usage: () => Promise<UsageReading>;
+  /** `modelLabel` of `$.session.usage({ breakdown: "summary" })`. */
+  readonly modelLabel: () => Promise<string | undefined>;
+  /** The value of the `fast` row of `$.config.list()`: fast mode is on. `undefined` with no row. */
+  readonly fastMode: () => Promise<boolean | undefined>;
+  /**
+   * `$.state.get` of the value `statuslineSessionDirectoryCut`: the fixed cut of the directory
+   * name for this session, which the key `t` sets (R15.6). `undefined` before the first `t`.
+   */
+  readonly sessionDirectoryCut: () => Promise<CutSwitch | undefined>;
+  /** `$.settings.read({ key: "modelSettings" })`. */
+  readonly savedSettings: () => Promise<unknown>;
+  /** The text of the name list of the plugin (R5.5). */
+  readonly nameListText: () => Promise<string>;
+  /** The text of `statusline-font.json` of the font build (R10.6), or `undefined` with none. */
+  readonly fontRecordText: () => Promise<string | undefined>;
+  /** `$.clock.now()`. */
+  readonly now: () => Promise<number>;
+  /** `$.ui.log(text, { to: "debug" })`. */
+  readonly log: (text: string) => void;
+} & FocusCalls;
 
 /** The facts that change slowly: read at the first draw, at a change of directory and each 5 s. */
 type SlowFacts = {
