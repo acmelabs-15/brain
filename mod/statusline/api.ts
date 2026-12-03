@@ -375,9 +375,9 @@ function stateGetCalls(
 
 /**
  * The mods API calls of the git read and of the pull request read (R2, R2.1, R7, R16.10), with
- * the read of their state value and the calls of the writer. Each call is spelled at its call
- * site. `session.start`, the hooks of the git watch, a new directory and the timer start the two
- * reads.
+ * the read of their state value, the calls of the writer and the calls of the store value
+ * `statuslinePullRequests` (R16.6). Each call is spelled at its call site. `session.start`, the
+ * hooks of the git watch, a new directory and the timer start the two reads.
  */
 function repoCalls($: EngineInterface): GitReadCalls & RepoGetCalls {
   return {
@@ -395,6 +395,14 @@ function repoCalls($: EngineInterface): GitReadCalls & RepoGetCalls {
     read: (path) => $.fs.read(path, { length: 1024 }),
     // The pull request read of R7: `git rev-parse` and `git ls-remote`, no shell (DEC-127).
     run: (argv, init) => $.process.run(argv, init),
+    now: () => $.clock.now(),
+    // The store value of R16.6: the answer of the last pull request read of each working tree.
+    store: {
+      statuslinePullRequests: {
+        get: () => $.store.get("statuslinePullRequests", { isVersioned: true }),
+        set: (value, options) => $.store.set("statuslinePullRequests", value, options),
+      },
+    },
   };
 }
 

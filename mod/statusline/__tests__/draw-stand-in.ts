@@ -222,6 +222,12 @@ export function standIn(
       statuslineAccount: () => host.state.get<AccountValue>(accountAtom.ref),
     },
     readFocus: () => host.state.get<FocusValue>(focusAtom.ref),
+    store: {
+      statuslinePullRequests: {
+        get: () => host.store.get("statuslinePullRequests"),
+        set: (value, options) => host.store.set("statuslinePullRequests", value, options),
+      },
+    },
     statusLineSetting: answer("settings.read statusLine", () => null),
     isScreenReader: answer("session.info", () => false),
     // The focus reference ran on macOS. A test of the Linux items gives its own answer.

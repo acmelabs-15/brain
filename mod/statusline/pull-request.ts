@@ -3,7 +3,9 @@
 // request on GitHub. The number is the N whose `head` is the commit of the remote branch, and it
 // shows only while N also has a `merge` ref (an open pull request). The pull request read runs
 // beside the draws and writes the number into the state value `statuslineRepo` (R16.2), which
-// the git read of `git.ts` writes too. `api.ts` gives `$.process.run`; a test gives a stand-in.
+// the git read of `git.ts` writes too. The end of a read also writes the answer into the store
+// (R16.6, `store.ts`), for each session of the working tree. `api.ts` gives `$.process.run`, the
+// clock and the store calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { writeState } from "./atoms";
 import type { RepoValue, StateWriter, WriterCalls } from "./atoms";
@@ -11,6 +13,8 @@ import { startOneRead } from "./kept-read";
 import type { OneRead } from "./kept-read";
 import { isGitHubRemote } from "./pills-left";
 import type { RepoInput } from "./pills-left";
+import { readPullRequestEntry, writePullRequestEntry } from "./store";
+import type { PullRequestEntry, StoreCalls } from "./store";
 import { pickValue } from "./values";
 import type { OptionValues } from "./values";
 
@@ -29,21 +33,44 @@ export type PullRequestRun = (
 /** The mods API call of the pull request read. */
 export type PullRequestCalls = { readonly run: PullRequestRun };
 
-/** The working tree and the branch of a read. */
-export type PullRequestTarget = { readonly root: string; readonly branch: string };
+/** The working tree, the branch and the remote that a pull request number belongs to. */
+export type PullRequestTarget = {
+  readonly root: string;
+  readonly branch: string;
+  /** The URL of `origin`. */
+  readonly remote: string;
+};
 
-/** The mods API calls of the pull request read, with the calls of the writer. */
-export type PullRequestReadCalls = PullRequestCalls & WriterCalls;
+/**
+ * The mods API calls of the pull request read, with the calls of the writer and of the store
+ * (R16.6).
+ */
+export type PullRequestReadCalls = PullRequestCalls &
+  WriterCalls &
+  StoreCalls & {
+    /** `$.clock.now()`: the time in milliseconds since 1970. */
+    readonly now: () => Promise<number>;
+  };
+
+/** What the pull request read keeps between two reads. */
+export type PullRequestReadMemory = {
+  /** The pull request read: one at a time, so one git process at a time. */
+  readonly pullRequest: OneRead;
+  /** `readAt` of the entry that the last read of this copy of the mod wrote into the store. */
+  pullRequestReadAt?: number;
+};
 
 /** What the pull request read uses of the memory of one copy of the mod. */
 export type PullRequestMemory = {
   readonly writer: StateWriter;
-  /** The pull request read: one at a time, so one git process at a time. */
-  readonly repo: { readonly pullRequest: OneRead };
+  readonly repo: PullRequestReadMemory;
 };
 
 // A read that takes longer stops: the network is slow or git waits for something.
 const RUN_TIMEOUT_MS = 15_000;
+
+// No read starts while the store entry of the working tree is younger (R7.3).
+const ENTRY_YOUNG_MS = 5 * 60_000;
 
 // The read asks the person nothing: no login or passphrase prompt on the terminal, and no login
 // dialog. A saved login and an ssh agent still work; with neither, the read fails and shows no
@@ -117,7 +144,7 @@ async function gitOutput(
  */
 export async function readPullRequest(
   calls: PullRequestCalls,
-  target: PullRequestTarget,
+  target: Pick<PullRequestTarget, "root" | "branch">,
 ): Promise<number | undefined> {
   const remoteBranch = await gitOutput(calls, target.root, [
     "rev-parse",
@@ -139,9 +166,9 @@ export async function readPullRequest(
 }
 
 /**
- * The working tree and the branch to read, or `undefined` when the number cannot show: a switch
- * is off, the host is not GitHub, or no branch is checked out (R7.4). With no git facts there is
- * none.
+ * The working tree, the branch and the remote to read, or `undefined` when the number cannot
+ * show: a switch is off, the host is not GitHub, or no branch is checked out (R7.4). With no git
+ * facts there is none.
  */
 function targetOf(
   repo: RepoValue | undefined,
@@ -152,10 +179,17 @@ function targetOf(
   }
   const on = (key: string): boolean => pickValue(options, key) === "on";
   const branch = repo.branch ?? "";
-  if (!on("statuslinePullRequest") || !on("statuslineRepo") || !isGitHubRemote(repo.remote)) {
+  const remote = repo.remote ?? "";
+  if (!on("statuslinePullRequest") || !on("statuslineRepo") || !isGitHubRemote(remote)) {
     return undefined;
   }
-  return repo.root !== "" && SAFE_BRANCH.test(branch) ? { root: repo.root, branch } : undefined;
+  return repo.root !== "" && SAFE_BRANCH.test(branch)
+    ? { root: repo.root, branch, remote }
+    : undefined;
+}
+
+function keyOf(target: PullRequestTarget): string {
+  return `${target.root}\n${target.branch}\n${target.remote}`;
 }
 
 /**
@@ -167,9 +201,7 @@ export function pullRequestKey(
   options: OptionValues,
 ): string | undefined {
   const target = targetOf(repo, options);
-  return target === undefined
-    ? undefined
-    : `${target.root}\n${target.branch}\n${repo?.remote ?? ""}`;
+  return target === undefined ? undefined : keyOf(target);
 }
 
 /** The git facts with this pull request number, or with none. The number is the last field. */
@@ -179,12 +211,44 @@ export function withPullRequest(repo: RepoInput, number: number | undefined): Re
 }
 
 /**
+ * The store entry of the working tree for this branch and remote (R16.6), or `undefined`: with
+ * none, and when the store cannot be read. The read then runs as with no entry.
+ */
+async function storedEntry(
+  calls: PullRequestReadCalls,
+  target: PullRequestTarget,
+): Promise<PullRequestEntry | undefined> {
+  try {
+    return await readPullRequestEntry(calls, target);
+  } catch (error) {
+    calls.log(`statusline store statuslinePullRequests: not read, ${String(error)}`);
+    return undefined;
+  }
+}
+
+/**
+ * A store entry stops a read while it is younger than 5 minutes (R7.3). The entry that the last
+ * read of this copy of the mod wrote stops none: the timer of the copy gives the period of that
+ * read. An entry with a time after the clock time is not young: the clock went back.
+ */
+function stopsRead(entry: PullRequestEntry, memory: PullRequestMemory, now: number): boolean {
+  const age = now - entry.readAt;
+  const isOwn = entry.readAt === memory.repo.pullRequestReadAt;
+  return !isOwn && age >= 0 && age < ENTRY_YOUNG_MS;
+}
+
+/**
  * One pull request read and the write of its number (R7.1, R16.2). The read is for the git facts
- * that the writer's copy has when it starts. At its end it changes only the number, in the value
- * that the copy has then: a git read that wrote in that time keeps its facts. A change of the
- * working tree, the branch or the remote during the read drops the answer: it belongs to the old
- * branch. Where the number cannot show, no read runs. It never rejects: an error goes to the
- * debug log, and the value stays.
+ * that the writer's copy has when it starts. Where the number cannot show, no read runs.
+ * - First the store entry of the working tree (R16.6): the number of an entry of the same branch
+ *   and remote shows at once, and no git command runs while that entry is younger than 5 minutes
+ *   (R7.3). So the sessions of a working tree share one read.
+ * - Then the read. At its end it changes only the number, in the value that the copy has then: a
+ *   git read that wrote in that time keeps its facts. A change of the working tree, the branch or
+ *   the remote during the read drops the answer: it belongs to the old branch.
+ * - A read that wrote its number also writes the entry of the working tree into the store.
+ *
+ * It never rejects: an error goes to the debug log, and the value stays.
  */
 async function readAndWritePullRequest(
   memory: PullRequestMemory,
@@ -192,19 +256,41 @@ async function readAndWritePullRequest(
   options: OptionValues,
 ): Promise<void> {
   try {
-    const { copy } = memory.writer;
-    const before = copy.statuslineRepo;
-    const target = targetOf(before, options);
+    const { writer } = memory;
+    const target = targetOf(writer.copy.statuslineRepo, options);
     if (target === undefined) {
       return;
     }
+    const key = keyOf(target);
+    /**
+     * Writes the number into the value that the copy has now, with no step between. False when
+     * the copy has no more the working tree, the branch and the remote of the start.
+     */
+    const writeNumber = async (number: number | undefined): Promise<boolean> => {
+      const repo = writer.copy.statuslineRepo;
+      if (repo === undefined || repo === null || pullRequestKey(repo, options) !== key) {
+        return false;
+      }
+      await writeState(writer, calls, "statuslineRepo", withPullRequest(repo, number));
+      return true;
+    };
+    const stored = await storedEntry(calls, target);
+    if (stored !== undefined) {
+      await writeNumber(stored.number ?? undefined);
+      if (stopsRead(stored, memory, await calls.now())) {
+        return;
+      }
+    }
     const number = await readPullRequest(calls, target);
-    const repo = copy.statuslineRepo;
-    const isSameBranch = pullRequestKey(repo, options) === pullRequestKey(before, options);
-    if (repo === undefined || repo === null || !isSameBranch) {
+    if (!(await writeNumber(number))) {
       return;
     }
-    await writeState(memory.writer, calls, "statuslineRepo", withPullRequest(repo, number));
+    const { root, branch, remote } = target;
+    const entry = { branch, remote, number: number ?? null, readAt: await calls.now() };
+    memory.repo.pullRequestReadAt = entry.readAt;
+    if (!(await writePullRequestEntry(calls, root, entry))) {
+      calls.log("statusline store statuslinePullRequests: not written");
+    }
   } catch (error) {
     calls.log(`statusline read of the pull request number: ${String(error)}`);
   }
@@ -213,7 +299,8 @@ async function readAndWritePullRequest(
 /**
  * The pull request read, which writes the pull request number of the state value
  * `statuslineRepo` (R7.3, R16.2). `session.start`, a new branch and the timer start it, and none
- * waits for it. One read runs at a time (`startOneRead`). It never rejects.
+ * waits for it. Each start reads the store entry of the working tree first (R16.6). One read
+ * runs at a time (`startOneRead`). It never rejects.
  */
 export function readRepoPullRequest(
   memory: PullRequestMemory,
