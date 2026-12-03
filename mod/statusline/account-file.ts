@@ -491,9 +491,9 @@ export async function recordOutcome<Address extends AccountAddress>(
 }
 
 /**
- * The data of the shared file for the pills; `freshFigures` applies the age limits. It costs 2
- * file calls, so a caller reads on a slow timer or after an ask, keeps the data in memory, and
- * applies `freshFigures` at each repaint.
+ * The data of the shared file for the pills. It costs 2 file calls, so a caller reads on a slow
+ * timer or after an ask. The account read puts the figures into the account value with the time
+ * of each answer, and each draw applies the age limits to that value (`isAnswerFresh`).
  */
 export async function readAccountData(file: AccountFile): Promise<AccountFileData> {
   const { data } = await file.read();
