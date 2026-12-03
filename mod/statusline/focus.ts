@@ -8,7 +8,7 @@
 import { hintCells } from "../ui/hints";
 import type { HintName } from "../ui/hints";
 import type { Action } from "./actions";
-import { DIALOG_PANE, dialogKey, dialogOf, dialogPane } from "./dialogs";
+import { DIALOG_PANE, dialogKey, dialogOf, dialogPane, movedOneRow } from "./dialogs";
 import type { DialogSite, DialogState } from "./dialogs";
 import { canChangeFastMode, isHaiku } from "./fast-mode";
 import type { Cell } from "./layout";
@@ -243,6 +243,11 @@ export type FocusMemory = {
    * such cut waits for the timer.
    */
   cutOffAt?: number;
+  /**
+   * The timer of a move of the body of a dialog (R16.11, agent's choice 128): `$.clock.every`
+   * with 30 ms. Absent while no move runs. A reload of the mod stops it.
+   */
+  moveTimer?: { readonly cancel: () => void };
 };
 
 /**
@@ -496,6 +501,26 @@ function openDialogKey(
   state.dialog = undefined;
   state.stop = undefined;
   return { taken: true, changed: true, actions: result.actions };
+}
+
+/**
+ * True while the body of the open dialog moves to a target row (R15.5): the timer of a move runs
+ * for it (R16.11).
+ */
+export function isBodyMoving(state: Readonly<FocusState>): boolean {
+  return state.dialog?.bodyTarget !== undefined;
+}
+
+/**
+ * A tick of the timer of a move (R16.11): the body of the open dialog moves 1 row to its target
+ * row. It gives true while the move goes on after this tick. It gives false at the target row,
+ * and when it finds no move: Enter, Esc, the wheel or a closed dialog ended it.
+ */
+export function stepMove(state: FocusState): boolean {
+  if (state.dialog !== undefined) {
+    state.dialog = movedOneRow(state.dialog);
+  }
+  return isBodyMoving(state);
 }
 
 /**

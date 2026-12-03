@@ -31,9 +31,16 @@ export type ModelControl = "model" | "effort" | "fastMode";
 type DialogBodyState = {
   /**
    * The first body row of the dialog in the band in fullscreen rendering: the first row of its
-   * controls that the body shows, counted from 0. A key in the dialog writes it. Absent: 0.
+   * controls that the body shows, counted from 0. A key in the dialog and a tick of the timer of
+   * a move write it. Absent: 0.
    */
   readonly bodyRow?: number;
+  /**
+   * The row that the body moves to, row by row, only while a move runs (R15.5, R16.11). A key
+   * that leaves its control or its item outside the body writes it, and the tick that gets to it
+   * removes it. A draw does not read it.
+   */
+  readonly bodyTarget?: number;
 };
 
 /** What an open dialog of each kind holds, with the pill that owns it. */
@@ -528,11 +535,39 @@ export function dialogProps(
 const BODY_KEYS: ReadonlySet<string> = new Set(["up", "down", "left", "right", "space"]);
 
 /**
- * A dialog with its first body row after a key at a site (R15.5, DEC-209). When the control or
- * the item of the key does not show whole, the body scrolls to it by the fewest rows that show
- * it whole, in one step. The key and the draw work the rows out with the same plain functions of
- * `mod/ui` (R16.8). At a site where the dialog shows whole, the row stays 0. It gives the same
- * object when the row does not change, and for a caller that does not know the site.
+ * A dialog with its body on the way from its first body row to the row `target` (R15.5, agent's
+ * choice 120): the body moves `rows` rows nearer, and not past the target. The dialog holds the
+ * target row only while its body is not there, so a body at its target has no move. It gives
+ * the same object when nothing changes. A value is JSON, so a field that is `undefined` is absent.
+ */
+function movedToward(dialog: DialogState, target: number, rows: number): DialogState {
+  const { bodyRow = 0 } = dialog;
+  const distance = target - bodyRow;
+  const next = bodyRow + Math.sign(distance) * Math.min(rows, Math.abs(distance));
+  const bodyTarget = next === target ? undefined : target;
+  return next === bodyRow && bodyTarget === dialog.bodyTarget
+    ? dialog
+    : { ...dialog, bodyRow: next, bodyTarget };
+}
+
+/**
+ * A dialog after a tick of the timer of a move (R16.11): its body is 1 row nearer to its target
+ * row, and at the target row the move ends. A dialog with no move stays as it is.
+ */
+export function movedOneRow(dialog: DialogState): DialogState {
+  return dialog.bodyTarget === undefined ? dialog : movedToward(dialog, dialog.bodyTarget, 1);
+}
+
+/**
+ * A dialog with its body after a key at a site (R15.5, DEC-209). When the control or the item of
+ * the key does not show whole, the body scrolls to it, by the fewest rows that show it whole.
+ * - The body moves row by row: 1 row with the key, and the dialog holds the target row for the
+ *   timer of a move. A key in a move gives a new target row, and the body goes on from the row
+ *   where it is. A key whose control or item shows whole ends a move.
+ * - With reduced motion the body jumps to the target row in one step.
+ * The key and the draw work the rows out with the same plain functions of `mod/ui` (R16.8). At a
+ * site where the dialog shows whole, the row stays 0. It gives the same object when nothing
+ * changes, for a key that is no key of the body, and for a caller that does not know the site.
  */
 function scrolledToKey(
   dialog: DialogState,
@@ -544,9 +579,8 @@ function scrolledToKey(
     return dialog;
   }
   const { body } = dialogLayout(dialogProps(dialog, facts, site));
-  const { bodyRow = 0 } = dialog;
-  const next = bodyRowAfterKey(body, bodyRow);
-  return next === bodyRow ? dialog : { ...dialog, bodyRow: next };
+  const target = bodyRowAfterKey(body, dialog.bodyRow ?? 0);
+  return movedToward(dialog, target, facts.reducedMotion ? Number.POSITIVE_INFINITY : 1);
 }
 
 /**
