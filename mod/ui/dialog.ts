@@ -518,11 +518,12 @@ function fullFormLayout(props: DialogProps, width: number): DialogLayout {
   const shown = rowsOf(units).slice(first, first + body.shown);
   const marks = { above: first > 0, below: first + body.shown < body.rows };
   const panel = panelRows([...header, ...withMarks(shown, marks, width), ...footer], width);
+  const tallerThanBand = room < tallest;
   return {
     form: FULL_FORM,
     rows: room > tallest ? [...panel, [{ char: BLANK }]] : panel,
-    fits: room >= tallest && [...header, ...shown, ...footer].every((row) => row.length <= width),
-    tallerThanBand: room < tallest,
+    fits: !tallerThanBand && [...header, ...shown, ...footer].every((row) => row.length <= width),
+    tallerThanBand,
     body,
   };
 }
