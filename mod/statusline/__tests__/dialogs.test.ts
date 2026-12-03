@@ -220,10 +220,10 @@ describe('the calls of the Model dialog (R15.7, DEC-189; RES-303, "The calls eac
   });
 });
 
-describe("the effort level that the Model dialog set (R15.7, R2.3)", () => {
-  // The model pill learns a new effort level only at the next `turn.step`. Until then the dialog
-  // opens with the level that its own effort call set: with the old level chosen, Enter makes no
-  // call for it, and the person cannot set the old level again.
+describe("the effort level that the Model dialog opens with (R15.7, R16.9)", () => {
+  // The dialog keeps no effort level of its own: it opens with the effort level of the model
+  // pill. The model pill learns a new effort level from a note of Claude Code, and the stand-in
+  // changes no session: no note follows the effort call of the dialog here.
   const { band } = SCREENS["full-210x60"] as (typeof SCREENS)[string];
   // In the Model dialog: EFFORT from medium to max, then Enter.
   const SET_MAX: readonly Step[] = [...OPEN_MODEL, "down", "right", "right", "right", "return"];
@@ -238,34 +238,17 @@ describe("the effort level that the Model dialog set (R15.7, R2.3)", () => {
     return chosenValues(props).Effort;
   }
 
-  test("the dialog opens with that level until the next turn.step, which gives the level of the session", async () => {
+  test("after its own effort call the dialog opens with the effort level of the model pill, and with the new one after the next note", async () => {
     const mod = await startedMod();
 
     await take(mod, SET_MAX);
     const afterTheCall = await effortAtOpen(mod);
-    // A draw between two keys keeps the level.
-    await mod.sites.statusline.draw();
-    const afterADraw = await effortAtOpen(mod);
-    // The person typed `/effort low`, and the next turn started.
+    // The next turn started with the effort level `low`.
     noteTurnStep(mod.host.memory, { effort: "low" });
     await mod.sites.statusline.draw();
     const afterTheStep = await effortAtOpen(mod);
 
-    expect({ afterTheCall, afterADraw, afterTheStep }).toEqual({
-      afterTheCall: "max",
-      afterADraw: "max",
-      afterTheStep: "low",
-    });
-  });
-
-  test("an effort call that failed sets no level: the dialog opens with the level of the session", async () => {
-    const mod = await startedMod("full-210x60", {
-      actions: { runEffortCommand: () => Promise.reject(new Error("no command effort")) },
-    });
-
-    await take(mod, SET_MAX);
-
-    expect(await effortAtOpen(mod)).toBe("medium");
+    expect({ afterTheCall, afterTheStep }).toEqual({ afterTheCall: "medium", afterTheStep: "low" });
   });
 });
 

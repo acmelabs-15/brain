@@ -53,9 +53,9 @@ export type FocusFacts = {
   /** `$.session.model()`. */
   readonly modelId?: string;
   /**
-   * The effort level of the session, which the Model dialog opens with (R15.7): the level that
-   * the dialog set last (`FocusMemory.effortSet`), else the level of the model pill (R2.3). Absent
-   * for a model with no effort level.
+   * The effort level of the session, which the Model dialog opens with (R15.7): the effort level
+   * of the model pill (R16.9). The dialog keeps no effort level of its own. Absent for a model
+   * with no effort level.
    */
   readonly effort?: string;
   /** The account can run fast mode, by the account data (R15.7, `accountCanRunFastMode`). */
@@ -179,29 +179,7 @@ export type FocusMemory = {
    * does not draw.
    */
   drawFacts?: DrawFacts;
-  /**
-   * The effort level that the last effort call of the Model dialog set (R15.7). The model pill
-   * learns a new level only at the next `turn.step` (R2.3). Until then this level is the level
-   * of the session for the dialog, as in the prototype, which keeps the values that its dialog
-   * applied. Absent before the first effort call, and from the next `turn.step` on. It is no
-   * field of the state value: the effort level of the model pill takes its place (R16.9).
-   */
-  effortSet?: string;
 };
-
-/**
- * An action of a key or of a dialog whose mods API call worked (`runAction`). The memory keeps the
- * level of an effort call: the Model dialog then opens with it chosen, also before the next draw.
- */
-export function noteActionDone(memory: FocusMemory, action: Action): void {
-  if (action.call !== "command.run") {
-    return;
-  }
-  memory.effortSet = action.args;
-  if (memory.drawFacts !== undefined) {
-    memory.drawFacts = { ...memory.drawFacts, effort: action.args };
-  }
-}
 
 /**
  * The facts of the memory go into a focus state (R16.8), for the write of the focus value: when

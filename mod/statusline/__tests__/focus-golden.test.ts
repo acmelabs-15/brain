@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import { focusStateIds, loadFocusState } from "../../../scripts/statusline/golden/focus-file";
 import type {
   FocusCell,
+  FocusRowCell,
   FocusSite,
   FocusState,
 } from "../../../scripts/statusline/golden/focus-file";
@@ -109,6 +110,39 @@ function paneColumns(state: FocusState): number | undefined {
   return state.blocks.find((block) => block.site === "pane")?.width;
 }
 
+/** The column at which a word starts in a row of a state; -1 with no such word. */
+function columnOf(cells: readonly FocusRowCell[], word: string): number {
+  const chars = cells.map((cell) => cell?.char ?? " ");
+  return chars.findIndex((_, at) => chars.slice(at, at + word.length).join("") === word);
+}
+
+/** True for a row with no letter of a text: a row of the outlines of a segment control. */
+function isOutlineRow(cells: readonly FocusRowCell[] = []): boolean {
+  return !cells.some((cell) => /[a-z]/iu.test(cell?.char ?? ""));
+}
+
+/**
+ * True for a cell of the value `medium` or of the value `max` in the EFFORT control of a state.
+ * A chosen value has its color and its outline in these cells: the row of the values and the
+ * outline row at each side of it, from 2 columns before the value to 3 columns after it.
+ */
+function isEffortValueCell({ at, row, column }: Difference, state: FocusState): boolean {
+  const block = state.blocks.find((entry) => entry.site === at);
+  // Column 0 of a site is the column `x` of its rows in the state.
+  const rows = block?.rows.map((cells) => cells.slice(block.x)) ?? [];
+  const values = rows.findIndex((cells) => columnOf(cells, "xhigh") !== -1);
+  if (row === undefined || column === undefined || values === -1) {
+    return false;
+  }
+  if (row !== values && !(Math.abs(row - values) === 1 && isOutlineRow(rows[row]))) {
+    return false;
+  }
+  return ["medium", "max"].some((value) => {
+    const start = columnOf(rows[values] ?? [], value);
+    return column >= start - 2 && column <= start + value.length + 2;
+  });
+}
+
 /** The differences of the reference that a rule names. Each other difference is a defect. */
 const EXCEPTIONS: readonly Exception[] = [
   {
@@ -139,6 +173,12 @@ const EXCEPTIONS: readonly Exception[] = [
       at === "calls" &&
       ((drawn === undefined && isDeepStrictEqual(reference, OPEN_PANE)) ||
         (reference === undefined && isDeepStrictEqual(drawn, openPane(MODEL_DIALOG_ROWS)))),
+  },
+  {
+    states: /^main-[a-z]+-\d+x\d+-(?:32|34|37)-/u,
+    what: "The chosen value of the EFFORT control of the Model dialog, in the band and in the pane: the build has `medium` chosen, and the reference has `max`.",
+    rule: "R16.9 (agent's choice 73): the Model dialog opens with the effort level of the model pill and keeps no effort level of its own. The stand-in changes no session, so no `Welcome` draw follows the effort call of state 21, and the model pill stays at `medium`. Each other cell of the dialog is compared.",
+    names: isEffortValueCell,
   },
   {
     states: /^main-[a-z]+-\d+x\d+-(?:2[1-9]|3\d)-/u,

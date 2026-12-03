@@ -116,16 +116,12 @@ export function newDrawState(): DrawState {
   return { writer: newStateWriter(), focus: {}, reads: newReadMemory() };
 }
 
-/**
- * A `turn.step` of the main conversation: its typed effort wins from now on (R2.3), also over
- * the level that the Model dialog set before it (R15.7).
- */
+/** A `turn.step` of the main conversation: its typed effort wins from now on (R2.3). */
 export function noteTurnStep(state: DrawState, step: TurnStep): void {
   if (step.agentId !== undefined) {
     return;
   }
   state.turnStep = typeof step.effort === "string" ? { effort: step.effort } : {};
-  state.focus.effortSet = undefined;
 }
 
 /** The text of a live `Welcome` site: the first source of the effort chain (R2.3). */
@@ -288,10 +284,8 @@ async function drawRows(
     now,
   });
   const repo = withPullRequest(state, calls, { repo: slow.repo, options, now });
+  // The model pill shows this effort level, and the Model dialog opens with it (R16.9).
   const effort = effortLevel(effortFieldsOf(state, session));
-  // The level of the session for the Model dialog (R15.7): the level that the dialog set, else
-  // the level that the model pill shows.
-  const dialogEffort = state.focus.effortSet ?? effort;
   const left = leftPills({
     directory,
     ...(repo === undefined ? {} : { repo }),
@@ -321,7 +315,7 @@ async function drawRows(
     rows: statuslineRows({ left, right, columns: props.columns, maxRows: props.maxRows }),
     facts: {
       directoryCutOn: fixedCutOf(leftOptions, "statuslineDirectoryCut").on,
-      ...(dialogEffort === undefined ? {} : { effort: dialogEffort }),
+      ...(effort === undefined ? {} : { effort }),
       accountCanRunFastMode: accountCanRunFastMode({ facts, options, now }),
     },
   };
