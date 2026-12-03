@@ -191,20 +191,22 @@ const starter = statuslineStarter();
 
 /**
  * The command of the keyboard focus (R15.1): `immediate`, so it also runs while a turn runs
- * (agent's choice 29). With the option `statusline` off the mod registers no command, as it calls
- * no API then. A start that runs again registers the name again, which replaces it. It never
- * rejects: an error goes to the debug log.
+ * (agent's choice 29). The mod registers it in each session, also with the switch `statusline`
+ * off at the scope (task 84): the setup binds Ctrl+X S in the one `keybindings.json` of the
+ * config folder, so the key runs the command in each project, and with no command Claude Code
+ * answers "Unknown command: /statusline-focus". While the switch is off, the command is hidden:
+ * the typeahead and `/help` do not list it, and a run of it does nothing
+ * (`toggleStatuslineFocus`). A start that runs again registers the name again, which replaces it.
+ * It never rejects: an error goes to the debug log.
  */
 async function registerFocusCommand($: EngineInterface, options: OptionValues): Promise<void> {
-  if (!isStatuslineOn(options)) {
-    return;
-  }
   try {
     await $.command.register({
       // `claude plugin validate` reads the name only as a literal; `satisfies` holds it to `focus.ts`.
       name: "statusline-focus" satisfies typeof focusCommand,
       description: "Start or end the keyboard focus of the statusline",
       immediate: true,
+      ...(isStatuslineOn(options) ? {} : { isHidden: true }),
     });
   } catch (error) {
     $.ui.log(`statusline focus command: ${String(error)}`, { to: "debug" });
@@ -619,8 +621,15 @@ export async function drawStatuslinePane(
   return tree ?? next();
 }
 
-/** A run of the command of the keyboard focus (R15.1, `runFocusCommand`). */
-export function toggleStatuslineFocus($: EngineInterface): void {
+/**
+ * A run of the command of the keyboard focus (R15.1, `runFocusCommand`). While the switch
+ * `statusline` is off at the scope, or the statusline font is not set up, the run does nothing
+ * and calls no API (task 84).
+ */
+export function toggleStatuslineFocus($: EngineInterface, registered: OptionValues): void {
+  if (!isStatuslineOn(optionsNow(drawState, registered))) {
+    return;
+  }
   // The run never rejects.
   void runFocusCommand(drawState, focusHookCalls($));
 }
