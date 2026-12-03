@@ -49,6 +49,8 @@ export type AccountFactCalls = {
    * when the store did not answer.
    */
   readonly accountData: () => Promise<AccountFileData | undefined>;
+  /** `$.ui.log(text, { to: "debug" })`. */
+  readonly log: (text: string) => void;
 };
 
 /**
@@ -60,8 +62,8 @@ export type AccountFacts = AccountSession & {
   /** `cachedExtraUsageDisabledReason` of the config file; absent when the key is absent. */
   readonly extraUsageDisabledReason?: string | null;
   /**
-   * The shared account data; absent when the store did not answer, and for a session that takes
-   * no part in the account data.
+   * The shared account data; absent for a session that takes no part in the account data, and
+   * when the store answered no read yet.
    */
   readonly data?: AccountFileData;
 };
@@ -86,6 +88,10 @@ function withLogin(tokenVariableSet: boolean): AccountSession {
  *   variable takes no part (DEC-188): it keeps its usage credits pill, with no amounts.
  * - A config file that cannot be read keeps the answer of `previous`, the read before, so a file
  *   that Claude Code writes at that moment does not change the pill.
+ * - A store that does not answer keeps the shared data of `previous` too, and one line goes to
+ *   the debug log. A store call can reject when another session holds the lock of the store, and
+ *   one such read must not take the account figures off the pills for a minute. The age limits
+ *   of R6.6 hold for the kept data, as for each other.
  */
 export async function readAccountFacts(
   calls: AccountFactCalls,
@@ -105,15 +111,20 @@ export async function readAccountFacts(
   if (!hasLogin) {
     return session;
   }
-  const [reason, data] = await Promise.all([
+  const takesPart = takesPartInAccountData(options, session);
+  const [reason, stored] = await Promise.all([
     showsCreditsPill
       ? settled(
           async () => extraUsageDisabledReasonOf(await calls.configText()),
           previous?.extraUsageDisabledReason,
         )
       : undefined,
-    takesPartInAccountData(options, session) ? settled(calls.accountData, undefined) : undefined,
+    takesPart ? settled(calls.accountData, undefined) : undefined,
   ]);
+  if (takesPart && stored === undefined) {
+    calls.log("statusline store statuslineAccount: not read");
+  }
+  const data = takesPart ? (stored ?? previous?.data) : undefined;
   return {
     ...session,
     ...(reason === undefined ? {} : { extraUsageDisabledReason: reason }),

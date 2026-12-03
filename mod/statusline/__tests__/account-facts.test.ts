@@ -67,6 +67,9 @@ function standIn(change: Partial<AccountFactCalls> = {}): StandIn {
       asked.push("store.get statuslineAccount");
       return Promise.resolve(calls.file);
     },
+    log: (text) => {
+      asked.push(`log ${text}`);
+    },
     ...change,
   };
   return calls;
@@ -202,8 +205,8 @@ describe("what one read gives", () => {
     expect(calls.asked).not.toContain("store.get statuslineAccount");
   });
 
-  test("a shared file that cannot be read gives no account data", async () => {
-    const calls = standIn({ accountData: () => Promise.reject(new Error("no file")) });
+  test("a store that does not answer the first read gives no account data", async () => {
+    const calls = standIn({ accountData: () => Promise.reject(new Error("no lock")) });
     expect(await readAccountFacts(calls, ON)).toEqual({
       hasLogin: true,
       tokenVariableSet: false,
@@ -386,6 +389,32 @@ describe("the account read and the state value statuslineAccount (R16.3, R16.7)"
 
     expect(calls.asked).toContain("log statusline account data: Error: refused");
     expect(await accountNow(calls)).toMatchObject({ version: 1 });
+  });
+
+  test("a store read that rejects keeps the figures of the read before in the value, and one line goes to the debug log", async () => {
+    let storeRejects = false;
+    const calls = sharedStandIn(
+      {
+        accountData: () =>
+          storeRejects
+            ? Promise.reject(new Error("the store lock timed out"))
+            : Promise.resolve(fullFile),
+      },
+      fullSession,
+    );
+    const memory = newDrawState();
+    await readAccount(memory, calls, ON);
+    const before = await accountNow(calls);
+
+    // Another session holds the lock of the store at the read of the next minute.
+    storeRejects = true;
+    await readAccount(memory, calls, ON);
+
+    expect(before.value?.credits?.leftUsd).toBe(170);
+    expect(await accountNow(calls)).toEqual(before);
+    expect(calls.asked.filter((name) => name.startsWith("log "))).toEqual([
+      "log statusline store statuslineAccount: not read",
+    ]);
   });
 
   test("a start while a read runs gives one more read after it", async () => {
