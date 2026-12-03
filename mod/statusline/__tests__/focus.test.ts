@@ -1,12 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { FOCUS_ACTION } from "../../../scripts/statusline/setup/keybinding";
-import { newDrawState } from "../draw";
-import type { DrawCalls, SiteProps } from "../draw";
+import type { SiteProps } from "../draw";
 import { focusCommand, focusKey, newFocusState, toggleFocus } from "../focus";
 import type { FocusState, FocusStop } from "../focus";
-import { ENGINE, draw } from "./draw-stand-in";
-import { REFERENCE_OPTIONS, RUNS, SCREENS, session } from "./focus-reference";
+import { ENGINE } from "./draw-stand-in";
+import { SCREENS, focusNow, startedMod, take } from "./focus-reference";
 
 // SPEC-010 R15.1 to R15.3: the keyboard focus of the statusline. The command `statusline-focus`
 // starts and ends it, and Left and Right move it between its two focus stops. The focus state is
@@ -103,11 +102,6 @@ describe("the keys while the focus is on (R15.2, R15.3)", () => {
   });
 });
 
-/** The session of the run `main` of the focus reference. */
-function referenceSession(): DrawCalls {
-  return session(RUNS.main.directory, RUNS.main.branch);
-}
-
 describe("the focus while the mod does not draw (R1.2, agent's choice 41)", () => {
   // The `StatusLine` site of the reference at its screen of 210 by 60.
   const PROPS = SCREENS["full-210x60"]?.statusline as SiteProps;
@@ -115,23 +109,24 @@ describe("the focus while the mod does not draw (R1.2, agent's choice 41)", () =
   const COMMAND_SET: SiteProps = { ...PROPS, text: "" };
 
   test("the command does nothing after a draw that gave next(e)", async () => {
-    const calls = referenceSession();
-    const state = newDrawState();
-    await draw(calls, REFERENCE_OPTIONS, PROPS, state);
+    const mod = await startedMod();
+    mod.statuslineProps = COMMAND_SET;
 
-    expect(await draw(calls, REFERENCE_OPTIONS, COMMAND_SET, state)).toBe(ENGINE);
-    expect(toggleFocus(state.focus)).toBe(false);
-    expect(state.focus.stop).toBeUndefined();
+    expect(await mod.sites.statusline.draw()).toBe(ENGINE);
+    await mod.host.settle();
+    await take(mod, ["statusline-focus"]);
+    const { stop } = await focusNow(mod);
+    expect(stop).toBeUndefined();
   });
 
   test("a draw that gives next(e) ends the focus, so the mod takes no key", async () => {
-    const calls = referenceSession();
-    const state = newDrawState();
-    await draw(calls, REFERENCE_OPTIONS, PROPS, state);
-    toggleFocus(state.focus);
+    const mod = await startedMod();
+    await take(mod, ["statusline-focus"]);
+    mod.statuslineProps = COMMAND_SET;
 
-    expect(await draw(calls, REFERENCE_OPTIONS, COMMAND_SET, state)).toBe(ENGINE);
-    expect(focusKey(state.focus, "return")).toEqual({ taken: false, changed: false });
+    expect(await mod.sites.statusline.draw()).toBe(ENGINE);
+    await mod.host.settle();
+    expect(focusKey(await focusNow(mod), "return")).toEqual({ taken: false, changed: false });
   });
 });
 

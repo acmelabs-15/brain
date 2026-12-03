@@ -1,11 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
 import type { FocusCell } from "../../../scripts/statusline/golden/focus-file";
+import { focusStandIn } from "../../../scripts/statusline/golden/focus-stand-in";
 import { hintCells } from "../../ui/hints";
 import type { HintName } from "../../ui/hints";
 import { newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
-import { focusKey, toggleFocus } from "../focus";
+import { focusKey, focusStateOf } from "../focus";
+import type { FocusState } from "../focus";
+import { runFocusCommand, takeKey } from "../focus-hooks";
 import { NOW, draw, standIn, typicalFacts, working } from "./draw-stand-in";
 import type { Node, SessionFacts, StandIn } from "./draw-stand-in";
 
@@ -80,23 +83,40 @@ function rowsOf(tree: Node): FocusCell[][] {
 /** A step of a person at the prompt: the command of the focus, or a key as `ui.key` names it. */
 type Step = "statusline-focus" | "right";
 
-/** The tree that the mod draws after the steps, from the first draw of a session. */
+/** A test has no site to draw again after an action: each test draws the statusline itself. */
+function noRepaint(): void {
+  // Nothing to draw again.
+}
+
+/**
+ * The tree that the mod draws after the steps, from the first draw of a session. Each step runs
+ * the function of `focus-hooks.ts` that its hook calls, on the focus value of the session.
+ */
 async function drawAfter(
-  calls: DrawCalls,
+  calls: StandIn,
   steps: readonly Step[],
   draws: { readonly options?: Record<string, unknown>; readonly props?: SiteProps } = {},
   state: DrawState = newDrawState(),
 ): Promise<Node> {
   const { options = ON, props = WIDE } = draws;
+  const recorder = focusStandIn({ model: "opus", fastRow: true, directory: "/work/proj" });
+  const hooks = { ...calls, ...recorder };
   await draw(calls, options, props, state);
+  await calls.host.settle();
   for (const step of steps) {
-    if (step === "statusline-focus") {
-      toggleFocus(state.focus);
-    } else {
-      focusKey(state.focus, step);
-    }
+    await (step === "statusline-focus"
+      ? runFocusCommand(state, hooks)
+      : takeKey(state, hooks, noRepaint, step));
   }
-  return draw(calls, options, props, state);
+  const tree = await draw(calls, options, props, state);
+  await calls.host.settle();
+  return tree;
+}
+
+/** The focus value of a session as a focus state, for a key as plain logic (seam 1). */
+async function focusOf(calls: StandIn): Promise<FocusState> {
+  const { value } = await calls.readFocus();
+  return focusStateOf(value);
 }
 
 /** What each row of a tree is: a pill row, an empty row or the hint row. */
@@ -129,10 +149,10 @@ function hintText(hints: readonly HintName[]): string {
 
 describe("the key c on the directory pill (R15.6)", () => {
   test("gives the action that copies the path of the directory", async () => {
-    const state = newDrawState();
-    await drawAfter(session(), ["statusline-focus"], {}, state);
+    const calls = session();
+    await drawAfter(calls, ["statusline-focus"]);
 
-    expect(focusKey(state.focus, "c")).toEqual({
+    expect(focusKey(await focusOf(calls), "c")).toEqual({
       taken: true,
       changed: false,
       actions: [{ call: "ui.copy", text: "/work/proj" }],
@@ -154,10 +174,12 @@ describe("the key t on the directory pill (R15.6, agent's choices 31 and 42)", (
     const tree = await drawAfter(calls, ["statusline-focus"], { options: NO_REPO }, state);
     const texts = [pillRowText(tree)];
     for (const value of ["off", "on"] as const) {
-      actions.push(focusKey(state.focus, "t"));
+      actions.push(focusKey(await focusOf(calls), "t"));
       // The value of the session, as `$.state` holds it after the action of the key.
       calls.facts = { ...calls.facts, sessionDirectoryCut: value };
       texts.push(pillRowText(await draw(calls, NO_REPO, WIDE, state)));
+      // The write of the facts that the draw learned: the cut is on or off now.
+      await calls.host.settle();
     }
 
     const t = { call: "state.set", key: "statuslineSessionDirectoryCut" };
@@ -193,9 +215,8 @@ describe("the key t on the directory pill (R15.6, agent's choices 31 and 42)", (
 describe("the key f on the model pill (R15.4, R15.7, DEC-190, DEC-193)", () => {
   /** The hint row of the focused model pill in a session, and what the key `f` gives there. */
   async function modelPillIn(calls: StandIn): Promise<{ hints: string; key: unknown }> {
-    const state = newDrawState();
-    const tree = await drawAfter(calls, ["statusline-focus", "right"], {}, state);
-    return { hints: hintRowText(tree), key: focusKey(state.focus, "f") };
+    const tree = await drawAfter(calls, ["statusline-focus", "right"]);
+    return { hints: hintRowText(tree), key: focusKey(await focusOf(calls), "f") };
   }
 
   // An account with a login whose usage credits are all used: it cannot run fast mode (DEC-190).
@@ -246,22 +267,19 @@ describe("the key f on the model pill (R15.4, R15.7, DEC-190, DEC-193)", () => {
 
 describe("the focus stop that the draw shows as focused (R15.2, R15.3, agent's choice 61)", () => {
   test("with statuslineDirectory off, the model pill has the focus for the draw and for the keys", async () => {
-    const state = newDrawState();
-    const tree = await drawAfter(
-      session(),
-      ["statusline-focus"],
-      { options: { ...ON, statuslineDirectory: "off" } },
-      state,
-    );
+    const calls = session();
+    const tree = await drawAfter(calls, ["statusline-focus"], {
+      options: { ...ON, statuslineDirectory: "off" },
+    });
 
     expect(hintRowText(tree)).toBe(hintText(["open", "fastMode", "close", "toggle"]));
-    expect(focusKey(state.focus, "f")).toEqual({
+    expect(focusKey(await focusOf(calls), "f")).toEqual({
       taken: true,
       changed: false,
       actions: [{ call: "config.set", key: "fast", value: true }],
     });
     // `c` is a hint key of the directory pill, which does not show: it is a key as each other.
-    expect(focusKey(state.focus, "c")).toEqual({ taken: false, changed: true });
+    expect(focusKey(await focusOf(calls), "c")).toEqual({ taken: false, changed: true });
   });
 });
 

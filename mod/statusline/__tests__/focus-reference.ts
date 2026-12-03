@@ -2,11 +2,14 @@
 // the tests at seam 2 (Testing Strategy): the replay of the golden states in
 // `focus-golden.test.ts`, and the tests of the dialogs in `dialogs.test.ts`. A session draws with
 // the stand-in for the mods API, and the stand-in of the focus reference records each call of an
-// action. This file is a helper, not a test file.
+// action. The two stand-ins are on one stand-in host, which holds the focus value with the rules
+// of Claude Code (R16.13). This file is a helper, not a test file.
 import { loadFocusState } from "../../../scripts/statusline/golden/focus-file";
 import type { FocusCell } from "../../../scripts/statusline/golden/focus-file";
 import { focusStandIn } from "../../../scripts/statusline/golden/focus-stand-in";
-import type { RecordedCall } from "../../../scripts/statusline/golden/focus-stand-in";
+import type { FocusStandIn, RecordedCall } from "../../../scripts/statusline/golden/focus-stand-in";
+import { standInHost } from "../../../scripts/statusline/golden/state-stand-in";
+import type { StandInHost, StandInSite } from "../../../scripts/statusline/golden/state-stand-in";
 import {
   dialogCellsOf,
   goldenDialogCells,
@@ -20,9 +23,12 @@ import { DIALOG_PANE, dialogProps, dialogTree } from "../dialogs";
 import type { DialogSite } from "../dialogs";
 import { newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
-import { drawBand, paneClosed, runFocusCommand, takeKey } from "../focus-hooks";
-import { draw, standIn, working } from "./draw-stand-in";
-import type { Node } from "./draw-stand-in";
+import { focusStateOf } from "../focus";
+import type { FocusState } from "../focus";
+import { drawBand, drawPane, paneClosed, runFocusCommand, takeKey } from "../focus-hooks";
+import type { FocusCalls } from "../focus-hooks";
+import { draw, standIn, typicalFacts, working } from "./draw-stand-in";
+import type { Node, StandIn } from "./draw-stand-in";
 
 /** The folder that holds the directory of a session: a state of the reference has the name only. */
 export const ROOT = "/work";
@@ -31,23 +37,28 @@ export const ROOT = "/work";
  * A session as the runs of the focus reference have it: a git repo with no remote, Opus 5.5 with
  * no effort level from a source, the `fast` row, an empty context of 1M tokens and no login.
  */
-export function session(
+function session(
   directory: string,
   branch: string,
-  change: Partial<DrawCalls> = {},
-): DrawCalls {
+  change: Partial<DrawCalls>,
+  host: StandInHost<unknown>,
+): StandIn {
   const project = `${ROOT}/${directory}`;
-  return standIn({
-    cwd: () => Promise.resolve(project),
-    model: () => Promise.resolve("claude-opus-5-5"),
-    modelLabel: () => Promise.resolve("Opus 5.5"),
-    savedSettings: () => Promise.resolve({}),
-    usage: () => Promise.resolve({ context: { tokens: 0, window: 1_000_000 }, rateLimits: [] }),
-    detect: () =>
-      Promise.resolve({ ...working, root: project, mainRoot: project, branch, remote: null }),
-    kind: (file) => Promise.resolve(file === `${project}/.git` ? "dir" : undefined),
-    ...change,
-  });
+  return standIn(
+    {
+      cwd: () => Promise.resolve(project),
+      model: () => Promise.resolve("claude-opus-5-5"),
+      modelLabel: () => Promise.resolve("Opus 5.5"),
+      savedSettings: () => Promise.resolve({}),
+      usage: () => Promise.resolve({ context: { tokens: 0, window: 1_000_000 }, rateLimits: [] }),
+      detect: () =>
+        Promise.resolve({ ...working, root: project, mainRoot: project, branch, remote: null }),
+      kind: (file) => Promise.resolve(file === `${project}/.git` ? "dir" : undefined),
+      ...change,
+    },
+    typicalFacts,
+    host,
+  );
 }
 
 /** The session of a run of the reference: its directory, and the calls that differ from `main`. */
@@ -88,6 +99,8 @@ export type Session = {
   readonly run?: Run;
   /** The calls of the draw that answer in another way than in the reference. */
   readonly calls?: Partial<DrawCalls>;
+  /** The calls of the actions that answer in another way than the recorder. */
+  readonly actions?: Partial<ActionCalls>;
 };
 
 // The pill rows of the reference have no fixed cut, so the three cut switches are `off`
@@ -217,64 +230,131 @@ function statuslineRowsOf(tree: Node, columns: number): FocusCell[][] {
  */
 type Band = { readonly site: DialogSite; isCollapsed: boolean; hasSurvey: boolean };
 
-/** The band of a screen of the reference at the start of a session: not collapsed, no survey. */
-function bandAt(screen: string): Band {
-  const { band } = SCREENS[screen] as (typeof SCREENS)[string];
-  return { site: band, isCollapsed: false, hasSurvey: false };
-}
-
 /**
- * A session has a site to draw again after a change of the focus. A test has none: `take` draws
- * the statusline again after each step.
+ * One session of a test: one copy of the mod on a stand-in host, at a screen of the reference.
+ * The host holds the focus value. Each of the three sites draws with the function that its hook
+ * of `api.ts` calls in a session.
  */
-export function noRepaint(): void {
-  // Nothing to draw again.
+export type Mod = {
+  /** The stand-in for Claude Code. Its memory is the memory of the copy of the mod that runs. */
+  readonly host: StandInHost<DrawState>;
+  /** The calls of the draws: of the statusline, of the writer, and the read of the focus value. */
+  readonly calls: StandIn;
+  /** The calls of the actions. It records each one. */
+  readonly recorder: FocusStandIn;
+  /** The calls of a hook that changes the focus and runs actions: `calls` with `recorder`. */
+  readonly hooks: ActionCalls & FocusCalls;
+  /** The band of the terminal: a test changes what its site tells the mod. */
+  readonly band: Band;
+  /** The props of the `StatusLine` site at its next draw: a test changes them to close a gate. */
+  statuslineProps: SiteProps;
+  /**
+   * What a key gets to draw the site again after an action (`$.ui.invalidate` in a session). A
+   * test has no such draw: `take` draws each site again after each step. Each call counts in
+   * `repaints`.
+   */
+  readonly repaint: () => void;
+  repaints: number;
+  readonly sites: {
+    readonly statusline: StandInSite<Node>;
+    /** `undefined` where the hook gives `next(e)`. */
+    readonly band: StandInSite<UiNode | undefined>;
+    /** `undefined` where the hook gives `next(e)`. Claude Code draws it only while it is open. */
+    readonly pane: StandInSite<UiNode | undefined>;
+  };
+};
+
+/**
+ * A session of a run of the reference at a screen, before its first draw: the band is not
+ * collapsed and has no survey.
+ */
+export function newMod(screen = "full-210x60", change: Session = {}): Mod {
+  const { statusline, band: bandSite, pane } = SCREENS[screen] as (typeof SCREENS)[string];
+  const run: RunSession = RUNS[change.run ?? "main"];
+  const host = standInHost({ memory: newDrawState });
+  const calls = session(run.directory, run.branch, { ...run.calls, ...change.calls }, host);
+  const recorder: FocusStandIn = {
+    ...focusStandIn({ model: "opus", fastRow: true, directory: `${ROOT}/${run.directory}` }, host),
+    ...change.actions,
+  };
+  const band: Band = { site: bandSite, isCollapsed: false, hasSurvey: false };
+  const hooks = { ...calls, ...recorder };
+  const mod: Mod = {
+    host,
+    calls,
+    recorder,
+    hooks,
+    band,
+    statuslineProps: statusline,
+    repaint: () => {
+      mod.repaints += 1;
+    },
+    repaints: 0,
+    sites: {
+      statusline: host.site(() => draw(calls, REFERENCE_OPTIONS, mod.statuslineProps, host.memory)),
+      band: host.site(() => {
+        const { columns, maxRows } = band.site;
+        const { isCollapsed, hasSurvey } = band;
+        const props = { surface: "terminal", isCollapsed, hasSurvey, columns, maxRows };
+        return drawBand(host.memory, calls, props, () => uiElements);
+      }),
+      pane: host.site(() => drawPane(host.memory, hooks, pane, uiElements)),
+    },
+  };
+  return mod;
+}
+
+/** A session after its first draw of the statusline and the write that follows it. */
+export async function startedMod(screen?: string, change?: Session): Promise<Mod> {
+  const mod = newMod(screen, change);
+  await mod.sites.statusline.draw();
+  await mod.host.settle();
+  return mod;
+}
+
+/** The focus value that the host holds now, as a focus state. */
+export async function focusNow(mod: Mod): Promise<FocusState> {
+  const { value } = await mod.calls.readFocus();
+  return focusStateOf(value);
 }
 
 /**
- * A draw of the band of the terminal: the tree of the mod that shows in the band, or `undefined`
- * while nothing of the mod shows there. The draw tells the mod of a collapse and of a survey, as
- * the `AbovePrompt` hook does (`drawBand`).
+ * The tree of the mod that shows in the band of the terminal, from a draw of the band, or
+ * `undefined` while nothing of the mod shows there. The draw tells the mod of a collapse and of
+ * a survey, as the `AbovePrompt` hook does (`drawBand`).
  * A collapsed band shows nothing of the mod: Claude Code does not put the tree of the hook on
  * the screen then, so the tree is dropped here. While the focus is on, that tree is the one row
  * that lets the band expand (DEC-192). The row that shows, "plugin panel hidden", is a row of
  * Claude Code, and the reference holds no cell of Claude Code.
  */
-function drawnBand(state: DrawState, band: Band): UiNode | undefined {
-  const { columns, maxRows } = band.site;
-  const { isCollapsed, hasSurvey } = band;
-  const tree = drawBand(
-    state.focus,
-    noRepaint,
-    { surface: "terminal", isCollapsed, hasSurvey, columns, maxRows },
-    () => uiElements,
-  );
-  return isCollapsed ? undefined : tree;
+async function drawnBand(mod: Mod): Promise<UiNode | undefined> {
+  const tree = await mod.sites.band.draw();
+  return mod.band.isCollapsed ? undefined : tree;
 }
 
 /**
  * The steps of a person on a session that drew. Each step calls the function of `focus-hooks.ts`
- * that the hook of `api.ts` calls in a session, with the calls of `recorder`: `runFocusCommand`
+ * that the hook of `api.ts` calls in a session, with the calls of `hooks`: `runFocusCommand`
  * for the command of the focus, `takeKey` for a key, and `paneClosed` for a close of the pane.
- * After each step Claude Code draws the band again (`drawBand`), so the mod hears of a collapse
- * and of a survey. Then `drawAgain` runs, for the draw of the statusline that follows a step in
- * a session. It gives which keys the mod took: a key that it did not take went on to the prompt.
+ * After each step Claude Code draws the band and the statusline again, so the mod hears of a
+ * collapse and of a survey. Then each write after a draw lands, and each site that read the
+ * focus value draws again, until no write is left (`settle`). It gives which keys the mod took:
+ * a key that it did not take went on to the prompt.
  */
 export async function take(
-  state: DrawState,
+  mod: Mod,
   steps: readonly Step[],
-  recorder: ActionCalls,
-  band: Band = bandAt("full-210x60"),
-  drawAgain: () => Promise<unknown> = () => Promise.resolve(),
 ): Promise<Pick<Drawn, "lastKeyTaken" | "passedKeys">> {
+  const { host, hooks, band, repaint } = mod;
   let lastKeyTaken: boolean | undefined;
   const passedKeys: Step[] = [];
   for (const step of steps) {
     if (step === "statusline-focus") {
-      await runFocusCommand(state.focus, recorder, noRepaint);
+      await runFocusCommand(host.memory, hooks);
     } else if (step === "pane-close") {
       // Claude Code closes the pane and raises `ui.close` with the origin `person`.
-      paneClosed(state.focus, noRepaint, { id: DIALOG_PANE, origin: { kind: "person" } });
+      const close = { id: DIALOG_PANE, origin: { kind: "person" } };
+      await paneClosed(host.memory, hooks, close);
     } else if (step === "band-toggle") {
       // In the runs of the reference the key collapsed the band with the dialog (state 33), and
       // the same key did not expand the band, which then had no tree of the prototype (state
@@ -282,7 +362,7 @@ export async function take(
       // step does the same, so the replay keeps its band collapsed as the runs of the reference
       // do. In a session the mod gives a collapsed band one row while the focus is on, and the
       // key expands the band (DEC-192): `band-expand` is that case.
-      if (dialogTree(state.focus, band.site, uiElements) !== undefined) {
+      if (dialogTree(await focusNow(mod), band.site, uiElements) !== undefined) {
         band.isCollapsed = !band.isCollapsed;
       }
     } else if (step === "band-expand") {
@@ -290,7 +370,7 @@ export async function take(
     } else if (step === "survey") {
       band.hasSurvey = true;
     } else {
-      const { taken, done } = takeKey(state.focus, recorder, noRepaint, step);
+      const { taken, done } = await takeKey(host.memory, hooks, repaint, step);
       lastKeyTaken = taken;
       if (!taken) {
         passedKeys.push(step);
@@ -298,36 +378,25 @@ export async function take(
       // The next step of a test comes after each action of the key ended.
       await done;
     }
-    drawnBand(state, band);
-    await drawAgain();
+    await mod.sites.band.draw();
+    await mod.sites.statusline.draw();
+    await host.settle();
   }
   return { lastKeyTaken, passedKeys };
 }
 
 /**
  * What the mod draws at a screen after the steps, from the first draw of a session. Each action
- * of a key runs with the stand-in of the focus reference, which records its call. The statusline
- * draws again after each step, as it does in a session.
+ * of a key runs with the stand-in of the focus reference, which records its call. The band and
+ * the statusline draw again after each step, as they do in a session.
  */
 export async function drawnAfter(screen: string, steps: readonly Step[], change: Session = {}) {
-  const { statusline, band, pane } = SCREENS[screen] as (typeof SCREENS)[string];
-  const run: RunSession = RUNS[change.run ?? "main"];
-  const { directory, branch } = run;
-  const calls = session(directory, branch, { ...run.calls, ...change.calls });
-  const recorder = focusStandIn({
-    model: "opus",
-    fastRow: true,
-    directory: `${ROOT}/${directory}`,
-  });
-  const state = newDrawState();
-  await draw(calls, REFERENCE_OPTIONS, statusline, state);
-  const bandNow = bandAt(screen);
-  const taken = await take(state, steps, recorder, bandNow, () =>
-    draw(calls, REFERENCE_OPTIONS, statusline, state),
-  );
-  const tree = drawnBand(state, bandNow);
-  const paneTree = dialogTree(state.focus, pane, uiElements);
-  const { dialog, facts } = state.focus;
+  const { statusline, band } = SCREENS[screen] as (typeof SCREENS)[string];
+  const mod = await startedMod(screen, change);
+  const taken = await take(mod, steps);
+  const tree = await drawnBand(mod);
+  const paneTree = await mod.sites.pane.draw();
+  const { dialog, facts } = await focusNow(mod);
   const drawn: Drawn = {
     // Read only where a test compares it: the cells of the reference have no picture but the
     // corners of the panel, and the item at the cursor of a multi select is a picture.
@@ -337,11 +406,8 @@ export async function drawnAfter(screen: string, steps: readonly Step[], change:
     get pane() {
       return paneTree === undefined ? undefined : dialogCellsOf(paneTree);
     },
-    statusline: statuslineRowsOf(
-      await draw(calls, REFERENCE_OPTIONS, statusline, state),
-      statusline.columns,
-    ),
-    calls: recorder.calls,
+    statusline: statuslineRowsOf(await mod.sites.statusline.draw(), statusline.columns),
+    calls: mod.recorder.calls,
     bandRows: tree === undefined ? 0 : rowNodes(tree).length,
     dialog:
       dialog === undefined || facts === undefined ? undefined : dialogProps(dialog, facts, band),

@@ -18,7 +18,8 @@ import type { AccountCalls, AccountEnvironment } from "./account";
 import type { AccountFile, AccountFileData } from "./account-file";
 import { accountFileAt, accountFilePath, readAccountData } from "./account-file";
 import type { ActionCalls } from "./actions";
-import { DIALOG_PANE, PANE_MAX_ROWS, dialogTree } from "./dialogs";
+import type { WriterCalls, accountAtom, focusAtom, hostAtom, repoAtom, sessionAtom } from "./atoms";
+import { DIALOG_PANE, PANE_MAX_ROWS } from "./dialogs";
 import {
   drawAtSite,
   forgetSlowFacts,
@@ -31,11 +32,13 @@ import type { DrawCalls, TurnStep, WelcomeProps } from "./draw";
 import type { focusCommand } from "./focus";
 import {
   drawBand,
+  drawPane,
   paneClosed,
-  paneDrawnWithNoDialog,
   runFocusCommand,
+  startFocus,
   takeKey,
 } from "./focus-hooks";
+import type { FocusCalls } from "./focus-hooks";
 import { gitWatchPaths } from "./git";
 import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./session-end";
 import type { ContextReading, SessionEndCalls } from "./session-end";
@@ -155,7 +158,10 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
   }
 }
 
-/** What the draw keeps between two draws in this copy of the mod: the effort sources, the reads. */
+/**
+ * What this copy of the mod keeps in its memory: the effort sources, the reads, the writer of the
+ * state values, and what the keyboard focus keeps beside its state value.
+ */
 const drawState = newDrawState();
 
 /**
@@ -185,9 +191,10 @@ async function accountRound($: EngineInterface, options: OptionValues): Promise<
 const starter = statuslineStarter();
 
 /**
- * The site draws again now: the timer, and a change of the keyboard focus, which then shows at
- * once (RES-301 point 3). The timer runs outside each hook, and a key that the mod takes must
- * stay taken, so an error here goes to the debug log (DEC-164).
+ * The site draws again now: the timer, and an action of a key that changed a value of the
+ * session, which then shows at once. No change of the keyboard focus calls it: a write of the
+ * focus value draws each site that read it (R16.1). The timer runs outside each hook, and a key
+ * that the mod takes must stay taken, so an error here goes to the debug log (DEC-164).
  */
 function repaint($: EngineInterface): void {
   try {
@@ -216,33 +223,6 @@ async function registerFocusCommand($: EngineInterface, options: OptionValues): 
     });
   } catch (error) {
     $.ui.log(`statusline focus command: ${String(error)}`, { to: "debug" });
-  }
-}
-
-/**
- * The start of the statusline feature, from the one `session.start` hook: the command of the
- * keyboard focus (R15.1), and one 1-second timer that repaints the site and runs the account round
- * each minute (R1.4, R6, R9.6). It never rejects: an error goes to the debug log.
- */
-export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
-  // The register call never rejects, and the timer does not wait for it.
-  void registerFocusCommand($, options);
-  try {
-    await starter.start(
-      {
-        everySecond: (fn) => $.clock.every(1000, fn),
-        repaint: () => {
-          repaint($);
-        },
-        log: (text) => {
-          $.ui.log(text, { to: "debug" });
-        },
-      },
-      options,
-      () => accountRound($, options),
-    );
-  } catch (error) {
-    $.ui.log(`statusline start: ${String(error)}`, { to: "debug" });
   }
 }
 
@@ -291,9 +271,55 @@ async function fontRecordText($: EngineInterface): Promise<string | undefined> {
  */
 const SESSION_DIRECTORY_CUT = { plugin: "brain", key: "statuslineSessionDirectoryCut" } as const;
 
+// The state values of R16.2. `claude plugin validate` takes a reference only as a literal at the
+// call or in a const of the file of the call, so each reference is written here, and `satisfies`
+// holds it to `atoms.ts` (agent's choice 86).
+const SESSION = {
+  plugin: "brain",
+  key: "statuslineSession",
+} as const satisfies typeof sessionAtom.ref;
+const REPO = { plugin: "brain", key: "statuslineRepo" } as const satisfies typeof repoAtom.ref;
+const ACCOUNT = {
+  plugin: "brain",
+  key: "statuslineAccount",
+} as const satisfies typeof accountAtom.ref;
+const HOST = { plugin: "brain", key: "statuslineHost" } as const satisfies typeof hostAtom.ref;
+const FOCUS = { plugin: "brain", key: "statuslineFocus" } as const satisfies typeof focusAtom.ref;
+
+/**
+ * The mods API calls of the writer of the state values (R16.4). Each call is spelled at its call
+ * site. A write has no `lasts`: the value stays through a reload of the mod.
+ */
+function writerCalls($: EngineInterface): WriterCalls {
+  return {
+    setState: {
+      statuslineSession: (value, options) => $.state.set(SESSION, value, options),
+      statuslineRepo: (value, options) => $.state.set(REPO, value, options),
+      statuslineAccount: (value, options) => $.state.set(ACCOUNT, value, options),
+      statuslineHost: (value, options) => $.state.set(HOST, value, options),
+      statuslineFocus: (value, options) => $.state.set(FOCUS, value, options),
+    },
+    after: (fn) => $.clock.after(0, fn),
+    log: (text) => {
+      $.ui.log(text, { to: "debug" });
+    },
+  };
+}
+
+/**
+ * The mods API calls of the focus value (R16.8): its read, and the calls of the writer, which has
+ * its write. The read is a `$.state.get`: it gives the version that each write of the focus value
+ * names as `ifVersion` (R16.4). In a draw it subscribes the site, so a write of the value draws
+ * the site again, with no `$.ui.invalidate` (R16.1).
+ */
+function focusCalls($: EngineInterface): FocusCalls {
+  return { ...writerCalls($), readFocus: () => $.state.get(FOCUS) };
+}
+
 /** The mods API calls of a draw (R1.2, R2, R2.1, R5.5). Each call is spelled at its call site. */
 function drawCalls($: EngineInterface): DrawCalls {
   return {
+    ...focusCalls($),
     statusLineSetting: () => $.settings.read({ key: "statusLine" }),
     isScreenReader: async () => {
       const info = await $.session.info();
@@ -393,44 +419,42 @@ function actionCalls($: EngineInterface): ActionCalls {
   };
 }
 
-// The hooks of the keyboard focus (R15.1, R15.3, R15.5). Each one gives the focus state of this
-// copy of the mod, the calls of the actions and `repaint` to a plain function of
-// `focus-hooks.ts`, which holds what the hook does. The statusline has one dialog state, in that
-// focus state.
+// The hooks of the keyboard focus (R15.1, R15.3, R15.5). Each one gives the memory of this copy
+// of the mod and its mods API calls to a plain function of `focus-hooks.ts`, which holds what
+// the hook does. The statusline has one focus state with one dialog state, in the state value
+// `statuslineFocus` (R16.8).
+
+/** The calls of a hook that changes the focus and runs the actions of the change. */
+function focusHookCalls($: EngineInterface): ActionCalls & FocusCalls {
+  return { ...actionCalls($), ...focusCalls($) };
+}
 
 /**
  * The `AbovePrompt` hook (R15.5, DEC-183): the tree that `drawBand` gives for the band above the
  * prompt, else `next(e)`. An error goes to the debug log, and the hook then gives `next(e)`
  * (DEC-164).
  */
-export function drawStatuslineBand(
+export async function drawStatuslineBand(
   $: EngineInterface,
   e: RenderInput<"AbovePrompt">,
   next: () => Promise<RenderElement>,
-): RenderElement | Promise<RenderElement> {
+): Promise<RenderElement> {
+  let tree: RenderElement | undefined;
   try {
     const { isCollapsed, hasSurvey, bodyColumns, maxRows } = e.props;
     const band = { surface: e.surface, isCollapsed, hasSurvey, columns: bodyColumns, maxRows };
-    const tree = drawBand(
-      drawState.focus,
-      () => {
-        repaint($);
-      },
-      band,
-      () => {
-        // `drawBand` asks only on the terminal. The check gives `Image` its type.
-        if (e.surface !== "terminal") {
-          throw new Error(`no Image on the surface ${e.surface}`);
-        }
-        const { Box, Text, Image } = $.ui.resolve(e);
-        return { Box, Text, Image };
-      },
-    );
-    return tree ?? next();
+    tree = await drawBand(drawState, focusCalls($), band, () => {
+      // `drawBand` asks only on the terminal. The check gives `Image` its type.
+      if (e.surface !== "terminal") {
+        throw new Error(`no Image on the surface ${e.surface}`);
+      }
+      const { Box, Text, Image } = $.ui.resolve(e);
+      return { Box, Text, Image };
+    });
   } catch (error) {
     $.ui.log(`statusline band: ${String(error)}`, { to: "debug" });
-    return next();
   }
+  return tree ?? next();
 }
 
 /**
@@ -439,16 +463,17 @@ export function drawStatuslineBand(
  * takes its roomiest form. For another pane the hook gives `next(e)`. An error goes to the debug
  * log, and the hook then gives `next(e)` (DEC-164).
  * While the pane has no dialog to draw, the hook also gives `next(e)`, and the mod closes the
- * pane (`paneDrawnWithNoDialog`).
+ * pane (`drawPane`).
  */
-export function drawStatuslinePane(
+export async function drawStatuslinePane(
   $: EngineInterface,
   e: RenderInput<"Pane">,
   next: () => Promise<RenderElement>,
-): RenderElement | Promise<RenderElement> {
+): Promise<RenderElement> {
   if (e.requestId !== DIALOG_PANE || e.surface !== "terminal") {
     return next();
   }
+  let tree: RenderElement | undefined;
   try {
     const { Box, Text, Image } = $.ui.resolve(e);
     const site = {
@@ -456,53 +481,72 @@ export function drawStatuslinePane(
       columns: e.props.bodyColumns,
       maxRows: PANE_MAX_ROWS,
     } as const;
-    const tree = dialogTree(drawState.focus, site, { Box, Text, Image });
-    if (tree !== undefined) {
-      return tree;
-    }
+    tree = await drawPane(drawState, focusHookCalls($), site, { Box, Text, Image });
   } catch (error) {
     $.ui.log(`statusline dialog pane: ${String(error)}`, { to: "debug" });
   }
-  // The call of the pane never rejects.
-  void paneDrawnWithNoDialog(drawState.focus, actionCalls($), () => {
-    repaint($);
-  });
-  return next();
+  return tree ?? next();
 }
 
 /** A run of the command of the keyboard focus (R15.1, `runFocusCommand`). */
 export function toggleStatuslineFocus($: EngineInterface): void {
-  // The call of the pane never rejects.
-  void runFocusCommand(drawState.focus, actionCalls($), () => {
-    repaint($);
-  });
+  // The run never rejects.
+  void runFocusCommand(drawState, focusHookCalls($));
 }
 
 /** A pane closes (`ui.close`): a close by the person closes the dialog in it (`paneClosed`). */
 export function noteStatuslinePaneClosed($: EngineInterface, e: PaneCloseInput): void {
-  paneClosed(
-    drawState.focus,
-    () => {
-      repaint($);
-    },
-    e,
-  );
+  // The note never rejects.
+  void paneClosed(drawState, focusCalls($), e);
 }
 
 /**
  * A key at the prompt (`ui.key`, R15.3): true when the mod takes the key, so that it does not go
- * on to the prompt (`takeKey`). The actions of the key run beside the hook.
+ * on to the prompt (`takeKey`). The hook makes one read and one write of the focus value before
+ * it answers (R16.8). The actions of the key run beside the hook.
  */
-export function takeStatuslineKey($: EngineInterface, e: UiKeyInput): boolean {
-  const { taken } = takeKey(
-    drawState.focus,
-    actionCalls($),
+export async function takeStatuslineKey($: EngineInterface, e: UiKeyInput): Promise<boolean> {
+  const { taken } = await takeKey(
+    drawState,
+    focusHookCalls($),
     () => {
       repaint($);
     },
     e.key,
   );
   return taken;
+}
+
+/**
+ * The start of the statusline feature, from the one `session.start` hook: the command of the
+ * keyboard focus (R15.1), the start of the focus value (R16.8), and one 1-second timer that
+ * repaints the site and runs the account round each minute (R1.4, R6, R9.6). It never rejects: an
+ * error goes to the debug log.
+ */
+export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
+  // The register call never rejects, and the timer does not wait for it.
+  void registerFocusCommand($, options);
+  if (isStatuslineOn(options)) {
+    // After a reload the focus value stays: a dialog in the pane closes (R16.8). It never rejects.
+    void startFocus(drawState, focusHookCalls($));
+  }
+  try {
+    await starter.start(
+      {
+        everySecond: (fn) => $.clock.every(1000, fn),
+        repaint: () => {
+          repaint($);
+        },
+        log: (text) => {
+          $.ui.log(text, { to: "debug" });
+        },
+      },
+      options,
+      () => accountRound($, options),
+    );
+  } catch (error) {
+    $.ui.log(`statusline start: ${String(error)}`, { to: "debug" });
+  }
 }
 
 /** A `turn.step` of the model: its effort is the first source of the effort level (R2.3). */

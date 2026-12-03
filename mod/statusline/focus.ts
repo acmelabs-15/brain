@@ -2,8 +2,8 @@
 // state, the command that starts and ends the focus, the keys, the dim pills and the pill hints.
 // The frozen prototype is the reference for each rule here (DEC-185; RES-303, "Pill focus",
 // "Hints" and "Keys, actions and hint words").
-// `api.ts` holds the state of this copy of the mod and makes the mods API calls; a test gives its
-// own state.
+// The focus state is the state value `statuslineFocus` (R16.8, DEC-195). `api.ts` makes the mods
+// API calls that read and write it; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { hintCells } from "../ui/hints";
 import type { HintName } from "../ui/hints";
@@ -54,7 +54,7 @@ export type FocusFacts = {
   readonly modelId?: string;
   /**
    * The effort level of the session, which the Model dialog opens with (R15.7): the level that
-   * the dialog set last (`FocusState.effortSet`), else the level of the model pill (R2.3). Absent
+   * the dialog set last (`FocusMemory.effortSet`), else the level of the model pill (R2.3). Absent
    * for a model with no effort level.
    */
   readonly effort?: string;
@@ -67,13 +67,21 @@ export type FocusFacts = {
   readonly testDialog: boolean;
 };
 
-/** The focus of one copy of the mod. A reload of the mod ends the focus. */
+/**
+ * The keyboard focus. The state value `statuslineFocus` holds it as JSON (R16.8), so it stays
+ * through a reload of the mod. A hook and a draw each get a copy of the value (`focusStateOf`),
+ * change the copy with the functions of this file, and write it as a value (`focusValueOf`).
+ */
 export type FocusState = {
   /** The last draw of the site drew the rows of the mod: each gate of R1.2 held. */
   draws: boolean;
   /** The focus stops that the last draw showed, in their order. */
   shown: readonly FocusStop[];
-  /** The facts of the last draw. Absent while the mod does not draw. */
+  /**
+   * The facts that the keys and a dialog read (R16.8). The command of the focus writes them when
+   * the focus starts, and a draw writes them after the draw at a change. In the value they are
+   * absent while the focus is off.
+   */
   facts?: FocusFacts;
   /** The focus stop that has the focus. Absent while the focus is off. */
   stop?: FocusStop;
@@ -94,13 +102,6 @@ export type FocusState = {
   dialogInPane: boolean;
   /** The mod asked Claude Code for the pane of a dialog, and did not ask to close it. */
   paneOpen: boolean;
-  /**
-   * The effort level that the last effort call of the Model dialog set (R15.7). The model pill
-   * learns a new level only at the next `turn.step` (R2.3). Until then this level is the level
-   * of the session for the dialog, as in the prototype, which keeps the values that its dialog
-   * applied. Absent before the first effort call, and from the next `turn.step` on.
-   */
-  effortSet?: string;
 };
 
 export function newFocusState(): FocusState {
@@ -108,16 +109,60 @@ export function newFocusState(): FocusState {
 }
 
 /**
- * An action of a key or of a dialog whose mods API call worked (`runAction`). The focus keeps the
+ * The focus state of a read of the state value: a copy, so a change of it does not change what
+ * was read. A value that is not written reads as absent: the focus state of a new session.
+ */
+export function focusStateOf(value: Readonly<FocusState> | undefined): FocusState {
+  return { ...newFocusState(), ...value };
+}
+
+/**
+ * The state value of a focus state (R16.8): JSON, so an absent field has no key. The facts are in
+ * the value only while the focus is on: with the focus off no key and no dialog reads them, and a
+ * change of them then writes nothing.
+ */
+export function focusValueOf(state: Readonly<FocusState>): Readonly<FocusState> {
+  const { draws, shown, stop, dialog, bandHidden, dialogInPane, paneOpen, facts } = state;
+  return {
+    draws,
+    shown,
+    ...(stop === undefined ? {} : { stop }),
+    ...(dialog === undefined ? {} : { dialog }),
+    bandHidden,
+    dialogInPane,
+    paneOpen,
+    ...(stop === undefined || facts === undefined ? {} : { facts }),
+  };
+}
+
+/** What the focus keeps in the memory of one copy of the mod, beside its state value. */
+export type FocusMemory = {
+  /**
+   * The facts of the last draw of the statusline. The command of the focus writes them into the
+   * value when the focus starts. Absent before the first draw, and while the mod does not draw.
+   */
+  facts?: FocusFacts;
+  /**
+   * The effort level that the last effort call of the Model dialog set (R15.7). The model pill
+   * learns a new level only at the next `turn.step` (R2.3). Until then this level is the level
+   * of the session for the dialog, as in the prototype, which keeps the values that its dialog
+   * applied. Absent before the first effort call, and from the next `turn.step` on. It is no
+   * field of the state value: the effort level of the model pill takes its place (R16.9).
+   */
+  effortSet?: string;
+};
+
+/**
+ * An action of a key or of a dialog whose mods API call worked (`runAction`). The memory keeps the
  * level of an effort call: the Model dialog then opens with it chosen, also before the next draw.
  */
-export function noteActionDone(state: FocusState, action: Action): void {
+export function noteActionDone(memory: FocusMemory, action: Action): void {
   if (action.call !== "command.run") {
     return;
   }
-  state.effortSet = action.args;
-  if (state.facts !== undefined) {
-    state.facts = { ...state.facts, effort: action.args };
+  memory.effortSet = action.args;
+  if (memory.facts !== undefined) {
+    memory.facts = { ...memory.facts, effort: action.args };
   }
 }
 
