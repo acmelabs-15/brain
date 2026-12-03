@@ -530,7 +530,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 ## Checkpoint 30: The setup and Peter's switch, in Ghostty and iTerm2
 - [ ] `bun run check` and `bun run validate` pass on the merged head. The run of the last merged task counts while the tree is the same (DEC-210).
-- [ ] Peter runs the setup on his Mac: it asks which of Ghostty and iTerm2 it configures (DEC-212), keeps his `statusLine` command, builds `Brain`, writes the config and enables the statusline. His script and job are then not necessary (DEC-126, DEC-128).
+- **Changed by DEC-214 on 2026-12-03:** the setup runs in a throwaway project before the release, on the plugin of the branch with the name `brain@acmelabs`. The config folder of Claude Code, a copy of Peter's `statusLine` command and a copy of his Ghostty config are throwaway; the font file `Brain.ttf` and one new iTerm2 profile are real. Peter's own switch comes with the release (checkpoint 38), so his script and job stay until then.
+- [ ] Peter runs the setup in that project, as a person does: it asks which of Ghostty and iTerm2 it configures (DEC-212), keeps the copy of his `statusLine` command, builds `Brain`, writes the config and enables the statusline (DEC-126, DEC-128).
 - [ ] Peter looks at the pills and at the new dialog in Ghostty and in iTerm2, after the setup and after a restart (DEC-148, DEC-158). In iTerm2 he also checks the dividers U+E0D6 and U+E0D7: the statusline profile of task 27 keeps the parent's "Use built-in Powerline glyphs", and iTerm2 draws those codes itself when it is on.
 - [ ] After his look in iTerm2, the line "A person has not yet checked the look of the pills in iTerm2" goes from `docs/statusline.md` (task 35).
 
@@ -685,6 +686,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 ## Checkpoint 38: The release is ready
 - [ ] Each row of this plan is resolved or superseded, and each Success Criterion of SPEC-010 that DEC-210 keeps has its evidence.
 - [ ] Peter decides on the commit, the push and the release.
+- [ ] After the release: Peter's own switch. The setup runs on the released plugin, with his real settings and his real Ghostty config (DEC-214). His script `~/.claude/statusline.ts` and its job are then not necessary.
 
 ## Task 39: The six cut options in the option table
 
