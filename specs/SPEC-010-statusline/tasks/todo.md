@@ -1659,10 +1659,10 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 ## Checkpoint 79: Peter's look at the new dialog
 
-- [ ] The rows 75 to 78 are merged. `bun run check`, `bun run validate` and `bun run statusline:screen` pass on the merged head; the run of the last merged task counts while the tree is the same (DEC-210). The replay passes its 174 states with the one new exception.
-- [ ] One look by Peter at the built mod in Ghostty, in fullscreen rendering, with the installed test font. No tool set is rehearsed for it (DEC-210).
+- [x] The rows 75 to 78 are merged. `bun run check`, `bun run validate` and `bun run statusline:screen` pass on the merged head; the run of the last merged task counts while the tree is the same (DEC-210). The replay passes its 174 states with the one new exception.
+- [x] One look by Peter at the built mod in Ghostty, in fullscreen rendering, with the installed test font. No tool set is rehearsed for it (DEC-210).
   - A window of 44 rows: each dialog in its full form; Down, Down, Up, Up in the Model dialog; the wheel over the dialog; the row "↓ 2 more" only with the pointer over the dialog; Haiku 5.5 chosen, with a gray FAST MODE in its place.
   - A window of 30 rows: the dialog is taller than the band; the wheel gets to the hint row; Up and Down move the body.
   - A window of 60 rows: each dialog shows whole.
-- [ ] The figures of the measure of task 77 are in the checkpoint message.
-- [ ] Each change that Peter asks for at the look is in a decision record. The values of the prototype stand already (DEC-213).
+- [x] The figures of the measure of task 77 are in the checkpoint message.
+- [x] Each change that Peter asks for at the look is in a decision record. The values of the prototype stand already (DEC-213).
