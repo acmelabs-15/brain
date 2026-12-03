@@ -36,12 +36,19 @@ export type RepoValue = RepoInput | null;
 
 /**
  * Only what the account pills draw (R16.7, agent's choice 81). Each plugin can read the value, so
- * it holds no token, no handle, no account id and no organization id.
+ * it holds no token, no handle, no account id and no organization id. The account read writes it
+ * (`account-facts.ts`). A session with no account data (R6.7) has the two facts and no figures.
  */
 export type AccountValue = {
-  /** The usage credits pill shows: the rule of R2.6 for the login. */
+  /**
+   * The usage credits pill shows (R2.6): its option is on, the person has a login, and the config
+   * file of Claude Code does not say that usage credits are off.
+   */
   readonly creditsPillShows: boolean;
-  /** Usage credits are off (R2.6). */
+  /**
+   * Usage credits are off by the config file of Claude Code (R2.6), in a session that takes part
+   * in the account data: the rule for fast mode reads it (R15.7). False with no account data.
+   */
   readonly creditsOff: boolean;
   /** The figures of the last usage answer; absent with no answer. */
   readonly usage?: {
@@ -54,14 +61,22 @@ export type AccountValue = {
     /** The used share of the weekly limit for all models (R6.4). */
     readonly allModelsWeeklyPercent?: number;
   };
-  /** The amounts of the usage credits pill, in US dollars; absent with no amounts. */
+  /** The figures of the last credits answer, in US dollars; absent with no answer. */
   readonly credits?: {
     /** The time of the credits answer, in milliseconds since 1970 (R6.6). */
     readonly answeredAt: number;
-    readonly usedUsd: number;
+    /** The amount left. */
     readonly leftUsd: number;
-    readonly monthlyLimitUsd?: number;
+    /** The amount of one auto reload, when auto reload is on. */
     readonly autoReloadUsd?: number;
+    /**
+     * The amount used this month, from the usage answer: its age limit is the one of `usage`.
+     * Absent while the usage answer does not say that usage credits are on: the usage credits
+     * pill then shows no amounts.
+     */
+    readonly usedUsd?: number;
+    /** The monthly limit, with the amount used. */
+    readonly monthlyLimitUsd?: number;
   };
 };
 

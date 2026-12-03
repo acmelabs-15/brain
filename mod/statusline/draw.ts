@@ -7,7 +7,7 @@
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { accountFacts, markStale, newAccountFactsState } from "./account-facts";
 import type { AccountFactCalls, AccountFactsState } from "./account-facts";
-import { accountPillInputs } from "./account-pills";
+import { accountPillInputs, accountValueOf } from "./account-pills";
 import type { CutSwitch } from "./actions";
 import { newStateWriter, writeStateAfterDraw } from "./atoms";
 import type { SessionValue, StateRead, StateWriter } from "./atoms";
@@ -287,10 +287,8 @@ async function drawRows(
   const rateLimits = session.usageLimits;
   // The age limits of R6.6 hold at each draw: the facts are a minute old at most, the clock is new.
   const { account, weeklyPercent } = accountPillInputs({
-    facts,
-    options,
+    account: accountValueOf(facts, options, modelId),
     rateLimits,
-    ...(modelId === undefined ? {} : { modelId }),
     now,
   });
   const repo = withPullRequest(state, calls, { repo: slow.repo, options, now });

@@ -356,9 +356,18 @@ export function withOutcome<Address extends AccountAddress>(
 }
 
 /**
+ * Whether an answer of the address is younger than the age limit (R6.6). An answer a little ahead
+ * of the clock is new; one ahead by more than the interval of its address is not real.
+ */
+export function isAnswerFresh(address: AccountAddress, answeredAt: number, now: number): boolean {
+  return (
+    !isFarAhead(answeredAt, now, ASK_INTERVAL[address]) && now - answeredAt < AGE_LIMIT[address]
+  );
+}
+
+/**
  * The saved figures of the address while they are younger than the age limit (R6.6), else
- * `undefined`: the pills then act as with no account data (DEC-157). An answer a little ahead of
- * the clock is new; one ahead by more than the interval of its address is not real.
+ * `undefined`: the pills then act as with no account data (DEC-157).
  */
 export function freshFigures<Address extends AccountAddress>(
   data: AccountFileData,
@@ -366,14 +375,7 @@ export function freshFigures<Address extends AccountAddress>(
   now: number,
 ): FiguresOf[Address] | undefined {
   const { answeredAt, figures }: AddressRecord<FiguresOf[Address]> = data[address];
-  if (
-    answeredAt === undefined ||
-    isFarAhead(answeredAt, now, ASK_INTERVAL[address]) ||
-    now - answeredAt >= AGE_LIMIT[address]
-  ) {
-    return undefined;
-  }
-  return figures;
+  return answeredAt !== undefined && isAnswerFresh(address, answeredAt, now) ? figures : undefined;
 }
 
 /** The part of `$.fs.stat` that the shared file needs. */

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { AccountFacts } from "../account-facts";
 import type { AccountFileData, UsageFigures } from "../account-file";
-import { accountPillInputs } from "../account-pills";
+import { accountPillInputs, accountValueOf } from "../account-pills";
 import { newDrawState, noteAccountRound } from "../draw";
 import type { DrawState, SiteProps } from "../draw";
 import { statuslineRows } from "../layout";
@@ -69,24 +69,80 @@ function login(data?: AccountFileData): AccountFacts {
   return { hasLogin: true, tokenVariableSet: false, ...(data === undefined ? {} : { data }) };
 }
 
+/** The facts of one draw that decide what the pills get from the account data. */
+type PillFacts = {
+  readonly facts: AccountFacts;
+  readonly options: Record<string, unknown>;
+  readonly rateLimits: readonly RateLimit[];
+  readonly modelId?: string;
+  readonly now: number;
+};
+
+/**
+ * What the pills get for the facts of a session: the account read makes the account value, and
+ * the draw reads it with the usage limits of the session and the clock.
+ */
+function pillInputs(input: PillFacts) {
+  const account = accountValueOf(input.facts, input.options, input.modelId);
+  return accountPillInputs({ account, rateLimits: input.rateLimits, now: input.now });
+}
+
 const fable = { facts: login(), options: {}, rateLimits, modelId: "claude-fable-5-2", now: NOW };
 const haiku = { ...fable, modelId: "claude-haiku-5-5" };
 
+describe("the account value of the account facts (R16.7)", () => {
+  test("holds the figures that the pills draw, each with the time of its answer", () => {
+    expect(accountValueOf(login(fileData()), {}, "claude-fable-5-2")).toEqual({
+      creditsPillShows: true,
+      creditsOff: false,
+      usage: {
+        answeredAt: NOW - 2 * MINUTE,
+        fiveHour: { percentUsed: 31, resetsAt: RESET_5H },
+        sevenDay: { percentUsed: 55, resetsAt: RESET_7D },
+        modelWeeklyPercent: 63,
+        allModelsWeeklyPercent: 54,
+      },
+      credits: {
+        answeredAt: NOW - 2 * MINUTE,
+        leftUsd: 170,
+        autoReloadUsd: 50,
+        usedUsd: 30,
+        monthlyLimitUsd: 100,
+      },
+    });
+  });
+
+  test("a session with a token variable, with no login or with statuslineAccountData off has the value of no account data (R6.7)", () => {
+    const facts = login(fileData());
+
+    expect(accountValueOf({ ...facts, tokenVariableSet: true }, {})).toEqual({
+      creditsPillShows: true,
+      creditsOff: false,
+    });
+    expect(accountValueOf({ ...facts, hasLogin: false }, {})).toEqual({
+      creditsPillShows: false,
+      creditsOff: false,
+    });
+    expect(accountValueOf(facts, { statuslineAccountData: "off" })).toEqual({
+      creditsPillShows: true,
+      creditsOff: false,
+    });
+  });
+});
+
 describe("the pill inputs with no account data (R6.7, DEC-157)", () => {
   test("the progress icon of the model pill gets the 7-day limit that Claude Code gives", () => {
-    expect(accountPillInputs(fable)).toEqual({ weeklyPercent: 12 });
+    expect(pillInputs(fable)).toEqual({ weeklyPercent: 12 });
   });
 
   test("with no limit at all there is no percent: the robot icon shows", () => {
-    expect(accountPillInputs({ facts: login(), options: {}, rateLimits: [], now: NOW })).toEqual(
-      {},
-    );
+    expect(pillInputs({ facts: login(), options: {}, rateLimits: [], now: NOW })).toEqual({});
   });
 });
 
 describe("the pill inputs from new account data (R6.4)", () => {
   test("the usage figures, the credits amounts and the weekly limit of the model", () => {
-    expect(accountPillInputs({ ...fable, facts: login(fileData()) })).toEqual({
+    expect(pillInputs({ ...fable, facts: login(fileData()) })).toEqual({
       account: {
         fiveHour: { percentUsed: 31, resetsAt: RESET_5H },
         sevenDay: { percentUsed: 55, resetsAt: RESET_7D },
@@ -97,28 +153,26 @@ describe("the pill inputs from new account data (R6.4)", () => {
   });
 
   test("in fast mode rateLimits is empty, and the weekly limit of the model still shows", () => {
-    expect(
-      accountPillInputs({ ...fable, rateLimits: [], facts: login(fileData()) }).weeklyPercent,
-    ).toBe(63);
+    expect(pillInputs({ ...fable, rateLimits: [], facts: login(fileData()) }).weeklyPercent).toBe(
+      63,
+    );
   });
 
   test("a model with no entry gets the 7-day limit that Claude Code gives, as in the script", () => {
-    expect(accountPillInputs({ ...haiku, facts: login(fileData()) }).weeklyPercent).toBe(12);
+    expect(pillInputs({ ...haiku, facts: login(fileData()) }).weeklyPercent).toBe(12);
   });
 
   test("a model with no entry in fast mode gets the weekly limit for all models", () => {
-    expect(
-      accountPillInputs({ ...haiku, rateLimits: [], facts: login(fileData()) }).weeklyPercent,
-    ).toBe(54);
+    expect(pillInputs({ ...haiku, rateLimits: [], facts: login(fileData()) }).weeklyPercent).toBe(
+      54,
+    );
   });
 
   test("with no entry for all models, that model gets the 7-day limit of the account data", () => {
     const data = fileData();
     const { allModels: _, ...noAll } = usage;
     const part: AccountFileData = { ...data, usage: { ...data.usage, figures: noAll } };
-    expect(accountPillInputs({ ...haiku, rateLimits: [], facts: login(part) }).weeklyPercent).toBe(
-      55,
-    );
+    expect(pillInputs({ ...haiku, rateLimits: [], facts: login(part) }).weeklyPercent).toBe(55);
   });
 
   test("with usage credits off in the usage answer there are no credits amounts", () => {
@@ -130,7 +184,7 @@ describe("the pill inputs from new account data (R6.4)", () => {
         figures: { ...usage, extraUsage: { enabled: false, usedUsd: 0 } },
       },
     };
-    expect(accountPillInputs({ ...fable, facts: login(off) }).account).toEqual({
+    expect(pillInputs({ ...fable, facts: login(off) }).account).toEqual({
       fiveHour: { percentUsed: 31, resetsAt: RESET_5H },
       sevenDay: { percentUsed: 55, resetsAt: RESET_7D },
     });
@@ -139,12 +193,12 @@ describe("the pill inputs from new account data (R6.4)", () => {
 
 describe("old account data (R6.6, DEC-157)", () => {
   test("credits amounts show for 2 hours", () => {
-    const shown = accountPillInputs({ ...fable, facts: login(fileData(2 * MINUTE, 2 * HOUR - 1)) });
+    const shown = pillInputs({ ...fable, facts: login(fileData(2 * MINUTE, 2 * HOUR - 1)) });
     expect(shown.account?.credits).toEqual(credits);
   });
 
   test("after 2 hours the credits amounts go, and the usage figures stay", () => {
-    expect(accountPillInputs({ ...fable, facts: login(fileData(2 * HOUR, 2 * HOUR)) })).toEqual({
+    expect(pillInputs({ ...fable, facts: login(fileData(2 * HOUR, 2 * HOUR)) })).toEqual({
       account: {
         fiveHour: { percentUsed: 31, resetsAt: RESET_5H },
         sevenDay: { percentUsed: 55, resetsAt: RESET_7D },
@@ -154,7 +208,7 @@ describe("old account data (R6.6, DEC-157)", () => {
   });
 
   test("usage figures show for 9 hours", () => {
-    const shown = accountPillInputs({
+    const shown = pillInputs({
       ...fable,
       facts: login(fileData(9 * HOUR - 1, 9 * HOUR - 1)),
     });
@@ -163,11 +217,11 @@ describe("old account data (R6.6, DEC-157)", () => {
   });
 
   test("after 9 hours the pills act as with no account data", () => {
-    expect(accountPillInputs({ ...fable, facts: login(fileData(9 * HOUR, 9 * HOUR)) })).toEqual({
+    expect(pillInputs({ ...fable, facts: login(fileData(9 * HOUR, 9 * HOUR)) })).toEqual({
       weeklyPercent: 12,
     });
     expect(
-      accountPillInputs({ ...fable, rateLimits: [], facts: login(fileData(9 * HOUR, 9 * HOUR)) }),
+      pillInputs({ ...fable, rateLimits: [], facts: login(fileData(9 * HOUR, 9 * HOUR)) }),
     ).toEqual({});
   });
 });
@@ -175,20 +229,20 @@ describe("old account data (R6.6, DEC-157)", () => {
 describe("saved account data that the session does not show (DEC-157)", () => {
   test("with the option statuslineAccountData off the pills act as with no account data", () => {
     const options = { statuslineAccountData: "off" };
-    expect(accountPillInputs({ ...fable, options, facts: login(fileData()) })).toEqual({
+    expect(pillInputs({ ...fable, options, facts: login(fileData()) })).toEqual({
       weeklyPercent: 12,
     });
   });
 
   test("a person with no login gets no account data of another session", () => {
     const facts = { ...login(fileData()), hasLogin: false };
-    expect(accountPillInputs({ ...fable, facts })).toEqual({ weeklyPercent: 12 });
+    expect(pillInputs({ ...fable, facts })).toEqual({ weeklyPercent: 12 });
   });
 
   test("a session with a token variable gets no account data of the stored login (DEC-188)", () => {
     const facts = { ...login(fileData()), tokenVariableSet: true };
-    expect(accountPillInputs({ ...fable, facts })).toEqual({ weeklyPercent: 12 });
-    expect(accountPillInputs({ ...fable, rateLimits: [], facts })).toEqual({});
+    expect(pillInputs({ ...fable, facts })).toEqual({ weeklyPercent: 12 });
+    expect(pillInputs({ ...fable, rateLimits: [], facts })).toEqual({});
   });
 });
 
