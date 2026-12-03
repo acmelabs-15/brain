@@ -33,7 +33,14 @@ function asRecord(value: unknown): Readonly<Record<string, unknown>> | undefined
     : undefined;
 }
 
-function savedEffort(savedSettings: unknown, modelId: string | undefined): string | undefined {
+/**
+ * The saved effort level of a model: `effortLevel` of its entry in the saved settings, the value
+ * of `$.settings.read({ key: "modelSettings" })`. Absent with no model id and with no entry.
+ */
+export function savedEffort(
+  savedSettings: unknown,
+  modelId: string | undefined,
+): string | undefined {
   if (modelId === undefined) {
     return undefined;
   }

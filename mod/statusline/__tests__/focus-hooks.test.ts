@@ -5,7 +5,8 @@ import { focusAtom } from "../atoms";
 import { dialogTree } from "../dialogs";
 import { drawBand, runFocusCommand, startFocus, takeKey } from "../focus-hooks";
 import type { BandDraw } from "../focus-hooks";
-import { draw } from "./draw-stand-in";
+import { readSession } from "../session-read";
+import { draw, readValues } from "./draw-stand-in";
 import {
   REFERENCE_OPTIONS,
   SCREENS,
@@ -241,6 +242,7 @@ describe("a key and the focus value (R16.8, agent's choice 79)", () => {
 describe("a draw and the focus value (R16.4)", () => {
   test("the loop rule: a draw of the statusline, its write, one more draw, and no further write", async () => {
     const mod = newMod();
+    await readValues(mod.calls, mod.host.memory, REFERENCE_OPTIONS);
 
     await mod.sites.statusline.draw();
     const writesInTheDraw = focusWrites(mod);
@@ -422,6 +424,41 @@ describe("a reload of the mod (R16.8, agent's choice 80)", () => {
   });
 });
 
+/** The session read of the timer, after fast mode of the session changed to on. */
+async function readWithFastModeOn(mod: Mod): Promise<void> {
+  mod.calls.facts = { ...mod.calls.facts, fast: true };
+  await readSession(mod.host.memory, mod.calls, REFERENCE_OPTIONS);
+}
+
+describe("the facts of the focus value and the session value (R16.8)", () => {
+  test("while the focus is on, a new session value writes the facts again, before any draw", async () => {
+    const mod = await startedMod();
+    await take(mod, ["statusline-focus"]);
+    const { facts: before } = await focusNow(mod);
+    const draws = mod.sites.statusline.trees.length;
+
+    await readWithFastModeOn(mod);
+
+    const { facts: after } = await focusNow(mod);
+    expect(before?.fastRow).toBe(false);
+    expect(after).toEqual({ ...before, fastRow: true } as typeof after);
+    expect(mod.sites.statusline.trees).toHaveLength(draws);
+  });
+
+  test("with the focus off a new session value writes no focus value", async () => {
+    const mod = await startedMod();
+    const writes = focusWrites(mod);
+
+    await readWithFastModeOn(mod);
+
+    expect(focusWrites(mod)).toBe(writes);
+    // The command of the focus then writes the facts of the new session value, before any draw.
+    await runFocusCommand(mod.host.memory, mod.hooks);
+    const { stop, facts } = await focusNow(mod);
+    expect({ stop, fastRow: facts?.fastRow }).toEqual({ stop: "directory", fastRow: true });
+  });
+});
+
 describe("a change of the focus and $.ui.invalidate (R16.1)", () => {
   test("no change of the focus asks for a draw of the site: the write of the value draws it", async () => {
     const mod = await startedMod();
@@ -430,7 +467,7 @@ describe("a change of the focus and $.ui.invalidate (R16.1)", () => {
     // dialog opens in the pane, the person closes the pane, and Esc ends the focus.
     await take(mod, [...OPEN_MODEL, "band-toggle", "return", "pane-close", "escape"]);
     const afterTheFocus = mod.repaints;
-    // The key `f` changes fast mode, which the draw still reads with a call.
+    // The key `f` changes fast mode: an action that is no call of the pane asks for one draw.
     await take(mod, ["statusline-focus", "right", "f"]);
 
     expect({ afterTheFocus, afterTheAction: mod.repaints }).toEqual({

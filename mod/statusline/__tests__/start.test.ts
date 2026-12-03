@@ -12,6 +12,8 @@ type Timer = { readonly fn: () => void; cancelled: boolean };
 type Clock = StartCalls & {
   readonly timers: Timer[];
   readonly repaints: number[];
+  /** The reads that the timer started, in their order. */
+  readonly reads: ("session" | "gates")[];
   readonly logs: string[];
   /** Runs `count` ticks of each live timer. */
   tick: (count?: number) => void;
@@ -21,13 +23,21 @@ type Clock = StartCalls & {
 function standInClock(): Clock {
   const timers: Timer[] = [];
   const repaints: number[] = [];
+  const reads: ("session" | "gates")[] = [];
   const logs: string[] = [];
   const live = (): Timer[] => timers.filter((timer) => !timer.cancelled);
   return {
     timers,
     repaints,
+    reads,
     logs,
     live,
+    readSession: () => {
+      reads.push("session");
+    },
+    readGates: () => {
+      reads.push("gates");
+    },
     everySecond: (fn) => {
       const timer: Timer = { fn, cancelled: false };
       timers.push(timer);
@@ -94,6 +104,18 @@ describe("the start function of the statusline (R1.4, R9.6)", () => {
     expect(clock.live()).toHaveLength(1);
     clock.tick(3);
     expect(clock.repaints).toHaveLength(3);
+  });
+
+  test("each tick starts the session read, and each 5th tick the gate read (R16.3)", async () => {
+    const clock = standInClock();
+    await statuslineStarter().start(clock, ON);
+    clock.tick(4);
+    expect(clock.reads).toEqual(["session", "session", "session", "session"]);
+    clock.tick();
+    expect(clock.reads.slice(4)).toEqual(["session", "gates"]);
+    clock.tick(5);
+    expect(clock.reads.filter((read) => read === "gates")).toHaveLength(2);
+    expect(clock.reads.filter((read) => read === "session")).toHaveLength(10);
   });
 
   test("a start that runs again stops the timer of the start before: one timer only", async () => {
