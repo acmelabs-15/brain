@@ -471,6 +471,7 @@ The last message of the setup says so.
 
 ## Known limits of the focus and the dialogs
 
+- The setup binds Ctrl+X S for each project of the config folder. In a project with no Brain, no mod answers the key, and Claude Code shows "Unknown command: /statusline-focus". In a project that has Brain with the statusline off, the key does nothing.
 - Claude Code draws the `[-]` mark of the band beside each dialog, and a collapse closes the dialog. The mark goes when Claude Code gives a way to hide it.
 - The corners of a dialog are pictures. They need a terminal with kitty graphics, which Ghostty and iTerm2 have. In a terminal with no kitty graphics, the corners are blank cells.
 - Claude Code refuses a tree with more than 2 MiB (2,097,152 bytes) of picture data. The four corners take 24,320 bytes. The only other picture is the chosen item with the cursor of a multi select, at most 1,500,000 bytes. In a window wider than about 250 columns, that item has its white line on its two sides only.
