@@ -102,11 +102,12 @@ const GUID_PREFIX = "brain-statusline-";
 /** The version of FontTable.Config that iTerm2 writes (FontTable.swift, latestKnownVersion). */
 const FONT_CONFIG_VERSION = 2;
 
-/** The code ranges of the statusline font (R11.7, DEC-159): first code and count. */
-const BRAIN_RANGES = STATUSLINE_RANGES.map(([first, last]): [number, number] => [
-  first,
-  last - first + 1,
-]);
+/** The Special Exceptions for the code ranges of the statusline font (R11.7, DEC-159). */
+const BRAIN_ENTRIES = STATUSLINE_RANGES.map(([first, last]): FontTableEntry => ({
+  start: first,
+  count: last - first + 1,
+  fontName: FAMILY,
+}));
 
 /**
  * The two round ends of a pill, RIGHT_END and LEFT_END of mod/statusline/layout.ts. They are
@@ -246,12 +247,9 @@ function parentEntries(config: string | null): FontTableEntry[] {
  * They are sorted by their first code, as iTerm2 sorts them.
  */
 export function specialFontConfig(parent: ParentProfile, endsFont: string | null = null): string {
-  const own: FontTableEntry[] = [
-    ...BRAIN_RANGES.map(([start, count]) => ({ start, count, fontName: FAMILY })),
-    ...(endsFont === null
-      ? []
-      : PILL_ENDS.map((start) => ({ start, count: 1, fontName: endsFont }))),
-  ];
+  const ends =
+    endsFont === null ? [] : PILL_ENDS.map((start) => ({ start, count: 1, fontName: endsFont }));
+  const own: FontTableEntry[] = [...BRAIN_ENTRIES, ...ends];
   const kept = parent.useNonAsciiFont
     ? parentEntries(parent.specialFontConfig)
         .filter((entry) => !OLD_FONT_NAME.test(entry.fontName))
