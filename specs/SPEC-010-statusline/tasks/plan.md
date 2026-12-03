@@ -146,7 +146,7 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 53 | The replay of the 174 golden states, and the focus plan of the screen test | task | resolved | 16, 20, 25, 52 | 6b0d8859 (merge of bd6cf322); `bun test mod/statusline/__tests__/focus-golden.test.ts`: 174 of 174 states pass, with 4 exceptions in one table, each with its rule; `bun run statusline:screen` on macOS: pass, 18 sessions, 129 PASS lines, the focus plan with 29 PASS lines in each renderer; CI run https://github.com/acmelabs-15/brain/actions/runs/46982728259 on 6b0d8859 with one temporary trigger commit: success on both legs, each on 2.1.334, because `latest` on npm is 2.1.334; `bun run check` on 6b0d8859: 2484 tests pass, 0 fail; 136 older golden tests that the replay covers are removed |
 | 54 | The setup: the Ctrl+X S binding and the four new code ranges | task | resolved | 23, 25 | b1bb83b2 (merge of fda683d3), then a3e8ece0 (the two defects of the five-axis review); `bun test scripts/statusline/setup`: 141 pass, 3 skip; `bun run check` on a3e8ece0: 2191 tests pass, 0 fail; Peter's real config files have the same SHA-256 before and after |
 | 55 | `STATUSLINE.md`, the docs and the evaluation for the cuts and the focus | task | resolved | 20, 25, 39, 54 | 10dd7334 (merge of fe7f4c53); evaluation on Peter's login, with his approval: `setup/statusline-setup` and `setup/statusline-off`, 2 runs each on Opus 5.5, each grader passes, $1.50; `bun run check` on 10dd7334: 2204 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; the wave review has not run (Open questions) |
-| 56 | Checkpoint 5: the focus and the dialogs beside the frozen prototype | checkpoint | open | 25, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68 | — |
+| 56 | Checkpoint 5: the focus and the dialogs beside the frozen prototype | checkpoint | open | 25, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69 | — |
 | 57 | The stand-in with state values and a store, and the writer | task | resolved | — | cd606122 (merge of d9b8496f); `bun run check` on d9b8496f, the same tree as the merge: 2507 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning, and it lists the five new state values; the replay and the default look check pass with no change of test data; the code simplification step ran (1 change); the type file of the task worktree is of Claude Code 2.1.335; the agent's choice 86 answers its question (task 58 writes it) |
 | 58 | The focus as a state value | task | resolved | 57 | db1b7f02 (merge of 51f14120, with the agent's merge of the head, docs only); `bun run check` on b7255312, the same tree as the merge: 2518 tests pass, 0 fail, 4 skip, and no workspace finding; the replay passes its 174 states with no new exception; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`, the focus plan: 61 checks pass in both renderers, after one run that failed and one fix (a write after a draw names the version of the draw's read); the code simplification step ran (3 changes); the agent's choices 86 and 88 answer its two questions |
 | 59 | The session value and the session read | task | resolved | 57, 58 | 429304d3 (merge of 70108984, which holds the merge of the head with task 68); `bun run check` on 70108984, the same tree as the merge: 2536 tests pass, 0 fail, 4 skip, and no workspace finding; `bun run validate`: accepted with one approved warning; the replay and the default look check pass with no change of test data; each long command ran one time; the code simplification step ran (1 change); the agent's choices 88 and 90 answer its two questions; a limit until task 60: after the key `f` the fast segment shows at the next session read, up to 1 second later |
@@ -159,18 +159,20 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 66 | The store: the account data moves | task | resolved | 63, 64, 65 | 28cb49e2 (merge of 62677f2e); `bun run check` on 62677f2e: 2579 tests pass, 0 fail; the merge adds docs only, and the workspace check passes on it; `bun run validate`: accepted with one approved warning, with the store calls of the two keys and no `$.fs.write`; the test of success criterion 7 passes on the store; the replay and the default look check pass with no change of test data; two runs of `bun run check`, the second one after the follow-up of the main session changed a file; the command `/brain:code-simplify` ran (3 changes, after 2 of the skill); the run on Peter's login, with his approval on 2026-12-02: 10 checks pass and 1 is not judged, the store file of `brain@inline` holds the claim and the answer of each address, the model pill shows the progress icon from the account data, the usage credits pill does not show because usage credits are off on the account, and no file of Peter changed; the agent's choices 98 and 99 |
 | 67 | The screen test, the docs and the Changeset | task | resolved | 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68 | 1ff09f11 (merge of 59fa7910); `bun run check` on 59fa7910: 2579 tests pass, 0 fail; the merge adds docs of the plan only, and the workspace check passes on it; `bun run validate`: accepted with one approved warning; `bun run statusline:screen` on 2.1.335: pass, 10 plans, 23 sessions, 166 PASS lines, with the new plans `effort.json` and `clear.json` in both renderers; CI run https://github.com/acmelabs-15/brain/actions/runs/47047038656 on 1ff09f11 with one temporary trigger commit: success on both legs, 2.1.334 and latest; each long command ran one time; the command `/brain:code-simplify` ran and found nothing to change; two points for the review: the URL of `origin` with a credential in the store entry and the state value, and the option text of `statuslinePullRequest` |
 | 68 | Three differences from the reference: the plain text name, the pane rows and a pane that fails | task | resolved | 58 | 65731453 (merge of f1098e6a); `bun run check` on f1098e6a: 2523 tests pass, 0 fail, 4 skip; the merge adds docs only, and the workspace check passes on it; the replay passes its 174 states with one new named exception, the rows of the `ui.open` call (DEC-199); `bun run validate`: accepted with one approved warning; `bun run statusline:screen` with `focus.json` and the new `focus-pane.json`: pass, 3 sessions, and the inline pane of the classic renderer shows all 26 rows of the Model dialog; each long command ran one time; the code simplification step ran and found nothing to change; the agent's choices 87 and 89 |
+| 69 | The dialog shapes on codes that Ghostty does not constrain | task | in-progress | 46, 53 | — |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 56 (checkpoint) |
-| 2 | 30 (checkpoint) |
-| 3 | 33, 35 |
-| 4 | 34 (checkpoint) |
-| 5 | 37 |
-| 6 | 38 (checkpoint) |
+| 1 | 69 |
+| 2 | 56 (checkpoint) |
+| 3 | 30 (checkpoint) |
+| 4 | 33, 35 |
+| 5 | 34 (checkpoint) |
+| 6 | 37 |
+| 7 | 38 (checkpoint) |
 
-Critical path, 6 rows: 56, 30, 33, 34, 37, 38.
+Critical path, 7 rows: 69, 56, 30, 33, 34, 37, 38.
 
 Files that more than one task in a wave touches: none.
 

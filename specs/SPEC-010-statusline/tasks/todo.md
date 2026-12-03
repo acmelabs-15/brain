@@ -1396,3 +1396,30 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - `specs/SPEC-010-statusline/spec.md`
 
 **Scope:** S
+
+## Task 69: The dialog shapes on codes that Ghostty does not constrain
+
+**Description:** Build DEC-202 (RES-309). On a screen that draws at 1x, the pink fill of a chosen value and of a chosen item shows thin lines, because Ghostty keeps a plane-16 glyph inside the box of the font face. Move the four shape sets that meet a neighbor to free codes in U+142C to U+14FF, which Ghostty does not constrain, and give each shape an overlap past its cell edges. The sets are the chip (10 glyphs), the item box fill and the item box outline (20), and the segment outline (16). The look at 2x stays the same, pixel for pixel. `SEAM-1x-result.md` in `session-7/` of the scratch folder has the measures, the model (`seam-1x/p06-run.sh`) and the overlap values.
+
+**Acceptance criteria:**
+- [ ] The font build draws the 46 shapes at codes in U+142C to U+14FF, with an overlap of 62.5 units or more at each side that meets a neighbor, and down to the descent or lower at the bottom, by RES-309. The old plane-16 codes of the 46 shapes have no glyph any more.
+- [ ] The mod draws the chip, the item boxes and the segment outline with the new codes. The terminal map of R11.7 does not change.
+- [ ] The model of RES-309 gives 1.000 at both edge columns and at the bottom row for a middle piece and a corner piece of each of the four sets at 1x (cell 10 by 20), and the same pixels as before at 2x (cell 19 by 40) for each of the 46 glyphs.
+- [ ] The font golden has new hashes for the 46 glyphs and no other change. The replay passes its 174 states: it reads the old codes of the golden states through one code map of old code to new code, and the golden files do not change. The named exceptions of the replay stay as they are.
+- [ ] The default look check (R13) passes with no change of test data.
+- [ ] SPEC-010 R15.9, R15.10, R15.11 and R15.13 say the new codes, the reason and the mark (DEC-202), and the comments on the frame of the font build give the real cell of Ghostty (RES-309, the last finding).
+- [ ] The docs name no 1x limit for the dialogs. If the Changeset of the statusline names the glyph codes, it has the new ones.
+
+**Verification:**
+- [ ] `bun test scripts/statusline/font mod/ui mod/statusline scripts/statusline/golden`; `bun run typecheck`.
+- [ ] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
+- [ ] Not by the task: the built font in a real Ghostty window at 1x and at 2x. The main session builds and installs the test font with Peter's approval, and Peter looks.
+
+**Files likely touched:**
+- `scripts/statusline/font/ui-glyphs.ts`
+- `scripts/statusline/font/__tests__/ui-glyphs.test.ts`
+- `mod/ui/glyphs.ts`
+- `scripts/statusline/golden/` (the code map of the replay, the font golden)
+- `specs/SPEC-010-statusline/spec.md`
+
+**Scope:** M
