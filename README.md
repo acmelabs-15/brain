@@ -50,7 +50,7 @@ is the user doc: the setup, the keyboard focus, each option and the known limits
   builds the statusline font on your machine, writes the terminal config and turns the
   statusline on. It asks which terminal you use. One yes covers its writes, and its last
   message lists each file that changed.
-- **What it needs.** Claude Code 2.1.334 or newer, macOS, and Ghostty or iTerm2. The plugin
+- **What it needs.** Claude Code 2.1.335 or newer, macOS, and Ghostty or iTerm2. The plugin
   as a whole needs Claude Code 2.1.271 or newer.
 - **It follows the scope of the install.** The setup writes the switch into the settings
   file of the scope where Brain is installed. With Brain installed for one project, that is

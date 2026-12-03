@@ -6,7 +6,7 @@ The statusline is the row of pills that the Brain mod draws under the prompt box
 
 | Need | What it is |
 |---|---|
-| Claude Code 2.1.334 or newer | The minimum version for the statusline. The Brain plugin as a whole needs Claude Code 2.1.271 or newer. |
+| Claude Code 2.1.335 or newer | The minimum version for the statusline. The Brain plugin as a whole needs Claude Code 2.1.271 or newer. |
 | macOS | The statusline setup stops on each other platform. |
 | Ghostty or iTerm2 | The statusline setup configures no other terminal. |
 | The statusline font `Brain` | The pills are shapes of this font. The statusline setup builds it on your machine. |
@@ -14,9 +14,9 @@ The statusline is the row of pills that the Brain mod draws under the prompt box
 ### The two minimum versions
 
 - The Brain plugin, with its skills and its commands, needs Claude Code 2.1.271 or newer.
-- The statusline needs Claude Code 2.1.334 or newer. The tests of the statusline run on that version.
-- On a version before 2.1.334, the mod draws no statusline and shows no error. It asks no address of the [account data](#account-data), and it sends no session-end message.
-- The statusline setup reads the version first. On a version before 2.1.334, it tells you to update Claude Code, and it stops.
+- The statusline needs Claude Code 2.1.335 or newer. The tests of the statusline run on that version.
+- On a version before 2.1.335, the mod draws no statusline and shows no error. It asks no address of the [account data](#account-data), and it sends no session-end message.
+- The statusline setup reads the version first. On a version before 2.1.335, it tells you to update Claude Code, and it stops.
 - The statusline shows only in Claude Code in a terminal. The Desktop app and the VS Code extension of Claude Code show no statusline and no error.
 - Codex CLI, Gemini CLI and Antigravity CLI have no mod, so they have no statusline.
 
@@ -370,7 +370,7 @@ Three cases have their own rules:
 
 - **`/clear`.** The pills stay. The session keeps its directory, its model, its effort level and fast mode, and the pills show them. The context pill shows the context of the new conversation. A cut that the key `t` turned on stays too, and a cut that it turned off is on again.
 - **A reload of the mod.** A change of an option in `/config` or in the user settings reloads the mod, and the pills show the new option at once. The focus and a dialog in the band stay. A dialog in a pane closes, and the focus stays on its pill. [Where an option is set](#where-an-option-is-set) has the rule for a settings file of a project.
-- **While the mod draws no statusline.** With `statusline` set to `off`, and with `on` on [a Mac with no statusline font](#a-mac-with-no-statusline-font), the mod starts no timer and makes no read. With `on` and the font, the mod draws no statusline while the managed settings name a `statusLine` command, in screen reader mode, and on Claude Code before 2.1.334. In that time it makes one read each 5 seconds, of the two conditions. It makes no other read, it runs no git command, and it asks no address of the account data. When the conditions permit the statusline again, each read starts at once.
+- **While the mod draws no statusline.** With `statusline` set to `off`, and with `on` on [a Mac with no statusline font](#a-mac-with-no-statusline-font), the mod starts no timer and makes no read. With `on` and the font, the mod draws no statusline while the managed settings name a `statusLine` command, in screen reader mode, and on Claude Code before 2.1.335. In that time it makes one read each 5 seconds, of the two conditions. It makes no other read, it runs no git command, and it asks no address of the account data. When the conditions permit the statusline again, each read starts at once.
 
 ## Account data
 
@@ -383,7 +383,7 @@ https://api.anthropic.com/api/oauth/organizations/<org>/prepaid/credits
 
 - The mod asks the usage address one time each 30 minutes and the credits address one time each 5 minutes. After an answer with status 429, it waits 1 hour before it asks that address again.
 - All sessions of one config folder share the saved figures and the time of the last request to each address. So they share these rates. The mod keeps this data in the store of the plugin, which Claude Code keeps in the config folder. [The data that the mod keeps](#the-data-that-the-mod-keeps) says what the store holds.
-- While the managed settings name a `statusLine` command, in screen reader mode and on Claude Code before 2.1.334, the mod draws no statusline and asks no address.
+- While the managed settings name a `statusLine` command, in screen reader mode and on Claude Code before 2.1.335, the mod draws no statusline and asks no address.
 - Before, the mod kept this data in the file `statusline-account.json` in the data folder of the plugin. The mod does not read or write that file now, and you can remove it.
 - The mod never sees the token of the login. Claude Code adds it to the request.
 - A session with no login gets no account data. While `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is set, the mod asks no address.
@@ -464,7 +464,7 @@ The last message of the setup says so.
 - **The mod cannot take back a session-end message that waits for the agent.** When a compaction comes first, the message can get to the agent after the compaction. It then has the figures of the context before the compaction. The message gives the figures of the moment when the mod made it. So the agent can see that they are old.
 - **Anthropic does not document the two addresses of the account data.** An address can change or refuse a request with no notice. The pills then show the saved figures until they are old, and after that they act as with no account data.
 - **A Team or Enterprise plan, and a machine with managed settings: not tested.** By the docs of Claude Code, its built-in guard for mods loads there. Some hooks of the mod then do not run. A change of the branch then shows after up to 5 seconds, not after about 0.6 seconds. After a compaction, the mod does not send the session-end message a second time.
-- **A later version of Claude Code can change the statusline.** The tests run on 2.1.334. The statusline uses some behavior that the docs of Claude Code do not promise. An example is the count of rows that the statusline gets.
+- **A later version of Claude Code can change the statusline.** The tests run on 2.1.335. The statusline uses some behavior that the docs of Claude Code do not promise. An example is the count of rows that the statusline gets.
 - **The first moment of a session with the switch in a settings file of a project.** The mod reads the settings files of the project at the start of the session. Until that read ends, it does not note a change that Claude Code tells it. So the model pill can show the saved effort level, or `medium`, until the next change of the effort level. It is not tested if the mod then gets the changes of git from Claude Code. Without them, a change of the branch shows after up to 5 seconds.
 - **The check of the statusline font reads a record, not the font file.** [A Mac with no statusline font](#a-mac-with-no-statusline-font) has its limits.
 - A person has not yet checked the look of the pills in iTerm2.
@@ -512,7 +512,7 @@ Each option has one of three kinds:
 
 Title in `/config`: Statusline. Kind: pick. `/config` shows it also while `statuslineAllOptions` is `off`.
 
-Turns the statusline of Brain on or off. With `on`, the mod draws the statusline under the prompt box of Claude Code. With `off`, the mod draws nothing. The statusline needs the statusline font, so the statusline setup of setup-brain builds the font first and then sets this option to `on`. The setup writes the option into the settings file of the scope where Brain is installed: the user settings, or `.claude/settings.json` or `.claude/settings.local.json` of a project. A value in a settings file of a project applies in that project only, and a change there shows from the next session. With `on`, the statusline shows in the place of a `statusLine` command of your own, and that command does not change. With `on`, the mod still draws nothing in four cases: the statusline font is not set up on this Mac, an administrator set a `statusLine` command in the managed settings, in screen reader mode, and on Claude Code before 2.1.334. With `on` and no font, the session shows one line that names `/setup-brain`. The default is `off`. When `settings.json` does not have this option, the mod uses the default. A value that is not in the list gives the default. The session then shows one line that names the option.
+Turns the statusline of Brain on or off. With `on`, the mod draws the statusline under the prompt box of Claude Code. With `off`, the mod draws nothing. The statusline needs the statusline font, so the statusline setup of setup-brain builds the font first and then sets this option to `on`. The setup writes the option into the settings file of the scope where Brain is installed: the user settings, or `.claude/settings.json` or `.claude/settings.local.json` of a project. A value in a settings file of a project applies in that project only, and a change there shows from the next session. With `on`, the statusline shows in the place of a `statusLine` command of your own, and that command does not change. With `on`, the mod still draws nothing in four cases: the statusline font is not set up on this Mac, an administrator set a `statusLine` command in the managed settings, in screen reader mode, and on Claude Code before 2.1.335. With `on` and no font, the session shows one line that names `/setup-brain`. The default is `off`. When `settings.json` does not have this option, the mod uses the default. A value that is not in the list gives the default. The session then shows one line that names the option.
 
 #### `statuslineAccountData`
 

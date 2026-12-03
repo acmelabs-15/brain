@@ -2,7 +2,7 @@ name: Statusline screen
 
 # The screen test of the statusline (DEC-155, SPEC-010 R14): real Claude Code sessions in a
 # pseudo-terminal, read with @xterm/headless, in fullscreen rendering and in the classic renderer.
-# It runs with Claude Code 2.1.334, the minimum version of the statusline (DEC-147), and with the
+# It runs with Claude Code 2.1.335, the minimum version of the statusline (DEC-218), and with the
 # newest version, so a break by a new version shows in the daily run.
 #
 # No login and no model request: each session has a throwaway home and config folder, a dummy API
@@ -11,7 +11,7 @@ name: Statusline screen
 #
 # It runs for each pull request that changes the mod, the manifest, the hooks file or the
 # harness and its dependency; before each release (release.yml calls it); and one time each day.
-# The release gate runs only the 2.1.334 leg (DEC-174): release.yml passes it in `versions`.
+# The release gate runs only the 2.1.335 leg (DEC-174): release.yml passes it in `versions`.
 
 on:
   pull_request:
@@ -32,7 +32,7 @@ on:
       versions:
         description: The Claude Code versions to test, as a JSON list.
         type: string
-        default: '["2.1.334", "latest"]'
+        default: '["2.1.335", "latest"]'
   workflow_dispatch:
 
 permissions:
@@ -47,7 +47,7 @@ jobs:
       fail-fast: false
       matrix:
         # A pull request, the daily run and a manual run have no inputs, so they test both versions.
-        claude: ${{ fromJSON(inputs.versions || '["2.1.334", "latest"]') }}
+        claude: ${{ fromJSON(inputs.versions || '["2.1.335", "latest"]') }}
     steps:
       - uses: actions/checkout@v5
         with:
