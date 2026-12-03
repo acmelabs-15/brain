@@ -161,6 +161,29 @@ async function pluginVersion($: EngineInterface): Promise<string | undefined> {
  */
 const drawState = newDrawState();
 
+/**
+ * The round of the account data (R6), or `undefined` while a switch is off, below the version gate
+ * and with no data folder. A round asks an address only when the shared file says that it is due.
+ * The options are fixed for one copy of the mod: a change reloads the mod and runs the start
+ * again, which opens the file again (R9.6). So a switch read here holds for each round.
+ * After each round the start function starts the account read, which reads the shared file again
+ * and writes the account value, so a new answer shows at once (R16.3).
+ */
+async function accountRound($: EngineInterface, options: OptionValues): Promise<AccountRound> {
+  if (!isAccountDataOn(options)) {
+    return undefined;
+  }
+  const file = await openAccountFile($);
+  if (file === undefined) {
+    return undefined;
+  }
+  const calls = accountCalls($);
+  const version = await pluginVersion($);
+  return async () => {
+    await askAccountData({ calls, file, options, version, now: await $.clock.now() });
+  };
+}
+
 /** The start function of this copy of the mod: it keeps the one timer (R1.4, R9.6). */
 const starter = statuslineStarter();
 
@@ -322,31 +345,6 @@ function accountReadCalls($: EngineInterface): AccountReadCalls & AccountGetCall
     hasLogin: async () => isLogin(await $.session.authorize()),
     configText: () => configText($),
     accountData: () => sharedAccountData($),
-  };
-}
-
-/**
- * The round of the account data (R6), or `undefined` while a switch is off, below the version gate
- * and with no data folder. A round asks an address only when the shared file says that it is due.
- * The options are fixed for one copy of the mod: a change reloads the mod and runs the start
- * again, which opens the file again (R9.6). So a switch read here holds for each round.
- * The end of each round starts the account read, which reads the shared file again and writes
- * the account value, so a new answer shows at once (R16.3).
- */
-async function accountRound($: EngineInterface, options: OptionValues): Promise<AccountRound> {
-  if (!isAccountDataOn(options)) {
-    return undefined;
-  }
-  const file = await openAccountFile($);
-  if (file === undefined) {
-    return undefined;
-  }
-  const calls = accountCalls($);
-  const version = await pluginVersion($);
-  return async () => {
-    await askAccountData({ calls, file, options, version, now: await $.clock.now() });
-    // The read never rejects.
-    await readAccount(drawState, accountReadCalls($), options);
   };
 }
 
@@ -567,9 +565,9 @@ export async function takeStatuslineKey($: EngineInterface, e: UiKeyInput): Prom
  * The start of the statusline feature, from the one `session.start` hook: the command of the
  * keyboard focus (R15.1), the start of the focus value (R16.8), the session read, the gate read
  * and the account read with the write of their state values (R16.5), and one 1-second timer. The
- * timer repaints the site, starts the session read each second, the gate read each 5 seconds
- * and the account read each minute, and runs the account round each minute (R1.4, R6, R9.6). It
- * never rejects: an error goes to the debug log.
+ * timer repaints the site, starts the session read each second and the gate read each 5 seconds,
+ * and each minute it runs the account round and then starts the account read (R1.4, R6, R9.6).
+ * It never rejects: an error goes to the debug log.
  */
 export async function startStatusline($: EngineInterface, options: OptionValues): Promise<void> {
   // The register call never rejects, and the timer does not wait for it.

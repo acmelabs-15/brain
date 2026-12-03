@@ -3,7 +3,7 @@
 // `cachedExtraUsageDisabledReason` of the config file of Claude Code, and the data of the shared
 // account file. It writes the state value `statuslineAccount`, which holds only what the account
 // pills draw (`accountValueOf` of `account-pills.ts`). The facts change slowly, so the read runs
-// at `session.start`, each minute and after each round of the account data of this session,
+// at `session.start` and each minute, after the round of the account data of this session,
 // beside the draws: a draw reads the state value and makes no call for the account. `api.ts`
 // gives the calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
@@ -243,10 +243,11 @@ function startAccountReads(
 /**
  * The account read, which writes the state value `statuslineAccount` (R16.3, R16.7): one read of
  * the account facts, and one write when the value changed (R16.4). The write draws each site
- * that read the value; no draw makes a call for the account. The timer starts it each minute, and
- * the end of a round of the account data of this session starts it: the shared account file can
- * hold a new answer then. A start while a read runs gives one more read after that one, because
- * the running read can have the file of before. A hook does not wait for it.
+ * that read the value; no draw makes a call for the account. The start function starts it each
+ * minute (`start.ts`): at the end of the round of the account data of this session, when the
+ * shared account file can hold a new answer, and with no round alone. A start while a read runs
+ * gives one more read after that one, because the running read can have the file of before. A
+ * hook does not wait for it.
  */
 export function readAccount(
   memory: AccountReadMemory,

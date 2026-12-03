@@ -122,13 +122,42 @@ describe("the start function of the statusline (R1.4, R9.6)", () => {
     expect(clock.reads.filter((read) => read === "session")).toHaveLength(10);
   });
 
-  test("each 60th tick starts the account read, also with no account round (R16.3)", async () => {
+  test("with no account round, each 60th tick starts the account read (R16.3)", async () => {
     const clock = standInClock();
     await statuslineStarter().start(clock, ON);
     clock.tick(59);
+    await settle();
     expect(clock.reads).not.toContain("account");
-    clock.tick(61);
+    clock.tick();
+    await settle();
+    clock.tick(60);
+    await settle();
     expect(clock.reads.filter((read) => read === "account")).toHaveLength(2);
+  });
+
+  test("the end of each account round starts the account read, one read for each minute (R16.3)", async () => {
+    const clock = standInClock();
+    const accountReads = (): number => clock.reads.filter((read) => read === "account").length;
+    const pending = Promise.withResolvers<boolean>();
+    let rounds = 0;
+    const round = async (): Promise<void> => {
+      rounds += 1;
+      if (rounds > 1) {
+        await pending.promise;
+      }
+    };
+
+    // The round of the start can save a new answer: the account read follows it.
+    await statuslineStarter().start(clock, ON, () => Promise.resolve(round));
+    expect(accountReads()).toBe(1);
+
+    // The round of the minute still runs: the read waits for its end.
+    clock.tick(60);
+    await settle();
+    expect(accountReads()).toBe(1);
+    pending.resolve(true);
+    await settle();
+    expect(accountReads()).toBe(2);
   });
 
   test("a start that runs again stops the timer of the start before: one timer only", async () => {
