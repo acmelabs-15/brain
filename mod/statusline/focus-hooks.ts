@@ -179,15 +179,15 @@ export async function runFocusCommand(
   memory: ModMemory,
   calls: ActionCalls & FocusValueCalls,
 ): Promise<void> {
-  const changed = await changeFocus(memory.writer, calls, (state) => {
+  const pane = await changeFocus(memory.writer, calls, (state) => {
     const isChanged = toggleFocus(state);
     if (state.stop !== undefined) {
       state.facts = memory.focus.facts;
     }
-    return isChanged ? { pane: paneAction(state) } : undefined;
+    return isChanged ? paneAction(state) : undefined;
   });
-  if (changed?.pane !== undefined) {
-    await runAction(calls, changed.pane);
+  if (pane !== undefined) {
+    await runAction(calls, pane);
   }
 }
 
