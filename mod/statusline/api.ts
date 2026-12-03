@@ -646,12 +646,14 @@ export async function takeStatuslineKey(
  * follow the clock and starts the session read, the gate read and the git read; each minute it
  * starts the account read, which runs the round of the account data first; each 5 minutes it
  * starts the pull request read (R1.4, R6, R9.6, R16.11). It waits for no read, and no read
- * rejects: an error goes to the debug log.
+ * rejects: an error goes to the debug log. It answers whether the switch `statusline` is on:
+ * the `session.start` hook then registers the hooks of the keyboard focus (R16.14).
  */
-export function startStatusline($: EngineInterface, options: OptionValues): void {
+export function startStatusline($: EngineInterface, options: OptionValues): boolean {
+  const isOn = isStatuslineOn(options);
   // The register call never rejects, and the timer does not wait for it.
   void registerFocusCommand($, options);
-  if (isStatuslineOn(options)) {
+  if (isOn) {
     // After a reload the focus value stays: a dialog in the pane closes (R16.8). It never rejects.
     void startFocus(drawState, focusHookCalls($));
     // The gate read runs first. With the gates of R1.2 open, each other read then runs one time
@@ -688,6 +690,7 @@ export function startStatusline($: EngineInterface, options: OptionValues): void
   } catch (error) {
     $.ui.log(`statusline start: ${String(error)}`, { to: "debug" });
   }
+  return isOn;
 }
 
 /**
