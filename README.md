@@ -45,14 +45,22 @@ The pills show the directory, the repo and its branch, the model and its effort 
 context, the usage limits and the usage credits. [docs/statusline.md](docs/statusline.md)
 is the user doc: the setup, the keyboard focus, each option and the known limits.
 
-- **It is off until you set it up.** Ask the agent to "set up the statusline". The setup is
-  a part of `setup-brain`. It builds the statusline font on your machine, writes the
-  terminal config and turns the statusline on. It asks before each install and each write.
+- **It is off until you set it up.** `/setup-brain` ends with one question: "Enable the
+  Brain statusline?" The request "set up the statusline" starts the same setup. The setup
+  builds the statusline font on your machine, writes the terminal config and turns the
+  statusline on. It asks which terminal you use. One yes covers its writes, and its last
+  message lists each file that changed.
 - **What it needs.** Claude Code 2.1.334 or newer, macOS, and Ghostty or iTerm2. The plugin
   as a whole needs Claude Code 2.1.271 or newer.
-- **A `statusLine` command of your own wins.** While one is set, the mod draws nothing. The
-  setup offers the move to the Brain statusline. It keeps your command, so that you can put
-  it back.
+- **It follows the scope of the install.** The setup writes the switch into the settings
+  file of the scope where Brain is installed. With Brain installed for one project, that is
+  `.claude/settings.json` of the project: the statusline is on in that project only, and no
+  user setting changes.
+- **It stays off on a Mac with no statusline font.** A person who clones a repo with the
+  switch `on` sees no wrong glyphs. The session shows one line that names `/setup-brain`.
+- **It draws over a `statusLine` command of your own.** Where the Brain statusline is on, it
+  shows in the place of your command. Your command is not changed or removed, and it shows
+  in each project where the Brain statusline is off.
 - **It gets account data.** With the login of Claude Code, the mod asks two addresses of
   Anthropic for the usage and credits figures of your account. It asks the usage address
   one time each 30 minutes and the credits address one time each 5 minutes. The mod never
