@@ -342,6 +342,52 @@ describe("the account read and the state value statuslineAccount (R16.3, R16.7)"
     });
   });
 
+  test("the read of each minute runs the round of the account data first: its new answer shows after the same read", async () => {
+    const calls: SharedStandIn = sharedStandIn(
+      {
+        // The round of this session saves a new answer of the credits address.
+        round: () => {
+          const credits = { answeredAt: NOW, figures: { leftUsd: 160 } };
+          calls.facts = { ...fullSession, data: { ...fullFile, credits } };
+          return Promise.resolve();
+        },
+      },
+      fullSession,
+    );
+
+    await readAccount(newDrawState(), calls, ON);
+
+    expect(await accountNow(calls)).toMatchObject({
+      value: { credits: { answeredAt: NOW, leftUsd: 160 } },
+      version: 1,
+    });
+  });
+
+  test("session.start writes the stored figures before the round starts, so no pill waits for a request", async () => {
+    let atTheRound: unknown;
+    const calls: SharedStandIn = sharedStandIn(
+      {
+        round: async () => {
+          atTheRound = await accountNow(calls);
+        },
+      },
+      fullSession,
+    );
+
+    await startAccount(newDrawState(), calls, ON);
+
+    expect(atTheRound).toMatchObject({ value: { credits: { leftUsd: 170 } }, version: 1 });
+  });
+
+  test("an error of a round goes to the debug log, and the read still runs", async () => {
+    const calls = sharedStandIn({ round: () => Promise.reject(new Error("refused")) }, fullSession);
+
+    await readAccount(newDrawState(), calls, ON);
+
+    expect(calls.asked).toContain("log statusline account data: Error: refused");
+    expect(await accountNow(calls)).toMatchObject({ version: 1 });
+  });
+
   test("a start while a read runs gives one more read after it", async () => {
     const memory = newDrawState();
     let fileReads = 0;

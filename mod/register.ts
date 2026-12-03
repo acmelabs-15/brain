@@ -33,10 +33,10 @@ export function register(on: On, options: PluginOptions): void {
   // one error stops the full mod (DEC-164). SPEC-010 "Code Style" shows the form.
   on("session.start", ($, e, next) => {
     try {
-      // The statusline starts its one timer; the account data asks in the background, so the
-      // start of the session does not wait. The call never rejects; this catch guards a
-      // synchronous throw (DEC-164).
-      void startStatusline($, options);
+      // The statusline starts its one timer and its reads; the account data asks in the
+      // background, so the start of the session does not wait. This catch guards a throw
+      // (DEC-164).
+      startStatusline($, options);
     } catch (error) {
       $.ui.log(`statusline start: ${String(error)}`, { to: "debug" });
     }

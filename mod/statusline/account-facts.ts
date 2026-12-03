@@ -3,9 +3,10 @@
 // `cachedExtraUsageDisabledReason` of the config file of Claude Code, and the shared account data
 // of the store (R16.6). It writes the state value `statuslineAccount`, which holds only what the account
 // pills draw (`accountValueOf` of `account-pills.ts`). The facts change slowly, so the read runs
-// at `session.start` and each minute, after the round of the account data of this session,
-// beside the draws: a draw reads the state value and makes no call for the account. `api.ts`
-// gives the calls; a test gives a stand-in.
+// at `session.start` and each minute, beside the draws: a draw reads the state value and makes no
+// call for the account. The read runs the round of the account data of this session first (R6),
+// so a new answer of the round shows after the same read, and the round has the gate rule of the
+// read (R16.11). `api.ts` gives the calls; a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import { takesPartInAccountData } from "./account";
 import type { AccountSession } from "./account";
@@ -142,13 +143,18 @@ export type AccountReadMemory = ModMemory & { readonly account: AccountMemory };
 
 /**
  * The mods API calls of the account read, each as `api.ts` spells it: the calls of the account
- * facts, the clock, and the calls of the focus value with those of the writer, for the fact that
- * the read writes while the focus is on (R16.8).
+ * facts, the clock, the round of the account data, and the calls of the focus value with those
+ * of the writer, for the fact that the read writes while the focus is on (R16.8).
  */
 export type AccountReadCalls = AccountFactCalls &
   FocusCalls & {
     /** `$.clock.now()`. */
     readonly now: () => Promise<number>;
+    /**
+     * One round of the account data of this session (R6.1 to R6.3, `askAccountData`): it asks
+     * each address that is due, and it saves each answer in the store.
+     */
+    readonly round: () => Promise<void>;
   };
 
 /** The read of the account value, as `api.ts` spells it. */
@@ -200,10 +206,23 @@ export function writeAccountRule(
     : writeAccountFact(memory, calls, accountCanRunFastMode(account, now));
 }
 
+/** One read of the account facts, one write of the account value at a change, and the rule for fast mode. */
+async function readAndWrite(
+  memory: AccountReadMemory,
+  calls: AccountReadCalls,
+  options: OptionValues,
+): Promise<void> {
+  const { account } = memory;
+  account.facts = await readAccountFacts(calls, options, account.facts);
+  await writeAccountValue(memory, calls, options);
+  await writeAccountRule(memory, calls, await settled(calls.now, Date.now()));
+}
+
 /**
- * The reads of one start: `before`, then one read of the account facts, one write of the account
- * value at a change and the rule for fast mode, and one more of each while a start came in that
- * time. It never rejects: an error goes to the debug log, and the value stays.
+ * The reads of one start: `before`, then one round of the account data and one read after it,
+ * and one more of each while a start came in that time. The round comes first, because it can
+ * save a new answer in the store (R16.3). An error of the round goes to the debug log, and the
+ * read still runs. It never rejects: an error goes to the debug log, and the value stays.
  */
 async function runAccountReads(
   memory: AccountReadMemory,
@@ -216,9 +235,12 @@ async function runAccountReads(
     await before?.();
     do {
       account.again = false;
-      account.facts = await readAccountFacts(calls, options, account.facts);
-      await writeAccountValue(memory, calls, options);
-      await writeAccountRule(memory, calls, await settled(calls.now, Date.now()));
+      try {
+        await calls.round();
+      } catch (error) {
+        calls.log(`statusline account data: ${String(error)}`);
+      }
+      await readAndWrite(memory, calls, options);
     } while (account.again);
   } catch (error) {
     calls.log(`statusline read of statuslineAccount: ${String(error)}`);
@@ -228,8 +250,9 @@ async function runAccountReads(
 }
 
 /**
- * Starts the reads, or asks the read that runs for one more read after it. While a gate of R1.2
- * is closed, no read starts (R16.11).
+ * Starts the round and the read, or asks the read that runs for one more of each after it. While
+ * a gate of R1.2 is closed, neither starts (R16.11, agent's choices 94 and 98): a round sends
+ * requests on the login of the person, and its answer shows nowhere then.
  */
 function startAccountReads(
   memory: AccountReadMemory,
@@ -251,13 +274,12 @@ function startAccountReads(
 }
 
 /**
- * The account read, which writes the state value `statuslineAccount` (R16.3, R16.7): one read of
- * the account facts, and one write when the value changed (R16.4). The write draws each site
- * that read the value; no draw makes a call for the account. The start function starts it each
- * minute (`start.ts`): at the end of the round of the account data of this session, when the
- * store can hold a new answer, and with no round alone. A start while a read runs gives one more
- * read after that one, because the running read can have the data of before. A hook does not
- * wait for it.
+ * The account read, which writes the state value `statuslineAccount` (R16.3, R16.7): one round of
+ * the account data of this session, then one read of the account facts, and one write when the
+ * value changed (R16.4). The write draws each site that read the value; no draw makes a call for
+ * the account. The start function starts it each minute (`start.ts`). A start while a read runs
+ * gives one more round and one more read after that one, because the running read can have the
+ * data of before. A hook does not wait for it.
  */
 export function readAccount(
   memory: AccountReadMemory,
@@ -272,7 +294,10 @@ export function readAccount(
  * mod keeps the state value: the new copy first reads it into its writer's copy, so the account
  * read then writes only what differs. In a new session the value is absent, and the read writes
  * it. A failed read of the state value leaves the copy as it is, and one line goes to the debug
- * log. It never rejects.
+ * log. One read comes before the first round: the value then has the stored figures at once
+ * (R16.6), and no pill waits for a request. The gate read starts it when it finds the gates of
+ * R1.2 open (`startReads` of `session-read.ts`), so the round runs at once then. It never
+ * rejects.
  */
 export function startAccount(
   memory: AccountReadMemory,
@@ -286,5 +311,6 @@ export function startAccount(
     } catch (error) {
       calls.log(`statusline state statuslineAccount: not read, ${String(error)}`);
     }
+    await readAndWrite(memory, calls, options);
   });
 }

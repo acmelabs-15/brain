@@ -285,6 +285,8 @@ export function standIn(
         ? readAccountData(calls)
         : Promise.resolve(calls.facts.data);
     },
+    // No round of the account data in the stand-in: a test of the round gives its own.
+    round: () => Promise.resolve(),
     now: () => Promise.resolve(calls.time),
     log: (text) => {
       asked.push(`log ${text}`);
