@@ -1034,13 +1034,13 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - [ ] The agent opens two Ghostty windows: the frozen prototype (`final/launch.zsh`) and the built mod with the built `Brain` and the new map. Peter compares the focus, the hints and both dialogs in fullscreen rendering and in the classic renderer (DEC-185, R15.12). The agent tells Peter when to load the Ghostty config again and open a new window.
 - [ ] Peter looks at the multi select in its test dialog (`BRAIN_STATUSLINE_TEST_DIALOG=1`, then `g`), beside the 4.21 captures of runs h92 and h93.
 - [ ] With Peter's approval at that time: Open in Finder, Open in Cursor and Copy path on his Mac; a model change, an effort change and, as R14 says, fast mode on his login.
-- [ ] With Peter's approval at that time: one session on his login shows whether the built-in guard loads (R16.16). It needs no model request.
+- [x] One session on Peter's login shows whether the built-in guard loads (R16.16). Answered with no new run: the debug logs of the two approved login runs of RES-305 (checkpoint 25, Claude Code 2.1.334) each say "cc-plugin-sec-default@builtin not seated: no managed settings and not a Team or Enterprise organization (max)", and the machine has no managed settings file and no `managed-mcp.json`. So the guard does not load for Peter, and the `classic.*` hooks and the `session.compact` hook of the mod run. `GUARD-prep-result.md` in `session-6/` of the scratch folder has the log paths.
 - [ ] Peter sees the agent's choices 45 to 85 of the spec.
 - [ ] Review with Peter before the release phase.
 
 ## Task 57: The stand-in with state values and a store, and the writer
 
-**Note for tasks 57 to 67:** these tasks build SPEC-010 R16 "State and events" (DEC-195, DEC-196). The replay of the 174 golden states (R15.11) and the default look check (R13) pass after each task; only task 61 adds an exception to the replay. A task reads RES-307 and RES-308 for its facts, and it runs no session on a login. Each task from 58 to 66 changes `mod/statusline/api.ts`, so the tasks run one after the other, in the order of their numbers.
+**Note for tasks 57 to 67:** these tasks build SPEC-010 R16 "State and events" (DEC-195, DEC-196). The replay of the 174 golden states (R15.11) and the default look check (R13) pass after each task; only task 61 adds an exception to the replay. A task reads RES-307 and RES-308 for its facts, and it runs no session on a login. Each task from 58 to 66 changes `mod/statusline/api.ts`, in the functions of its own concern. The order is 58, then 59, then 60 with 63, then 61 with 62, then 64 with 65, then 66, then 67 (Peter, 2026-12-02). The second task of a pair merges the head after the first one is merged, and runs its check again.
 
 **Description:** Give the two stand-ins for the mods API state values and a store, with the rules of Claude Code that SPEC-010 R16.13 names. Write `mod/statusline/atoms.ts`: the five new state values of R16.2 as atoms, the writer's copy of each one (agent's choice 75), and the write after a draw (agent's choice 76). Declare the five values in `types/index.d.ts`. No hook uses the writer in this task, so the mod acts as before.
 
@@ -1326,5 +1326,34 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - `specs/SPEC-010-statusline/spec.md`
 - `docs/statusline.md`
 - `.changeset/` (one new file)
+
+**Scope:** S
+
+## Task 68: Three differences from the reference: the plain text name, the pane rows and a pane that fails
+
+**Description:** Build Peter's three decisions of 2026-12-02 for the dialogs (DEC-198, DEC-199, DEC-200). Each one is a named difference from the prototype of DEC-185. Change R15.5 and R15.6 of the spec so that each rule names its decision. Task 67 writes the user docs for them.
+
+**Notes from the decision records:** (1) DEC-199 does not say how the mod counts "the rows that the dialog needs"; this task defines it in R15.5, as an agent's choice. (2) The replay already has an exception for the rows 25 and 26 of the dialog in the inline pane (`focus-golden.test.ts`, near lines 118 to 124), and its rule text cites `rows: 24`; this task changes that text.
+
+**Acceptance criteria:**
+- [ ] DEC-198: for a directory name with a character that has no raised glyph in the statusline font (the font has them for "!" to "~"), the description of the Directory dialog is one line of plain text with the complete name, 60 px above the first item. Each other name draws as before. One test with a name such as "café".
+- [ ] DEC-199: the mod asks Claude Code for a pane with the rows that the dialog needs, 26 for the Model dialog. The replay gets one named exception for the rows of the recorded `$.ui.open` call, with DEC-199 as its reason; the entry fails when it names no difference in one of its states.
+- [ ] DEC-199: one session of the screen test in the classic renderer shows whether the inline pane gives the 26 rows. The result file says what the pane shows; if the cut stays, the main session tells Peter.
+- [ ] DEC-200: when `$.ui.open` answers that the pane is not placed, or rejects, the dialog closes as Esc does, the focus stays on its pill, and one line goes to the debug log. One test for each of the two answers.
+- [ ] The replay passes with no other new exception, and the default look check passes with no change of test data.
+
+**Verification:**
+- [ ] `bun test mod/statusline mod/ui`; `bun run validate`; `bun run statusline:screen` with the focus plan in both renderers.
+
+**Files likely touched:**
+- `mod/statusline/dialogs.ts`
+- `mod/ui/dialog.ts`
+- `mod/statusline/focus.ts`
+- `mod/statusline/focus-hooks.ts`
+- `mod/statusline/api.ts`
+- `mod/statusline/__tests__/dialogs.test.ts`
+- `mod/statusline/__tests__/focus-hooks.test.ts`
+- `mod/statusline/__tests__/focus-golden.test.ts`
+- `specs/SPEC-010-statusline/spec.md`
 
 **Scope:** S

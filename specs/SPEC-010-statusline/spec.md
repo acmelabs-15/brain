@@ -919,7 +919,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 65 | Seven state values, one for each writer, not one for each field and not one for all: a draw of the statusline reads six, and a draw of the band or the pane reads one (DEC-195 left the number to the spec). Peter sees each choice from 65 to 85 at checkpoint 56 | R16.2 |
 | 66 | Confirmed by Peter on 2026-12-02 in the question dialog ("Yes, those two"): the store holds two values, the account data and the pull request number of each working tree. The agent's choice is the key and the fields of each one | R16.6 |
 | 67 | One session read of four values, at each event that names it, not one read for each value | R16.1 |
-| 68 | The 1-second repaint goes. One timer of 5 seconds starts the reads that stay, and calls `$.ui.invalidate` only when a text of the clock changed. The clock is no state value | R16.11 |
+| 68 | Confirmed by Peter on 2026-12-02 in the question dialog ("Each 5 seconds"). The 1-second repaint goes. One timer of 5 seconds starts the reads that stay, and calls `$.ui.invalidate` only when a text of the clock changed. The clock is no state value | R16.11 |
 | 69 | A draw of the `Welcome` site is a new note for the effort level only when its text differs from the text of the note before | R16.9 |
 | 70 | After a compaction of the main conversation the mod writes the token count as absent, with no read: a read at that event gives the old count (RES-308) | R16.5 |
 | 71 | The `classic.FileChanged` hook has no flag and compares no path. It starts one git read beside the draws, and that read writes the state value only at a change | R16.10 |
@@ -932,7 +932,7 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 78 | While a state value that a draw needs is absent, the draw gives the tree of its last draw, and `next(e)` with no last draw | R16.5 |
 | 79 | A key makes one read and one write of the focus value before it answers, the case that the probe measured. So the facts that a key and a dialog read are a field of the focus value, written while the focus is on | R16.8 |
 | 80 | Through a reload the focus and a dialog in the band stay, and a dialog in the pane closes: no run tested a pane through a reload. A reload with the focus on can come only from a write of the settings file from outside | R16.8 |
-| 81 | The account figures are in the state value `statuslineAccount`, which each plugin can read. It holds only what the account pills draw, and no token, handle, account id or organization id | R16.7 |
+| 81 | Confirmed by Peter on 2026-12-02 in the question dialog ("In the state value"). The account figures are in the state value `statuslineAccount`, which each plugin can read. It holds only what the account pills draw, and no token, handle, account id or organization id | R16.7 |
 | 82 | The shared account file moves into the store, as the last task of the build; until then the file is the store value | R16.6, R6.5 |
 | 83 | The cut of the key `t` stays through `/clear` and ends with the process: the mod writes it again after `session.load`, as each other state value | R16.5, R15.6 |
 | 84 | The mod reads `CLAUDE_CODE_EFFORT_LEVEL` one time at the start. It comes after the `Welcome` text and before the saved setting | R2.3, R16.9 |

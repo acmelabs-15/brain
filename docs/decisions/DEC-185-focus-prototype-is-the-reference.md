@@ -35,3 +35,6 @@ How the build is held to it (agent's choice, cheap to change):
 - Changed by DEC-192 on 2026-12-02: in a real session, while the keyboard focus is on, a person can expand a collapsed band again, and the dialog then opens in the band, not in the pane. The golden states do not change.
 - Changed by DEC-194 on 2026-12-02: for a directory whose name has an ending, Open in Finder runs `open -R`, where the prototype runs `open`. No golden state has such a name.
 - Changed by DEC-195 on 2026-12-02: the Model dialog opens with the effort level of the model pill. So the states `main` 32, 34 and 37 are one named exception of the replay (SPEC-010 R16.9, the agent's choice 73).
+- Changed by DEC-198 on 2026-12-02: the Directory dialog draws a line of its description as plain text when the line has a character outside `!` to `~`. The prototype draws a blank cell for that character. No golden state has such a name.
+- Changed by DEC-199 on 2026-12-02: the mod asks for a pane with the rows that the dialog needs, 26 for the Model dialog, where the prototype asks for 24. The replay gets one named exception for the rows of the recorded `$.ui.open` call.
+- Changed by DEC-200 on 2026-12-02: when `$.ui.open` does not place the pane, the mod closes the dialog as Esc does. The prototype keeps the dialog open with nothing on the screen. No golden state has a failed pane.
