@@ -105,8 +105,8 @@ bun run evals:gate evals/results/ci.json                                        
 Without them, Claude Code skips the scripts and keeps Bash, Write and Edit from every case
 (`claude plugin eval --help`, 2.1.312).
 
-The `Evals` workflow runs the suite by hand or weekly, never on every push, and needs
-the `ANTHROPIC_API_KEY` repository secret. `evals/results/` is not committed.
+An evaluation runs on the person's machine, when that person starts it. The repo has no
+workflow that runs the suite. `evals/results/` is not committed.
 
 ## Development
 
