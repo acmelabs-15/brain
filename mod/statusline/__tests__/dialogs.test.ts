@@ -313,6 +313,7 @@ describe("the Model dialog while the account cannot run fast mode (R15.7, DEC-19
       modelId: "claude-opus-5-5",
       effort: "medium",
       testDialog: false,
+      reducedMotion: false,
     };
 
     expect(dialogKey(dialog, "return", { ...facts, accountCanRunFastMode: true })).toEqual({
@@ -408,6 +409,7 @@ describe("the description of the Directory dialog (R15.6)", () => {
       directoryCutOn: true,
       accountCanRunFastMode: true,
       testDialog: false,
+      reducedMotion: false,
     };
     const dialog = { kind: "directory", pill: "directory", chosen: 0 } as const;
 
@@ -427,6 +429,7 @@ function openInFinder(directory: string): unknown {
     directoryCutOn: false,
     accountCanRunFastMode: true,
     testDialog: false,
+    reducedMotion: false,
   });
   const [action] = "actions" in result ? result.actions : [];
   return action?.call === "process.run" ? action.argv : action;
@@ -442,6 +445,7 @@ function finderDescription(directory: string): string | undefined {
     directoryCutOn: false,
     accountCanRunFastMode: true,
     testDialog: false,
+    reducedMotion: false,
   };
   const [select] = dialogProps(dialog, facts, { columns: 205, maxRows: 23 }).children;
   return select?.type === "select" ? select.items[0]?.description : undefined;

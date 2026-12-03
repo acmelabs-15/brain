@@ -84,6 +84,16 @@ export type StandInHost<Memory = undefined> = {
    */
   readonly runTimers: () => Promise<void>;
   /**
+   * `$.clock.every(ms, fn)`. The stand-in has no clock time: such a timer runs only tick by tick,
+   * at `tick`, for each `ms`, until its `cancel()`. A reload of the mod stops each one.
+   */
+  readonly every: (ms: number, fn: () => void) => { readonly cancel: () => void };
+  /**
+   * One tick of each timer of `every` that runs now. Then each call chain of the mod runs on. It
+   * gives false when no such timer runs, so a test can run a timer to its `cancel()`.
+   */
+  readonly tick: () => Promise<boolean>;
+  /**
    * Runs the timers and each draw that a write asked for, until no timer waits and no write asks
    * for a draw. It fails after 20 rounds: a loop of draw, write and draw (R16.4).
    */
@@ -159,6 +169,8 @@ export function standInHost<Memory = undefined>(
   let drawsRunning = 0;
   /** The timers that wait, oldest first. */
   let timers: (() => void)[] = [];
+  /** The timers of `every` that run, oldest first. */
+  const tickers = new Set<() => void>();
 
   async function runTimers(): Promise<void> {
     const due = timers;
@@ -175,6 +187,7 @@ export function standInHost<Memory = undefined>(
     },
     reload() {
       memory = newMemory();
+      tickers.clear();
     },
     clear: stateValues.clear,
     store: init.store ?? standInStore(),
@@ -218,6 +231,24 @@ export function standInHost<Memory = undefined>(
       timers.push(fn);
     },
     runTimers,
+    every(_ms, fn) {
+      // A timer with the same function is still one more timer.
+      const ticker = (): void => fn();
+      tickers.add(ticker);
+      return {
+        cancel: () => {
+          tickers.delete(ticker);
+        },
+      };
+    },
+    async tick() {
+      const running = [...tickers];
+      for (const ticker of running) {
+        ticker();
+      }
+      await turn();
+      return running.length > 0;
+    },
     async settle() {
       for (let round = 0; round < MOST_ROUNDS; round += 1) {
         await runTimers();

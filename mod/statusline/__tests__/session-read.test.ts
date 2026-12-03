@@ -14,6 +14,7 @@ import {
   RESET_5H,
   RESET_7D,
   ROOT,
+  readValues,
   standIn,
   typicalFacts,
 } from "./draw-stand-in";
@@ -124,9 +125,25 @@ describe("the gate read (R16.3)", () => {
         version: "2.1.334",
         platform: "macos",
         testDialog: true,
+        reducedMotion: false,
       },
       version: 1,
     });
+  });
+
+  test("reads the setting of reduced motion at each gate read, and writes it into the host value and into the facts of the focus (R16.3, DEC-209)", async () => {
+    const calls = standIn();
+    const memory = newDrawState();
+    await readValues(calls, memory, ON);
+    const before = await calls.host.state.get<HostValue>(hostAtom.ref);
+
+    // The person turns on "Reduce motion" in `/config`: the setting `prefersReducedMotion`.
+    calls.facts = { ...calls.facts, reducedMotion: true };
+    await readGates(memory, calls, ON);
+
+    const after = await calls.host.state.get<HostValue>(hostAtom.ref);
+    expect([before.value?.reducedMotion, after.value?.reducedMotion]).toEqual([false, true]);
+    expect(memory.focus.valueFacts?.reducedMotion).toBe(true);
   });
 
   test("reads the version, the platform and the test dialog switch one time for each copy of the mod", async () => {

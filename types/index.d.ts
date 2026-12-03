@@ -98,8 +98,9 @@ declare module "claude-code" {
         };
       };
       /**
-       * The two gates of SPEC-010 R1.2 that the mod reads, and three facts that are fixed for a
-       * process (R16.2): the gate read writes them.
+       * The two gates of SPEC-010 R1.2 that the mod reads, three facts that are fixed for a
+       * process, and reduced motion, the setting `prefersReducedMotion` (R16.2): the gate read
+       * writes them.
        */
       statuslineHost: {
         commandSet: boolean;
@@ -107,6 +108,7 @@ declare module "claude-code" {
         version?: string;
         platform?: string;
         testDialog: boolean;
+        reducedMotion: boolean;
       };
       /**
        * The keyboard focus of SPEC-010 R15 (R16.8): the focus state of `focus.ts` as JSON, with
@@ -116,15 +118,25 @@ declare module "claude-code" {
         draws: boolean;
         shown: readonly ("directory" | "model")[];
         stop?: "directory" | "model";
-        /** `bodyRow` is the first body row of the dialog (R15.5); absent: 0. */
+        /**
+         * `bodyRow` is the first body row of the dialog (R15.5); absent: 0. `bodyTarget` is the
+         * row that the body moves to, only while a move runs (R16.11).
+         */
         dialog?:
-          | { kind: "directory"; pill: "directory"; chosen: number; bodyRow?: number }
+          | {
+              kind: "directory";
+              pill: "directory";
+              chosen: number;
+              bodyRow?: number;
+              bodyTarget?: number;
+            }
           | {
               kind: "multiSelectTest";
               pill: "directory";
               chosen: readonly number[];
               cursor: number;
               bodyRow?: number;
+              bodyTarget?: number;
             }
           | {
               kind: "model";
@@ -132,6 +144,7 @@ declare module "claude-code" {
               focused: "model" | "effort" | "fastMode";
               chosen: { model: number; effort: number; fastMode: number };
               bodyRow?: number;
+              bodyTarget?: number;
             };
         dialogInPane: boolean;
         paneOpen: boolean;
@@ -153,6 +166,7 @@ declare module "claude-code" {
           effort?: string;
           accountCanRunFastMode: boolean;
           testDialog: boolean;
+          reducedMotion: boolean;
         };
       };
     };

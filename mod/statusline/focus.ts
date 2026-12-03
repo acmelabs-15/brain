@@ -8,7 +8,7 @@
 import { hintCells } from "../ui/hints";
 import type { HintName } from "../ui/hints";
 import type { Action } from "./actions";
-import { DIALOG_PANE, dialogKey, dialogOf, dialogPane } from "./dialogs";
+import { DIALOG_PANE, dialogKey, dialogOf, dialogPane, movedToTarget } from "./dialogs";
 import type { DialogSite, DialogState } from "./dialogs";
 import { canChangeFastMode, isHaiku } from "./fast-mode";
 import type { Cell } from "./layout";
@@ -71,6 +71,11 @@ export type FocusFacts = {
    * test dialog of the multi select, and its hint shows (R15.8, agent's choice 44).
    */
   readonly testDialog: boolean;
+  /**
+   * Reduced motion is on, by the setting `prefersReducedMotion` of Claude Code: after a key the
+   * body of a dialog jumps to its row in one step, with no move (R15.5, DEC-209).
+   */
+  readonly reducedMotion: boolean;
 };
 
 /**
@@ -88,6 +93,7 @@ export type ValueFacts = Pick<
   | "modelId"
   | "effort"
   | "testDialog"
+  | "reducedMotion"
 >;
 
 /**
@@ -117,6 +123,7 @@ export function focusFactsOf(
     ...(value.effort === undefined ? {} : { effort: value.effort }),
     accountCanRunFastMode,
     testDialog: value.testDialog,
+    reducedMotion: value.reducedMotion,
   };
 }
 
@@ -236,6 +243,11 @@ export type FocusMemory = {
    * such cut waits for the timer.
    */
   cutOffAt?: number;
+  /**
+   * The timer of a move of the body of a dialog (R16.11, agent's choice 128): `$.clock.every`
+   * with 30 ms. Absent while no move runs. A reload of the mod stops it.
+   */
+  moveTimer?: { readonly cancel: () => void };
 };
 
 /**
@@ -489,6 +501,37 @@ function openDialogKey(
   state.dialog = undefined;
   state.stop = undefined;
   return { taken: true, changed: true, actions: result.actions };
+}
+
+/**
+ * True while the body of the open dialog moves to a target row (R15.5): the timer of a move runs
+ * for it (R16.11).
+ */
+export function isBodyMoving(state: Readonly<FocusState>): boolean {
+  return state.dialog?.bodyTarget !== undefined;
+}
+
+/**
+ * A tick of the timer of a move (R16.11): the body of the open dialog moves 1 row to its target
+ * row. It gives true while the move goes on after this tick. It gives false at the target row,
+ * and when it finds no move: Enter, Esc, the wheel or a closed dialog ended it.
+ */
+export function stepMove(state: FocusState): boolean {
+  if (state.dialog !== undefined) {
+    state.dialog = movedToTarget(state.dialog, 1);
+  }
+  return isBodyMoving(state);
+}
+
+/**
+ * A move with no timer ends (R16.8, agent's choice 128): the body of the open dialog is at its
+ * target row at once. A new copy of the mod calls it at its start: a reload stopped the timer of
+ * the copy before it.
+ */
+export function endMove(state: FocusState): void {
+  if (state.dialog !== undefined) {
+    state.dialog = movedToTarget(state.dialog);
+  }
 }
 
 /**

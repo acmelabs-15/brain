@@ -395,6 +395,8 @@ function valueCalls($: EngineInterface): ValueCalls {
       return usage.context.breakdown?.modelLabel;
     },
     statusLineSetting: () => $.settings.read({ key: "statusLine" }),
+    // The setting "Reduce motion" of `/config`, by the settings reference of Claude Code (R15.5).
+    reducedMotionSetting: () => $.settings.read({ key: "prefersReducedMotion" }),
     isScreenReader: async () => {
       const info = await $.session.info();
       return info.isScreenReader === true;
@@ -512,7 +514,14 @@ function actionCalls($: EngineInterface): ActionCalls {
  * the moment at which the key `t` turned the fixed cut off (R15.6, DEC-206).
  */
 function focusHookCalls($: EngineInterface): KeyCalls {
-  return { ...actionCalls($), ...focusCalls($), now: () => $.clock.now() };
+  return {
+    ...actionCalls($),
+    ...focusCalls($),
+    now: () => $.clock.now(),
+    // The timer of a move of the body of a dialog: 1 row each 30 ms (R15.5, R16.11). It runs
+    // only while a move runs.
+    everyMoveTick: (fn) => $.clock.every(30, fn),
+  };
 }
 
 /**

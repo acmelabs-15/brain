@@ -347,8 +347,9 @@ async function drawnBand(mod: Mod): Promise<UiNode | undefined> {
  * for the command of the focus, `takeKey` for a key, and `paneClosed` for a close of the pane.
  * After each step Claude Code draws the band and the statusline again, so the mod hears of a
  * collapse and of a survey. Then each write after a draw lands, and each site that read the
- * focus value draws again, until no write is left (`settle`). It gives which keys the mod took:
- * a key that it did not take went on to the prompt.
+ * focus value draws again, until no write is left (`settle`). Then the timer of a move runs to
+ * its end, tick by tick. It gives which keys the mod took: a key that it did not take went on to
+ * the prompt.
  */
 export async function take(
   mod: Mod,
@@ -390,6 +391,11 @@ export async function take(
     await mod.sites.band.draw();
     await mod.sites.statusline.draw();
     await host.settle();
+    // A move of the body of a dialog gets to its end before the next step (R15.11): each tick of
+    // its timer writes the focus value, and the sites draw again.
+    while (await host.tick()) {
+      await host.settle();
+    }
   }
   return { lastKeyTaken, passedKeys };
 }

@@ -21,14 +21,17 @@ import type { StateRead, StateWriter, WriterCalls } from "./atoms";
 import { DIALOG_PANE, dialogTree } from "./dialogs";
 import type { DialogSite } from "./dialogs";
 import {
+  endMove,
   focusKey,
   focusStateOf,
   focusValueOf,
+  isBodyMoving,
   noteBand,
   noteFacts,
   notePaneClosed,
   notePaneNotDrawn,
   paneAction,
+  stepMove,
   toggleFocus,
 } from "./focus";
 import type { BandFacts, FocusMemory, FocusState, Modifiers, ValueFacts } from "./focus";
@@ -72,14 +75,41 @@ export type FocusCalls = WriterCalls & {
 };
 
 /**
- * A change of the focus by a key, by the command of the focus or by a close of the pane (R16.8,
- * agent's choice 79): one read of the focus value, the change, and one write with `ifVersion`.
- * When another write came between the two, it reads and writes one more time. A change that
- * leaves the value as it is writes nothing, because each write draws each site again. It gives
- * what `change` gave for the value that Claude Code holds now, or `undefined` when the write
- * missed two times or a call failed; one line then goes to the debug log. It never rejects.
+ * One read of the focus value, a change of it, and one write with `ifVersion` (R16.8). A change
+ * that leaves the value as it is writes nothing, because each write draws each site again. It
+ * gives what `change` gave for the value that Claude Code holds now, or `undefined` when another
+ * write came between the read and the write: nothing changed then. It rejects when a call fails.
  * The writer's copy gets the value that Claude Code holds, also in a new copy of the mod after
  * a reload, for the write of each value again after `/clear` (R16.5).
+ */
+async function changeFocusOnce<Result>(
+  writer: StateWriter,
+  calls: FocusCalls,
+  change: (state: FocusState) => Result,
+): Promise<{ readonly result: Result } | undefined> {
+  const { value, version } = await calls.readFocus();
+  const state = focusStateOf(value);
+  const result = change(state);
+  const next = focusValueOf(state);
+  // Claude Code holds `next`: the change left the value as it is, or the write landed.
+  let isSet = isSameValue(next, value);
+  if (!isSet) {
+    ({ isSet } = await calls.setState.statuslineFocus(next, { ifVersion: version }));
+  }
+  if (!isSet) {
+    return undefined;
+  }
+  writer.copy.statuslineFocus = next;
+  return { result };
+}
+
+/**
+ * A change of the focus by a key, by the command of the focus or by a close of the pane (R16.8,
+ * agent's choice 79): one read of the focus value, the change, and one write with `ifVersion`
+ * (`changeFocusOnce`). When another write came between the two, it reads and writes one more
+ * time. It gives what `change` gave for the value that Claude Code holds now, or `undefined`
+ * when the write missed two times or a call failed; one line then goes to the debug log. It
+ * never rejects.
  */
 async function changeFocus<Result>(
   writer: StateWriter,
@@ -88,18 +118,9 @@ async function changeFocus<Result>(
 ): Promise<Result | undefined> {
   try {
     for (let tries = 0; tries < 2; tries += 1) {
-      const { value, version } = await calls.readFocus();
-      const state = focusStateOf(value);
-      const result = change(state);
-      const next = focusValueOf(state);
-      // Claude Code holds `next`: the change left the value as it is, or the write landed.
-      let isSet = isSameValue(next, value);
-      if (!isSet) {
-        ({ isSet } = await calls.setState.statuslineFocus(next, { ifVersion: version }));
-      }
-      if (isSet) {
-        writer.copy.statuslineFocus = next;
-        return result;
+      const changed = await changeFocusOnce(writer, calls, change);
+      if (changed !== undefined) {
+        return changed.result;
       }
     }
     calls.log("statusline focus: not written, another write came first two times");
@@ -125,11 +146,60 @@ async function closeDialogNotDrawn(
   }
 }
 
+/** The mods API call of the timer of a move, as `api.ts` spells it. */
+export type MoveTimerCalls = {
+  /**
+   * `$.clock.every(30, fn)`: the timer of a move, which calls `fn` each 30 ms until its
+   * `cancel()`. The body of a dialog moves 1 row each 30 ms (R15.5, agent's choice 120; DEC-213).
+   */
+  readonly everyMoveTick: (fn: () => void) => { readonly cancel: () => void };
+};
+
+/** Stops the timer of a move, when one runs (R16.11). */
+function stopMoveTimer(memory: ModMemory): void {
+  memory.focus.moveTimer?.cancel();
+  memory.focus.moveTimer = undefined;
+}
+
 /**
- * The mods API calls of a key: the calls of its actions and of the focus value, and the clock.
+ * A tick of the timer of a move (R16.11, agent's choice 128): one read and one write of the focus
+ * value, which moves the body of the open dialog 1 row to its target row (`stepMove`). That write
+ * draws the band, so the tick makes no other call. The tick that gets to the target row stops
+ * the timer, and so does a tick that finds no move. A tick whose write does not land, because
+ * another write came first, moves nothing, and the next tick tries again. It never rejects: a
+ * call that fails writes one line to the debug log and stops the timer, and the next key of the
+ * dialog starts it again.
+ */
+async function tickMove(memory: ModMemory, calls: FocusCalls): Promise<void> {
+  try {
+    const stepped = await changeFocusOnce(memory.writer, calls, stepMove);
+    if (stepped?.result === false) {
+      stopMoveTimer(memory);
+    }
+  } catch (error) {
+    stopMoveTimer(memory);
+    calls.log(`statusline move: ${String(error)}`);
+  }
+}
+
+/**
+ * Starts the timer of a move when none runs (R16.11): a key left the body of the open dialog on
+ * its way to a target row (R15.5). The timer runs only while a move runs.
+ */
+function startMoveTimer(memory: ModMemory, calls: FocusCalls & MoveTimerCalls): void {
+  memory.focus.moveTimer ??= calls.everyMoveTick(() => {
+    // The tick never rejects, and the timer does not wait for it.
+    void tickMove(memory, calls);
+  });
+}
+
+/**
+ * The mods API calls of a key: the calls of its actions and of the focus value, the timer of a
+ * move, and the clock.
  */
 export type KeyCalls = ActionCalls &
-  FocusCalls & {
+  FocusCalls &
+  MoveTimerCalls & {
     /** `$.clock.now()`: the moment at which the key `t` turned the fixed cut off (DEC-206). */
     readonly now: () => Promise<number>;
   };
@@ -248,6 +318,8 @@ export type KeyTaken = {
  * the hook must answer in 50 ms (R16.8, `changeFocus`). The actions of a hint key or of an
  * applied dialog run beside the hook; their first call starts before the key answers, so the
  * calls keep the order of the keys. A key whose write did not land is not taken.
+ * A key that leaves the body of the open dialog on its way to a target row starts the timer of
+ * a move when none runs (R15.5, R16.11): the body then moves 1 row at each tick.
  * `modifiers` are the modifier keys of the event: a key with Ctrl or Meta ends the focus and is
  * not taken, as each key that is no key of the focus (DEC-205, `focusKey`).
  */
@@ -258,9 +330,14 @@ export async function takeKey(
   key: string,
   modifiers?: Modifiers,
 ): Promise<KeyTaken> {
-  const result = await changeFocus(memory.writer, calls, (state) =>
-    focusKey(state, key, modifiers),
-  );
+  const changed = await changeFocus(memory.writer, calls, (state) => ({
+    result: focusKey(state, key, modifiers),
+    isMoving: isBodyMoving(state),
+  }));
+  if (changed?.isMoving === true) {
+    startMoveTimer(memory, calls);
+  }
+  const result = changed?.result;
   const done =
     result?.actions === undefined
       ? Promise.resolve()
@@ -346,6 +423,8 @@ export async function writeAccountFact(
  * closes the pane: no run tested a pane through a reload. The read takes the value into the
  * writer's copy of the new copy of the mod (R16.5). In a new session the value is absent, and
  * the start writes the focus state of a new session. It never rejects.
+ * A move of the body of a dialog in the band ends: the new copy has no timer, so it writes the
+ * target row as the first body row (agent's choice 128).
  */
 export async function startFocus(
   memory: ModMemory,
@@ -354,6 +433,7 @@ export async function startFocus(
   const wasPaneOpen = await changeFocus(memory.writer, calls, (state) => {
     const { paneOpen } = state;
     notePaneClosed(state);
+    endMove(state);
     return paneOpen;
   });
   if (wasPaneOpen === true) {

@@ -7,7 +7,7 @@ import { dialogTree } from "../dialogs";
 import { drawBand, runFocusCommand, startFocus, takeKey } from "../focus-hooks";
 import type { BandDraw } from "../focus-hooks";
 import { atTurnStep } from "../session-events";
-import { readSession } from "../session-read";
+import { readGates, readSession } from "../session-read";
 import { draw, readValues } from "./draw-stand-in";
 import type { SessionFacts } from "./draw-stand-in";
 import {
@@ -19,7 +19,7 @@ import {
   startedMod,
   take,
 } from "./focus-reference";
-import type { Mod, Step } from "./focus-reference";
+import type { Mod, Session, Step } from "./focus-reference";
 
 // SPEC-010 R15.5 and R16.8: what the hooks of the keyboard focus do with the focus value, where
 // the focus reference has no state. The tests call the functions of `focus-hooks.ts` that the
@@ -173,30 +173,6 @@ describe("a key and the focus value (R16.8, agent's choice 79)", () => {
     });
   });
 
-  test("a key that scrolls the body of a dialog makes one read and one write of the focus value, and no other call (R16.8, DEC-209)", async () => {
-    // The Model dialog in a band of 15 rows in fullscreen rendering: Down moves the body 6 rows.
-    const mod = await startedMod("full-160x44");
-    await take(mod, OPEN_MODEL);
-    const callsBefore = mod.calls.asked.length;
-
-    const { taken, done } = await takeKey(mod.host.memory, mod.hooks, mod.after, "down");
-    await done;
-
-    const { dialog } = await focusNow(mod);
-    expect({
-      taken,
-      // The stand-in logs each call. The last one is the read of `focusNow`.
-      asked: mod.calls.asked.slice(callsBefore, -1),
-      actions: mod.recorder.calls,
-      bodyRow: dialog?.bodyRow,
-    }).toEqual({
-      taken: true,
-      asked: ["state.get statuslineFocus", "state.set statuslineFocus"],
-      actions: [],
-      bodyRow: 6,
-    });
-  });
-
   test("when another write came between its read and its write, the key reads and writes one more time", async () => {
     const mod = await startedMod();
     await take(mod, ["statusline-focus"]);
@@ -256,6 +232,194 @@ describe("a key and the focus value (R16.8, agent's choice 79)", () => {
       copiedAtTheAnswer: false,
       isCopied: true,
     });
+  });
+});
+
+/**
+ * The Model dialog in a band of 15 rows in fullscreen rendering, as it opens: the focus is on
+ * MODEL, and the body shows the rows 0 to 5 of the 12 rows of its controls.
+ */
+async function modWithModelDialog(change?: Session): Promise<Mod> {
+  const mod = await startedMod("full-160x44", change);
+  await take(mod, OPEN_MODEL);
+  return mod;
+}
+
+/** The first body row and the target row of the open dialog, as the focus value has them. */
+async function bodyNow(mod: Mod) {
+  const { dialog } = await focusNow(mod);
+  return { bodyRow: dialog?.bodyRow, bodyTarget: dialog?.bodyTarget };
+}
+
+/** A key at the prompt, with each action of the key at its end. */
+async function press(mod: Mod, key: string): Promise<void> {
+  const { done } = await takeKey(mod.host.memory, mod.hooks, mod.after, key);
+  await done;
+}
+
+/**
+ * The frames of a move, with the timer of the stand-in: the body after the key, and after each
+ * tick of the timer until the timer stops. Claude Code draws the band after each write.
+ */
+async function framesOf(mod: Mod) {
+  await mod.host.settle();
+  const frames = [await bodyNow(mod)];
+  while (await mod.host.tick()) {
+    await mod.host.settle();
+    frames.push(await bodyNow(mod));
+  }
+  return frames;
+}
+
+describe("the move of the body of a dialog (R15.5, R16.11, DEC-209)", () => {
+  test("Down on MODEL moves the body 6 rows: the key moves it 1 row, writes the target row and starts the timer of a move; each tick moves it 1 row; the tick at the target row stops the timer", async () => {
+    const mod = await modWithModelDialog();
+    const drawsBefore = mod.sites.band.trees.length;
+    const callsBefore = mod.calls.asked.length;
+
+    await press(mod, "down");
+    // The stand-in logs each call: one read and one write of the focus value, and the timer.
+    const callsOfTheKey = mod.calls.asked.slice(callsBefore);
+    const frames = await framesOf(mod);
+
+    expect(callsOfTheKey).toEqual([
+      "state.get statuslineFocus",
+      "state.set statuslineFocus",
+      "clock.every 30",
+    ]);
+    // The key and 5 ticks. The tick at the target row removes the target row.
+    expect(frames).toEqual([
+      { bodyRow: 1, bodyTarget: 6 },
+      { bodyRow: 2, bodyTarget: 6 },
+      { bodyRow: 3, bodyTarget: 6 },
+      { bodyRow: 4, bodyTarget: 6 },
+      { bodyRow: 5, bodyTarget: 6 },
+      { bodyRow: 6, bodyTarget: undefined },
+    ]);
+    expect(mod.sites.band.trees.length - drawsBefore).toBe(6);
+    // The timer is stopped: no tick of it comes.
+    expect(await mod.host.tick()).toBe(false);
+  });
+
+  test("a second key in a move moves the focus at once and gives a new target row; the body goes on from its row, with the timer that runs", async () => {
+    const mod = await modWithModelDialog();
+    await press(mod, "down");
+    await mod.host.tick();
+    const beforeTheKey = await bodyNow(mod);
+    const callsBefore = mod.calls.asked.length;
+
+    // Up gives the focus back to MODEL, the rows 0 to 5.
+    await press(mod, "up");
+    const callsOfTheKey = mod.calls.asked.slice(callsBefore);
+    const { dialog } = await focusNow(mod);
+    const frames = await framesOf(mod);
+
+    expect(beforeTheKey).toEqual({ bodyRow: 2, bodyTarget: 6 });
+    expect(dialog).toMatchObject({ focused: "model" });
+    expect(callsOfTheKey).toEqual(["state.get statuslineFocus", "state.set statuslineFocus"]);
+    expect(frames).toEqual([
+      { bodyRow: 1, bodyTarget: 0 },
+      { bodyRow: 0, bodyTarget: undefined },
+    ]);
+  });
+
+  test.each([
+    ["Esc", "escape"],
+    ["Enter", "return"],
+  ])(
+    "%s ends a move: the next tick finds no move, writes nothing and stops the timer",
+    async (_name, key) => {
+      const mod = await modWithModelDialog();
+      await press(mod, "down");
+
+      await press(mod, key);
+      await mod.host.settle();
+      const writesBefore = focusWrites(mod);
+      const ticked = await mod.host.tick();
+
+      const { dialog } = await focusNow(mod);
+      expect({
+        dialog,
+        ticked,
+        writes: focusWrites(mod) - writesBefore,
+        tickedAgain: await mod.host.tick(),
+      }).toEqual({ dialog: undefined, ticked: true, writes: 0, tickedAgain: false });
+    },
+  );
+
+  test("a tick whose write does not land moves nothing, and the next tick tries again", async () => {
+    const mod = await modWithModelDialog();
+    let anotherWriteComes = false;
+    const calls = {
+      ...mod.hooks,
+      readFocus: async () => {
+        const read = await mod.hooks.readFocus();
+        if (anotherWriteComes && read.value !== undefined) {
+          // A write lands between the read and the write of the tick, such as one after a draw.
+          anotherWriteComes = false;
+          await mod.host.state.set(focusAtom.ref, read.value);
+        }
+        return read;
+      },
+    };
+    const { done } = await takeKey(mod.host.memory, calls, mod.after, "down");
+    await done;
+
+    anotherWriteComes = true;
+    await mod.host.tick();
+    const afterTheMiss = await bodyNow(mod);
+    await mod.host.tick();
+
+    expect(afterTheMiss).toEqual({ bodyRow: 1, bodyTarget: 6 });
+    expect(await bodyNow(mod)).toEqual({ bodyRow: 2, bodyTarget: 6 });
+  });
+
+  test("after a reload of the mod in a move, the start of the new copy writes the target row as the first body row (agent's choice 128)", async () => {
+    const mod = await modWithModelDialog();
+    await press(mod, "down");
+    const inTheMove = await bodyNow(mod);
+
+    // A reload stops the timer of the old copy, and the new copy has none.
+    mod.host.reload();
+    await startFocus(mod.host.memory, mod.hooks);
+
+    expect(inTheMove).toEqual({ bodyRow: 1, bodyTarget: 6 });
+    expect(await bodyNow(mod)).toEqual({ bodyRow: 6, bodyTarget: undefined });
+    expect(await mod.host.tick()).toBe(false);
+  });
+
+  test("with reduced motion a key writes the target row as the first body row and starts no timer", async () => {
+    const mod = await startedMod("full-160x44");
+    // The setting `prefersReducedMotion`, which the gate read reads (R16.3).
+    mod.calls.facts = { ...mod.calls.facts, reducedMotion: true };
+    await readGates(mod.host.memory, mod.calls, REFERENCE_OPTIONS);
+    await take(mod, OPEN_MODEL);
+    const callsBefore = mod.calls.asked.length;
+
+    await press(mod, "down");
+
+    expect(mod.calls.asked.slice(callsBefore)).toEqual([
+      "state.get statuslineFocus",
+      "state.set statuslineFocus",
+    ]);
+    expect(await bodyNow(mod)).toEqual({ bodyRow: 6, bodyTarget: undefined });
+    expect(await mod.host.tick()).toBe(false);
+  });
+
+  test("each frame of a move draws the band with no call but the read of the focus value (R16.13)", async () => {
+    const mod = await modWithModelDialog();
+    await press(mod, "down");
+
+    const callsOfEachDraw: string[][] = [];
+    do {
+      const callsBefore = mod.calls.asked.length;
+      await mod.sites.band.draw();
+      // The stand-in logs each call, so a new call in a draw is in this list.
+      callsOfEachDraw.push(mod.calls.asked.slice(callsBefore));
+    } while (await mod.host.tick());
+
+    // The frame of the key and the frames of the 5 ticks.
+    expect(callsOfEachDraw).toEqual(Array.from({ length: 6 }, () => ["state.get statuslineFocus"]));
   });
 });
 

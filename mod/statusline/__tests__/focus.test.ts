@@ -114,6 +114,7 @@ describe("a key with Ctrl or Meta while the focus is on (R15.3, DEC-205)", () =>
     modelId: "claude-opus-5-5",
     accountCanRunFastMode: true,
     testDialog: false,
+    reducedMotion: false,
   };
 
   test("is no key of the focused pill: it gives no action, ends the focus and goes on to the prompt", () => {

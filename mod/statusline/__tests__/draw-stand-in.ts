@@ -21,6 +21,7 @@ import {
 import type { StateAtom, StateKey, StateRead, StateValues } from "../atoms";
 import { drawAtSite, newDrawState } from "../draw";
 import type { DrawCalls, DrawState, SiteProps } from "../draw";
+import type { MoveTimerCalls } from "../focus-hooks";
 import { readGit } from "../git";
 import type { GitReadCalls, GitWorkingCopy, RepoGetCalls } from "../git";
 import { parseNameList } from "../icons";
@@ -97,6 +98,11 @@ export type SessionFacts = {
   readonly testDialogVariable?: string;
   /** The variable `CLAUDE_CODE_EFFORT_LEVEL` of the session; absent with no variable (R2.3). */
   readonly effortVariable?: string;
+  /**
+   * The setting `prefersReducedMotion` of Claude Code; absent while the person did not set it
+   * (SPEC-010 R15.5, agent's choice 126).
+   */
+  readonly reducedMotion?: boolean;
 };
 
 /** The typical session: a person with no login and no account data, not in fast mode. */
@@ -170,7 +176,8 @@ export type StandInCalls = DrawCalls &
   GateReadCalls &
   GitReadCalls &
   RepoGetCalls &
-  AccountReadCalls;
+  AccountReadCalls &
+  MoveTimerCalls;
 
 /**
  * The stand-in: each call of `StandInCalls`, which has the calls of the writer, the name of each
@@ -253,6 +260,12 @@ export function standIn(
     // Not in `asked`: a draw starts its write after the draw with it (R16.4), and the tests of
     // the writer count the writes.
     after: (fn) => host.after(0, fn),
+    // The timer of a move, `$.clock.every(30, fn)` (SPEC-010 R16.11): it runs tick by tick, at
+    // `host.tick()`.
+    everyMoveTick: (fn) => {
+      asked.push("clock.every 30");
+      return host.every(30, fn);
+    },
     getState: {
       statuslineSession: getState(sessionAtom),
       statuslineHost: getState(hostAtom),
@@ -265,6 +278,10 @@ export function standIn(
       statuslineAccount: storeValue("statuslineAccount"),
     },
     statusLineSetting: answer("settings.read statusLine", () => null),
+    reducedMotionSetting: answer(
+      "settings.read prefersReducedMotion",
+      () => calls.facts.reducedMotion,
+    ),
     isScreenReader: answer("session.info", () => false),
     // The focus reference ran on macOS. A test of the Linux items gives its own answer.
     platform: answer("session.info platform", () => "macos"),

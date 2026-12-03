@@ -25,6 +25,7 @@ const HOST: HostValue = {
   version: "2.1.334",
   platform: "macos",
   testDialog: false,
+  reducedMotion: false,
 };
 
 describe("the writer of the state values", () => {
