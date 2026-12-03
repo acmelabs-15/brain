@@ -1,5 +1,5 @@
 {
-  "what": "One SHA-256 for each glyph of the glyph sets that version 5.0 of the focus prototype draws, from the font golden of the frozen prototype (SPEC-010 R15.9, R15.11). The repo holds no outline point (DEC-124).",
+  "what": "One SHA-256 for each glyph of the glyph sets that version 5.0 of the focus prototype draws, from the font golden of the frozen prototype (SPEC-010 R15.9, R15.11). The repo holds no outline point (DEC-124). The four sets whose shapes DEC-202 moved are not here: ui-glyph-hashes-moved.json has their hashes.",
   "hash": "The SHA-256 of the UTF-8 bytes of glyphHashText (scripts/statusline/golden/focus-glyphs.ts): the advance, the bounds, and each contour with its direction and its points.",
   "fonts": {
     "BrainR89.ttf": "7953fdc5af20e476d051d6e83de11c94e3c9bee5b596a2e0482bcfd199ccae0c",
@@ -537,62 +537,8 @@
       "U+2C5D": "ba529186bac3e1648c91c34d9f12672c074bbadba61b0c89a2958e8d745130d2",
       "U+2C5E": "086d3f581ec0e34d057aa9b9d13cd3e2d7904506b0a1b75ef6498c41f6c9118f"
     },
-    "p16-chip": {
-      "U+1010A4": "f6582894bb272b003cfb9c84c38b5e8b43da20b9b5b88194326f239572b46d66",
-      "U+1010A5": "32afda1e44c318e0f53bf364c36f7dfd6daf5d419fa7813272d6ea3cb4ad546b",
-      "U+1010A6": "3064c11943cf3a140b9b0e0132535551f792d85b0dc0561a4c461e2087e7a4c5",
-      "U+1010A7": "0e0db8baec1f75aea1a0f476057d9c596eb89f7e8a15222321b08efb93bc1e5c",
-      "U+1010AC": "0be0e8eb7047483fd52079f469ac321fedb73a917806599fb2cc03ca6ba990c8",
-      "U+1010AD": "b2b7cde00ba79d37ff219612e2f4c75b1c6cbfce62531a94aea8fa0b46a22ae1",
-      "U+1010AE": "03abc943792c6043cc46e1ec3616d8b4385a9cd1f3224a2811c100b544e21d5b",
-      "U+1010AF": "2d29e49e0ed58987e8791f7591679eac3e1ca4b4b39f415d021f2977b8fa1350",
-      "U+1010B0": "38c90fad56ab037817f3a837fa3a8549d0a8f2b2dad63c85800e070e4ec0ae0b",
-      "U+1010B1": "020f2ba51d4ed45ac6228c269235050416a6a9c5b14a41b5e2317d3ddaaf2e28"
-    },
     "p16-mid-dot": {
       "U+1012B7": "a5182173d597731f2f2c7717262a1d77524340ae3dde454fba0496cba9c69754"
-    },
-    "p16-option-box-outline": {
-      "U+1010C4": "5b5d6d0f5553359caa4a51be40094e0aaad4bcc5bbc490b7226946cbd6c22cfb",
-      "U+1010C5": "6e525bcdc0579e70618b2657100c4b39d62966979c2269c6dd15920e483a28a0",
-      "U+1010C6": "89a634de3920602dc3abc58dd572f5076505856158683a2a7299a9d372ddd750",
-      "U+1010C7": "9977eaa96dd31b25782185493dfecf8698d919ec0299071999fd11729fb65f3b",
-      "U+1010C8": "cb5c70ed7d6d72c0ee4bdd340365a3afa0ea4b3d5655c849cd67bd37d40bd457",
-      "U+1010C9": "dc069e047725db40f3e151c7ac34bd77cd1d8fc88cab81c544914f7b36f2c41c",
-      "U+1010CA": "159ee181efa8ae9ea6a56e4ea9e7c378c1c6459f85d06234adc84274482adbab",
-      "U+1010CB": "159c3187b428aa15c89ec204c7be94bc0712bc2239d826f726de1f5a4c9d3441",
-      "U+1010CC": "759a9c732030576fad60e950f4c0473a4dcdf8113be2d198534769a69b71e1d9",
-      "U+1010CD": "553a28b17a644de4b5c689d797149ab72d2c6f4fc91f4da0dbdf6aa6ece68412"
-    },
-    "p16-option-box-selected": {
-      "U+1010BA": "6223215715b4feff37702f51b5522a89c1114e3e22382dda396e83939015e5bc",
-      "U+1010BB": "106527e5951f5859a9353866b8ca952575a46036b4c06154def9e8da1f74e6e1",
-      "U+1010BC": "923d90b086d296abcb5d3d6c3f9c6e3d4587d4b03dcaa3b2a988f6fcae00d708",
-      "U+1010BD": "98512deef977ab3d4e7e86af5e0bf12563afaa49f69da73a0cef158f21a7075b",
-      "U+1010BE": "75e5fe44576062d2f33a6ef8879b6ac242904a7f967c40e89f54928cd9f32319",
-      "U+1010BF": "3090348a286bc390659fb2b0b9df06d637e714366b6c554e100bde0e390cec58",
-      "U+1010C0": "606ba3aa89e7a5d8527a17debda515a6c997a735aef550b3cda6ee320653097c",
-      "U+1010C1": "21bc3660cc6bba722c302efcc7028fbce725cd71ff59aaaee3b74c6d7f97af14",
-      "U+1010C2": "046088dd50475a12739446d425073aed761d4c5f255c24a2e78e8b6e90e119b8",
-      "U+1010C3": "75e5fe44576062d2f33a6ef8879b6ac242904a7f967c40e89f54928cd9f32319"
-    },
-    "p16-segment-outline": {
-      "U+101090": "69a548be8b5a4696cda77e6dd629783f32322bf8763091ca8f8faf31385d14f8",
-      "U+101091": "e7c8f5bfd40dc6f24ff89b40ffc8727ed517a281f041bbf7f029cea86b94e8b3",
-      "U+101092": "9b1fea8685d1a0b66adfa9044fe1c0b0dc5d7b64c1884e557428c03ac9411cb6",
-      "U+101093": "49f508e139574f5fbc781dca8c5fd8ebebc1ddbe451a775b86fadcbaaad90ddf",
-      "U+101094": "4eadec3db2480b17439889dc71f18c93c7273314ce0c07d243e57081c70e682a",
-      "U+101095": "ba65745478c1cd347334f968a241e6bcc267e2a01d35da1a739497a9727790fe",
-      "U+101096": "396ab20844ecff1d4cafd595c76162ac535ed9136e0af7450c1a9f41f8b2f570",
-      "U+101097": "bd17a9e61e683315507427fc4d7103fc50affb949bccea8bccdcb3c6b440d468",
-      "U+101098": "237bfbdbd7da54ebdf85ffa39a86fce5865c92aeee16e11ac4f59df5ed0aaefb",
-      "U+101099": "b8d20b5db3fd6232aa754244936b7ad2bcf3aac6c630429aa5b18357a3706f14",
-      "U+10109A": "3396fa6ba86e730e4dd765a09fb3a5ed46fd2ebe51ffc37de041ffcd0ca2d7f0",
-      "U+10109B": "737122ccf76792b4e5a96ca7eedc27101a0f0655193fe0013480e48b982385b6",
-      "U+10109C": "d5925b49e96085fd3e7a309397c621010d06400f3890b022a8e92b56d72532f6",
-      "U+10109D": "c810dbb59100b3049b5f0ac28099c3e6923a60a2fbe260182418a6c85850fc23",
-      "U+10109E": "58c4993c57b826efec969ebaa8e7f5ed4dc5d78c7ad9e706963454f48005808b",
-      "U+10109F": "435f409139c61240b07e7d1ff4ba4930e83bcc618cc312ce6102cbba9f184e06"
     },
     "p16-small-hint-text": {
       "U+101221": "4eeb57d66a8ad0cd011c6d4165ca9ddd8268544fe0d0ec3de764d2e1f40fab91",

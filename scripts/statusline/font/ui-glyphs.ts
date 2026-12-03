@@ -2,7 +2,9 @@
 // font defines" and "The codes and why they were chosen"). This file holds the shape sets, which
 // the build draws from its own geometry, and the letter sets, which it cuts from the letters of
 // the terminal style. Each glyph equals the glyph at the same code of the frozen font of the focus
-// prototype (DEC-185); a test compares their hashes (R15.11).
+// prototype (DEC-185); a test compares their hashes (R15.11). The four sets whose shapes meet a
+// neighbor cell are the exception (DEC-202): they have other codes, and each glyph is the glyph
+// of the frozen font with an overlap added (see "the overlap").
 // The measures are those of the reference, and so is the order of each step: a point is rounded
 // to a whole unit, a contour of a shape is turned clockwise, and a mirror image starts from
 // rounded points. A letter keeps the direction of its contours.
@@ -26,15 +28,18 @@ export const UI_SHAPE_SETS = {
   "runic-key-ends": run(0x16_d4, 2),
   // The line of the dialog panel: top, bottom, then left, right.
   "runic-panel-edges": [...run(0x16_d6, 2), ...run(0x16_dc, 2)],
+  // The four sets whose shapes meet a neighbor cell (DEC-202): Canadian Syllabics codes, which
+  // Ghostty does not constrain. Each code is the old plane-16 code less 0xFFC00, so U+1010AC is
+  // now U+14AC.
   // The outline of a segment control: the corner cells, the four lines, the side cells of the
   // corners, the next cells of the corners.
-  "p16-segment-outline": run(0x10_10_90, 16),
+  "canadian-segment-outline": run(0x14_90, 16),
   // The chip of a chosen value: the next cells of its corners, then its top and bottom rows.
-  "p16-chip": [...run(0x10_10_a4, 4), ...run(0x10_10_ac, 6)],
+  "canadian-chip": [...run(0x14_a4, 4), ...run(0x14_ac, 6)],
   // The filled box of a chosen item: its top row, then its bottom row.
-  "p16-option-box-selected": run(0x10_10_ba, 10),
+  "canadian-option-box-selected": run(0x14_ba, 10),
   // The outline of an item that is not chosen: its top row, then its bottom row.
-  "p16-option-box-outline": run(0x10_10_c4, 10),
+  "canadian-option-box-outline": run(0x14_c4, 10),
   // The dot between two hints.
   "p16-mid-dot": [0x10_12_b7],
   // The key ends and the mid dot of a hint row that sits 9 px lower.
@@ -98,8 +103,12 @@ export function uiGlyphCodes(): number[] {
  */
 const PIXEL = 62.5;
 /**
- * The cell as Ghostty draws it in the reference setup, with `adjust-font-baseline = -1`: 19 by 40
- * pixels, x 6 to 1193.5 and y -436 to 2064 (RES-303, measured in version 4.2).
+ * The frame of the shapes: 19 by 40 pixels, x 6 to 1193.5 and y -436 to 2064 (RES-303, measured
+ * in version 4.2). Each measure of a shape counts from this frame. It is not the cell of Ghostty:
+ * in the reference setup, with `adjust-font-baseline = -1`, the cell is x 6.25 to 1193.75 and
+ * y -500 to 2000 (RES-309; `CELL_PIXELS`). So the frame lies 64 units higher than the cell, which
+ * is 1 px and 1.5 units, and a measure "from the top of the row" is 1 px less on the screen. The
+ * reference has this look, so the frame stays (DEC-185).
  */
 const CELL_LEFT = 6;
 const CELL_RIGHT = CELL_LEFT + 19 * PIXEL;
@@ -122,11 +131,25 @@ const LINE = 3 * PIXEL;
 const OVERLAP = PIXEL;
 /**
  * A plane-16 glyph is a symbol to Ghostty, which places it as designed only inside y -506 to 1994
- * and x 0 to the cell width (R15.9). So it never reaches the top 70 units of its cell: a side
- * piece runs 70 units into the row below in their place.
+ * and x 0 to the cell width (R15.9). So it never reaches the top 70 units of the frame: a side
+ * piece runs 70 units past the bottom of the frame in their place. In the cell of Ghostty these
+ * are the top 6 units and 6 units past the bottom. The shapes that meet a neighbor cell are no
+ * plane-16 glyphs any more (DEC-202), but the body of each one keeps these limits: it is the
+ * glyph of the frozen font, so the reference setup draws each pixel as before.
  */
 const SYMBOL_TOP = 1994;
 const SYMBOL_BOTTOM = CELL_BOTTOM - 70;
+/**
+ * The pixels of the cell of Ghostty in the reference setup (RES-309): the pixel lines are at
+ * x 6.25 and y -500, and each 62.5 units from there, 19 across and 40 down.
+ */
+const CELL_PIXELS = {
+  left: CELL_LEFT + 0.25,
+  right: CELL_LEFT + 0.25 + PITCH_X,
+  bottom: -500,
+  top: -500 + PITCH_Y,
+  rows: PITCH_Y / PIXEL,
+} as const;
 /** Far outside each cell: where an area that goes on past its cells ends before the cut. */
 const FAR = 4000;
 
@@ -167,6 +190,16 @@ function on(x: number, y: number): Point {
   return { x, y, on: true };
 }
 
+/** Twice the area of a polygon: above 0 when its points turn counterclockwise (y up). */
+function doubleArea(points: readonly Spot[]): number {
+  let sum = 0;
+  for (const [index, a] of points.entries()) {
+    const b = points[(index + 1) % points.length] ?? a;
+    sum += a.x * b.y - b.x * a.y;
+  }
+  return sum;
+}
+
 /**
  * A contour as the reference stores it: each point rounded to a whole unit, no last point that
  * repeats the first point, and turned clockwise (y up) with the first point kept first.
@@ -178,12 +211,7 @@ function contourOf(points: Point[]): Contour {
   if (first && last && rounded.length > 1 && first.x === last.x && first.y === last.y) {
     rounded = rounded.slice(0, -1);
   }
-  let doubleArea = 0;
-  for (const [index, a] of rounded.entries()) {
-    const b = rounded[(index + 1) % rounded.length] ?? a;
-    doubleArea += a.x * b.y - b.x * a.y;
-  }
-  if (doubleArea <= 0) {
+  if (doubleArea(rounded) <= 0) {
     return rounded;
   }
   const [head, ...rest] = rounded;
@@ -285,7 +313,8 @@ function clip(polygon: Spot[], box: Box): Spot[] {
  * A corner with a radius larger than a cell does not fit one glyph. Its area is drawn one time, in
  * the frame of the corner cell, and cut along the cell edges into one glyph for each cell that it
  * crosses. The cuts lie on pixel edges. This gives the part of `area` in the cell `column` cells to
- * the right and `row` rows up, in the frame of that cell; each part stays in the plane-16 range.
+ * the right and `row` rows up, in the frame of that cell; each part stays inside the limits of a
+ * plane-16 glyph (`SYMBOL_TOP`).
  */
 function cellPart(area: Spot[], width: number, column: 0 | 1, row: -1 | 0 | 1): Contour[] {
   const part = clip(area, {
@@ -300,6 +329,94 @@ function cellPart(area: Spot[], width: number, column: 0 | 1, row: -1 | 0 | 1): 
   const dx = column === 0 ? 0 : -PITCH_X;
   return [contourOf(part.map((p) => on(p.x + dx, p.y - row * PITCH_Y)))];
 }
+
+// ---------------------------------------------------------- the overlap --
+//
+// A shape that meets a neighbor cell runs past its cell (DEC-202, RES-309). On a screen that
+// draws at 1x the cell is 10 pixels for a face of 9.6, and Ghostty puts the glyph in the middle:
+// the cell goes from x -25 to x 1225, so a piece that ends at its cell edges leaves a part of a
+// pixel open at each side. The body of each piece stays the glyph of the frozen font. The overlap
+// is added rectangles, and each one lies where the reference setup has the color of the piece
+// already, so that setup draws each pixel as before:
+//
+// - beside the cell, on the pixels that the piece of the neighbor cell covers in full with its
+//   own outline. A pixel that the neighbor covers in part stays out: a second layer of ink
+//   changes its color. So a rectangle stops 1.5 units inside an edge of a shape, and a line of
+//   3 px gets the 2 px that are whole pixels;
+// - below the cell and beside the part outside a corner, on the background of the next cell,
+//   which has the color of the piece.
+
+/** True when a contour covers the whole pixel of the reference setup with the low corner (x, y). */
+function coversPixel(contour: readonly Spot[], x: number, y: number): boolean {
+  const part = clip([...contour], { xMin: x, yMin: y, xMax: x + PIXEL, yMax: y + PIXEL });
+  return Math.abs(doubleArea(part)) / 2 > PIXEL * PIXEL - 0.001;
+}
+
+/** The runs of `true` in a list: for each run its first index and the index after its last. */
+function runsOf(flags: readonly boolean[]): [first: number, end: number][] {
+  const runs: [number, number][] = [];
+  for (const [index, flag] of flags.entries()) {
+    const last = runs.at(-1);
+    if (flag && last?.[1] === index) {
+      last[1] = index + 1;
+    } else if (flag) {
+      runs.push([index, index + 1]);
+    }
+  }
+  return runs;
+}
+
+/**
+ * The rectangles that let a piece run 1 px into the cell at its `side`: the pixels of the first
+ * pixel column of that cell which each piece of `neighbors` covers in full. `neighbors` are the
+ * pieces that can stand at that side, each in the frame of its own cell. A rectangle has its
+ * edges on whole units inside its pixels.
+ */
+function sideOverlap(side: "left" | "right", neighbors: readonly Contour[][]): Contour[] {
+  const x = side === "left" ? CELL_PIXELS.left - PIXEL : CELL_PIXELS.right;
+  const shift = side === "left" ? -PITCH_X : PITCH_X;
+  const pieces = neighbors.map((contours) =>
+    contours.map((contour) => contour.map((p) => ({ x: p.x + shift, y: p.y }))),
+  );
+  const yOf = (row: number): number => CELL_PIXELS.bottom + row * PIXEL;
+  // For each pixel row of the cell, from the bottom: do all neighbors cover its pixel in full?
+  const full = Array.from({ length: CELL_PIXELS.rows }, (_, row) =>
+    pieces.every((contours) => contours.some((contour) => coversPixel(contour, x, yOf(row)))),
+  );
+  return runsOf(full).map(([first, end]) =>
+    rectangle(Math.ceil(x), Math.ceil(yOf(first)), Math.floor(x + PIXEL), Math.floor(yOf(end))),
+  );
+}
+
+/**
+ * A fill runs 2 px past the bottom of its cell, to y -625: lower than the descent of the terminal
+ * style (-572). The cell below a fill has the color of the fill as its background.
+ */
+const BELOW_OVERLAP = rectangle(
+  Math.ceil(CELL_PIXELS.left),
+  CELL_PIXELS.bottom - 2 * PIXEL,
+  Math.floor(CELL_PIXELS.right),
+  CELL_PIXELS.bottom,
+);
+/**
+ * The part outside a left corner runs 1 px past the left of its cell, as high as the cell. The
+ * cell there has the color under the box as its background, which is the color of this part.
+ */
+const OUTSIDE_OVERLAP = rectangle(
+  Math.ceil(CELL_PIXELS.left - PIXEL),
+  CELL_PIXELS.bottom,
+  Math.floor(CELL_PIXELS.left),
+  CELL_PIXELS.top,
+);
+
+/** The overlap that a kind of row has in addition to its side overlap. */
+type RowOverlap = { readonly each: Contour[]; readonly corner: Contour[] };
+/** A line meets a neighbor at its sides only. */
+const LINE_ROW: RowOverlap = { each: [], corner: [] };
+/** The top row of a fill draws the fill: it goes on below its cell. */
+const FILL_ROW: RowOverlap = { each: [BELOW_OVERLAP], corner: [] };
+/** The bottom row of a fill draws the color outside the fill, also at the left of its corner. */
+const OUTSIDE_ROW: RowOverlap = { each: [BELOW_OVERLAP], corner: [OUTSIDE_OVERLAP] };
 
 /**
  * The line round a left corner: the side line at the left of the cell turns into the top line
@@ -354,11 +471,34 @@ function cornerOutside(radius: number, edge: number): Spot[] {
   ];
 }
 
-/** The two cells of each end of a row: the corner cell and the next cell, left and right. */
-function rowEnds(area: Spot[], width: number) {
+/**
+ * A row of a box as its pieces: the corner cell and the next cell of each end, cut from `area`,
+ * and the cell between the ends, `middle`. Each piece has its overlap onto the pieces beside it.
+ * A row is the corner, the next cell, one or more middle cells, and the two mirror images.
+ */
+function rowPieces(area: Spot[], width: number, middle: Contour, more: RowOverlap) {
+  const corner = cellPart(area, width, 0, 0);
+  const next = cellPart(area, width, 1, 0);
+  const mirrorOfNext = next.map((contour) => mirrorX(contour));
   return {
-    corner: leftAndRight(cellPart(area, width, 0, 0)),
-    next: leftAndRight(cellPart(area, width, 1, 0)),
+    corner: leftAndRight([
+      ...corner,
+      ...sideOverlap("right", [next]),
+      ...more.each,
+      ...more.corner,
+    ]),
+    next: leftAndRight([
+      ...next,
+      ...sideOverlap("left", [corner]),
+      ...sideOverlap("right", [[middle]]),
+      ...more.each,
+    ]),
+    middle: [
+      middle,
+      ...sideOverlap("left", [[middle], next]),
+      ...sideOverlap("right", [[middle], mirrorOfNext]),
+      ...more.each,
+    ],
   };
 }
 
@@ -379,16 +519,30 @@ function panelEdges(): Contour[][] {
 function segmentOutline(width: number): Contour[][] {
   const top = cornerLine(SEGMENT_RADIUS, SEGMENT_TOP_LINE + LINE, SEGMENT_TOP_LINE, true);
   const bottom = cornerLine(SEGMENT_RADIUS, SEGMENT_BOTTOM_LINE - LINE, SEGMENT_BOTTOM_LINE, false);
+  const topRow = rowPieces(
+    top,
+    width,
+    rectangle(0, SEGMENT_TOP_LINE, width, SEGMENT_TOP_LINE + LINE),
+    LINE_ROW,
+  );
+  const bottomRow = rowPieces(
+    bottom,
+    width,
+    rectangle(0, SEGMENT_BOTTOM_LINE - LINE, width, SEGMENT_BOTTOM_LINE),
+    LINE_ROW,
+  );
+  // A piece that goes on in the row below has no overlap there: the side line is also the white
+  // line beside a pink fill, which ends at its cell.
   return [
-    ...leftAndRight(cellPart(top, width, 0, 0)),
-    ...leftAndRight(cellPart(bottom, width, 0, 0)),
-    [rectangle(0, SEGMENT_TOP_LINE, width, SEGMENT_TOP_LINE + LINE)],
-    [rectangle(0, SEGMENT_BOTTOM_LINE - LINE, width, SEGMENT_BOTTOM_LINE)],
+    ...topRow.corner,
+    ...bottomRow.corner,
+    topRow.middle,
+    bottomRow.middle,
     ...leftAndRight([rectangle(CELL_LEFT, SYMBOL_BOTTOM, CELL_LEFT + LINE, SYMBOL_TOP)]),
     ...leftAndRight(cellPart(top, width, 0, -1)),
     ...leftAndRight(cellPart(bottom, width, 0, 1)),
-    ...leftAndRight(cellPart(top, width, 1, 0)),
-    ...leftAndRight(cellPart(bottom, width, 1, 0)),
+    ...topRow.next,
+    ...bottomRow.next,
   ];
 }
 
@@ -398,33 +552,36 @@ function segmentOutline(width: number): Contour[][] {
  * the chip.
  */
 function chip(width: number): Contour[][] {
-  const top = rowEnds(cornerFill(CHIP_RADIUS, CHIP_TOP), width);
-  const bottom = rowEnds(cornerOutside(CHIP_RADIUS, CHIP_BOTTOM), width);
-  return [
-    ...top.next,
-    ...bottom.next,
-    [rectangle(0, SYMBOL_BOTTOM, width, CHIP_TOP)],
-    [rectangle(0, SYMBOL_BOTTOM, width, CHIP_BOTTOM)],
-    ...top.corner,
-    ...bottom.corner,
-  ];
+  const top = rowPieces(
+    cornerFill(CHIP_RADIUS, CHIP_TOP),
+    width,
+    rectangle(0, SYMBOL_BOTTOM, width, CHIP_TOP),
+    FILL_ROW,
+  );
+  const bottom = rowPieces(
+    cornerOutside(CHIP_RADIUS, CHIP_BOTTOM),
+    width,
+    rectangle(0, SYMBOL_BOTTOM, width, CHIP_BOTTOM),
+    OUTSIDE_ROW,
+  );
+  return [...top.next, ...bottom.next, top.middle, bottom.middle, ...top.corner, ...bottom.corner];
 }
 
 /** The top row, then the bottom row of an item box: corner cells, next cells, the middle. */
 function itemBoxRows(
   width: number,
-  rows: { top: Spot[]; bottom: Spot[]; topMiddle: Contour; bottomMiddle: Contour },
+  rows: {
+    top: Spot[];
+    bottom: Spot[];
+    topMiddle: Contour;
+    bottomMiddle: Contour;
+    topOverlap: RowOverlap;
+    bottomOverlap: RowOverlap;
+  },
 ): Contour[][] {
-  const top = rowEnds(rows.top, width);
-  const bottom = rowEnds(rows.bottom, width);
-  return [
-    ...top.corner,
-    ...top.next,
-    [rows.topMiddle],
-    ...bottom.corner,
-    ...bottom.next,
-    [rows.bottomMiddle],
-  ];
+  const top = rowPieces(rows.top, width, rows.topMiddle, rows.topOverlap);
+  const bottom = rowPieces(rows.bottom, width, rows.bottomMiddle, rows.bottomOverlap);
+  return [...top.corner, ...top.next, top.middle, ...bottom.corner, ...bottom.next, bottom.middle];
 }
 
 /** The filled box of a chosen item, drawn as the chip is. */
@@ -434,6 +591,8 @@ function itemBoxFill(width: number): Contour[][] {
     bottom: cornerOutside(CHIP_RADIUS, ITEM_BOX_EDGE),
     topMiddle: rectangle(0, SYMBOL_BOTTOM, width, ITEM_BOX_EDGE),
     bottomMiddle: rectangle(0, SYMBOL_BOTTOM, width, ITEM_BOX_EDGE),
+    topOverlap: FILL_ROW,
+    bottomOverlap: OUTSIDE_ROW,
   });
 }
 
@@ -447,6 +606,8 @@ function itemBoxOutline(width: number): Contour[][] {
     bottom: cornerLine(CHIP_RADIUS, ITEM_BOX_EDGE, ITEM_BOX_EDGE + LINE, false),
     topMiddle: rectangle(0, ITEM_BOX_EDGE - LINE, width, ITEM_BOX_EDGE),
     bottomMiddle: rectangle(0, ITEM_BOX_EDGE, width, ITEM_BOX_EDGE + LINE),
+    topOverlap: LINE_ROW,
+    bottomOverlap: LINE_ROW,
   });
 }
 
@@ -540,10 +701,10 @@ export function uiShapeGlyphs(terminal: SourceFont): Glyph[] {
     [
       [UI_SHAPE_SETS["runic-key-ends"], keyEnds],
       [UI_SHAPE_SETS["runic-panel-edges"], panelEdges()],
-      [UI_SHAPE_SETS["p16-segment-outline"], segmentOutline(width)],
-      [UI_SHAPE_SETS["p16-chip"], chip(width)],
-      [UI_SHAPE_SETS["p16-option-box-selected"], itemBoxFill(width)],
-      [UI_SHAPE_SETS["p16-option-box-outline"], itemBoxOutline(width)],
+      [UI_SHAPE_SETS["canadian-segment-outline"], segmentOutline(width)],
+      [UI_SHAPE_SETS["canadian-chip"], chip(width)],
+      [UI_SHAPE_SETS["canadian-option-box-selected"], itemBoxFill(width)],
+      [UI_SHAPE_SETS["canadian-option-box-outline"], itemBoxOutline(width)],
       [UI_SHAPE_SETS["p16-mid-dot"], [dot]],
       [UI_SHAPE_SETS["canadian-low-key-ends"], keyEnds.map((end) => lowered(end, SHIFT))],
       [UI_SHAPE_SETS["canadian-low-mid-dot"], [lowered(dot, SHIFT)]],

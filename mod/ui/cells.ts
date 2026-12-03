@@ -3,7 +3,7 @@
 // first, so that a caller can also pad or cut a row. The elements come in as an argument: the
 // feature gives the ones of `$.ui.resolve(e)`, a test gives a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
-import { BLANK } from "./glyphs";
+import { BLANK, MOVED_SHAPES } from "./glyphs";
 
 /** A color as `#rrggbb`, lower case. */
 export type Color = `#${string}`;
@@ -113,15 +113,20 @@ export function fitCells(cells: readonly UiCell[], width: number, bg: Color): Ui
 /** The first code of plane 16, where Ghostty keeps a glyph inside its cell (R15.9). */
 const PLANE_16 = 0x10_00_00;
 
+/** True for a plane-16 glyph and for a shape that moved out of plane 16 (DEC-202). */
+function needsSafeBlank(code: number): boolean {
+  return code >= PLANE_16 || (code >= MOVED_SHAPES.first && code <= MOVED_SHAPES.last);
+}
+
 /**
- * A row with U+2800, not a space, in each blank cell right after a plane-16 glyph (R15.9). A
- * cell of a picture stays as it is.
+ * A row with U+2800, not a space, in each blank cell right after a plane-16 glyph or a shape of
+ * `MOVED_SHAPES` (R15.9). A cell of a picture stays as it is.
  */
 export function safeBlanks(cells: readonly UiCell[]): UiCell[] {
   return cells.map((cell, index) => {
     const before = cells[index - 1]?.char.codePointAt(0) ?? 0;
     const isBlankText = cell.char === " " && cell.picture === undefined && cell.covered !== true;
-    return isBlankText && before >= PLANE_16 ? { ...cell, char: BLANK } : cell;
+    return isBlankText && needsSafeBlank(before) ? { ...cell, char: BLANK } : cell;
   });
 }
 

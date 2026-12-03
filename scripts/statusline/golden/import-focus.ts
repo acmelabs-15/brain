@@ -25,10 +25,11 @@ import type {
   FocusSite,
   FocusStateFile,
 } from "./focus-file";
-import { FOCUS_GLYPH_HASHES, glyphSha256 } from "./focus-glyphs";
+import { FOCUS_GLYPH_HASHES, MOVED_GLYPH_HASHES, glyphSha256 } from "./focus-glyphs";
 import type { GlyphFacts } from "./focus-glyphs";
 import { FOCUS_PICTURES, FOCUS_PICTURE_INDEX, cornerOf, pngRgba } from "./focus-pictures";
 import type { FocusPicture } from "./focus-pictures";
+import { MOVED_SETS } from "./moved-shapes";
 
 /** One cell of a capture, as `final/harness/golden.ts` writes it. */
 export type SourceCell = {
@@ -421,12 +422,13 @@ function glyphHashes(source: Source): unknown {
       source,
       `font/${name}`,
     );
-    if (!set.includes(NOT_DRAWN)) {
+    // A set that DEC-202 moved has other codes and other outlines in the build.
+    if (!set.includes(NOT_DRAWN) && !MOVED_SETS.has(set)) {
       sets[set] = Object.fromEntries(glyphs.map((glyph) => [glyph.code, glyphSha256(glyph)]));
     }
   }
   return {
-    what: "One SHA-256 for each glyph of the glyph sets that version 5.0 of the focus prototype draws, from the font golden of the frozen prototype (SPEC-010 R15.9, R15.11). The repo holds no outline point (DEC-124).",
+    what: `One SHA-256 for each glyph of the glyph sets that version 5.0 of the focus prototype draws, from the font golden of the frozen prototype (SPEC-010 R15.9, R15.11). The repo holds no outline point (DEC-124). The four sets whose shapes DEC-202 moved are not here: ${path.basename(MOVED_GLYPH_HASHES)} has their hashes.`,
     hash: "The SHA-256 of the UTF-8 bytes of glyphHashText (scripts/statusline/golden/focus-glyphs.ts): the advance, the bounds, and each contour with its direction and its points.",
     fonts: Object.fromEntries(
       Object.entries(index.sha256)

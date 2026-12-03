@@ -3,12 +3,31 @@
 // so the repo holds one SHA-256 for each code. The hash covers the outline points with their
 // on-curve flags, the direction of each contour, the advance and the bounds: the UTF-8 bytes of
 // `glyphHashText`. A font test builds the same hash from a built font with `glyphFactsOf`.
+//
+// The shapes that DEC-202 moved out of plane 16 are not glyphs of the frozen font any more: the
+// build draws them at other codes, with an overlap. Their hashes are in a file of their own,
+// which the import does not write.
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 import type { SourceFont } from "../font/tables";
 
 /** The file with the hashes, from the repo root, beside the tests of the font build. */
 export const FOCUS_GLYPH_HASHES = "scripts/statusline/font/__tests__/fixtures/ui-glyph-hashes.json";
+
+/** The file with the hashes of the 46 moved glyphs (DEC-202), from the repo root. */
+export const MOVED_GLYPH_HASHES =
+  "scripts/statusline/font/__tests__/fixtures/ui-glyph-hashes-moved.json";
+
+type GlyphHashFile = { readonly sets: Record<string, Record<string, string>> };
+
+/** The hashes of the two files of the repo at `root`, by glyph set and code: 19 sets, 656 codes. */
+export function glyphHashSets(root: string): Record<string, Record<string, string>> {
+  const setsOf = (file: string): Record<string, Record<string, string>> =>
+    (JSON.parse(readFileSync(path.join(root, file), "utf-8")) as GlyphHashFile).sets;
+  return { ...setsOf(FOCUS_GLYPH_HASHES), ...setsOf(MOVED_GLYPH_HASHES) };
+}
 
 export type ContourDirection = "clockwise" | "counterclockwise";
 

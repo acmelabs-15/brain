@@ -1044,7 +1044,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - [ ] With Peter's approval at that time: Open in Finder, Open in Cursor and Copy path on his Mac; a model change, an effort change and, as R14 says, fast mode on his login.
 - [x] One session on Peter's login shows whether the built-in guard loads (R16.16). Answered with no new run: the debug logs of the two approved login runs of RES-305 (checkpoint 25, Claude Code 2.1.334) each say "cc-plugin-sec-default@builtin not seated: no managed settings and not a Team or Enterprise organization (max)", and the machine has no managed settings file and no `managed-mcp.json`. So the guard does not load for Peter, and the `classic.*` hooks and the `session.compact` hook of the mod run. `GUARD-prep-result.md` in `session-6/` of the scratch folder has the log paths.
 - [ ] The second attached surface (the fix round of the focus phase, F1). Peter decided on 2026-12-02 in the question dialog ("Also the login run"): the dry probe runs again (`bun attach-probe.ts attach render` in `session-6/surface-check` of the scratch folder), and one run on his login joins a second surface with Remote Control, with his approval at that time and about 5 minutes of him with his phone or a browser. The run can end with "no surface attached". `SURFACE-prep-result.md` in `session-6/` has the facts and the full list of the run.
-- [ ] Peter looks at the two fixes of his look of 2026-12-03, with the test font built again: the dialogs on a 1x screen and on a 2x screen, beside the frozen prototype (task 69, DEC-202), and the hint row under the last pill row in a narrow window (task 70, DEC-203).
+- [x] Peter looks at the two fixes of his look of 2026-12-03, with the test font built again: the dialogs on a 1x screen and on a 2x screen, beside the frozen prototype (task 69, DEC-202), and the hint row under the last pill row in a narrow window (task 70, DEC-203). Done on 2026-12-03: the dialogs of the built mod on the 1x screen, "mod looks correct"; the hint row, "hint row works correctly". The small dip of two outline lines at 1x stays as built.
 - [ ] Peter sees the agent's choices 45 to 85 of the spec.
 - [ ] Review with Peter before the release phase.
 
@@ -1403,18 +1403,18 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Description:** Build DEC-202 (RES-309). On a screen that draws at 1x, the pink fill of a chosen value and of a chosen item shows thin lines, because Ghostty keeps a plane-16 glyph inside the box of the font face. Move the four shape sets that meet a neighbor to free codes in U+142C to U+14FF, which Ghostty does not constrain, and give each shape an overlap past its cell edges. The sets are the chip (10 glyphs), the item box fill and the item box outline (20), and the segment outline (16). The look at 2x stays the same, pixel for pixel. `SEAM-1x-result.md` in `session-7/` of the scratch folder has the measures, the model (`seam-1x/p06-run.sh`) and the overlap values.
 
 **Acceptance criteria:**
-- [ ] The font build draws the 46 shapes at codes in U+142C to U+14FF, with an overlap of 62.5 units or more at each side that meets a neighbor, and down to the descent or lower at the bottom, by RES-309. The old plane-16 codes of the 46 shapes have no glyph any more.
-- [ ] The mod draws the chip, the item boxes and the segment outline with the new codes. The terminal map of R11.7 does not change.
-- [ ] The model of RES-309 gives 1.000 at both edge columns and at the bottom row for a middle piece and a corner piece of each of the four sets at 1x (cell 10 by 20), and the same pixels as before at 2x (cell 19 by 40) for each of the 46 glyphs.
-- [ ] The font golden has new hashes for the 46 glyphs and no other change. The replay passes its 174 states: it reads the old codes of the golden states through one code map of old code to new code, and the golden files do not change. The named exceptions of the replay stay as they are.
-- [ ] The default look check (R13) passes with no change of test data.
-- [ ] SPEC-010 R15.9, R15.10, R15.11 and R15.13 say the new codes, the reason and the mark (DEC-202), and the comments on the frame of the font build give the real cell of Ghostty (RES-309, the last finding).
-- [ ] The docs name no 1x limit for the dialogs. If the Changeset of the statusline names the glyph codes, it has the new ones.
+- [x] The font build draws the 46 shapes at codes in U+142C to U+14FF, with an overlap of 62.5 units or more at each side that meets a neighbor, and down to the descent or lower at the bottom, by RES-309. The old plane-16 codes of the 46 shapes have no glyph any more.
+- [x] The mod draws the chip, the item boxes and the segment outline with the new codes. The terminal map of R11.7 does not change.
+- [x] (In part: two of the four outline lines keep a dip of 0.89 for 0.98 at 1x, a question for Peter.) The model of RES-309 gives 1.000 at both edge columns and at the bottom row for a middle piece and a corner piece of each of the four sets at 1x (cell 10 by 20), and the same pixels as before at 2x (cell 19 by 40) for each of the 46 glyphs.
+- [x] The font golden has new hashes for the 46 glyphs and no other change. The replay passes its 174 states: it reads the old codes of the golden states through one code map of old code to new code, and the golden files do not change. The named exceptions of the replay stay as they are.
+- [x] The default look check (R13) passes with no change of test data.
+- [x] SPEC-010 R15.9, R15.10, R15.11 and R15.13 say the new codes, the reason and the mark (DEC-202), and the comments on the frame of the font build give the real cell of Ghostty (RES-309, the last finding).
+- [x] The docs name no 1x limit for the dialogs. If the Changeset of the statusline names the glyph codes, it has the new ones.
 
 **Verification:**
-- [ ] `bun test scripts/statusline/font mod/ui mod/statusline scripts/statusline/golden`; `bun run typecheck`.
-- [ ] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
-- [ ] Not by the task: the built font in a real Ghostty window at 1x and at 2x. The main session builds and installs the test font with Peter's approval, and Peter looks.
+- [x] `bun test scripts/statusline/font mod/ui mod/statusline scripts/statusline/golden`; `bun run typecheck`.
+- [x] At the end, one time each: `bun run check`, `bun run validate`, `bun run statusline:screen`.
+- [x] Not by the task: the built font in a real Ghostty window at 1x and at 2x. The main session builds and installs the test font with Peter's approval, and Peter looks.
 
 **Files likely touched:**
 - `scripts/statusline/font/ui-glyphs.ts`

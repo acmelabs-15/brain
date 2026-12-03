@@ -4,7 +4,7 @@
 // the stand-in for the mods API, and the stand-in of the focus reference records each call of an
 // action. The two stand-ins are on one stand-in host, which holds the focus value with the rules
 // of Claude Code (R16.13). This file is a helper, not a test file.
-import { loadFocusState } from "../../../scripts/statusline/golden/focus-file";
+import { loadFocusState, loadReferenceState } from "../../../scripts/statusline/golden/focus-file";
 import type { FocusCell } from "../../../scripts/statusline/golden/focus-file";
 import { focusStandIn } from "../../../scripts/statusline/golden/focus-stand-in";
 import type { FocusStandIn, RecordedCall } from "../../../scripts/statusline/golden/focus-stand-in";
@@ -422,7 +422,7 @@ export async function drawnAfter(screen: string, steps: readonly Step[], change:
 
 /** The rows of the mod at the three sites in a state of the reference, as `drawnAfter` gives them. */
 export function reference(id: string): Pick<Drawn, "band" | "pane" | "statusline"> {
-  const { blocks } = loadFocusState(id);
+  const { blocks } = loadReferenceState(id);
   const rows = blocks.find((block) => block.site === "statusline")?.rows ?? [];
   return {
     band: blocks.some((block) => block.site === "band") ? goldenDialogCells(id, "band") : undefined,

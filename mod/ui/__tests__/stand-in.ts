@@ -7,7 +7,7 @@ import path from "node:path";
 
 import {
   FOCUS_DATA,
-  loadFocusState,
+  loadReferenceState,
   pictureOf,
 } from "../../../scripts/statusline/golden/focus-file";
 import type {
@@ -77,7 +77,7 @@ export function rowsOf(column: Node): FocusCell[][] {
  * site, and column 0 its first column: in a dialog, the left edge of the panel.
  */
 export function goldenRows(id: string, site: FocusSite): FocusRowCell[][] {
-  const block = loadFocusState(id).blocks.find((entry) => entry.site === site);
+  const block = loadReferenceState(id).blocks.find((entry) => entry.site === site);
   if (block === undefined) {
     throw new Error(`${id} has no rows at the site ${site}`);
   }
@@ -110,7 +110,7 @@ export function goldenPart(
  * states that these tests read, so each run is the cells of one label or of one hint row.
  */
 export function goldenRuns(id: string, site: FocusSite, color: string): FocusCell[][] {
-  const block = loadFocusState(id).blocks.find((entry) => entry.site === site);
+  const block = loadReferenceState(id).blocks.find((entry) => entry.site === site);
   if (block === undefined) {
     throw new Error(`${id} has no rows at the site ${site}`);
   }
@@ -176,7 +176,7 @@ export function dialogCellsOf(column: Node): (FocusCell | PictureCell)[][] {
  * is a compared cell.
  */
 export function goldenDialogCells(id: string, site: FocusSite): (FocusCell | PictureCell)[][] {
-  const state = loadFocusState(id);
+  const state = loadReferenceState(id);
   return goldenRows(id, site).map((row) =>
     row.map((cell) => {
       if (cell === null) {
