@@ -10,6 +10,8 @@ Rows 39 to 56 add the answers of rows 80 to 92 of IDEA-022 (row 87, a draft for 
 
 Rows 57 to 67 build SPEC-010 R16 "State and events" (DEC-195, DEC-196): the stand-in with state values and a store, then the focus, the session values, the events, the effort level, git, the account value, the timer, the two store values, and last the screen test, the docs and the Changeset. Peter approved their order on 2026-12-02 ("this order looks good") and moved checkpoint 56 behind them. Each task from 58 to 66 changes `mod/statusline/api.ts`, in the functions of its own concern. Peter decided on 2026-12-02, in the question dialog ("Three pairs"): 58, then 59, then 60 with 63, then 61 with 62, then 64 with 65, then 66, then 67. Row 59 lists row 58, because it uses the writer calls that task 58 puts into `api.ts`; row 66 lists row 65 for `store.ts`. The second task of a pair merges the head after the first one is merged, and runs its check again. The replay of the 174 golden states and the default look check pass after each task.
 
+Peter cut the rest of the work on 2026-12-03 (DEC-210, DEC-211, DEC-212). The supported terminals are Ghostty and iTerm2 on macOS. Rows 33, 34 and 72 are dropped, and row 74 takes their code out and writes the new setup flow. What stays: row 73 and the build of the new dialog (DEC-209), row 74, checkpoint 30 with Peter's switch, the docs (row 35), the last checks (row 37) and the release checkpoint (row 38).
+
 ## Decisions
 - DEC-122: The worktree icon is nf-cod-worktree_small
 - DEC-123: The mod draws all of the statusline
@@ -85,6 +87,18 @@ Rows 57 to 67 build SPEC-010 R16 "State and events" (DEC-195, DEC-196): the stan
 - DEC-198: The Directory dialog draws a directory name with a character outside ASCII as plain text
 - DEC-199: The pane of a dialog asks for the rows that the dialog needs
 - DEC-200: A dialog closes when Claude Code does not draw its pane
+- DEC-201: With one found terminal the setup asks no terminal question
+- DEC-202: The dialog shapes that meet a neighbor move to codes that Ghostty does not constrain
+- DEC-203: The hint row shows under the last pill row
+- DEC-204: The dialog in the pane keeps the frame of Claude Code
+- DEC-205: A key with Ctrl or Meta is not a key of the focused pill
+- DEC-206: The cut of a name comes back by itself after the key t
+- DEC-207: With the fixed cut off in the options, the key t does not exist
+- DEC-208: The evaluation workflow logs in by workload identity federation
+- DEC-209: A dialog in the band always has its full form, with a body that scrolls
+- DEC-210: The rest of the statusline work is cut to what Peter uses
+- DEC-211: The code of the cut terminals and of Linux is removed, not kept unused
+- DEC-212: The statusline setup asks which of Ghostty and iTerm2 it configures, and offers to install a picked terminal that is not there
 
 ## Tasks
 This table holds the only status of each task; its block in `todo.md` holds the detail. A resolved row's result is the commit SHA, then the verification command and its outcome.
@@ -120,14 +134,14 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 27 | The terminal config for Ghostty, kitty and iTerm2 | task | resolved | 06 | acaa9653 (merge of b8868778); `bun test scripts/statusline/setup`: 46 pass; `bun run check`: 1304 tests, 0 fail; the Ghostty writer on a copy of Peter's config: 3 old lines out, 3 `Brain` lines in |
 | 28 | The settings: the switch and the old `statusLine` command | task | resolved | 01 | a7682894 (merge of 0a28130e); `bun test scripts/statusline/setup`: 20 pass; `bun run check` on a7682894: 1180 tests, 0 fail |
 | 29 | `STATUSLINE.md` and the changes of setup-brain | task | resolved | 05, 09, 26, 27, 28 | af65c71b (merge of e7c073c5); evaluation on Peter's login (37 runs, $11.90): statusline-setup and statusline-restore 3 of 3 pass with the new skill and fail with the old one, no repo setup reads STATUSLINE.md, statusline-option 3 of 3 and statusline-named 3 of 3 after the fixes; migrate-08 stops on a sandbox git fault (note in task 37); `bun run check`: 1895 tests, 0 fail; `bun run validate`: accepted with one approved warning |
-| 30 | Checkpoint 3: the setup, Peter's switch, kitty, iTerm2 and Linux | checkpoint | open | 25, 26, 27, 28, 29, 56, 73 | — |
+| 30 | Checkpoint 3: the setup and Peter's switch, in Ghostty and iTerm2 | checkpoint | open | 25, 26, 27, 28, 29, 56, 73, 74 | — |
 | 31 | The Apple Terminal test (DEC-176) | task | resolved | — | 22aff322 (merge of bf3888e8): RES-296; profile D passes (line spacing 0.8333), A, B and C fail; cleanup checked; `brain check`: no finding |
 | 32 | The full font `Brain Mono` | task | resolved | 08, 09, 31 | 2779ceaa (merge of 015ded8a); `bun test scripts/statusline/font`: 97 pass; Core Text loads `Brain Mono`; each code of `Brain` with the same outline, except the wider dividers U+E0D6 and U+E0D7; `bun run check`: 1684 tests, 0 fail |
-| 33 | The setup for Apple Terminal | task | in-progress | 29, 30, 31, 32 | — |
-| 34 | Checkpoint 4: Apple Terminal | checkpoint | open | 30, 31, 32, 33 | — |
-| 35 | The user docs, the README and the Changeset | task | open | 05, 29, 30 | — |
+| 33 | The setup for Apple Terminal | task | superseded by 74 | 29, 30, 31, 32 | Dropped by DEC-210. It was built and merged on 2026-12-02 (a1fa6be6, 6dafaf8d, 46e05ed6); row 74 takes it out again (DEC-211) |
+| 34 | Checkpoint 4: Apple Terminal | checkpoint | superseded by 74 | 30, 31, 32, 33 | Dropped by DEC-210 |
+| 35 | The user docs, the README and the Changeset | task | open | 05, 29, 30, 74 | — |
 | 36 | The tests for a Team or Enterprise seat and a Console API key | task | resolved | 22, 25 | fde57697 (merge of 761d37d8); no seat and no key were given, so no test ran and no RES record exists; `docs/statusline.md`, part "Account data", marks both cases as not tested (R14); `brain check`: no finding; `bun run check` on 761d37d8, the same tree as the merge: 2259 tests pass, 0 fail |
-| 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 33, 34, 35, 36, 47, 53, 55, 56 | — |
+| 37 | The full checks, the review and the cleanup of DEC-171 | task | open | 30, 35, 36, 47, 53, 55, 56, 74 | — |
 | 38 | Checkpoint: the release is ready | checkpoint | open | 37 | — |
 | 39 | The six cut options in the option table | task | resolved | 04, 05, 17, 20 | 4019f86c (merge of ef94e107); 85 options (34 picks, 39 free texts, 12 numbers); `bun run check` on 4019f86c: 1904 tests pass, 0 fail, 4 skip, "every output matches the option table"; `bun run validate`: accepted with one approved warning; `/config` screen plan on the branch: 5 rows off and 85 on, in both renderers |
 | 40 | The fixed cut and the mark `…` in the pills and the layout | task | resolved | 13, 20, 39 | e3542f04 (merge of dacc94a7); `bun test mod/statusline`: 682 pass on the branch, the default look test included; `bun run check` on e3542f04: 2027 tests pass, 0 fail, 4 skip; `bun run validate`: accepted with one approved warning |
@@ -162,20 +176,20 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 69 | The dialog shapes on codes that Ghostty does not constrain | task | resolved | 46, 53 | e75f262f (merge of 066f6d2a, which holds the merge of the head with task 70); `bun run check` on 066f6d2a: 2594 tests pass, 0 fail, 4 skip; the commits of the head after it change only docs, and the workspace check passes; `bun run validate` on b04c082f: accepted with one approved warning; `bun run statusline:screen` on b04c082f: pass; the replay passes its 174 states through one code map, and no golden file changed; the model of RES-309 gives 1.000 for the pink fills at 1x and 0 changed pixels in 75 dialog scenes at 2x; one criterion is met in part: two of the four outline lines keep a dip of 0.89 for 0.98 at each cell edge at 1x, a question for Peter after his look; the code simplification step ran (3 commits); `T69-result.md`. Peter's look at both screens is a line of checkpoint 56 |
 | 70 | The hint row under the last pill row | task | resolved | 49, 53 | 5773505e (merge of b5ccb8b3); `bun run check` on b5ccb8b3: 2586 tests pass, 0 fail, 4 skip; the merge adds no change of another task, so the merged tree is the tree of the task; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: pass, 166 PASS lines, 0 FAIL lines; the replay passes its 174 states with no new exception, because no golden state has two pill rows; the code simplification step ran (1 commit); `T70-result.md`. Peter's look in a narrow window is a line of checkpoint 56 |
 | 71 | The keys of a focused pill: no key with Ctrl or Meta, and a cut that comes back | task | resolved | 49, 53, 64 | f1ff4720 (merge of 3b3def19, which holds the merges of the head with task 69 and the docs); `bun run check` on 3b3def19: 2603 tests pass, 0 fail, 4 skip; the head after it adds one decision record, and the workspace check passes; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: pass, 166 PASS lines, 0 FAIL lines; the replay passes its 174 states with two named exceptions for DEC-207 (9 golden states press `t` with the cut off in the options), and no golden file changed; DEC-205, DEC-206 and DEC-207 are built; the code simplification step ran (1 commit; nothing to change two times); the agent's choices 103 to 108; two agents built it, because the session started again; `T71-result.md` |
-| 72 | The setup case of the evaluation does not depend on the machine | task | in-progress | 29, 30 | — |
-| 73 | The new dialog: the change of the spec and its plan rows (DEC-209) | task | open | 52, 56, 69 | — |
+| 72 | The setup case of the evaluation does not depend on the machine | task | superseded by 74 | 29, 30 | Dropped by DEC-210. Its branch `build/T72` (25004a5a) is not merged and is deleted; row 74 deletes the evaluation workflow |
+| 73 | The new dialog: the change of the spec and its plan rows (DEC-209) | task | in-progress | 52, 56, 69 | — |
+| 74 | The cut of DEC-210: the cut code goes, and the setup asks which terminal it configures | task | in-progress | 29 | — |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 73 |
+| 1 | 73, 74 |
 | 2 | 30 (checkpoint) |
-| 3 | 33, 35, 72 |
-| 4 | 34 (checkpoint) |
-| 5 | 37 |
-| 6 | 38 (checkpoint) |
+| 3 | 35 |
+| 4 | 37 |
+| 5 | 38 (checkpoint) |
 
-Critical path, 6 rows: 73, 30, 33, 34, 37, 38.
+Critical path, 5 rows: 73, 30, 35, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
@@ -189,13 +203,13 @@ Phases that share a wave: none.
 | A new Claude Code version changes the mods API, which is early access | medium | The daily screen test in CI shows a break the next day (DEC-155). |
 | A real model does not follow the session-end message as a note | medium | Peter's approved test at checkpoint 1. A failure gets a new record that changes DEC-144. |
 | The usage address refuses a person that Peter's rate does not show | medium | The 1-hour wait and the age limits (DEC-156, DEC-157); the pills act as the script with no account data. |
-| kitty, iTerm2, Apple Terminal or Linux size or place the font differently from Ghostty | medium | A look at checkpoints 3 and 4; the config lines and the build can change per terminal. |
-| No Linux desktop and no Team or Enterprise seat for a test | low | The docs mark the case as not tested (R14). |
+| iTerm2 sizes or places the font differently from Ghostty | medium | A look at checkpoint 3; the config lines and the build can change per terminal. |
+| No Team or Enterprise seat for a test | low | The docs mark the case as not tested (R14). |
 | The golden captures are 204 MB as the harness wrote them | medium | Task 42 keeps only the mod's rows as runs of equal cells (about 9.5 MB for the full screens before the trim) and reports the size; a size above 5 MB goes to Peter. |
 | The `ui.key` hook adds a warning of `claude plugin validate` ("may take Enter in the prompt box", RES-301), and `bun run validate` accepts only one approved warning | medium | Task 48 runs `bun run validate` first. A new warning goes to Peter with `docs/maintainers/changes.md` before the task goes on. |
 | The font golden of the reference has the outline points of letters of Google Sans Code; the plugin ships no glyph (DEC-124) | medium | The repo gets one hash for each code (R15.11, agent's choice 36). The points stay in the scratch folder. |
 | The equality of the letter sets holds only for the SemiBold source of 3.5.1 | low | Task 47 tests with that file; another style builds from its own letters (agent's choice 38). |
-| kitty, iTerm2 and Apple Terminal place the new glyphs otherwise than Ghostty | medium | A look at the checkpoints of R14; the docs name each terminal that is not tested. |
+| iTerm2 places the new glyphs otherwise than Ghostty | medium | A look at checkpoint 3 (R14). |
 | A golden state depends on a prototype detail that the build does not have, such as the logged calls | medium | The import removes the log text, and the stand-in records the calls (R15.11). A remaining difference goes to Peter as a decision (DEC-185). |
 
 ## Open questions
@@ -217,3 +231,4 @@ Phases that share a wave: none.
 - SPEC-010 R16 "State and events" is in the spec since 2026-12-02 (DEC-195, DEC-196, RES-307, RES-308), with the older rules changed in place. Its 11 tasks are the rows 57 to 67, with their blocks in `todo.md`, from `SPEC-state-tasks.md` in the build results folder. Peter approved their order in the question dialog ("this order looks good"). The edges are the ones of that file, with two additions of the main session: row 59 lists row 58, and row 66 lists row 65. Peter chose three pairs for the rows after 59 (the overview). Peter has not reviewed the size and the boundaries of these rows. The build starts when Peter says so. Checkpoint 56 comes after task 67. Task 67 also changes the description of Open in Finder for a directory with a dotted name (Peter, 2026-12-02).
 - Row 33 starts before checkpoint 30: Peter decided it on 2026-12-02 in the question dialog ("Start task 33 now"), and the build of the task runs beside the rows 59 and 68. The row keeps its edge to row 30, because it depends on rows of that phase and the workspace check asks for the edge; so the row is `in-progress` from its start, and it closes after checkpoint 30. A defect that his switch at checkpoint 30 finds in the setup can need a small change of task 33 afterwards. Its evaluation on his login needs his approval at that time. Row 35 still waits for checkpoint 30. The task is built and merged as `a1fa6be6` (merge of `7dd1c308`): `bun run check` on `7dd1c308`: 2532 tests pass, 0 fail; `bun run validate`: accepted with one approved warning; each long command ran one time; the code simplification step ran (2 changes). The evaluation ran with Peter's approval on 2026-12-02: 4 cases, 2 runs each on Opus 5.5, each grader passes, $3.17; after it Apple Terminal did not run and had no new profile. Not proved in a real Apple Terminal, and each a look of checkpoint 34: `open` of a profile file of this script, a second `open` when a profile of that name exists, and the look of `Brain Mono` (`T33-result.md`, part 9, has the smallest real run). The agent's choices 91 and 92.
 - Row 36 is closed with both cases marked as not tested (R14): Peter's kick-off prompt of 2026-12-02 gave no seat and no key. When a person with a Team or Enterprise seat or a Console API key is available, the tests of RES-284 can still run, with Peter's approval.
+- The cut of 2026-12-03 (DEC-210, DEC-211, DEC-212). Rows 33, 34 and 72 are dropped and have the status `superseded by 74`; the lines above on row 33 and on row 72 are history. Peter decided in the question dialog: the code of the cut is removed ("Remove all"); the setup asks which of Ghostty and iTerm2 it configures, checks only a picked terminal and offers its install, for macOS only (his own words, in DEC-212); and row 74 is one task ("One task"), with the edges of the rows 30, 35 and 37 to it. The inventory of the cut is `session-8/CUT-inventory-result.md` in the scratch folder.

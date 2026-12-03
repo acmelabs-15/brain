@@ -528,11 +528,10 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 **Scope:** M
 
-## Checkpoint 30: The setup, Peter's switch, kitty, iTerm2 and Linux
-- [ ] All tests pass, `bun run check`, `bun run validate` and the CI runs pass.
-- [ ] Peter runs the setup on his Mac in Ghostty: it keeps his `statusLine` command, builds `Brain`, writes the config and enables the statusline. His script and job are then not necessary (DEC-126, DEC-128).
-- [ ] With kitty and iTerm2 installed by Peter, he looks at the pills after the setup and after a restart (DEC-148, DEC-158). In iTerm2 he also checks the dividers U+E0D6 and U+E0D7: the statusline profile of task 27 keeps the parent's "Use built-in Powerline glyphs", and iTerm2 draws those codes itself when it is on.
-- [ ] With Peter's approval and a Linux desktop: the setup and a look in Ghostty and kitty on Linux (DEC-173). Without a desktop, the docs mark the look as not tested.
+## Checkpoint 30: The setup and Peter's switch, in Ghostty and iTerm2
+- [ ] `bun run check` and `bun run validate` pass on the merged head. The run of the last merged task counts while the tree is the same (DEC-210).
+- [ ] Peter runs the setup on his Mac: it asks which of Ghostty and iTerm2 it configures (DEC-212), keeps his `statusLine` command, builds `Brain`, writes the config and enables the statusline. His script and job are then not necessary (DEC-126, DEC-128).
+- [ ] Peter looks at the pills and at the new dialog in Ghostty and in iTerm2, after the setup and after a restart (DEC-148, DEC-158). In iTerm2 he also checks the dividers U+E0D6 and U+E0D7: the statusline profile of task 27 keeps the parent's "Use built-in Powerline glyphs", and iTerm2 draws those codes itself when it is on.
 
 ## Task 31: The Apple Terminal test
 
@@ -571,6 +570,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 ## Task 33: The setup for Apple Terminal
 
+**Dropped by DEC-210 on 2026-12-03.** Apple Terminal is not supported. The task was built and merged; task 74 takes it out again (DEC-211).
+
 **Description:** Choose, from the result of task 31, the way to set the font of a profile (a new profile or the person's profile; `defaults` while Terminal is closed, or AppleScript). Add it to the setup with the question of DEC-149, the check of "Unicode East Asian Ambiguous characters are wide", and the gate of macOS 26.
 
 **Acceptance criteria:**
@@ -588,6 +589,9 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Checkpoint 34: Apple Terminal
+
+**Dropped by DEC-210 on 2026-12-03.** No look in Apple Terminal.
+
 - [ ] All tests pass, `bun run check` passes.
 - [ ] Peter starts a Claude Code session in Apple Terminal after the setup and looks at the pills: the colors and the characters pass unchanged (DEC-160).
 
@@ -626,6 +630,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** S
 
 ## Task 37: The full checks, the review and the cleanup of DEC-171
+
+**Note from DEC-210 and DEC-211 (2026-12-03):** this task is "not excessive". Peter decides at its start if one reviewer reads the final change, or none; fix only a required finding or a real defect. Task 74 removes Apple Terminal, `Brain Mono`, kitty, the Linux setup code and the evaluation workflow, so each note below that names one of them is gone with it: the points (6), (7), (18) and (21) of the review of R16, and the note from task 29 on the evaluation sandbox.
 
 **Description:** Run `bun run check`, `bun run validate` and the screen test on 2.1.334 and the newest version. Run code-review-and-quality on the branch and fix the findings. Delete the raw usage answer of RES-294 from the scratch folder, as DEC-171 says, with Peter's yes.
 
@@ -674,7 +680,7 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **Scope:** M
 
 ## Checkpoint 38: The release is ready
-- [ ] Each row of this plan is resolved, and each Success Criterion of SPEC-010 has its evidence.
+- [ ] Each row of this plan is resolved or superseded, and each Success Criterion of SPEC-010 that DEC-210 keeps has its evidence.
 - [ ] Peter decides on the commit, the push and the release.
 
 ## Task 39: The six cut options in the option table
@@ -1479,6 +1485,8 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 
 ## Task 72: The setup case of the evaluation does not depend on the machine
 
+**Dropped by DEC-210 on 2026-12-03.** Its branch is not merged. Task 74 deletes the evaluation workflow, and DEC-212 takes the search out of the setup, so the case does not depend on the machine any more.
+
 **Description:** The evaluation case `evals/setup/statusline-setup` runs the statusline setup on the machine of the run. Its graders `binding-asked` and `binding-planned` pass only when the setup finds exactly one supported terminal: with none the setup stops (the weekly job runs on `ubuntu-latest`, where `command -v ghostty kitty` finds nothing, so the case scores 0.75 under the gate of 0.85), and with two or more the reply ends with the terminal question (DEC-201). Make the case give the setup exactly one found terminal on each machine, so that its result does not depend on the machine. The setup text `skills/setup-brain/STATUSLINE.md` and its scripts keep their behavior for a person.
 
 **Acceptance criteria:**
@@ -1518,3 +1526,32 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 - `specs/SPEC-010-statusline/tasks/todo.md`
 
 **Scope:** M
+
+## Task 74: The cut of DEC-210: the cut code goes, and the setup asks which terminal it configures
+
+**Description:** Build DEC-210, DEC-211 and DEC-212 in one task, in five slices. The inventory `session-8/CUT-inventory-result.md` of the scratch folder names each place with its line. (1) The evaluation workflow goes: `.github/workflows/evals.yml`, its README lines, its lines in `docs/evals/` and the tests that read it; an evaluation runs on the person's machine. (2) Apple Terminal and the full font `Brain Mono` go: the script, its test, the three cases, `full-font.ts` with its tests, and the second output of the font build. (3) kitty goes from the config writer. (4) The Linux setup code goes: the Linux branches of the four setup scripts, their tests and the workflow `.github/workflows/statusline-setup.yml`; the setup stops on each platform that is not macOS. (5) The setup text, SPEC-010 R11 and R14 with the other places that the inventory names, the docs for people and the evaluation cases get the flow of DEC-212 and name only Ghostty and iTerm2 on macOS.
+
+**Acceptance criteria:**
+- [ ] The two workflows are gone, and no test, script, README or doc for people names them as there. The README and `docs/evals/` say that an evaluation runs on the person's machine.
+- [ ] `apple-terminal.ts`, its test, the three cases `evals/setup/statusline-apple-terminal*`, `full-font.ts` and its tests are gone. `bun run statusline:font` writes one font, `Brain`, and the font golden test passes with no change of test data.
+- [ ] `terminals.ts` knows only `ghostty`. On a platform that is not macOS the setup check stops with a message that names macOS as the only supported platform, and no Linux branch stays in `checks.ts`, `install-font.ts`, `nerd-font.ts` and `settings.ts`.
+- [ ] `skills/setup-brain/STATUSLINE.md` has the flow of DEC-212: one question for Ghostty, iTerm2, the two or none; a check of each picked app only; a question before an install; the Homebrew command for each app, and with no Homebrew the download page and a stop for that terminal; then the font and the two config writers. With no terminal picked, or a no to the install of the only picked terminal, the setup does not enable the statusline. The plan question names each install. The text has no search, no count rule and no cut item; the part for a person's own `statusLine` command does not change.
+- [ ] SPEC-010 R11, R14 and each other place of the spec that the inventory names say the new rules with the marks (DEC-210, DEC-211, DEC-212). An agent's choice that the cut removes keeps its number and says that it is gone. The docs for people name Ghostty and iTerm2 on macOS only. Each line on "kitty graphics" stays.
+- [ ] The evaluation cases and graders name no cut item, and the tests of `scripts/evals` pass with the new commands of the setup text. One played run covers the terminal question, and one covers the install question.
+- [ ] No file below `mod/` changes but a comment. The replay of the 174 golden states and the default look check pass with no change of test data.
+
+**Verification:**
+- [ ] `bun test scripts/statusline scripts/evals`; `bun run typecheck`.
+- [ ] At the end, one time each: `bun run check` and `bun run validate`.
+- [ ] By the main session: one run of the CI on a temporary branch shows that the tests pass on Ubuntu.
+- [ ] No evaluation run with a real model (DEC-210). The result file names that limit against `docs/maintainers/changes.md`, step 6.
+
+**Files likely touched:**
+- `.github/workflows/evals.yml`, `.github/workflows/statusline-setup.yml`, `README.md`, `docs/evals/first-run.md`
+- `scripts/evals/__tests__/suite.test.ts`, `scripts/evals/__tests__/statusline-cases.test.ts`
+- `scripts/statusline/setup/apple-terminal.ts`, `terminals.ts`, `checks.ts`, `install-font.ts`, `nerd-font.ts`, `settings.ts` and their tests
+- `scripts/statusline/font/full-font.ts`, `build.ts`, `output.ts` and their tests
+- `evals/setup/statusline-apple-terminal*`, the graders of `evals/setup/statusline-*`
+- `skills/setup-brain/STATUSLINE.md`, `specs/SPEC-010-statusline/spec.md`, `docs/statusline.md`
+
+**Scope:** L
