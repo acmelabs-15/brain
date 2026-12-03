@@ -8,6 +8,7 @@ import { newDrawState } from "../draw";
 import { runActions } from "../focus-hooks";
 import {
   afterConfigSet,
+  afterSessionCompact,
   atSessionMeasure,
   atSessionState,
   atTurnStep,
@@ -206,5 +207,54 @@ describe("session.state (R16.3)", () => {
 
     expect(await sessionNow()).toMatchObject({ directory: `${ROOT}/mod` });
     expect(site.trees).toHaveLength(draws + 1);
+  });
+});
+
+/** What `next(e)` of `session.compact` resolves to: the compaction, or a skip. */
+type Compacted =
+  | { messages: unknown[]; tokensBefore?: number; tokensAfter?: number; skip?: undefined }
+  | { skip: string };
+
+describe("session.compact (R16.5, agent's choice 70)", () => {
+  test("after a compaction of the main conversation resolved with no skip, the token count is absent, with no read", async () => {
+    const { host, calls, site, sessionNow } = await startedSession();
+    const draws = site.trees.length;
+    const before = await sessionNow();
+    const callsAtTheStart = calls.asked.length;
+    const compacted: Compacted = { messages: [], tokensBefore: 286_000, tokensAfter: 2855 };
+
+    const result = await afterSessionCompact(host.memory, calls, { trigger: "manual" }, () =>
+      Promise.resolve(compacted),
+    );
+    await host.settle();
+
+    expect(result).toBe(compacted);
+    expect(before).toMatchObject({ context: { tokens: 286_000, window: 1_000_000 } });
+    expect(await sessionNow()).toEqual({
+      ...before,
+      context: { window: 1_000_000 },
+    } as SessionValue);
+    const askedForTheEvent = calls.asked.slice(callsAtTheStart);
+    expect(askedForTheEvent.filter((name) => VALUE_CALLS.includes(name))).toEqual([]);
+    expect(site.trees).toHaveLength(draws + 1);
+  });
+
+  const others: [string, { trigger: string; agentId?: string }, Compacted][] = [
+    ["trigger: precompute", { trigger: "precompute" }, { messages: [] }],
+    ["a sub-agent", { trigger: "auto", agentId: "agent-1" }, { messages: [] }],
+    ["a skip", { trigger: "manual" }, { skip: "a hook stopped the compaction" }],
+  ];
+
+  test.each(others)("the token count stays as it is for %s", async (_case, compaction, answer) => {
+    const { host, calls, sessionNow } = await startedSession();
+    const before = await sessionNow();
+
+    const result = await afterSessionCompact(host.memory, calls, compaction, () =>
+      Promise.resolve(answer),
+    );
+    await host.settle();
+
+    expect(result).toBe(answer);
+    expect(await sessionNow()).toEqual(before);
   });
 });

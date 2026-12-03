@@ -403,3 +403,35 @@ export async function afterConfigSet<Result>(
   }
   return result;
 }
+
+/** The session value with no token count, as Claude Code has none until its next response. */
+function withNoTokens(session: SessionValue): SessionValue {
+  return { ...session, context: { window: session.context.window } };
+}
+
+/**
+ * `session.compact` (R16.5, agent's choice 70): the answer of `pass` (`next(e)`), unchanged.
+ * After a compaction of the main conversation resolved with no `skip`, the token count is absent
+ * in the session value. The mod makes no read for it: no event tells the new count, and a read at
+ * that time gives the count of before the compaction (RES-308, runs b1 and b2). `precompute`
+ * installs nothing, a skip leaves the conversation as it is, and the compaction of a sub-agent
+ * does not change the main conversation.
+ */
+export async function afterSessionCompact<Result extends { readonly skip?: string }>(
+  memory: ValuesMemory,
+  calls: WriterCalls,
+  compaction: { readonly trigger: string; readonly agentId?: string },
+  pass: () => Promise<Result>,
+): Promise<Result> {
+  const result = await pass();
+  const session = memory.writer.copy.statuslineSession;
+  if (
+    session !== undefined &&
+    compaction.agentId === undefined &&
+    compaction.trigger !== "precompute" &&
+    result.skip === undefined
+  ) {
+    void writeState(memory.writer, calls, "statuslineSession", withNoTokens(session));
+  }
+  return result;
+}

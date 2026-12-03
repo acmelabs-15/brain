@@ -48,6 +48,7 @@ import { checkSessionEnd, isSessionEndMessageOn, noteCompaction } from "./sessio
 import type { ContextReading, SessionEndCalls } from "./session-end";
 import {
   afterConfigSet,
+  afterSessionCompact,
   atSessionMeasure,
   atSessionState,
   atTurnStep,
@@ -732,11 +733,13 @@ async function contextTokens($: EngineInterface): Promise<number | undefined> {
 }
 
 /**
- * The answer to `session.compact` (R8.4): what `next(e)` gives, unchanged. After a compaction of
- * the main conversation the session-end message is ready again when critical comes again.
- * `precompute` installs nothing, and a skip leaves the conversation as it is. The token count is
- * read before the compaction: until the next answer the figures can stay those. An error of the
- * flag goes to the debug log. With a switch off it calls no API.
+ * The answer to `session.compact` (R8.4, R16.5): what `next(e)` gives, unchanged. After a
+ * compaction of the main conversation the token count of the session value is absent
+ * (`afterSessionCompact`), and the session-end message is ready again when critical comes again.
+ * `precompute` installs nothing, and a skip leaves the conversation as it is. For the flag the
+ * token count is read before the compaction: until the next answer the figures can stay those.
+ * An error of the flag goes to the debug log. With a switch off the mod makes no call for its
+ * part: with the option `statusline` off it calls no API.
  */
 export async function noteStatuslineCompaction(
   $: EngineInterface,
@@ -744,11 +747,15 @@ export async function noteStatuslineCompaction(
   pass: () => Promise<SessionCompactResult>,
   options: OptionValues,
 ): Promise<SessionCompactResult> {
+  // The write of the absent token count comes first after `next(e)`, before the calls of the flag.
+  const compact = isStatuslineOn(options)
+    ? () => afterSessionCompact(drawState, writerCalls($), e, pass)
+    : pass;
   if (!isSessionEndMessageOn(options) || e.agentId !== undefined || e.trigger === "precompute") {
-    return pass();
+    return compact();
   }
   const tokens = await contextTokens($);
-  const result = await pass();
+  const result = await compact();
   if (result.skip !== undefined) {
     return result;
   }

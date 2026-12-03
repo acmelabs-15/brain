@@ -188,5 +188,7 @@ export function register(on: On, options: PluginOptions): void {
     }
     return next(e);
   });
+  // After a compaction of the main conversation the token count of the session value is absent
+  // (SPEC-010 R16.5), and the flag of the session-end message changes (R8.4).
   on("session.compact", ($, e, next) => noteStatuslineCompaction($, e, () => next(e), options));
 }
