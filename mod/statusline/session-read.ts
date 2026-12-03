@@ -4,7 +4,9 @@
 // state values and makes no call for them. Each read also makes the facts that the keys and the
 // dialogs of the keyboard focus read from the two values (R16.8). The file also has what each
 // event of the session does with the session value (R16.3, R16.5): it starts the session read,
-// or it writes what the event carries. `api.ts` gives the mods API calls; a test gives a stand-in.
+// or it writes what the event carries. Two events carry a note of the effort level (R16.9):
+// `turn.step`, and a draw of the `Welcome` site. `api.ts` gives the mods API calls; a test gives
+// a stand-in.
 // Mod code: no `node:`, no `Bun`, no mods API (RES-288).
 import type { CutSwitch } from "./actions";
 import { writeState, writeStateAgain } from "./atoms";
