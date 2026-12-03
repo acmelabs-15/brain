@@ -215,19 +215,6 @@ async function accountRound($: EngineInterface, options: OptionValues): Promise<
 const starter = statuslineStarter();
 
 /**
- * The site draws again now, for the timer. No key, no action and no change of the keyboard focus
- * calls it: a write of a state value draws each site that read it (R16.1). The timer runs outside
- * each hook, so an error here goes to the debug log (DEC-164).
- */
-function repaint($: EngineInterface): void {
-  try {
-    $.ui.invalidate("ui.render");
-  } catch (error) {
-    $.ui.log(`statusline repaint: ${String(error)}`, { to: "debug" });
-  }
-}
-
-/**
  * The command of the keyboard focus (R15.1): `immediate`, so it also runs while a turn runs
  * (agent's choice 29). With the option `statusline` off the mod registers no command, as it calls
  * no API then. A start that runs again registers the name again, which replaces it. It never
@@ -504,15 +491,18 @@ export function drawStatusline(
 
 /**
  * The mods API calls of the check of the clock, which the timer starts at each tick (R16.11): the
- * clock, the `$.ui.invalidate` of a text that follows the clock, and the calls of the focus value
- * for the rule for fast mode (R16.8).
+ * clock, and the calls of the focus value for the rule for fast mode (R16.8). `repaint` is the
+ * one `$.ui.invalidate` of the mod, for a text that follows the clock. No key, no action and no
+ * change of the keyboard focus asks for a draw: a write of a state value draws each site that
+ * read it (R16.1). The check catches an error of the call and writes it to the debug log
+ * (DEC-164).
  */
 function clockCalls($: EngineInterface): ClockCalls {
   return {
     ...focusCalls($),
     now: () => $.clock.now(),
     repaint: () => {
-      repaint($);
+      $.ui.invalidate("ui.render");
     },
   };
 }
