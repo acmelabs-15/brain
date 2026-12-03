@@ -360,4 +360,26 @@ describe("the entry of the working tree in the store (R7.3, R16.6)", () => {
     expect(await it.repoValueNow()).toEqual({ ...FACTS, pullRequest: 40 });
     expect(it.ran).toHaveLength(0);
   });
+
+  test("an entry that is 5 minutes old shows at the start and starts one read, which corrects the number", async () => {
+    const answer = Promise.withResolvers<{ exitCode: number; stdout: string }>();
+    const it = session({ revParse: () => answer.promise });
+    await it.calls.host.store.set(STORE_KEY, { [ROOT]: { ...entryAt(NOW), number: 40 } });
+    it.calls.time = NOW + 5 * 60_000;
+
+    const started = startRepo(it.memory, it.calls, ON);
+    // The read runs: it waits for its first git command.
+    while (it.ran.length === 0) {
+      await Bun.sleep(0);
+    }
+
+    expect(await it.repoValueNow()).toEqual({ ...FACTS, pullRequest: 40 });
+    answer.resolve({ exitCode: 0, stdout: `${PUSHED}\n` });
+    await started;
+    expect(await it.repoValueNow()).toEqual({ ...FACTS, pullRequest: 31 });
+    expect(it.ran).toHaveLength(2);
+    expect(await it.calls.host.store.get(STORE_KEY)).toMatchObject({
+      value: { [ROOT]: entryAt(NOW + 5 * 60_000) },
+    });
+  });
 });

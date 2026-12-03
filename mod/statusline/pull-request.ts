@@ -69,6 +69,9 @@ export type PullRequestMemory = {
 // A read that takes longer stops: the network is slow or git waits for something.
 const RUN_TIMEOUT_MS = 15_000;
 
+// No read starts while the store entry of the working tree is younger (R7.3).
+const ENTRY_YOUNG_MS = 5 * 60_000;
+
 // The read asks the person nothing: no login or passphrase prompt on the terminal, and no login
 // dialog. A saved login and an ssh agent still work; with neither, the read fails and shows no
 // number (R7.4). `BatchMode` replaces a `core.sshCommand` of the person for this read only.
@@ -242,8 +245,11 @@ async function readAndWritePullRequest(
     if (stored !== undefined) {
       await writeNumber(stored.number ?? undefined);
       // The entry of the last read of this copy does not stop its next read: the timer of the
-      // copy gives the period of that read (R7.3). An entry of another session does.
-      if (stored.readAt !== memory.repo.pullRequestReadAt) {
+      // copy gives the period of that read (R7.3). A young entry of another session does. An
+      // entry with a time after the clock time is not young: the clock went back.
+      const age = (await calls.now()) - stored.readAt;
+      const isOwn = stored.readAt === memory.repo.pullRequestReadAt;
+      if (!isOwn && age >= 0 && age < ENTRY_YOUNG_MS) {
         return;
       }
     }
