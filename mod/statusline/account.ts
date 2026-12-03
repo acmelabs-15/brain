@@ -459,12 +459,8 @@ async function ask<Address extends AccountAddress>(
     return;
   }
   const target = await url();
-  let answer: FetchAnswer | undefined;
-  try {
-    answer = target === undefined ? undefined : await calls.fetch(target, init);
-  } catch {
-    answer = undefined;
-  }
+  const answer =
+    target === undefined ? undefined : await settled(() => calls.fetch(target, init), undefined);
   // The usage figures keep the credits left of their time, for the credits amounts of the job.
   const data = address === "usage" ? await readAccountData(calls) : undefined;
   const creditsLeft = data === undefined ? undefined : freshFigures(data, "credits", now);
