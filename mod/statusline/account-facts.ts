@@ -222,10 +222,22 @@ async function readAndWrite(
 }
 
 /**
+ * One round of the account data of this session. An error of the round goes to the debug log,
+ * and the read after it still runs.
+ */
+async function runRound(calls: AccountReadCalls): Promise<void> {
+  try {
+    await calls.round();
+  } catch (error) {
+    calls.log(`statusline account data: ${String(error)}`);
+  }
+}
+
+/**
  * The reads of one start: `before`, then one round of the account data and one read after it,
  * and one more of each while a start came in that time. The round comes first, because it can
- * save a new answer in the store (R16.3). An error of the round goes to the debug log, and the
- * read still runs. It never rejects: an error goes to the debug log, and the value stays.
+ * save a new answer in the store (R16.3). It never rejects: an error goes to the debug log, and
+ * the value stays.
  */
 async function runAccountReads(
   memory: AccountReadMemory,
@@ -238,11 +250,7 @@ async function runAccountReads(
     await before?.();
     do {
       account.again = false;
-      try {
-        await calls.round();
-      } catch (error) {
-        calls.log(`statusline account data: ${String(error)}`);
-      }
+      await runRound(calls);
       await readAndWrite(memory, calls, options);
     } while (account.again);
   } catch (error) {
