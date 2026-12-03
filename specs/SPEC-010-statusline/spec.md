@@ -1085,6 +1085,14 @@ These rules are the agent's choices where a decision left the rule to the spec. 
 | 150 | The unit with the focus or the cursor wins over the chosen item of a single select, as in the prototype. No dialog of the mod has the two (task 75) | R15.5 |
 | 151 | A `ui.scroll` event with `by` 0 moves nothing (task 75) | R15.5 |
 | 152 | With the prop `fullscreenBand` off, the layout also gives `body` and `tallerThanBand`: `body.shown` equals `body.rows` (task 75) | R15.8 |
+| 153 | The field `band` of the focus value has the names `columns`, `maxRows` and `isFullscreen`, as `DialogSite` has them. `columns` is `bodyColumns` of the site (task 76) | R16.8 |
+| 154 | The field `band` is in the focus value only while the focus is on, as `facts`. With the focus off a draw of the band writes nothing (task 76) | R16.8 |
+| 155 | `bodyRow` of a dialog is optional, and absent means 0. A dialog opens with no `bodyRow`, so a focus value of an older copy of the mod stays valid (task 76) | R16.8 |
+| 156 | The keys that scroll the body to their control or item are Up, Down, Left, Right and Space. Each other key that stays in the dialog moves no row (task 76) | R15.5 |
+| 157 | A key that comes before the first write of `band` moves no row; the draw keeps the row in its range, and the next key scrolls. A key in a dialog in the pane moves no row (task 76) | R15.5, R16.8 |
+| 158 | A snap of a screen plan can name the renderers that take it (`renderers`) (task 76) | Testing Strategy |
+| 159 | The focus plan checks the Directory dialog in fullscreen rendering too: it shows "Open in Finder" and not "Copy path" (task 76) | Testing Strategy |
+| 160 | The renderer of each screen of the replay is a constant of `SCREENS` in `focus-reference.ts`. The stand-in of the replay did not change (task 76) | R15.11 |
 
 ## Open Questions
 
@@ -1102,4 +1110,4 @@ Peter reviewed the agent's choices 49 to 102 at checkpoint 56, on 2026-12-03, in
 
 The choices 103 to 108 (task 71) and 109 to 116 (task 69) are the build's own. Peter did not review them as a list.
 
-Peter looked at the last prototype of the new dialog on 2026-12-03 and called it right (DEC-213). That confirms the values of the choices 118, 120, 122, 123, 124 and 125, and the key rule of R15.7 for the pair. The same day he approved the change of the spec for DEC-209 in the question dialog ("Approve"), with the older rules that it changes: the choices 68, 72, 79 and 80, the rule "the first form that fits" for the classic renderer and the pane only, the named exception of the replay for 29 states, EFFORT beside FAST MODE in a window of 66 rows or more, and reduced motion from the setting `prefersReducedMotion`. The choices 117, 119, 121 and 126 to 131 (the draft of task 73) 132 to 143 (task 74), 144 (task 35) and 145 to 152 (task 75) are the build's own; he did not review them as a list.
+Peter looked at the last prototype of the new dialog on 2026-12-03 and called it right (DEC-213). That confirms the values of the choices 118, 120, 122, 123, 124 and 125, and the key rule of R15.7 for the pair. The same day he approved the change of the spec for DEC-209 in the question dialog ("Approve"), with the older rules that it changes: the choices 68, 72, 79 and 80, the rule "the first form that fits" for the classic renderer and the pane only, the named exception of the replay for 29 states, EFFORT beside FAST MODE in a window of 66 rows or more, and reduced motion from the setting `prefersReducedMotion`. The choices 117, 119, 121 and 126 to 131 (the draft of task 73) 132 to 143 (task 74), 144 (task 35), 145 to 152 (task 75) and 153 to 160 (task 76) are the build's own; he did not review them as a list.

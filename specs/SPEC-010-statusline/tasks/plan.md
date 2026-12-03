@@ -180,28 +180,27 @@ This table holds the only status of each task; its block in `todo.md` holds the 
 | 73 | The new dialog: the change of the spec and its plan rows (DEC-209) | task | resolved | 52, 56, 69 | 2ff0f46a (merge of 0d75fcc1, the change of the spec); Peter's look at the last prototype is DEC-213 ("It is right"); he approved the change of the spec ("Approve") and the rows 75 to 79 with their size, order and boundaries ("Approve") in the question dialog; 29 golden states change and become one named exception of the replay (R15.11); `bun run workspace:check`: no finding |
 | 74 | The cut of DEC-210: the cut code goes, and the setup asks which terminal it configures | task | resolved | 29 | 9e46622c (merge of dd49b4b3; 62 files, 263 lines in, 2,683 out); `bun run check` on dd49b4b3, the same tree: 2,558 tests pass, 0 fail, 1 skip; `bun run validate`: accepted with one approved warning; the CI on Ubuntu, on a temporary branch: run 47126208729 failed in one older test that compared the order of a folder listing, 088be6cc sorts it, and run 47127473203 passes; no evaluation run with a real model (DEC-210), so the new setup text is not compared by the evaluation loop of `docs/maintainers/changes.md` step 6; the two graders `binding-asked` and `binding-planned` are deleted, because a new run ends at the terminal question; the agent's choices 132 to 143 |
 | 75 | The full form of `Dialog`, with a header, a body and a footer (DEC-209) | task | resolved | 73 | d55b6771 (merge of eeb5dde9; 6 files, 615 lines in, 61 out); on eeb5dde9, the same tree: `bun run check`: 2,601 tests pass, 0 fail, 1 skip; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: pass, 166 PASS lines, 0 FAIL lines; the replay passes its 174 states with no new exception; the command `/brain:code-simplify` ran, 3 commits; the agent's choices 145 to 152 |
-| 76 | The new dialog in the band: the full form at each window height, and Up and Down scroll the body | task | in-progress | 73, 75 | — |
-| 77 | The move of the body: row by row, reduced motion, and the measure of its cost | task | open | 73, 76 | — |
+| 76 | The new dialog in the band: the full form at each window height, and Up and Down scroll the body | task | resolved | 73, 75 | 735c2708 (merge of 80dfdab6; 13 files, 408 lines in, 65 out); on 80dfdab6, the same tree: `bun run check`: 2,610 tests pass, 0 fail, 1 skip; `bun run validate`: accepted with one approved warning; `bun run statusline:screen`: pass, 176 PASS lines, 0 FAIL lines; the replay passes its 174 states with one new named exception for the 29 states at 160 by 44 in fullscreen rendering (DEC-209), and no golden file changed; the command `/brain:code-simplify` ran, 1 commit; the agent's choices 153 to 160 |
+| 77 | The move of the body: row by row, reduced motion, and the measure of its cost | task | in-progress | 73, 76 | — |
 | 78 | The wheel, the low window, and the docs of the new dialog | task | open | 73, 74, 77 | — |
 | 79 | Checkpoint 6: Peter's look at the new dialog | checkpoint | open | 75, 76, 77, 78 | — |
 
 ## Parallel waves
 | Wave | Rows |
 |---|---|
-| 1 | 76 |
-| 2 | 77 |
-| 3 | 78 |
-| 4 | 79 (checkpoint) |
-| 5 | 30 (checkpoint) |
-| 6 | 37 |
-| 7 | 38 (checkpoint) |
+| 1 | 77 |
+| 2 | 78 |
+| 3 | 79 (checkpoint) |
+| 4 | 30 (checkpoint) |
+| 5 | 37 |
+| 6 | 38 (checkpoint) |
 
-Critical path, 7 rows: 76, 77, 78, 79, 30, 37, 38.
+Critical path, 6 rows: 77, 78, 79, 30, 37, 38.
 
 Files that more than one task in a wave touches: none.
 
 Phases that share a wave, each named by its checkpoint row:
-- 30 and 79: waves 1, 2, 3
+- 30 and 79: waves 1, 2
 
 ## Risks
 | Risk | Impact | Mitigation |
