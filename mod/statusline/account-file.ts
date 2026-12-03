@@ -264,6 +264,18 @@ function recordOf<Address extends AccountAddress>(
 }
 
 /**
+ * The data of a stored value. The store is a file that each session and each version of the
+ * plugin writes, so a value of another shape counts as empty (R6.5). Only the known fields with a
+ * usable value stay, so no other key goes back into the store.
+ */
+export function accountDataOf(held: unknown): AccountFileData {
+  if (!isPlainObject(held)) {
+    return EMPTY_ACCOUNT_FILE;
+  }
+  return { usage: recordOf("usage", held.usage), credits: recordOf("credits", held.credits) };
+}
+
+/**
  * Reads the text of the file. An absent, empty, part-written or unreadable file reads as empty
  * (R6.5): the caller gives `undefined` when it could not read the file.
  */

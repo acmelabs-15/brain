@@ -227,6 +227,10 @@ export function standIn(
         get: () => host.store.get("statuslinePullRequests"),
         set: (value, options) => host.store.set("statuslinePullRequests", value, options),
       },
+      statuslineAccount: {
+        get: () => host.store.get("statuslineAccount"),
+        set: (value, options) => host.store.set("statuslineAccount", value, options),
+      },
     },
     statusLineSetting: answer("settings.read statusLine", () => null),
     isScreenReader: answer("session.info", () => false),

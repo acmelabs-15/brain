@@ -409,7 +409,8 @@ describe("the entry of the working tree in the store (R7.3, R16.6)", () => {
 
   test("a store that rejects each call stops no read: the number of the read shows", async () => {
     const it = session();
-    const calls = { ...it.calls, store: { statuslinePullRequests: { get: noLock, set: noLock } } };
+    const store = { ...it.calls.store, statuslinePullRequests: { get: noLock, set: noLock } };
+    const calls = { ...it.calls, store };
 
     await startRepo(it.memory, calls, ON);
 

@@ -1,11 +1,17 @@
 // The store values of the statusline (SPEC-010 R16.6, DEC-196): what must stay over sessions.
 // The store is one file of the plugin for all projects and all working trees (RES-307, run s1),
 // and a second session can write at the same time. So each write is a read of the value, a
-// change, and a write with `ifVersion`. This file has the pull request entries: the answer of
-// the last pull request read of each working tree (R7.3). A stored value is no state value: no
-// draw reads it, and the pull request read writes a stored number into `statuslineRepo`.
+// change, and a write with `ifVersion`. This file has the two store values. The pull request
+// entries are the answer of the last pull request read of each working tree (R7.3). The shared
+// account data is what the rounds of the account data of all sessions keep (R6.5); its fields,
+// its rates and its age limits are in `account-file.ts`. A stored value is no state value: no
+// draw reads it. The pull request read writes a stored number into `statuslineRepo`, and the
+// account read writes the stored figures into `statuslineAccount`.
 // `api.ts` gives `$.store.get` and `$.store.set`; a test gives a stand-in.
-// Mod code: no `node:`, no `Bun`, no mods API, no import (RES-288).
+// Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { accountDataOf, isAskDue, withAsked, withOutcome } from "./account-file";
+import type { AccountAddress, AccountFileData, AskOutcome } from "./account-file";
+import { settled } from "./settled";
 
 /** The answer of the last pull request read of a working tree (agent's choice 66). */
 export type PullRequestEntry = {
@@ -37,7 +43,10 @@ export type StoredCalls<Value> = {
 
 /** The mods API calls of the store values, each under its store key. */
 export type StoreCalls = {
-  readonly store: { readonly statuslinePullRequests: StoredCalls<PullRequestEntries> };
+  readonly store: {
+    readonly statuslinePullRequests: StoredCalls<PullRequestEntries>;
+    readonly statuslineAccount: StoredCalls<AccountFileData>;
+  };
 };
 
 function isEntry(value: unknown): value is PullRequestEntry {
@@ -118,4 +127,74 @@ export function writePullRequestEntry(
     );
     return { ...Object.fromEntries(kept), [root]: entry };
   });
+}
+
+/** The most writes of one claim: the first one, and one more after each write that missed. */
+const CLAIM_WRITES_AT_MOST = 3;
+
+/**
+ * Takes the turn to ask the address now, for all sessions of the config folder (R6.3, R6.5). It
+ * reads the shared account data, and while the address is due it writes the time of the ask with
+ * the version of its read. `isSet: false` means that another session wrote first: it reads the
+ * value again and decides again. True: this session asks now, and gives the outcome to
+ * `recordOutcome` after. A store call that rejects is no claim. It never rejects.
+ *
+ * The claim is not `changeStored`: a session whose write missed must not write the time of an ask
+ * that another session took.
+ */
+export async function claimAsk(
+  calls: StoreCalls,
+  address: AccountAddress,
+  now: number,
+): Promise<boolean> {
+  const stored = calls.store.statuslineAccount;
+  try {
+    for (let writes = 0; writes < CLAIM_WRITES_AT_MOST; writes += 1) {
+      const { value, version } = await stored.get();
+      const data = accountDataOf(value);
+      if (!isAskDue(data, address, now)) {
+        return false;
+      }
+      const { isSet } = await stored.set(withAsked(data, address, now), { ifVersion: version });
+      if (isSet) {
+        return true;
+      }
+    }
+  } catch {
+    // The store did not answer: no claim, so no ask.
+  }
+  return false;
+}
+
+/**
+ * Saves the outcome of one ask in the shared account data: the figures of an answer, or the wait
+ * after a status 429 (R6.3). The change reads the value again first, so it keeps what other
+ * sessions wrote meanwhile. True when the store holds the outcome; a failed request has nothing
+ * to save. It never rejects.
+ */
+export function recordOutcome<Address extends AccountAddress>(
+  calls: StoreCalls,
+  address: Address,
+  outcome: AskOutcome<Address>,
+  now: number,
+): Promise<boolean> {
+  if (outcome.kind === "failed") {
+    return Promise.resolve(true);
+  }
+  const change = (held: unknown): AccountFileData =>
+    withOutcome(accountDataOf(held), address, outcome, now);
+  return settled(() => changeStored(calls.store.statuslineAccount, change), false);
+}
+
+/**
+ * The shared account data, as the store holds it now; an absent value is empty (R6.5).
+ * `undefined` when the store did not answer. One read is one store call. The account read puts
+ * the figures into the account value with the time of each answer, and each draw applies the age
+ * limits to that value (`isAnswerFresh`).
+ */
+export function readAccountData(calls: StoreCalls): Promise<AccountFileData | undefined> {
+  return settled(async () => {
+    const { value } = await calls.store.statuslineAccount.get();
+    return accountDataOf(value);
+  }, undefined);
 }

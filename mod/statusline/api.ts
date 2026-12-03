@@ -76,6 +76,7 @@ import type {
 } from "./session-read";
 import { checkClock, statuslineStarter } from "./start";
 import type { AccountRound, ClockCalls } from "./start";
+import type { StoreCalls } from "./store";
 import type { TreeElements } from "./tree";
 import { isStatuslineOn } from "./values";
 import type { OptionValues } from "./values";
@@ -362,6 +363,26 @@ function stateGetCalls(
 }
 
 /**
+ * The mods API calls of the two store values (R16.6): the pull request entries and the shared
+ * account data. Each call is spelled at its call site, with its key as a literal. A read gives
+ * the version that a write names as `ifVersion`.
+ */
+function storeCalls($: EngineInterface): StoreCalls {
+  return {
+    store: {
+      statuslinePullRequests: {
+        get: () => $.store.get("statuslinePullRequests", { isVersioned: true }),
+        set: (value, options) => $.store.set("statuslinePullRequests", value, options),
+      },
+      statuslineAccount: {
+        get: () => $.store.get("statuslineAccount", { isVersioned: true }),
+        set: (value, options) => $.store.set("statuslineAccount", value, options),
+      },
+    },
+  };
+}
+
+/**
  * The mods API calls of the git read and of the pull request read (R2, R2.1, R7, R16.10), with
  * the read of their state value, the calls of the writer and the calls of the store value
  * `statuslinePullRequests` (R16.6). Each call is spelled at its call site. `session.start`, the
@@ -385,12 +406,7 @@ function repoCalls($: EngineInterface): GitReadCalls & RepoGetCalls {
     run: (argv, init) => $.process.run(argv, init),
     now: () => $.clock.now(),
     // The store value of R16.6: the answer of the last pull request read of each working tree.
-    store: {
-      statuslinePullRequests: {
-        get: () => $.store.get("statuslinePullRequests", { isVersioned: true }),
-        set: (value, options) => $.store.set("statuslinePullRequests", value, options),
-      },
-    },
+    ...storeCalls($),
   };
 }
 
