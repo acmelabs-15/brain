@@ -133,7 +133,8 @@ describe("the binding of the focus key, in the keybindings file of a person", ()
     const copy = `${file}.before-brain-2026-12-02T10-00-00-000Z`;
     expect(first.backup).toBe(copy);
     expect(await Bun.file(copy).text()).toBe(personFile);
-    expect(await readdir(path.dirname(file))).toEqual([
+    const names = await readdir(path.dirname(file));
+    expect(names.toSorted()).toEqual([
       "keybindings.json",
       "keybindings.json.before-brain-2026-12-02T10-00-00-000Z",
     ]);
@@ -488,9 +489,8 @@ describe("turn it off: the binding of the setup goes", () => {
     expect(answer.result).toBe("written");
     expect(answer.fileRemoved).toBe(true);
     expect(await Bun.file(answer.backup ?? "").text()).toBe(onlyTheFocusKey);
-    expect(await readdir(path.dirname(file))).toEqual([
-      "keybindings.json.before-brain-2026-12-02T11-00-00-000Z",
-    ]);
+    const names = await readdir(path.dirname(file));
+    expect(names.toSorted()).toEqual(["keybindings.json.before-brain-2026-12-02T11-00-00-000Z"]);
   });
 
   test("removes the Chat block that the setup made, and gives back the file of the start", async () => {
