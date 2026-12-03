@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import path from "node:path";
 
 import { decodeFocusRow } from "../../../scripts/statusline/golden/focus-file";
+import { movedText } from "../../../scripts/statusline/golden/moved-shapes";
 import { labelCells } from "../label";
 import { Select, itemAfter, toggled } from "../select";
 import {
@@ -132,28 +133,28 @@ function multiRows(chosen: readonly number[], cursor: number, width: number): No
 }
 
 describe("the multi form of a select (R15.8)", () => {
-  test("an item that is not chosen, with the cursor, draws its outline in #ffffff: U+1010C4 to U+1010CD, and U+101096 and U+101097 at its sides", () => {
+  test("an item that is not chosen, with the cursor, draws its outline in #ffffff: U+14C4 to U+14CD, and U+1496 and U+1497 at its sides", () => {
     const rows = multiRows([1], 0, 30).map((row) => cellsOf(row));
     const edge = Array.from({ length: 26 });
     expect(rows[0]).toEqual(
       glyphs(
-        ["\u{1010C4}", "\u{1010C6}", ...edge.map(() => "\u{1010C8}"), "\u{1010C7}", "\u{1010C5}"],
+        ["\u{14C4}", "\u{14C6}", ...edge.map(() => "\u{14C8}"), "\u{14C7}", "\u{14C5}"],
         "#ffffff",
         "#2f3239",
       ),
     );
     expect(rows[3]).toEqual(
       glyphs(
-        ["\u{1010C9}", "\u{1010CB}", ...edge.map(() => "\u{1010CD}"), "\u{1010CC}", "\u{1010CA}"],
+        ["\u{14C9}", "\u{14CB}", ...edge.map(() => "\u{14CD}"), "\u{14CC}", "\u{14CA}"],
         "#ffffff",
         "#2f3239",
       ),
     );
     expect([rows[1]?.at(0), rows[1]?.at(-1), rows[2]?.at(0), rows[2]?.at(-1)]).toEqual(
-      glyphs(["\u{101096}", "\u{101097}", "\u{101096}", "\u{101097}"], "#ffffff", "#2f3239"),
+      glyphs(["\u{1496}", "\u{1497}", "\u{1496}", "\u{1497}"], "#ffffff", "#2f3239"),
     );
     // The third item is not chosen and has no cursor: its outline keeps #464a54.
-    expect(rows[8]?.[0]).toEqual({ char: "\u{1010C4}", fg: "#464a54", bg: "#2f3239" });
+    expect(rows[8]?.[0]).toEqual({ char: "\u{14C4}", fg: "#464a54", bg: "#2f3239" });
   });
 
   test("a chosen item with the cursor has its top row and its bottom row as pictures, and a white line at each side", () => {
@@ -214,20 +215,20 @@ describe("the multi form of a select (R15.8)", () => {
     const edge = Array.from({ length: 243 });
     expect(top).toEqual(
       glyphs(
-        ["\u{1010BA}", "\u{1010BC}", ...edge.map(() => "\u{1010BE}"), "\u{1010BD}", "\u{1010BB}"],
+        ["\u{14BA}", "\u{14BC}", ...edge.map(() => "\u{14BE}"), "\u{14BD}", "\u{14BB}"],
         "#ff6b80",
         "#2f3239",
       ),
     );
     expect(bottom).toEqual(
       glyphs(
-        ["\u{1010BF}", "\u{1010C1}", ...edge.map(() => "\u{1010C3}"), "\u{1010C2}", "\u{1010C0}"],
+        ["\u{14BF}", "\u{14C1}", ...edge.map(() => "\u{14C3}"), "\u{14C2}", "\u{14C0}"],
         "#2f3239",
         "#ff6b80",
       ),
     );
     expect([title?.at(0), title?.at(-1), description?.at(0), description?.at(-1)]).toEqual(
-      glyphs(["\u{101096}", "\u{101097}", "\u{101096}", "\u{101097}"], "#ffffff", "#ff6b80"),
+      glyphs(["\u{1496}", "\u{1497}", "\u{1496}", "\u{1497}"], "#ffffff", "#ff6b80"),
     );
   });
 
@@ -310,7 +311,8 @@ describe("the multi form beside the captures of version 4.21 (R15.8)", () => {
           const cells = cellsOf(row).map(({ char, fg, bg }) => ({ char, fg, bg }));
           expect(cells).toEqual(
             decodeFocusRow(captured).map((cell) => ({
-              char: cell?.char ?? "",
+              // The captures have the plane-16 codes of the shapes that DEC-202 moved.
+              char: movedText(cell?.char ?? ""),
               fg: cell?.fg,
               bg: cell?.bg,
             })),

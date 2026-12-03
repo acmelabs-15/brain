@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { isDeepStrictEqual } from "node:util";
 
-import { focusStateIds, loadFocusState } from "../../../scripts/statusline/golden/focus-file";
+import { focusStateIds, loadReferenceState } from "../../../scripts/statusline/golden/focus-file";
 import type {
   FocusCell,
   FocusRowCell,
@@ -304,7 +304,7 @@ const PROMPT_START = "\u{276F}\u{A0}";
 
 describe("the replay of the focus reference (R15.11, DEC-185)", () => {
   for (const id of focusStateIds()) {
-    const state = loadFocusState(id);
+    const state = loadReferenceState(id);
     const screen = `${state.renderer}-${state.screen.columns}x${state.screen.rows}`;
 
     test(`${id}: ${state.what}`, async () => {

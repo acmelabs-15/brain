@@ -17,9 +17,12 @@
 // U+10EEEE with the marks of its row and its column. In a file, each character that is not ASCII
 // is an escape.
 //
-// `loadFocusState` reads a state of the repo back into full rows of cells.
+// `loadFocusState` reads a state of the repo back into full rows of cells. `loadReferenceState`
+// gives the same state as the build draws it: the shapes that DEC-202 moved have their new codes.
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+
+import { movedText } from "./moved-shapes";
 
 /** The folder of the focus reference, from the repo root: the states, the pictures, the hashes. */
 export const FOCUS_DATA = "mod/statusline/__tests__/golden-focus";
@@ -421,8 +424,25 @@ export function focusStateIds(root: string = REPO_ROOT): string[] {
     .toSorted();
 }
 
-/** A state of the repo, with each row as cells. */
+/** A state of the repo, with each row as cells: the cells of the frozen prototype. */
 export function loadFocusState(id: string, root: string = REPO_ROOT): FocusState {
   const text = readFileSync(path.join(root, FOCUS_STATES, `${id}.json`), "utf-8");
   return focusStateCells(JSON.parse(text) as FocusStateFile);
+}
+
+/**
+ * A state of the repo as the build draws it: each code of a shape that DEC-202 moved out of
+ * plane 16 is its new code. A test that compares the build with a state reads the state here.
+ */
+export function loadReferenceState(id: string, root: string = REPO_ROOT): FocusState {
+  const state = loadFocusState(id, root);
+  return {
+    ...state,
+    blocks: state.blocks.map((block) => ({
+      ...block,
+      rows: block.rows.map((row) =>
+        row.map((cell) => (cell === null ? cell : { ...cell, char: movedText(cell.char) })),
+      ),
+    })),
+  };
 }

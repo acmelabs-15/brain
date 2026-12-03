@@ -229,7 +229,7 @@ The setup says so before it writes a terminal config. The full font `Brain Mono`
 - Claude Code draws the `[-]` mark of the band beside each dialog, and a collapse closes the dialog. The mark goes when Claude Code gives a way to hide it.
 - The corners of a dialog are pictures. They need a terminal with kitty graphics: Ghostty, kitty or iTerm2. In another terminal, such as Apple Terminal, the corners are blank cells.
 - Claude Code refuses a tree with more than 2 MiB (2,097,152 bytes) of picture data. The four corners take 24,320 bytes. The only other picture is the chosen item with the cursor of a multi select, at most 1,500,000 bytes. In a window wider than about 250 columns, that item has its white line on its two sides only.
-- The fit of each line to the pixels is tuned for a 2x display, a 16 pt font and `adjust-font-baseline = -1` in Ghostty. At another scale or size, a line can fall on part of a pixel. This is not verified.
+- The fit of each line to the pixels is tuned for a 2x display, a 16 pt font and `adjust-font-baseline = -1` in Ghostty. At another scale or size, a line can fall on part of a pixel and look soft. The pink fills stay closed on a 1x display. Other font sizes are not verified.
 - The shapes follow the rules of Ghostty for the place of a glyph. kitty, iTerm2 and Apple Terminal can place them in another way.
 - Keys that arrive in one write, such as a paste, do not reach the statusline and act in the prompt. In Apple Terminal, Esc and a key less than 50 ms after it join as one key. The question dialog of Claude Code hides the statusline and takes the keys.
 - In a small band, such as 15 rows at 160 by 44, the dialog has no blank rows, no spaces between its parts and no large title.
