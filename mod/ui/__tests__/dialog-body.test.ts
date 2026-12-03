@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { bodyRowAfterKey, bodyRowInRange } from "../dialog-body";
+import { bodyRowAfterKey, bodyRowAfterWheel, bodyRowInRange } from "../dialog-body";
 
 // SPEC-010 R15.5 and R15.8 (DEC-209): the rules of the first body row of a dialog, as plain
 // functions. A key, a wheel tick and a draw use them.
@@ -52,5 +52,20 @@ describe("the first body row after a key: the fewest rows that show the control 
   test("a body with no control or item of a key keeps its first body row, inside its range", () => {
     expect(bodyRowAfterKey({ rows: 12, shown: 6 }, 4)).toBe(4);
     expect(bodyRowAfterKey({ rows: 12, shown: 6 }, 9)).toBe(6);
+  });
+});
+
+describe("the first body row after a wheel tick: 2 rows by the sign of `by` (R15.5, agent's choice 122)", () => {
+  // `by` of `ui.scroll` is negative toward the top. Claude Code can sum more ticks into one
+  // event, so only its sign counts.
+  test.each([
+    ["a tick down moves the body 2 rows down", 1, 2, 4],
+    ["a tick up moves the body 2 rows up", -1, 2, 0],
+    ["an event of 3 ticks moves the body 2 rows", 3, 0, 2],
+    ["a tick down stops at the last row that fills the body", 1, 5, 6],
+    ["a tick up stops at the row 0", -1, 1, 0],
+    ["an event with no rows moves nothing", 0, 3, 3],
+  ])("in a body that shows 6 of 12 rows, %s", (_case, by, bodyRow, after) => {
+    expect(bodyRowAfterWheel({ rows: 12, shown: 6 }, bodyRow, by)).toBe(after);
   });
 });

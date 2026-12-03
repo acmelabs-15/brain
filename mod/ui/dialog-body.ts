@@ -45,3 +45,15 @@ export function bodyRowAfterKey(body: DialogBody, bodyRow: number): number {
   const first = Math.min(focus.first, Math.max(bodyRow, focus.first + focus.rows - shown));
   return bodyRowInRange(body, first);
 }
+
+/** The rows that one wheel tick moves the body (agent's choice 122). */
+const WHEEL_ROWS = 2;
+
+/**
+ * The first body row after a wheel tick: `WHEEL_ROWS` rows up or down, inside the rows that the
+ * body can show. `by` is the field of the `ui.scroll` event, negative toward the top. One event
+ * is one tick, and only the sign of `by` counts, also when Claude Code sums more ticks into it.
+ */
+export function bodyRowAfterWheel(body: DialogBody, bodyRow: number, by: number): number {
+  return bodyRowInRange(body, bodyRow + WHEEL_ROWS * Math.sign(by));
+}
