@@ -223,6 +223,17 @@ async function storedEntry(
 }
 
 /**
+ * A store entry stops a read while it is younger than 5 minutes (R7.3). The entry that the last
+ * read of this copy of the mod wrote stops none: the timer of the copy gives the period of that
+ * read. An entry with a time after the clock time is not young: the clock went back.
+ */
+function stopsRead(entry: PullRequestEntry, memory: PullRequestMemory, now: number): boolean {
+  const age = now - entry.readAt;
+  const isOwn = entry.readAt === memory.repo.pullRequestReadAt;
+  return !isOwn && age >= 0 && age < ENTRY_YOUNG_MS;
+}
+
+/**
  * One pull request read and the write of its number (R7.1, R16.2). The read is for the git facts
  * that the writer's copy has when it starts. Where the number cannot show, no read runs.
  * - First the store entry of the working tree (R16.6): the number of an entry of the same branch
@@ -264,12 +275,7 @@ async function readAndWritePullRequest(
     const stored = await storedEntry(calls, target);
     if (stored !== undefined) {
       await writeNumber(stored.number ?? undefined);
-      // The entry of the last read of this copy does not stop its next read: the timer of the
-      // copy gives the period of that read (R7.3). A young entry of another session does. An
-      // entry with a time after the clock time is not young: the clock went back.
-      const age = (await calls.now()) - stored.readAt;
-      const isOwn = stored.readAt === memory.repo.pullRequestReadAt;
-      if (!isOwn && age >= 0 && age < ENTRY_YOUNG_MS) {
+      if (stopsRead(stored, memory, await calls.now())) {
         return;
       }
     }
