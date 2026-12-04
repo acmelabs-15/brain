@@ -11,5 +11,6 @@
     "skipLibCheck": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["scripts/**/*.ts"]
+  "include": ["scripts/**/*.ts", "mod/**/__tests__/**/*.ts"],
+  "exclude": ["scripts/statusline/screen/site-mod", "scripts/statusline/screen/turn-mod"]
 }

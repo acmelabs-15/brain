@@ -1,0 +1,60 @@
+{
+  "what": "One SHA-256 for each of the 46 glyphs that DEC-202 moved out of plane 16: the segment outline, the chip and the two item boxes, at their codes in U+1490 to U+14CD (SPEC-010 R15.9, R15.11). The font build draws them: the outline of the frozen prototype at the plane-16 code, and the rectangles of the overlap. The 6 pieces with no overlap, U+1496 to U+149B, have the hash of the frozen font. The repo holds no outline point (DEC-124).",
+  "hash": "The SHA-256 of the UTF-8 bytes of glyphHashText (scripts/statusline/golden/focus-glyphs.ts): the advance, the bounds, and each contour with its direction and its points.",
+  "sets": {
+    "canadian-segment-outline": {
+      "U+1490": "25b1cc646006acb6cc585722f0733737f90ba8556f3659138a02402301fb2ab3",
+      "U+1491": "810a754c0372a9cf2622aea2364291f85aa0e8ae685bed041b6d8de6843296e7",
+      "U+1492": "7db4bb8d00788003faed13205eb69091f1d67ef2f7b3db2429bd37e2bb780136",
+      "U+1493": "2944b487a5212097574082cb7ff84647fd513277d6eae9cf687767f8fdce1d83",
+      "U+1494": "81016c1e99592a8bb92c158dd7830f2e230045c7e8138b9a4226f615967d2396",
+      "U+1495": "8f5ebffebe3e24f5a5c8b268c62bc7211639a4861ca10b4a473e309ed09a88f6",
+      "U+1496": "396ab20844ecff1d4cafd595c76162ac535ed9136e0af7450c1a9f41f8b2f570",
+      "U+1497": "bd17a9e61e683315507427fc4d7103fc50affb949bccea8bccdcb3c6b440d468",
+      "U+1498": "237bfbdbd7da54ebdf85ffa39a86fce5865c92aeee16e11ac4f59df5ed0aaefb",
+      "U+1499": "b8d20b5db3fd6232aa754244936b7ad2bcf3aac6c630429aa5b18357a3706f14",
+      "U+149A": "3396fa6ba86e730e4dd765a09fb3a5ed46fd2ebe51ffc37de041ffcd0ca2d7f0",
+      "U+149B": "737122ccf76792b4e5a96ca7eedc27101a0f0655193fe0013480e48b982385b6",
+      "U+149C": "6221358eb9dafca9e56dfaf40ae5b355c5db868b877020ede3e6407e806634a2",
+      "U+149D": "8a4818895cbc1cd444324aef03f8707010de441cc10db88a5ba72e574dbd045a",
+      "U+149E": "8779c48df2b357c1961590195b1795ae95be340de339ebcb927b8ce559872b6e",
+      "U+149F": "9e3dcf8895dce079682c019f13f5b7be4dad3bbc950630782c7744db323516da"
+    },
+    "canadian-chip": {
+      "U+14A4": "bd3c417c310a710b9b0cb86b621ebaef4aa9b1994e692ab699d9e3dca943e8e2",
+      "U+14A5": "64325b963e426659800d417514b5cfea7ec03679606d90b5788a7168b77f4303",
+      "U+14A6": "07f62b9b143aa7b5be4faf6346c0820301244c0aba7db576602053c11e73ead9",
+      "U+14A7": "6ad464c5e03f8dd7e7c921d4f69d19a890b6b982b45fc88c693944486a0f309b",
+      "U+14AC": "b7261bb5771c2221b0415124750ed77f7d2c6c82d1035cc119d88defb5fc3790",
+      "U+14AD": "058a2900f02a0e50fdf1b77fcfa9ee41cae8204c6231bc413e54abe0e0b0f070",
+      "U+14AE": "4ae184f563f1c262edcad5e02464d408ec55613f7754e9e2feba27e1ab9e4ce4",
+      "U+14AF": "ec92b8d56a5cb0a3081a152dc1c802c90918f794a0ba6a44951ba3a3e0cbdbf3",
+      "U+14B0": "de2921871f48d4d5702c901d1a9885e65a12973ba410deb96ce0032ec137fa80",
+      "U+14B1": "a7387f0361dde9f8757a472076f67f401524ccd65f3eb32405a3e519545c4a2e"
+    },
+    "canadian-option-box-selected": {
+      "U+14BA": "871a8ba648ae9d415061699f0534759c47bb49c5b77cb15c47def21a9109f833",
+      "U+14BB": "e42b7a8bdac23915604058cc4cb7e63013e5a3661a34bd9eeb775b3f3a1b6acc",
+      "U+14BC": "ae4e6c3b8035b660067602a73af3aff6f5ad5af203010ca1a1cbbe4a4f21502c",
+      "U+14BD": "8aa29a26dd1bf33adea810484e88cbab16953a25f6987e9d888dc42db9af995c",
+      "U+14BE": "8f9dd0a9acd9335df136b5e426767b732341bca2c086324027edb7607af9ac74",
+      "U+14BF": "81492f8ce03c8c5c4ca0762293c7d77e8dd206e3b6c372c42e79a5fb7d79d5b6",
+      "U+14C0": "6ae9f6cf87af97dffeadfc4d91bfb397dd32b5dece4258f2a0d53e23837bf416",
+      "U+14C1": "8e9d40f3db802e851c7339f3466587e9a1df1b749b3205bff76e811114447dc8",
+      "U+14C2": "3fd9f5cd3756221e3968a706bea5a41356cdb0444fbb5b7df89da749df646573",
+      "U+14C3": "8f9dd0a9acd9335df136b5e426767b732341bca2c086324027edb7607af9ac74"
+    },
+    "canadian-option-box-outline": {
+      "U+14C4": "ce66d115f6d9c4fbeb88bbc218760318c9e9181b23f4e1bd6f31fde3796c8078",
+      "U+14C5": "301ecb91916bc10a0064e3795c36fa3d587443fbbfab6724aac686c088a1afe9",
+      "U+14C6": "1d9e473864bc9441736247b7297a3bd86c708a605b456906e7652be33add9d2c",
+      "U+14C7": "2e09f7c6c91664bc726b2b87b7d6b28d041084a96fcab44b83a1a22ad4743a9b",
+      "U+14C8": "edc95cdc6e20fe149b768661ac8d0c9005debf66d169facbe4eaba017c24ebe9",
+      "U+14C9": "1ff2980feb991cec03233812c2bc08596ca7fb3846322506e6405977a486834e",
+      "U+14CA": "c99e41f941dd14cb0c1421d40542e3b9dff4341c9f4d621bc7f01e89b5828f48",
+      "U+14CB": "591a1566397df4eaa9d8e224b0b12db87785cd3261040a3a86e3758e63714a73",
+      "U+14CC": "ab2a526b0f8c5d7addee257c9259bf240de550e6880cd53d452b94697e9175fe",
+      "U+14CD": "1c96eba5860efa6b95fef1c38815be3c1e55742106ae9c273e63442171014895"
+    }
+  }
+}

@@ -3,6 +3,7 @@
 2026-09-19, Claude Code 2.1.278, brain at the tree after v0.3.0, judge Haiku unless noted.
 Every run set `CODEX_HOME` to a directory that does not exist, so no setup run could reach
 the machine's Codex file. Results stay under `evals/results/`, which is not committed.
+An evaluation runs on the person's machine; the repo has no workflow that runs the suite.
 
 ## Scores
 
@@ -72,8 +73,8 @@ What the second pass found, and what changed:
 5. **git is unreachable inside the sandbox on this Mac.** `/usr/bin/git` is the Xcode shim,
    and the sandbox denies the read it needs, so no build sub-agent could commit and the
    agents said so in their summaries. The sub-agent grader passed three of three; the commit
-   grader can pass only where the sandbox reaches a real git, as the weekly run on Ubuntu
-   does. Not a plugin fault; recorded, not fixed here.
+   grader can pass only on a machine where the sandbox reaches a real git. Not a plugin
+   fault; recorded, not fixed here.
 
 ## What stays open
 
@@ -82,5 +83,5 @@ What the second pass found, and what changed:
   gate now sits at 0.85, so one judge miss in three passes it. Not tuned further.
 - The `no-em-dash` grader measures a habit the shipped text never names. It separated the
   arms on every run, so it stays as a proxy, and the text may name it later.
-- build-clean-context sits at 0.50 on this Mac for the git reason above; the Ubuntu run is the one that can show its commit grader.
+- build-clean-context sits at 0.50 on this Mac for the git reason above; a machine where the sandbox reaches a real git can show its commit grader.
 - One judge miss in three remains on plan, review, spec and question: a question with two parts, a verdict without the verdict word, options without a cost. Each is a real miss of the skill text, one run in three, and none is tuned further today.

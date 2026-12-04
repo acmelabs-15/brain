@@ -1,0 +1,45 @@
+{
+  "description": "The Model dialog in the inline pane of the classic renderer, in a real session (SPEC-010 R15.5, DEC-199). The session is the one of the golden state `main-classic-210x60-34-pane-fallback`: 210 by 60, the text `hello` in the prompt, and the `fast` row, which a session with a dummy key has only with `CLAUDE_CODE_SKIP_FAST_MODE_ORG_CHECK`. Fast mode stays off, and no step changes a value. Ctrl+X S starts the focus, Right moves it to the model pill, and Enter opens the Model dialog in the band, with its three controls: its description names fast mode. Ctrl+X Ctrl+A collapses the band, which closes the dialog. Enter then opens the dialog in the pane. The dialog takes 26 rows there, and the mod asks for a pane of 26 rows, so the pane shows the last 2 rows of the dialog: the hint row, with the hint word `apply` as the glyphs {U+101261}{U+101270}{U+101270}{U+10126C}{U+101279}, and the bottom edge of the panel, U+16D7. A pane of 24 rows cut both. The fullscreen renderer docks the pane, and a docked pane has no rows of its own, so this plan has the classic renderer only.",
+  "cols": 210,
+  "rows": 60,
+  "renderers": ["classic"],
+  "mods": [],
+  "focusKey": true,
+  "settings": { "pluginConfigs": { "brain@inline": { "options": { "statusline": "on" } } } },
+  "env": { "CLAUDE_CODE_SKIP_FAST_MODE_ORG_CHECK": "1" },
+  "steps": [
+    { "waitFor": "ctx", "timeoutMs": 30000 },
+    { "wait": 2500 },
+    { "keys": "hello" },
+    { "wait": 1000 },
+    { "keys": "\u0018" },
+    { "wait": 300 },
+    { "keys": "s" },
+    { "wait": 1500 },
+    { "keys": "\u001b[C" },
+    { "wait": 1500 },
+    { "keys": "\r" },
+    { "wait": 1500 },
+    {
+      "snap": "model-dialog-band",
+      "prompt": "hello",
+      "holds": ["The model, its effort and fast mode, from the next turn on."]
+    },
+    { "keys": "\u0018" },
+    { "wait": 300 },
+    { "keys": "\u0001" },
+    { "wait": 1500 },
+    { "snap": "band-collapsed", "prompt": "hello", "lacks": ["xhigh"] },
+    { "keys": "\r" },
+    { "wait": 2500 },
+    {
+      "snap": "model-dialog-pane",
+      "prompt": "hello",
+      "holds": [
+        "The model, its effort and fast mode, from the next turn on.",
+        "{U+101261}{U+101270}{U+101270}{U+10126C}{U+101279}",
+        "{U+16D7}{U+16D7}{U+16D7}"
+      ]
+    }
+  ]
+}

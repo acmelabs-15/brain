@@ -1,0 +1,63 @@
+{
+  "id": "haiku-full-210x60-02-focus-directory",
+  "state": "focus-directory",
+  "what": "Ctrl+X S: the focus on the directory pill, its hints",
+  "run": "haiku",
+  "renderer": "full",
+  "screen": {
+    "columns": 210,
+    "rows": 60
+  },
+  "model": "haiku",
+  "fastRow": true,
+  "directory": "proj",
+  "keys": ["hello", "ctrl+x", "s"],
+  "prompt": "\u276f\u00a0hello",
+  "pictureCommands": [],
+  "pictures": [],
+  "blocks": [
+    {
+      "site": "statusline",
+      "y": 55,
+      "rows": [
+        [
+          "||not-compared*2|",
+          "#ff6b80|||\ue0b6",
+          "#ffe8ee|#ff6b80|| \udbd0\ude56 proj ",
+          "#ff6b80|||\ue0b4",
+          "|||  ",
+          "#7b414c|||\ue0b6",
+          "#7b7378|#7b414c|| \udbf9\udf25 proj ",
+          "#7b414c|||\ue0d6\ue0d7",
+          "#7b7378|#7b414c|| feat/statusline-focus ",
+          "#7b414c|||\ue0b4",
+          "|||  ",
+          "#7b414c|||\ue0b6",
+          "#7b7378|#7b414c|| \udbd5\ude7a Haiku 5.5 ",
+          "#7b414c|||\ue0d6\ue0d7",
+          "#7b7378|#7b414c|| medium ",
+          "#7b414c|||\ue0b4",
+          "||*104| ",
+          "#7b414c|||\ue0b6",
+          "#7b7378|#7b414c||  ",
+          "#633740|#7b414c||\u16c0",
+          "#7b7378|#7b414c||ctx ",
+          "#633740|#7b414c||\u16d8\u16da\u16d8\u16da\u16d8",
+          "#633740|#7b414c|*4|\u16d9",
+          "#633740|#7b414c||\u16da",
+          "#7b7378|#7b414c||   0k/1M ",
+          "#7b414c|||\ue0b4",
+          "||not-compared*2|"
+        ],
+        ["||not-compared*2|", "|||\u2800", "||*205| ", "||not-compared*2|"],
+        [
+          "||not-compared*2|",
+          "#7f848e|||\u16d4\u2c45\u2c4e\u2c54\u2c45\u2c52\u16d5\u2800\udbc4\ude6f\udbc4\ude70\udbc4\ude65\udbc4\ude6e\u2800\u2800\udbc4\udeb7\u2800\u2800\u16d4\u2c43\u16d5\u2800\udbc4\ude63\udbc4\ude6f\udbc4\ude70\udbc4\ude79\u2800\u2800\udbc4\udeb7\u2800\u2800\u16d4\u2c45\u2c53\u2c43\u16d5\u2800\udbc4\ude63\udbc4\ude6c\udbc4\ude6f\udbc4\ude73\udbc4\ude65\u2800\u2800\udbc4\udeb7\u2800\u2800\u16d4\u2c43\u2c54\u2c52\u2c4c\u16d5\udbc4\ude2b\u16d4\u2c58\u16d5\u2800\u16d4\u2c53\u16d5\u2800\udbc4\ude74\udbc4\ude6f\udbc4\ude67\udbc4\ude67\udbc4\ude6c\udbc4\ude65",
+          "||*139| ",
+          "||not-compared*2|"
+        ],
+        ["||not-compared*2|", "|||\u2800", "||*205| ", "||not-compared*2|"]
+      ]
+    }
+  ]
+}

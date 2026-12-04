@@ -158,7 +158,8 @@ describe("the hook file and the manifest", () => {
     const placeholder = `\${CLAUDE_PLUGIN_ROOT}`;
     // A hook file wraps its events in a top-level "hooks" key, or it fails to load:
     // https://code.claude.com/docs/en/plugins/manifest-reference#hooks
-    expect(Object.keys(file)).toEqual(["hooks"]);
+    // Its "modules" key names the one entry file of the Brain mod (DEC-164, RES-288).
+    expect(Object.keys(file)).toEqual(["modules", "hooks"]);
     const entries = file.hooks.SessionStart ?? [];
     expect(entries).toHaveLength(1);
     const [entry] = entries as [Entry];
@@ -175,6 +176,15 @@ describe("the hook file and the manifest", () => {
     const root = await repo("wired", "no-active-work");
     const context = contextOf(await spawnHook(root, { command: [command, ...resolved] }));
     expectEntry(context);
+  });
+
+  test("its modules key names the one entry file of the mod, outside the vendored hooks folder", async () => {
+    const file = (await Bun.file(`${pluginRoot}/scripts/hooks/claude-code.json`).json()) as {
+      modules?: unknown;
+    };
+    // One path, relative to the hook file; a second entry is refused (RES-288).
+    expect(file.modules).toEqual(["../../mod/register.ts"]);
+    expect(await Bun.file(`${pluginRoot}/mod/register.ts`).exists()).toBe(true);
   });
 });
 

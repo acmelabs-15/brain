@@ -1,6 +1,6 @@
 ---
 name: setup-brain
-description: "Prepare or refresh a consumer repo's Brain workspace, domain guidance and capabilities. Use on first setup, after a Brain update, for --check, for a reported workspace problem, or to migrate layout 1. Preserve consumer root instructions; configure Codex instruction blocks only when the user selects that adapter."
+description: "Prepare or refresh a consumer repo's Brain workspace, domain guidance and capabilities. Use on first setup, after a Brain update, for --check, for a reported workspace problem, or to migrate layout 1. Covers the Brain statusline on Claude Code: set it up, turn it off, build its font again, or answer an option question. Preserve consumer root instructions; configure Codex instruction blocks only when the user selects that adapter."
 ---
 
 # Setup brain
@@ -8,6 +8,8 @@ description: "Prepare or refresh a consumer repo's Brain workspace, domain guida
 Setup prepares the consumer workspace. Brain's root AGENTS.md and CLAUDE.md govern development of Brain itself. Consumer Claude sessions get Brain's startup guidance from the enabled plugin hook; their root instruction files are not prerequisites and normal setup leaves them unchanged.
 
 Load ask-user-question before a decision. Reuse settled requirements and scoped authorization. An absent glossary is valid: domain-modeling creates it after the first resolved term.
+
+**For a statusline request on Claude Code, run step 1, then read [STATUSLINE.md](STATUSLINE.md) in full and follow it in place of steps 2 to 7.** Its commands use this plugin folder, `${CLAUDE_PLUGIN_ROOT}`, and the plugin data folder, `${CLAUDE_PLUGIN_DATA}`. On another host, say that the statusline needs Claude Code.
 
 ## 1. Resolve the plugin and prerequisites
 
@@ -79,7 +81,7 @@ For a new capabilities file, show the proposed rows and resolve its approval onc
 
 Run the same command without --dry-run to create the approved file. On refresh, the script keeps the file and reports missing rows and changed values separately. Reconcile those differences with the user-owned policy; preserve deliberate overrides and server proof commands. Update approved rows without replacing unrelated text. A user's refusal remains a recorded limitation, not successful setup.
 
-## 6. Verify and return
+## 6. Verify and report
 
 ```
 bun "${CLAUDE_PLUGIN_ROOT}/scripts/setup/write.ts" --root . --check
@@ -89,6 +91,35 @@ bun "${CLAUDE_PLUGIN_ROOT}/scripts/brain.ts" status
 
 Use the same selected adapter and layout flags for --check. It writes nothing. It covers the writer's files; capabilities dry-run covers its source comparisons. Run the toolchain and server checks the approved capabilities file requires.
 
-Report each created, updated, moved, unchanged or skipped file. Distinguish a passed check from an unresolved skip, declined capability, absent prerequisite or unverified host behavior. Setup is complete when required guidance is present, workspace checks pass, and remaining limitations are explicit. Return to using-brain with the original user request and current state.
+Report each created, updated, moved, unchanged or skipped file. Distinguish a passed check from an unresolved skip, declined capability, absent prerequisite or unverified host behavior. The repo setup is complete when required guidance is present, workspace checks pass, and remaining limitations are explicit.
 
 Root-instruction cleanup is a separate user request. **Only for that request, read [ROOT-CLEANUP.md](ROOT-CLEANUP.md) before reporting or changing overlap.** Cleanup is not part of ordinary setup or proof that startup works.
+
+## 7. Offer the statusline, then return
+
+On Claude Code, the setup ends with the offer of the Brain statusline. A `--check` run and each other host skip the offer and return.
+
+Run these two commands in the repo root. They only read:
+
+```
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/checks.ts"
+bun "${CLAUDE_PLUGIN_ROOT}/scripts/statusline/setup/settings.ts" read --data-dir "${CLAUDE_PLUGIN_DATA}"
+```
+
+Use the first row that applies:
+
+| The answers | What to do |
+|---|---|
+| `checks.ts` answers `stop`, or `settings.ts` answers `no-install` or `error` | Add the `message` to the report as one line. Ask nothing. |
+| `switch.value` is `on` and `fontSetUp` is `true` | Add one line to the report: the Brain statusline is on. Ask nothing. |
+| Each other answer | Give the report, then make the offer. |
+
+**The offer** is one question through ask-user-question. It is short on purpose: use its text and its option labels word for word, and add no sentence and no recommendation.
+
+- Question: `Enable the Brain statusline?`
+- `Yes`: "Installs the statusline font, changes your terminal config and binds Ctrl+X S."
+- `No`: "Nothing changes."
+
+On a yes, read [STATUSLINE.md](STATUSLINE.md) in full and follow its branch "A yes to the offer of setup-brain". On a no, say in one line that "set up the statusline" starts the setup later. Keep no record of the answer: the next run of the setup makes the offer again.
+
+Return to using-brain with the original user request and current state.

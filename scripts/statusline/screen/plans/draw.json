@@ -1,0 +1,13 @@
+{
+  "description": "With the option statusline on, the Brain mod draws the pills at the StatusLine site, in fullscreen rendering and in the classic renderer, with the same cells (SPEC-010 R1, DEC-161).",
+  "cols": 120,
+  "rows": 30,
+  "renderers": ["fullscreen", "classic"],
+  "mods": [],
+  "settings": { "pluginConfigs": { "brain@inline": { "options": { "statusline": "on" } } } },
+  "steps": [
+    { "waitFor": "ctx", "timeoutMs": 30000 },
+    { "wait": 2500 },
+    { "snap": "idle", "pills": { "texts": ["project", "ctx"] } }
+  ]
+}

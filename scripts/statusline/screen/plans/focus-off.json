@@ -1,0 +1,22 @@
+{
+  "description": "Ctrl+X S with the option statusline at its default off (SPEC-010 R15.1, task 84). The setup binds the key in the one keybindings.json of the config folder, so the key runs the command statusline-focus in each project. The mod registers the command in each session, hidden while the switch is off, and a run of it does nothing: no row holds `Unknown command`, no glyph of the statusline shows, and the prompt stays empty.",
+  "cols": 120,
+  "rows": 30,
+  "renderers": ["fullscreen", "classic"],
+  "mods": [],
+  "focusKey": true,
+  "steps": [
+    { "waitFor": "❯", "timeoutMs": 30000 },
+    { "wait": 3000 },
+    { "keys": "\u0018" },
+    { "wait": 300 },
+    { "keys": "s" },
+    { "wait": 1500 },
+    {
+      "snap": "after-key",
+      "pills": false,
+      "prompt": "",
+      "lacks": ["Unknown command", "statusline-focus"]
+    }
+  ]
+}

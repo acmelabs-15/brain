@@ -38,6 +38,40 @@ Codex adapter writes marked blocks only when that host and scope are selected.
 Root-instruction cleanup is a separate explicit request with exact change review.
 `setup-brain --check` reports drift and writes nothing. A missing glossary alone is valid.
 
+## The statusline
+
+On Claude Code, the Brain mod can draw a statusline: a row of pills under the prompt box.
+The pills show the directory, the repo and its branch, the model and its effort level, the
+context, the usage limits and the usage credits. [docs/statusline.md](docs/statusline.md)
+is the user doc: the setup, the keyboard focus, each option and the known limits.
+
+- **It is off until you set it up.** `/setup-brain` ends with one question: "Enable the
+  Brain statusline?" The request "set up the statusline" starts the same setup. The setup
+  builds the statusline font on your machine, writes the terminal config and turns the
+  statusline on. It asks which terminal you use. One yes covers its writes, and its last
+  message lists each file that changed.
+- **What it needs.** Claude Code 2.1.335 or newer, macOS, and Ghostty or iTerm2. The plugin
+  as a whole needs Claude Code 2.1.271 or newer.
+- **It follows the scope of the install.** The setup writes the switch into the settings
+  file of the scope where Brain is installed. With Brain installed for one project, that is
+  `.claude/settings.json` of the project: the statusline is on in that project only, and no
+  user setting changes.
+- **It stays off on a Mac with no statusline font.** A person who clones a repo with the
+  switch `on` sees no wrong glyphs. The session shows one line that names `/setup-brain`.
+- **It draws over a `statusLine` command of your own.** Where the Brain statusline is on, it
+  shows in the place of your command. Your command is not changed or removed, and it shows
+  in each project where the Brain statusline is off.
+- **It gets account data.** With the login of Claude Code, the mod asks two addresses of
+  Anthropic for the usage and credits figures of your account. It asks the usage address
+  one time each 30 minutes and the credits address one time each 5 minutes. The mod never
+  sees the token of the login: Claude Code adds it to the request. To stop the requests,
+  set the option `statuslineAccountData` to `off`.
+
+```text
+https://api.anthropic.com/api/oauth/usage
+https://api.anthropic.com/api/oauth/organizations/<org>/prepaid/credits
+```
+
 ## What is inside
 
 | Folder | Holds | Owner |
@@ -46,12 +80,13 @@ Root-instruction cleanup is a separate explicit request with exact change review
 | `references/`, `agents/`, `hooks/` | agent-skills' checklists, personas and hook scripts, and brain's own references in `references/brain/` | vendored, except `references/brain/` |
 | `claude/agents/` | the Claude-only `researcher` agent, which runs a research row from interview-me's brief | brain |
 | `scripts/hooks/` | the Claude-only `SessionStart` hook, which gives every session current protocol/router paths and the computed workspace report | brain |
+| `mod/`, `types/` | the Claude-only Brain mod: its one entry file `mod/register.ts`, one folder for each feature, and its state declaration | brain |
 | `.claude/commands/`, `commands/` | lifecycle commands and a thin `status` shortcut: ten for Claude Code, Gemini and Antigravity | brain; all but `status` seeded from agent-skills |
 | `output-styles/`, `GEMINI.md`, `rules/`, `plain-talk/`, `protocol/` | canonical plain talk and consumer protocol, rendered for host delivery; maintainer `AGENTS.md` shares plain talk only | brain |
 | `upstream.json`, `upstream.lock.json` | which commit of each upstream is vendored, and a hash per file | brain |
-| `licenses/` | the upstream licence texts | vendored |
+| `licenses/` | the upstream licence texts; the Nerd Fonts licence of the name list | vendored; the Nerd Fonts licence by brain, pinned by a test |
 
-The upstream packs are MIT licensed; their texts are in `licenses/`. brain is MIT.
+The upstream packs are MIT licensed; their texts are in `licenses/`. The mod ships the name list of Nerd Fonts, which is MIT licensed; its notice is `licenses/nerd-fonts.LICENSE`. brain is MIT.
 
 ## Lifecycle
 
@@ -104,8 +139,8 @@ bun run evals:gate evals/results/ci.json                                        
 Without them, Claude Code skips the scripts and keeps Bash, Write and Edit from every case
 (`claude plugin eval --help`, 2.1.312).
 
-The `Evals` workflow runs the suite by hand or weekly, never on every push, and needs
-the `ANTHROPIC_API_KEY` repository secret. `evals/results/` is not committed.
+An evaluation runs on the person's machine, when that person starts it. The repo has no
+workflow that runs the suite. `evals/results/` is not committed.
 
 ## Development
 

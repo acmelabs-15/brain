@@ -1,8 +1,8 @@
 /**
  * The dry check of the eval case `setup/second-run`, with no model run. It builds the case's
  * scaffold and proves it holds the repo files exactly as setup-brain writes them, so the setup
- * writer reports each one unchanged. The judge grader needs a model; the dry check applies the
- * computed one.
+ * writer reports each one unchanged. The two judge graders need a model; the dry check reads the
+ * two computed ones.
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
@@ -63,6 +63,16 @@ describe("setup/second-run, the graders", () => {
       type: "tool_used",
       tool: "Bash",
       input_match: "scripts/setup/write\\.ts",
+    });
+    const branch = readFrontmatter(
+      await Bun.file(`${caseDir}/graders/no-statusline-branch.md`).text(),
+    );
+    expect(branch !== null && "data" in branch ? branch.data : {}).toEqual({
+      type: "tool_used",
+      tool: "Read",
+      input_match: "STATUSLINE\\.md",
+      min: 0,
+      max: 0,
     });
     const judge = await Bun.file(`${caseDir}/graders/reports-unchanged.md`).text();
     for (const path of ["docs/agents/domain.md", "docs/agents/workspace.md"]) {

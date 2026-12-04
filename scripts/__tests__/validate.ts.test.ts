@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { claudeVerdict } from "../validate";
+import { claudeVerdict, marketplaceNote, modNote } from "../validate";
 
 const root = "/tmp/brain-validation";
 const warning = {
@@ -39,6 +39,27 @@ describe("Claude strict validation policy", () => {
     expect(claudeVerdict(JSON.stringify(incomplete), 1, root)).toBe("rejected");
     const other = { ...report(), target: "/tmp/other/.claude-plugin/plugin.json" };
     expect(claudeVerdict(JSON.stringify(other), 1, root)).toBe("rejected");
+  });
+
+  test("accepts directory checks that are incomplete only because they skip the Brain mod", () => {
+    const marketplace = marketplaceNote;
+    const mod = modNote;
+    expect(mod).toStartWith("scripts/hooks/claude-code.json names a hooks module");
+    const withNotes = (notes: string[]) => ({
+      ...report(),
+      directory: { ...report().directory, incomplete: true, notes },
+    });
+    expect(claudeVerdict(JSON.stringify(withNotes([marketplace, mod])), 1, root)).toBe(
+      "accepted with one approved warning",
+    );
+    for (const notes of [
+      [],
+      [marketplace],
+      [mod.replace("scripts/hooks/claude-code.json", "hooks/hooks.json")],
+      [marketplace, mod, "These checks skipped the skills for another reason."],
+    ]) {
+      expect(claudeVerdict(JSON.stringify(withNotes(notes)), 1, root)).toBe("rejected");
+    }
   });
 
   test("requires the exact diagnostic on the exact root file", () => {

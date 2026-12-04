@@ -1,0 +1,309 @@
+// The draw at the `StatusLine` site (SPEC-010 R1, R2): the gates of R1.2, the reads of the inputs
+// of R2, the layout and the tree. `api.ts` gives the mods API calls and the elements; a test gives
+// a stand-in. When a gate fails, the draw gives what `next(e)` gives, so a person's own command
+// shows unchanged (R1.3). While each gate holds, the tree of the mod takes the place of the output
+// of such a command (DEC-216). The draw reads the session value, the account value, the host value,
+// the repo value and the focus value, and makes no call for what they hold (R16.1). It writes
+// nothing: what it learned of the focus goes through the writer after the draw (R16.4).
+// Mod code: no `node:`, no `Bun`, no mods API (RES-288).
+import { newAccountMemory } from "./account-facts";
+import type { AccountGetCalls, AccountMemory } from "./account-facts";
+import { accountPillInputs, clockTexts } from "./account-pills";
+import { newStateWriter, writeStateAfterDraw } from "./atoms";
+import type { StateRead, StateWriter } from "./atoms";
+import { effortLevel } from "./effort";
+import { focusRows, focusStateOf, focusValueOf, noteDraw, noteFacts, noteNoDraw } from "./focus";
+import type { DrawFacts, FocusMemory } from "./focus";
+import type { FocusCalls } from "./focus-hooks";
+import { newRepoReadMemory } from "./git";
+import type { RepoGetCalls, RepoReadMemory } from "./git";
+import { parseFontRecord, parseNameList } from "./icons";
+import type { NameList } from "./icons";
+import { statuslineRows } from "./layout";
+import type { Cell } from "./layout";
+import { leftPills } from "./pills-left";
+import { rightPills } from "./pills-right";
+import { readScope } from "./scope";
+import type { Scope, ScopeCalls, ScopeMemory } from "./scope";
+import { newReadMemory } from "./session-read";
+import type { CutReadCalls, ReadMemory, StateGetCalls } from "./session-read";
+import { settled } from "./settled";
+import { statuslineTree } from "./tree";
+import type { TreeElements } from "./tree";
+import { fixedCutOf, isStatuslineOn } from "./values";
+import type { OptionValues } from "./values";
+import { isGateClosed } from "./version-gate";
+
+/** The props of the `StatusLine` site that the draw reads (RES-270, RES-279). */
+export type SiteProps = {
+  /**
+   * The output of a `statusLine` command; null with no command, before its first output, when it
+   * printed nothing, and where `isManaged`. A text tells the draw that a command of the person
+   * printed: the mod draws over it (R1.3).
+   */
+  readonly text: string | null;
+  /** Managed settings name a command: the one command that stops the draw (R1.2). */
+  readonly isManaged: boolean;
+  readonly maxRows: number;
+  readonly columns: number;
+};
+
+/**
+ * The mods API calls of a draw, each as `api.ts` spells it. The reads of the session value and of
+ * the host value are `StateGetCalls`, the read of the account value is `AccountGetCalls`, the
+ * read of the repo value is `RepoGetCalls`, and the read of the cut of the key `t` is
+ * `CutReadCalls`. The read of the focus value and the calls of the writer are `FocusCalls`. The
+ * calls of the scope read are `ScopeCalls`: a draw that comes before `session.start` starts it.
+ */
+export type DrawCalls = {
+  /** The text of the name list of the plugin (R5.5). */
+  readonly nameListText: () => Promise<string>;
+  /** `$.clock.now()`. */
+  readonly now: () => Promise<number>;
+  /** `$.ui.log(text, { to: "debug" })`. */
+  readonly log: (text: string) => void;
+} & StateGetCalls &
+  AccountGetCalls &
+  RepoGetCalls &
+  CutReadCalls &
+  FocusCalls &
+  ScopeCalls;
+
+type Icons = { readonly names: NameList; readonly fontCodes?: ReadonlySet<number> };
+
+/**
+ * What the draw keeps between two draws in one copy of the mod, with the scope read of the copy
+ * (`ScopeMemory`, R9.5).
+ */
+export type DrawState = ScopeMemory & {
+  /** The writer of the state values (R16.4), with its copy of each value. */
+  readonly writer: StateWriter;
+  /** What the keyboard focus keeps beside its state value (R16.8). */
+  readonly focus: FocusMemory;
+  /** What the session read and the gate read keep between two reads (R16.1). */
+  readonly reads: ReadMemory;
+  /** What the git read and the pull request read keep between two reads (R16.10, R7). */
+  readonly repo: RepoReadMemory;
+  /** What the account read keeps between two reads (R16.3). */
+  readonly account: AccountMemory;
+  /** The name list and the font record; `undefined` inside after a failed read of the list. */
+  icons?: Promise<Icons | undefined>;
+  /**
+   * The rows of the last draw, with the focus as that draw showed it (R16.5). Absent before the
+   * first draw of this copy of the mod, and after a draw that gave `next(e)` for a gate.
+   */
+  lastRows?: Cell[][];
+  /**
+   * What the last draw showed that follows the clock (`clockTexts`, R16.11): the timer asks for a
+   * draw when the text of its clock time differs. Absent with no rows of the mod, as `lastRows`.
+   */
+  clockTexts?: string;
+};
+
+export function newDrawState(): DrawState {
+  return {
+    writer: newStateWriter(),
+    focus: {},
+    reads: newReadMemory(),
+    repo: newRepoReadMemory(),
+    account: newAccountMemory(),
+  };
+}
+
+const NO_ICONS: Icons = { names: parseNameList("") };
+
+/**
+ * The name list and the font record; `undefined` when the name list cannot be read. The text of
+ * the record comes from the scope read, which read it for the font check (R1.7).
+ */
+async function loadIcons(calls: DrawCalls, fontRecord?: string): Promise<Icons | undefined> {
+  const namesText = await settled(calls.nameListText, undefined);
+  if (namesText === undefined) {
+    return undefined;
+  }
+  const fontCodes = parseFontRecord(fontRecord);
+  return { names: parseNameList(namesText), ...(fontCodes === undefined ? {} : { fontCodes }) };
+}
+
+/**
+ * The name list and the font record, read once (R5.5). After a failed read of the list the draw
+ * shows no icons, and the next draw reads it again.
+ */
+async function icons(state: DrawState, calls: DrawCalls, fontRecord?: string): Promise<Icons> {
+  state.icons ??= loadIcons(calls, fontRecord);
+  const loaded = await state.icons;
+  if (loaded === undefined) {
+    state.icons = undefined;
+    return NO_ICONS;
+  }
+  return loaded;
+}
+
+/**
+ * The rows of a draw, the facts that the draw learned for the keyboard focus (R15.4), and what
+ * the rows show that follows the clock (R16.11).
+ */
+type Drawn = { readonly rows: Cell[][]; readonly facts: DrawFacts; readonly clock: string };
+
+/**
+ * A draw that has no rows of the mod: a gate of R1.2 fails, or a state value that the draw needs
+ * is absent (R16.5).
+ */
+type NoRows = "gate" | "absent";
+
+/** What the statusline draws, or why it has no rows after the gates of the props. */
+async function drawRows(
+  state: DrawState,
+  calls: DrawCalls,
+  scope: Scope,
+  props: SiteProps,
+): Promise<Drawn | NoRows> {
+  const { options } = scope;
+  const [{ value: session }, { value: host }, { value: repo }, { value: account }, now] =
+    await Promise.all([
+      calls.getState.statuslineSession(),
+      calls.getState.statuslineHost(),
+      calls.getState.statuslineRepo(),
+      calls.getState.statuslineAccount(),
+      settled(calls.now, Date.now()),
+    ]);
+  // The gate comes first: while a gate is closed, only the gate read runs (R16.11), so the
+  // other values can stay absent.
+  if (isGateClosed(host)) {
+    return "gate";
+  }
+  // The repo value is `null` outside a git working copy, which is a written value.
+  if (session === undefined || host === undefined || repo === undefined || account === undefined) {
+    return "absent";
+  }
+  const { directory, modelId } = session;
+  const [icon, sessionCut] = await Promise.all([
+    icons(state, calls, scope.fontRecord),
+    settled(calls.sessionDirectoryCut, undefined),
+  ]);
+  // The value `off` of the session holds the fixed cut of the directory name off (R15.6, DEC-206).
+  // The value `on` adds nothing to the option: with the cut off in the options the pill shows
+  // the full name (DEC-207, agent's choice 103).
+  const leftOptions: OptionValues =
+    sessionCut === "off" ? { ...options, statuslineDirectoryCut: "off" } : options;
+  const rateLimits = session.usageLimits;
+  // The age limits of R6.6 hold at each draw: the value has the time of each answer, and the
+  // clock is new.
+  const { account: figures, weeklyPercent } = accountPillInputs({ account, rateLimits, now });
+  // The Model dialog opens with the same effort level, a fact of the session value (R16.9).
+  const effort = effortLevel(session);
+  const left = leftPills({
+    directory,
+    ...(repo === null ? {} : { repo }),
+    model: {
+      ...(modelId === undefined ? {} : { id: modelId }),
+      ...(session.modelName === undefined ? {} : { name: session.modelName }),
+      ...(effort === undefined ? {} : { effort }),
+      fast: session.fast === true,
+      ...(weeklyPercent === undefined ? {} : { weeklyPercent }),
+    },
+    options: leftOptions,
+    ...icon,
+  });
+  const right = rightPills({
+    context: session.context,
+    rateLimits,
+    ...(figures === undefined ? {} : { account: figures }),
+    // The account value has the full rule of the usage credits pill (R2.6): the login and the
+    // config file. The pill function reads it as its login fact.
+    hasLogin: account.creditsPillShows,
+    now,
+    options,
+    ...icon,
+  });
+  return {
+    clock: clockTexts({ account, rateLimits, now }, options),
+    rows: statuslineRows({ left, right, columns: props.columns, maxRows: props.maxRows }),
+    facts: { directoryCutOn: fixedCutOf(leftOptions, "statuslineDirectoryCut").on },
+  };
+}
+
+/**
+ * The rows of a draw while the gates of the props hold (R1.2), or why the draw has none. An error
+ * goes to the debug log and counts as a gate that fails. It never rejects.
+ */
+async function rowsAtSite(
+  state: DrawState,
+  calls: DrawCalls,
+  scope: Scope,
+  props: SiteProps,
+): Promise<Drawn | NoRows> {
+  if (props.isManaged) {
+    return "gate";
+  }
+  try {
+    return await drawRows(state, calls, scope, props);
+  } catch (error) {
+    calls.log(`statusline draw: ${String(error)}`);
+    return "gate";
+  }
+}
+
+/**
+ * The answer of the `StatusLine` hook (R1): the tree of the layout while each gate of R1.2 holds,
+ * else what `pass` (`next(e)`) gives. `options` are the `options` of `register`: the draw waits
+ * for the scope read of this copy of the mod, and uses the options at the scope (R9.5). With the
+ * option off at the scope it makes no other call. An error goes to the debug log, and the hook
+ * then gives `next(e)`. While the keyboard focus is on, each pill without
+ * the focus is dim (R15.2), and the hint row of the focused pill shows (R15.4).
+ * The draw reads the session value, the host value, the repo value, the account value and the
+ * focus value, which subscribes the site: a write of one of them draws it again (R16.1). While
+ * the session value, the host value, the repo value or the account value is absent, the draw
+ * gives the rows of its last draw, and
+ * `next(e)` with no last draw (R16.5, agent's choice 78); it learns nothing then. One case
+ * differs: over a command of the person, a draw with no rows yet gives an empty `Box`, so that
+ * the output of the command does not show for a moment at each start (R1.3, agent's choice 188).
+ * Else it learns the focus stops that the rows show and its part of the facts for the keys, or
+ * that the mod does not draw, which ends the focus. It uses them at once, and the write goes
+ * after the draw, only at a change (R16.4). The other parts of the facts come from the session
+ * read, the gate read and the account read (R16.8, `noteFacts`).
+ */
+export async function drawAtSite<Tree>(input: {
+  readonly state: DrawState;
+  readonly calls: DrawCalls;
+  readonly options: OptionValues;
+  readonly props: SiteProps;
+  readonly elements: TreeElements<Tree>;
+  readonly pass: () => Promise<Tree>;
+}): Promise<Tree> {
+  const { state, calls, props, elements, pass } = input;
+  // The scope read never rejects.
+  const scope = await readScope(state, calls, input.options);
+  if (!isStatuslineOn(scope.options)) {
+    return pass();
+  }
+  let read: StateRead<"statuslineFocus">;
+  let drawn: Drawn | NoRows;
+  try {
+    [read, drawn] = await Promise.all([calls.readFocus(), rowsAtSite(state, calls, scope, props)]);
+  } catch (error) {
+    calls.log(`statusline draw: ${String(error)}`);
+    return pass();
+  }
+  if (drawn !== "absent") {
+    const focus = focusStateOf(read.value);
+    if (drawn === "gate") {
+      // No pill shows the focus now, so the focus ends and the command does nothing (R15.1).
+      noteNoDraw(focus);
+      state.focus.drawFacts = undefined;
+      state.lastRows = undefined;
+      state.clockTexts = undefined;
+    } else {
+      noteDraw(focus, drawn.rows);
+      state.focus.drawFacts = drawn.facts;
+      noteFacts(focus, state.focus);
+      state.lastRows = focusRows(focus, drawn.rows, props);
+      state.clockTexts = drawn.clock;
+    }
+    writeStateAfterDraw(state.writer, calls, "statuslineFocus", focusValueOf(focus), read);
+  }
+  if (state.lastRows !== undefined) {
+    return statuslineTree(state.lastRows, elements);
+  }
+  return drawn === "absent" && props.text !== null ? statuslineTree([], elements) : pass();
+}
