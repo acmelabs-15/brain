@@ -1,5 +1,37 @@
 # @acmelabs/brain
 
+## 0.14.0
+
+### Minor Changes
+
+- [#32](https://github.com/acmelabs-15/brain/pull/32) [`2594f03`](https://github.com/acmelabs-15/brain/commit/2594f03730c9d5310b1da237ac0dc55fdb00ac6d) - Brain gets a statusline for Claude Code. The Brain mod draws a row of pills under the prompt box: the directory, the repo and its branch, the model and its effort level, the context, the usage limits and the usage credits. The statusline is off until you set it up. `/setup-brain` ends with one question, "Enable the Brain statusline?", and the request "set up the statusline" starts the same setup. The setup asks which terminal you use, builds the statusline font on your machine and turns the statusline on. One yes covers its writes, and its last message lists each file that changed.
+
+  The statusline follows the scope where Brain is installed. The setup writes the switch into the settings file of that scope: the user settings, or `.claude/settings.json` or `.claude/settings.local.json` of a project. With Brain installed for one project, the statusline is on in that project only, and no user setting changes. Each option of the statusline can be in these files. A change in a settings file of a project shows from the next session. On a Mac with no statusline font, the mod stays off also while the switch is `on`: the session shows one line that names `/setup-brain`, and no wrong glyphs show.
+
+  The statusline needs Claude Code 2.1.335 or newer. The plugin as a whole needs Claude Code 2.1.271 or newer. Where the statusline is on, the mod draws over a `statusLine` command of your own. The setup asks one question first, and it changes and removes no command: your statusline shows in each project where the Brain statusline is off. Only a `statusLine` command of the managed settings stops the mod.
+
+  Ctrl+X S gives the statusline the keyboard focus. Enter then opens the dialog of the pill with the focus. The Directory dialog opens the directory in Finder or in Cursor, or copies its path. The Model dialog changes the model, the effort level and fast mode. In fullscreen rendering a dialog has its full form at each window height: its title and its hint row stay, and its body scrolls with Up and Down, and with the mouse wheel while the pointer is over the dialog.
+
+  With the login of Claude Code, the mod asks two addresses of Anthropic for the usage and credits figures of your account. The option `statuslineAccountData` stops these requests. When the context pill gets to the level critical, the mod sends the session-end message to the main agent. The option `statuslineSessionEndMessage` stops that message.
+
+  The statusline has 85 options, and `/config` shows the 5 main options first. `docs/statusline.md` is the user doc: what the statusline needs, the setup and its questions, the settings file of the switch, a `statusLine` command of your own, where an option is set, the keyboard focus, the account data, the known limits and each option.
+
+- [#32](https://github.com/acmelabs-15/brain/pull/32) [`d3b32a2`](https://github.com/acmelabs-15/brain/commit/d3b32a2173486dbb0243bd6deff2dbc4f1193016) - The statusline setup is for macOS, and it configures Ghostty and iTerm2 only. In each run it asks which of the two it configures, and it looks only for the app of a picked terminal. When that app is not there, the setup asks before it installs the app with Homebrew. With no Homebrew it names the download page of the app. On a platform that is not macOS the setup stops and says that macOS is the only supported platform.
+
+  The setup for kitty, for Apple Terminal and on Linux is gone, and the font build writes one font, `Brain`. The full font `Brain Mono` is gone.
+
+  The repo has no workflow that runs the evaluation suite. An evaluation runs on the person's machine.
+
+- [#32](https://github.com/acmelabs-15/brain/pull/32) [`59fa791`](https://github.com/acmelabs-15/brain/commit/59fa7910df5f1c2bc089250a400a7953044b396c) - The statusline follows the session through the events of Claude Code. The model pill shows a new effort level at once, and the Model dialog opens with that effort level. The model, fast mode and the context show with their change, and a new branch shows after about 0.6 seconds. A change that Claude Code does not tell shows after up to 5 seconds. The pills stay through `/clear`.
+
+  While a pill has the keyboard focus, a key with Ctrl or Meta is no key of the pill: Ctrl+F does not change fast mode. The key `t` shows the full directory name for 15 to 20 seconds, and then the cut comes back by itself.
+
+  The account data and the pull request number of each working tree now stay in the store of the plugin. A new session shows both at once, and all sessions of one working tree share one pull request read each 5 minutes. The mod does not use the file `statusline-account.json` any more, so you can remove it. While the managed settings name a `statusLine` command, in screen reader mode and on Claude Code before 2.1.335, the mod asks no account address and runs no git command.
+
+  In the Directory dialog, a directory name with a character outside `!` to `~` shows as plain text, and Open in Finder says what it does for a directory with a dotted name. A dialog in a pane shows each of its rows, and it closes when Claude Code does not draw the pane.
+
+  `docs/statusline.md` says when each pill shows a change, what the two store values hold, and which state values another plugin can read.
+
 ## 0.13.0
 
 ### Minor Changes

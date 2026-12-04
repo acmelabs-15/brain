@@ -5,8 +5,8 @@ compatibility: "Interactive session with a supported user-reply channel. Use a p
 metadata:
   type: core
   library: brain
-  library_version: "0.13.0"
-  version: "0.13.0"
+  library_version: "0.14.0"
+  version: "0.14.0"
 ---
 
 # Ask user question
