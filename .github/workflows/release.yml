@@ -54,6 +54,11 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
+      # The type check of the mod reads the mods API types, which a Claude Code session writes.
+      # ci.yml has the same step. Without it, "Run checks" fails: "claude is not on PATH".
+      - name: Install Claude Code for the mod types and the plugin validator
+        run: bun add -g @anthropic-ai/claude-code@2.1.335
+
       - name: Check the version is consistent
         run: bun run version:sync -- --check
 
