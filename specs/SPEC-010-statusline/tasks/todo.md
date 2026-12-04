@@ -690,9 +690,9 @@ Each task follows the spec's rules: a failing test first where code changes (tes
 **At the close on 2026-12-03:** Peter chose no reviewer, so no review ran on the work since the review of R16. The sort of the notes above is `S37-result.md` in `session-8/build-results/` of the scratch folder: no defect. Each suggestion and each case with no test stays open there for a later version.
 
 ## Checkpoint 38: The release is ready
-- [ ] Each row of this plan is resolved or superseded, and each Success Criterion of SPEC-010 that DEC-210 keeps has its evidence.
-- [ ] Peter decides on the commit, the push and the release.
-- [ ] After the release: Peter's own switch. The setup runs on the released plugin, with his real settings and his real Ghostty config (DEC-214). His script `~/.claude/statusline.ts` and its job are then not necessary.
+- [x] Each row of this plan is resolved or superseded, and each Success Criterion of SPEC-010 that DEC-210 keeps has its evidence.
+- [x] Peter decides on the commit, the push and the release.
+- [x] After the release: Peter's own switch. The setup runs on the released plugin, with his real settings and his real Ghostty config (DEC-214). His script `~/.claude/statusline.ts` and its job are then not necessary.
 
 ## Task 39: The six cut options in the option table
 
