@@ -1,5 +1,15 @@
 # @acmelabs/brain
 
+## 0.15.0
+
+### Breaking Changes
+
+- [#40](https://github.com/acmelabs-15/brain/pull/40) [`4854573`](https://github.com/acmelabs-15/brain/commit/485457301396466fa1a35ff93e6ce1330f6f3024) - Brain needs Bun 1.5. Run `bun upgrade` before you update the plugin, then start a new session.
+
+### Patch Changes
+
+- [#37](https://github.com/acmelabs-15/brain/pull/37) [`237429a`](https://github.com/acmelabs-15/brain/commit/237429ac79556c9d60d09da819c98a1c1f523256) - The statusline shows again on Claude Code 2.1.353 and newer when the switch is in a settings file of the project, `.claude/settings.json` or `.claude/settings.local.json`. From that version, Claude Code leaves the plugin options of these two files out of its merged settings. The mod now reads each settings file by itself, so each option of these files applies as before.
+
 ## 0.14.0
 
 ### Minor Changes
