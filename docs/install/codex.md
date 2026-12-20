@@ -5,17 +5,39 @@ CLI 0.154.0 on 2026-11-05. This check does not establish an older minimum versio
 
 ## Install
 
-```bash
-codex plugin marketplace add acmelabs-15/brain
-codex plugin add brain@brain
-```
-
-From a local clone:
+Brain installs from the ACMElabs marketplace only (DEC-222):
 
 ```bash
-codex plugin marketplace add /path/to/brain
-codex plugin add brain@brain
+codex plugin marketplace add acmelabs-15/marketplace
+codex plugin add brain@acmelabs
 ```
+
+To try a branch before a release, make a local marketplace folder that links to your
+clone. Codex takes a `local` source path only inside the marketplace folder, so the
+folder holds a link to the clone (RES-318):
+
+```bash
+mkdir -p ~/brain-local/.agents/plugins
+ln -sfn /path/to/brain ~/brain-local/brain
+printf '%s\n' '{ "name": "acmelabs", "plugins": [ { "name": "brain", "source": { "source": "local", "path": "./brain" } } ] }' > ~/brain-local/.agents/plugins/marketplace.json
+```
+
+The local marketplace has the name of the GitHub one, and Codex refuses a second
+marketplace with that name. So first remove the GitHub one, if you added it:
+
+```bash
+codex plugin marketplace remove acmelabs
+```
+
+Then add the local one:
+
+```bash
+codex plugin marketplace add ~/brain-local
+codex plugin add brain@acmelabs
+```
+
+Codex copies the clone into its cache at the install. After a change on the branch,
+run `codex plugin remove brain@acmelabs` and `codex plugin add brain@acmelabs` again.
 
 Start a new Codex session after the install so the skills are discovered.
 
@@ -50,7 +72,7 @@ Brain's Codex entry points are its skills. Codex reads
 ## Update
 
 ```bash
-codex plugin marketplace upgrade brain
+codex plugin marketplace upgrade acmelabs
 ```
 
 This refreshes the configured Git marketplace snapshot. Start a new session,
@@ -61,7 +83,7 @@ upgrade output alone does not prove that the current session loaded the update.
 ## Remove
 
 ```bash
-codex plugin remove brain@brain
+codex plugin remove brain@acmelabs
 ```
 
 This removes the plugin and its cache, not the instruction blocks written by
@@ -81,8 +103,25 @@ or duplicate markers before editing. Inspect both scopes if you previously chang
 scope; remove only Brain blocks you intend to retire. Consumer workspace records
 remain. Start a new session and verify that Brain and its retired blocks no longer load.
 
+## Move from brain@brain
+
+Brain once also installed from its own repository as `brain@brain`. That install
+gets no update after the release that tells it to move (DEC-222). Remove it and its marketplace, then install from
+the ACMElabs marketplace as above:
+
+```bash
+codex plugin remove brain@brain
+```
+
+```bash
+codex plugin marketplace remove brain
+```
+
+The instruction blocks that setup wrote stay valid; keep them.
+
 ## Last run
 
-No live installation or context-loading test is recorded. The 2026-11-05 refresh
-checks the manifest, revised setup source, official hooks documentation and CLI
-help. Installation, loaded-cache refresh and native resume remain unverified.
+2026-12-20, Codex CLI 0.166.0, in a throwaway `CODEX_HOME`: `brain@acmelabs` 0.15.0
+installed from the ACMElabs marketplace, and `codex debug prompt-input` listed the
+skills `using-brain`, `ask-user-question` and `domain-modeling` (RES-318). No model
+turn ran, so native resume and loaded-cache refresh remain unverified.
