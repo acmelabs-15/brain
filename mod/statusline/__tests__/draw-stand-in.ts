@@ -106,14 +106,15 @@ export type SessionFacts = {
    */
   readonly reducedMotion?: boolean;
   /**
-   * The value of the key `pluginConfigs` in the user settings, in the project settings and in the
-   * local settings; absent with no such key (SPEC-010 R9.5). The `options` of `register` hold the
-   * values of the user settings too: a test gives them to the draw.
+   * The value of the key `pluginConfigs` in the project settings, in the local settings, in
+   * `--settings` and in the managed settings; absent with no such key (SPEC-010 R9.5). The
+   * `options` of `register` hold the values of the user settings: a test gives them to the draw.
    */
   readonly pluginConfigs?: {
-    readonly user?: unknown;
     readonly project?: unknown;
     readonly local?: unknown;
+    readonly flag?: unknown;
+    readonly policy?: unknown;
   };
   /**
    * The text of the record of the font build, `statusline-font.json`; `null` with no record: the
@@ -167,13 +168,14 @@ export const VALUE_CALLS: readonly string[] = [
 
 /**
  * The names that the stand-in logs for the calls of the scope read (SPEC-010 R9.5, R1.7): the
- * three reads of `pluginConfigs`, and the record of the font build while the switch is on. One
+ * four reads of `pluginConfigs`, and the record of the font build while the switch is on. One
  * copy of the mod makes them one time.
  */
 export const SCOPE_CALLS: readonly string[] = [
-  "settings.read pluginConfigs",
   "settings.read pluginConfigs project",
   "settings.read pluginConfigs local",
+  "settings.read pluginConfigs flag",
+  "settings.read pluginConfigs policy",
   "fs.read font record",
 ];
 
@@ -225,28 +227,6 @@ export type StandIn = StandInCalls & {
   facts: SessionFacts;
   readonly host: StandInHost<unknown>;
 };
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/**
- * The merge of Claude Code for one key of two settings files (RES-317, P1): two objects merge key
- * by key, and each other value of the higher file takes the place of the lower one.
- */
-function mergeOver(lower: unknown, higher: unknown): unknown {
-  if (higher === undefined) {
-    return lower;
-  }
-  if (!isPlainObject(lower) || !isPlainObject(higher)) {
-    return higher;
-  }
-  const merged: Record<string, unknown> = { ...lower };
-  for (const [key, value] of Object.entries(higher)) {
-    merged[key] = mergeOver(merged[key], value);
-  }
-  return merged;
-}
 
 /**
  * A stand-in for each mods API call of the draw and of the three reads, with the answers of a
@@ -364,17 +344,15 @@ export function standIn(
     })),
     effortVariable: answer("env.get CLAUDE_CODE_EFFORT_LEVEL", () => calls.facts.effortVariable),
     nameListText: answer("fs.read names", () => namesText),
-    // `$.settings.read({ key: "pluginConfigs" })`: the merge of Claude Code, and one source.
+    // `$.settings.read({ source, key: "pluginConfigs" })`: the value of one source.
     pluginConfigs: {
-      merged: answer("settings.read pluginConfigs", () => {
-        const { user, project, local } = calls.facts.pluginConfigs ?? {};
-        return mergeOver(mergeOver(user, project), local);
-      }),
       project: answer(
         "settings.read pluginConfigs project",
         () => calls.facts.pluginConfigs?.project,
       ),
       local: answer("settings.read pluginConfigs local", () => calls.facts.pluginConfigs?.local),
+      flag: answer("settings.read pluginConfigs flag", () => calls.facts.pluginConfigs?.flag),
+      policy: answer("settings.read pluginConfigs policy", () => calls.facts.pluginConfigs?.policy),
     },
     // A record with no list of codes: each code counts as present (R5.4).
     fontRecordText: answer("fs.read font record", () =>

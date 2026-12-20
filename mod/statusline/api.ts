@@ -431,17 +431,18 @@ function gateCalls($: EngineInterface, options: OptionValues): ValueCalls & Gate
 }
 
 /**
- * The mods API calls of the scope read (R9.5, DEC-215): the key `pluginConfigs` in the merge of
- * Claude Code, in the project settings and in the local settings, and the record of the font
- * build for the font check (R1.7). Each call is spelled at its call site. `session.start` starts
+ * The mods API calls of the scope read (R9.5, DEC-215): the key `pluginConfigs` in the
+ * project settings, the local settings, `--settings` and the managed settings, and the record of
+ * the font build for the font check (R1.7). Each call is spelled at its call site. `session.start` starts
  * the read, or a draw of the `StatusLine` site that comes first.
  */
 function scopeCalls($: EngineInterface): ScopeCalls {
   return {
     pluginConfigs: {
-      merged: () => $.settings.read({ key: "pluginConfigs" }),
       project: () => $.settings.read({ source: "project", key: "pluginConfigs" }),
       local: () => $.settings.read({ source: "local", key: "pluginConfigs" }),
+      flag: () => $.settings.read({ source: "flag", key: "pluginConfigs" }),
+      policy: () => $.settings.read({ source: "policy", key: "pluginConfigs" }),
     },
     fontRecordText: () => fontRecordText($),
     log: (text) => {

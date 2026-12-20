@@ -12,14 +12,20 @@ import type { OptionValues } from "./values";
 
 /** The mods API calls of the scope read, each as `api.ts` spells it. */
 export type ScopeCalls = {
-  /** `$.settings.read` of the key `pluginConfigs`; no value where no file has the key. */
+  /**
+   * `$.settings.read` of the key `pluginConfigs` from one source; no value where the source has no
+   * such key. The read with no source, the merge of Claude Code, is not used: since 2.1.353 it
+   * leaves out this key of the two files of the project.
+   */
   readonly pluginConfigs: {
-    /** With no source: the merge of Claude Code over each settings file. */
-    readonly merged: () => Promise<unknown>;
-    /** With the source `project`: `.claude/settings.json` of the project. */
+    /** `.claude/settings.json` of the project. */
     readonly project: () => Promise<unknown>;
-    /** With the source `local`: `.claude/settings.local.json` of the project. */
+    /** `.claude/settings.local.json` of the project. */
     readonly local: () => Promise<unknown>;
+    /** `--settings`. */
+    readonly flag: () => Promise<unknown>;
+    /** The managed settings. */
+    readonly policy: () => Promise<unknown>;
   };
   /**
    * The text of `statusline-font.json`, the record of the font build in the plugin data folder
@@ -112,26 +118,27 @@ function entryOptions(pluginConfigs: unknown): OptionValues {
 }
 
 /**
- * The option values at the scope (agent's choices 179, 180): three reads at one time. The values
- * are the entry of the plugin in the merge of Claude Code, over the `options` of `register`: so
- * the order is the order of Claude Code, and a managed value still wins. The two reads by source
- * change no value. A wrong value stays as it is: the value rules of `values.ts` give its default.
- * When a read fails, the options are those of `register`, and one line goes to the debug log. It
- * never rejects.
+ * The option values at the scope (agent's choices 179, 180): four reads at one time. `registered`
+ * holds the values of the user settings. Over it go the entries of the plugin in the project
+ * settings, the local settings, `--settings` and the managed settings, in the order of Claude
+ * Code, so a managed value still wins. A wrong value stays as it is: the value rules of
+ * `values.ts` give its default. When a read fails, the options are those of `register`, and one
+ * line goes to the debug log. It never rejects.
  */
 async function valuesAtScope(
   calls: ScopeCalls,
   registered: OptionValues,
 ): Promise<Pick<Scope, "options" | "entries">> {
   try {
-    const [merged, project, local] = await Promise.all([
-      calls.pluginConfigs.merged(),
-      calls.pluginConfigs.project(),
-      calls.pluginConfigs.local(),
+    const [project, local, flag, policy] = await Promise.all([
+      calls.pluginConfigs.project().then(entryOptions),
+      calls.pluginConfigs.local().then(entryOptions),
+      calls.pluginConfigs.flag().then(entryOptions),
+      calls.pluginConfigs.policy().then(entryOptions),
     ]);
     return {
-      options: { ...registered, ...entryOptions(merged) },
-      entries: { project: entryOptions(project), local: entryOptions(local) },
+      options: { ...registered, ...project, ...local, ...flag, ...policy },
+      entries: { project, local },
     };
   } catch (error) {
     calls.log(`statusline scope: not read, ${String(error)}`);
