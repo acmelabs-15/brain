@@ -260,7 +260,7 @@ export async function scaffoldInterview(
   );
   await Bun.write(
     `${cwd}/docs/agents/capabilities.md`,
-    "# Capabilities\nBun 1.4.x. No library skills or servers are needed.\n",
+    "# Capabilities\nBun 1.5.x. No library skills or servers are needed.\n",
   );
   await Bun.write(
     `${cwd}/README.md`,

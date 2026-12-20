@@ -153,7 +153,7 @@ export async function scaffoldKeystone(
     await rm(`${cwd}/docs`, { recursive: true, force: true });
     await Bun.write(
       `${cwd}/package.json`,
-      '{"name":"invented-widget","engines":{"bun":"~1.4.0"}}\n',
+      '{"name":"invented-widget","engines":{"bun":"~1.5.0"}}\n',
     );
     await Bun.write(`${cwd}/AGENTS.md`, "# Consumer\nKeep the widget API stable.\n");
     await Bun.write(`${cwd}/CLAUDE.md`, "# Consumer Claude\nUse the existing widget names.\n");

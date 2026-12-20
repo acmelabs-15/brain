@@ -6,7 +6,7 @@ a consumer repository are separate steps.
 ## Bun and the host environment
 
 Brain's scripts require the Bun range declared in [package.json](../../package.json).
-The current range is `~1.4.0`: Bun 1.4.x, starting at 1.4.0. The package declaration
+The current range is `~1.5.0`: Bun 1.5.x, starting at 1.5.0. The package declaration
 is authoritative when a later release changes that range.
 
 ```bash

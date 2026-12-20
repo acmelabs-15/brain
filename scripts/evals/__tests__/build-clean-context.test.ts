@@ -133,7 +133,7 @@ function git(root: string, ...args: string[]): string {
 }
 
 /** Run the real `brain check` in a workspace. */
-function runCheck(root: string): { exitCode: number; out: string } {
+function runCheck(root: string): { exitCode: number | null; out: string } {
   const res = Bun.spawnSync(["bun", cli, "check"], {
     cwd: root,
     env: { ...process.env, GIT_CEILING_DIRECTORIES: work },

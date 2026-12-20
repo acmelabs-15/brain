@@ -113,7 +113,7 @@ async function scaffold(name: string): Promise<string> {
 }
 
 /** Run the real `brain` in a workspace, with git kept inside the test's folder. */
-function brain(root: string, ...args: string[]): { exitCode: number; out: string } {
+function brain(root: string, ...args: string[]): { exitCode: number | null; out: string } {
   const res = Bun.spawnSync(["bun", cli, ...args], {
     cwd: root,
     env: { ...process.env, GIT_CEILING_DIRECTORIES: work },

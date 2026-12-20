@@ -80,7 +80,7 @@ export function encodeRow(cells: readonly GoldenCell[]): string[] {
 
 /** The cells of a row of a golden file. */
 export function decodeRow(runs: readonly string[]): GoldenCell[] {
-  return runs.flatMap((run) => {
+  return runs.flatMap((run): GoldenCell[] => {
     const [fg = "", bg = "", mark = "", ...rest] = run.split("|");
     const text = rest.join("|");
     if (!(MARKS as readonly string[]).includes(mark)) {
