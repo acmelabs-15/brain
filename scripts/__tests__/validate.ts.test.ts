@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { claudeVerdict, marketplaceNote, modNote } from "../validate";
+import { claudeVerdict, modNote, steps } from "../validate";
 
 const root = "/tmp/brain-validation";
 const warning = {
@@ -27,6 +27,18 @@ function report() {
   };
 }
 
+const marketplaceNote =
+  "This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.";
+
+describe("validate steps", () => {
+  test("Claude checks the plugin folder once, and agy runs when present (DEC-222)", () => {
+    expect(steps.map((step) => [step.name, step.command, step.required])).toEqual([
+      ["claude", ["claude", "plugin", "validate", ".", "--strict", "--json"], true],
+      ["agy", ["agy", "plugin", "validate", "."], false],
+    ]);
+  });
+});
+
 describe("Claude strict validation policy", () => {
   test("accepts the approved contributor-file warning without calling it a strict pass", () => {
     expect(claudeVerdict(JSON.stringify(report()), 1, root)).toBe(
@@ -39,24 +51,31 @@ describe("Claude strict validation policy", () => {
     expect(claudeVerdict(JSON.stringify(incomplete), 1, root)).toBe("rejected");
     const other = { ...report(), target: "/tmp/other/.claude-plugin/plugin.json" };
     expect(claudeVerdict(JSON.stringify(other), 1, root)).toBe("rejected");
+    const marketplace = `${root}/.claude-plugin/marketplace.json`;
+    const market = {
+      ...report(),
+      target: marketplace,
+      manifest: { ...report().manifest, file: marketplace },
+    };
+    expect(claudeVerdict(JSON.stringify(market), 1, root)).toBe("rejected");
   });
 
   test("accepts directory checks that are incomplete only because they skip the Brain mod", () => {
-    const marketplace = marketplaceNote;
     const mod = modNote;
     expect(mod).toStartWith("scripts/hooks/claude-code.json names a hooks module");
     const withNotes = (notes: string[]) => ({
       ...report(),
       directory: { ...report().directory, incomplete: true, notes },
     });
-    expect(claudeVerdict(JSON.stringify(withNotes([marketplace, mod])), 1, root)).toBe(
+    expect(claudeVerdict(JSON.stringify(withNotes([mod])), 1, root)).toBe(
       "accepted with one approved warning",
     );
     for (const notes of [
       [],
-      [marketplace],
+      [marketplaceNote],
+      [marketplaceNote, mod],
       [mod.replace("scripts/hooks/claude-code.json", "hooks/hooks.json")],
-      [marketplace, mod, "These checks skipped the skills for another reason."],
+      [mod, "These checks skipped the skills for another reason."],
     ]) {
       expect(claudeVerdict(JSON.stringify(withNotes(notes)), 1, root)).toBe("rejected");
     }

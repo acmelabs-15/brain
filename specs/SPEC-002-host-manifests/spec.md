@@ -14,10 +14,15 @@ page per host that a stranger can follow on a clean machine.
 
 | Host | Manifest brain ships | Skills discovered from | Install | Verified by |
 |---|---|---|---|---|
-| Claude Code 2.1.268 | `.claude-plugin/plugin.json`; `.claude-plugin/marketplace.json` as the self-marketplace fallback | `skills/` (default), `agents/`, `output-styles/`, `.claude/commands/` | `/plugin marketplace add acmelabs-15/marketplace`, then `/plugin install brain@acmelabs` | `claude plugin validate . --strict` in CI |
-| Codex CLI 0.154.0 | `.codex-plugin/plugin.json` with `"skills": "./skills/"`; `.agents/plugins/marketplace.json` | `skills/` | `codex plugin marketplace add acmelabs-15/brain`, then `codex plugin add brain@brain` | manual, recorded on the install page with CLI version and date |
+| Claude Code 2.1.268 | `.claude-plugin/plugin.json` | `skills/` (default), `agents/`, `output-styles/`, `.claude/commands/` | `/plugin marketplace add acmelabs-15/marketplace`, then `/plugin install brain@acmelabs` | `claude plugin validate . --strict` in CI |
+| Codex CLI 0.154.0 | `.codex-plugin/plugin.json` with `"skills": "./skills/"` | `skills/` | `codex plugin marketplace add acmelabs-15/marketplace`, then `codex plugin add brain@acmelabs` | manual, recorded on the install page with CLI version and date |
 | Gemini CLI 0.58.0 | `gemini-extension.json` with `name: brain` and `contextFileName` | `skills/`, `commands/*.toml` | `gemini extensions install https://github.com/acmelabs-15/brain` | manual, recorded |
 | Antigravity CLI 1.2.0 | root `plugin.json` with `name` and `description` only | `skills/`, `agents/` | `agy plugin install https://github.com/acmelabs-15/brain.git` | `agy plugin validate .` in CI when the CLI is present, else manual |
+
+The repo holds no marketplace file of its own: Claude Code and Codex install brain only
+as `brain@acmelabs` from the ACMElabs marketplace (DEC-222). A branch is tried before a
+release with `claude --plugin-dir <clone>`, or in Codex from a local marketplace folder
+that links to the clone; `docs/install/codex.md` has the steps.
 
 Why two `plugin.json` files: Codex reads a root `plugin.json` that must carry an
 agent-plugins.org `$schema`, and Antigravity reads a root `plugin.json` whose
@@ -47,7 +52,7 @@ Codex has no slash commands and Antigravity does not surface converted TOML comm
 ```
 bun run version:sync            # write package.json's version into every manifest
 bun run version:sync -- --check # exit 1 if any manifest disagrees
-bun run validate                # claude plugin validate . --strict; agy plugin validate . when agy exists
+bun run validate                # claude plugin validate . --strict on the plugin; agy plugin validate . when agy exists
 bun test
 bun run typecheck
 ```
@@ -56,9 +61,7 @@ bun run typecheck
 
 ```
 .claude-plugin/plugin.json         name brain, version, description, author, repository, license
-.claude-plugin/marketplace.json    self-marketplace: one plugin, source "./"
 .codex-plugin/plugin.json          name, version, skills "./skills/", interface block
-.agents/plugins/marketplace.json   Codex marketplace: one plugin, source "./"
 gemini-extension.json              name brain, version, description, contextFileName
 plugin.json                        Antigravity: name, description
 package.json                       version source of truth; scripts
@@ -82,9 +85,7 @@ packs inside.
 // scripts/version/version-sync.ts
 export const manifests = [
   { path: ".claude-plugin/plugin.json", field: "version" },
-  { path: ".claude-plugin/marketplace.json", field: "plugins.0.version" },
   { path: ".codex-plugin/plugin.json", field: "version" },
-  { path: ".agents/plugins/marketplace.json", field: "plugins.0.version" },
   { path: "gemini-extension.json", field: "version" },
 ] as const;
 

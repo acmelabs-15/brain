@@ -10,5 +10,5 @@ evals/**/*.jsonl
 .claude/worktrees/
 # The types of the mods API, which scripts/mod/api-types.ts downloads.
 .claude-plugin/types/
-# The Codex CLI writes .agents/skills/ when it opens the repo; .agents/plugins/ stays tracked.
+# The Codex CLI writes .agents/skills/ when it opens the repo.
 .agents/skills/
