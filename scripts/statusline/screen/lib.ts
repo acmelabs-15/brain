@@ -16,8 +16,8 @@ import path from "node:path";
 import type { IBufferCell } from "@xterm/headless";
 import { Terminal } from "@xterm/headless";
 
-import { sessionConfig, sessionEnv, stop as stopSession } from "../../mod/api-types";
 import { bindFocusKey, keybindingsFile } from "../setup/keybinding";
+import { sessionConfig, sessionEnv, stop as stopSession } from "./session";
 
 /** One cell of the screen. `fg` and `bg` are `#rrggbb`, `default` or `palN`. */
 export type Cell = { x: number; text: string; fg: string; bg: string; dim: boolean; width: number };
@@ -456,7 +456,7 @@ export function sessionSettings(renderer: Renderer): Record<string, unknown> {
   };
 }
 
-/** The environment of a test session: `sessionEnv` of api-types.ts, with the variables of RES-285. */
+/** The environment of a test session: `sessionEnv` of session.ts, with the variables of RES-285. */
 export function screenEnv(
   work: string,
   renderer: Renderer,
