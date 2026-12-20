@@ -39,15 +39,7 @@ async function fixture(
   );
   const bodies: Record<string, unknown> = {
     ".claude-plugin/plugin.json": { name: "brain", version: "0.0.1" },
-    ".claude-plugin/marketplace.json": {
-      name: "brain",
-      plugins: [{ name: "brain", version: "0.0.1", source: "./" }],
-    },
     ".codex-plugin/plugin.json": { name: "brain", version: "0.0.1" },
-    ".agents/plugins/marketplace.json": {
-      name: "brain",
-      plugins: [{ name: "brain", version: "0.0.1" }],
-    },
     "gemini-extension.json": { name: "brain", version: "0.0.1" },
     [skillPath]: skillText,
   };
@@ -69,12 +61,10 @@ afterAll(async () => {
 });
 
 describe("syncVersions", () => {
-  test("names the five versioned manifests", () => {
+  test("names the three versioned manifests and no marketplace file (DEC-222)", () => {
     expect(manifests.map((m) => m.path)).toEqual([
       ".claude-plugin/plugin.json",
-      ".claude-plugin/marketplace.json",
       ".codex-plugin/plugin.json",
-      ".agents/plugins/marketplace.json",
       "gemini-extension.json",
     ]);
   });
@@ -83,22 +73,22 @@ describe("syncVersions", () => {
     expect(skills).toEqual([{ path: skillPath, fields: ["library_version", "version"] }]);
   });
 
-  test("writes package.json's version into every manifest, nested or not", async () => {
+  test("writes package.json's version into every manifest", async () => {
     const root = await fixture("write", "1.2.3");
     const drifted = await syncVersions(root, false);
     const all = [...manifests.map((m) => m.path), ...skills.map((s) => s.path)];
     expect(drifted.toSorted()).toEqual(all.toSorted());
     const plugin = await Bun.file(`${root}/.claude-plugin/plugin.json`).json();
-    const market = await Bun.file(`${root}/.claude-plugin/marketplace.json`).json();
+    const codex = await Bun.file(`${root}/.codex-plugin/plugin.json`).json();
     expect(plugin.version).toBe("1.2.3");
-    expect(market.plugins[0].version).toBe("1.2.3");
+    expect(codex.version).toBe("1.2.3");
   });
 
   test("check mode lists the drifted files and writes nothing", async () => {
     const root = await fixture("check", "1.2.3");
     const before = await Bun.file(`${root}/gemini-extension.json`).text();
     const drifted = await syncVersions(root, true);
-    expect(drifted).toHaveLength(6);
+    expect(drifted).toHaveLength(4);
     expect(await Bun.file(`${root}/gemini-extension.json`).text()).toBe(before);
   });
 
@@ -137,15 +127,6 @@ describe("syncVersions", () => {
     });
     await expect(syncVersions(root, false)).rejects.toThrow(
       "gemini-extension.json has no version field",
-    );
-  });
-
-  test("a marketplace with no plugins entry is an error naming it", async () => {
-    const root = await fixture("noplugins", "1.2.3", {
-      ".claude-plugin/marketplace.json": `${JSON.stringify({ name: "brain" })}\n`,
-    });
-    await expect(syncVersions(root, false)).rejects.toThrow(
-      ".claude-plugin/marketplace.json has no plugins.0.version field",
     );
   });
 });

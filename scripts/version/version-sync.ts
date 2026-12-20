@@ -7,11 +7,10 @@
 
 export type Manifest = { path: string; field: string };
 
+/** No marketplace file: Brain installs only from the ACMElabs marketplace (DEC-222). */
 export const manifests: readonly Manifest[] = [
   { path: ".claude-plugin/plugin.json", field: "version" },
-  { path: ".claude-plugin/marketplace.json", field: "plugins.0.version" },
   { path: ".codex-plugin/plugin.json", field: "version" },
-  { path: ".agents/plugins/marketplace.json", field: "plugins.0.version" },
   { path: "gemini-extension.json", field: "version" },
 ];
 
