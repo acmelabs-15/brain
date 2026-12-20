@@ -8,21 +8,16 @@ say what else it needs.
 
 ## Install
 
-Choose one source. These shell commands install at user scope:
+Brain installs from the ACMElabs marketplace only (DEC-222). These shell commands
+install at user scope:
 
 ```bash
 claude plugin marketplace add acmelabs-15/marketplace
 claude plugin install brain@acmelabs --scope user
 ```
 
-From the repository directly, without the ACMElabs marketplace:
-
-```bash
-claude plugin marketplace add https://github.com/acmelabs-15/brain.git
-claude plugin install brain@brain --scope user
-```
-
-For development, from a local clone:
+To try a branch before a release, load a local clone. The plugin then has the name
+`brain@inline`:
 
 ```bash
 claude --plugin-dir /path/to/brain
@@ -50,10 +45,9 @@ inject the retired status note. The hook runs `bun` from `PATH`.
 Type `/brain:` and inspect the catalog for `brain:using-brain`,
 `brain:domain-modeling` and `brain:ask-user-question`.
 
-| Source | Inspect |
-|---|---|
-| ACMElabs marketplace | `claude plugin details brain@acmelabs` |
-| Brain repository marketplace | `claude plugin details brain@brain` |
+```bash
+claude plugin details brain@acmelabs
+```
 
 Resume a known effort and compare the result with its saved rows and records.
 For a local source checkout, `bun run validate` applies Brain's host-validation
@@ -63,13 +57,12 @@ unmodified strict validator passes.
 
 ## Update
 
-Enable marketplace auto-update in `/plugin`, or use the matching command below.
+Enable marketplace auto-update in `/plugin`, or run the command below.
 Replace `user` with `project` or `local` for that installation scope:
 
-| Source | Update |
-|---|---|
-| ACMElabs marketplace | `claude plugin update brain@acmelabs --scope user` |
-| Brain repository marketplace | `claude plugin update brain@brain --scope user` |
+```bash
+claude plugin update brain@acmelabs --scope user
+```
 
 Start a new session or run `/reload-plugins`, then repeat setup and verification.
 [Claude's update contract](https://code.claude.com/docs/en/discover-plugins#keep-plugins-updated).
@@ -79,14 +72,30 @@ Start a new session or run `/reload-plugins`, then repeat setup and verification
 Use the installed selector and scope. Uninstall defaults to user scope, so name
 the scope explicitly:
 
-| Source | Remove |
-|---|---|
-| ACMElabs marketplace | `claude plugin uninstall brain@acmelabs --scope user` |
-| Brain repository marketplace | `claude plugin uninstall brain@brain --scope user` |
+```bash
+claude plugin uninstall brain@acmelabs --scope user
+```
 
 Replace `user` with `project` or `local` when appropriate. Start a new session and
 verify that Brain is absent. Consumer workspace records remain.
 [Claude's maintenance contract](https://code.claude.com/docs/en/discover-plugins#manage-plugins-from-your-shell).
+
+## Move from brain@brain
+
+Brain once also installed from its own repository as `brain@brain`. That install
+gets no update after the release that tells it to move (DEC-222). Remove it and its marketplace, then install from
+the ACMElabs marketplace as above, with the scope of the old install:
+
+```bash
+claude plugin uninstall brain@brain --scope user
+```
+
+```bash
+claude plugin marketplace remove brain
+```
+
+Options under `pluginConfigs["brain@brain"]` do not carry over. Set them again under
+`brain@acmelabs`, as [the statusline docs](../statusline.md) say.
 
 ## Last run
 
