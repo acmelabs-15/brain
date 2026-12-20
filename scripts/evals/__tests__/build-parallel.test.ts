@@ -257,7 +257,7 @@ function git(cwd: string, ...args: string[]): string {
 }
 
 /** Run the real `brain` in a workspace, with the cap from the workspace file only. */
-function brain(root: string, ...args: string[]): { exitCode: number; out: string } {
+function brain(root: string, ...args: string[]): { exitCode: number | null; out: string } {
   const env: Record<string, string | undefined> = {
     ...process.env,
     GIT_CEILING_DIRECTORIES: work,

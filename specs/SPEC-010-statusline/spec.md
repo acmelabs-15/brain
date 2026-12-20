@@ -757,7 +757,7 @@ R16 changes how the mod gets and keeps its values. It changes what a person sees
 ## Tech Stack
 
 - The mod: TypeScript modules that Claude Code loads with no build step (DEC-164). The mods API of Claude Code, tested on 2.1.335, the minimum version (DEC-218), and before on 2.1.334; the API is early access and "may change between releases without notice" (RES-290). No Node and no Bun inside the mod.
-- Scripts and tests: Bun `~1.4.0` (`package.json` `engines`), `bun:test`.
+- Scripts and tests: Bun `~1.5.0` (`package.json` `engines`, DEC-221), `bun:test`.
 - The font build: TypeScript on Bun, with no library (RES-274).
 - The screen test: `@xterm/headless` 5.5.0, as a new `devDependency` (DEC-155, RES-270).
 - Data: the name list of Nerd Fonts 3.5.1 (`glyphnames.json`, MIT), shipped as a text file (DEC-159).

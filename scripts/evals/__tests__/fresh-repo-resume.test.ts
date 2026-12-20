@@ -124,7 +124,7 @@ async function scaffold(name: string): Promise<string> {
 }
 
 /** Run the real `brain status` in a workspace, with git kept inside the test's folder. */
-function brainStatus(root: string): { exitCode: number; out: string } {
+function brainStatus(root: string): { exitCode: number | null; out: string } {
   const res = Bun.spawnSync(["bun", cli, "status"], {
     cwd: root,
     env: { ...process.env, GIT_CEILING_DIRECTORIES: work },

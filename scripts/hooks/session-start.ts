@@ -52,7 +52,7 @@ async function statusText(brain: string, project: string): Promise<string> {
       new Response(proc.stderr).text(),
     ]);
     await proc.exited;
-    run = { code: proc.exitCode, signal: proc.signalCode, stdout, stderr };
+    run = { code: proc.exitCode, signal: proc.signalCode?.toString() ?? null, stdout, stderr };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     return `# brain status\n\n\`brain status\` failed to start: ${reason}`;
