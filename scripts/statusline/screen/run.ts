@@ -58,7 +58,7 @@ import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { installedVersion, typeFile } from "../../mod/api-types";
+import { typeFile } from "../../mod/api-types";
 import type { Case, Cell, Plan, Renderer, Screen, Step } from "./lib";
 import {
   checkFrames,
@@ -79,6 +79,7 @@ import {
   statuslineGlyph,
   stepsFor,
 } from "./lib";
+import { installedVersion } from "./session";
 
 const here = import.meta.dir;
 const root = path.resolve(here, "../../..");

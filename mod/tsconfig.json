@@ -1,7 +1,7 @@
 {
   // The type check of the mod. Claude Code loads the mod with no Node and no Bun, so no Bun types
-  // here (RES-288). The mods API types are the file that Claude Code writes beside the mod;
-  // `bun scripts/mod/api-types.ts` writes it (`bun run typecheck` does that when it is missing).
+  // here (RES-288). `bun scripts/mod/api-types.ts` downloads the mods API types
+  // (`bun run typecheck` starts it).
   "compilerOptions": {
     "target": "es2023",
     "lib": ["es2023"],
