@@ -21,6 +21,7 @@ This file guides work on the Brain plugin repository. Root CLAUDE.md imports thi
 - Use Bun for shipped TypeScript tools. Tests live beside the source in __tests__ and use bun:test; new tests are named <original-filename>.test.ts.
 - Ask through brain:ask-user-question for an unresolved user decision or missing permission. Reuse confirmed requirements. Put the context, evidence, recommendation and cost inside the one question.
 - Follow references/brain/commit-contract.md for verified slices, task results, integration and state commits. Stage files by name and keep unrelated work intact.
+- `.claude/settings.json` turns on `marketplace@acmelabs`. Its `publishing-plugins` skill holds the rules for a plugin repository of the ACMElabs marketplace (DEC-223). Install it once with `claude plugin install marketplace@acmelabs --scope project`.
 - Root instruction files serve maintainers. Verify consumer behavior in a separate fixture with its own existing or absent root files.
 
 ## Checks and records
