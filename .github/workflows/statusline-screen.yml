@@ -40,7 +40,7 @@ permissions:
 
 jobs:
   screen:
-    name: Screen test (Claude Code ${{ matrix.claude }})
+    name: "Screen test: ${{ matrix.plans }} (Claude Code ${{ matrix.claude }})"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -48,6 +48,14 @@ jobs:
       matrix:
         # A pull request, the daily run and a manual run have no inputs, so they test both versions.
         claude: ${{ fromJSON(inputs.versions || '["2.1.335", "latest"]') }}
+        # Parallel parts of about one minute each (DEC-220). Each plan is in one part;
+        # scripts/statusline/screen/__tests__/run.test.ts checks it.
+        plans:
+          - config
+          - focus focus-low
+          - clear gates
+          - dialog reload scope
+          - draw effort focus-off focus-pane focus-wheel site
     steps:
       - uses: actions/checkout@v5
         with:
@@ -62,11 +70,13 @@ jobs:
           CLAUDE_VERSION: ${{ matrix.claude }}
         run: bun add -g "@anthropic-ai/claude-code@$CLAUDE_VERSION"
       - name: Run the screen test
-        run: bun run statusline:screen --out "$RUNNER_TEMP/screen"
+        env:
+          PLANS: ${{ matrix.plans }}
+        run: bun run statusline:screen $PLANS --out "$RUNNER_TEMP/screen"
       - name: Keep the screens
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: statusline-screen-${{ matrix.claude }}
+          name: statusline-screen-${{ matrix.claude }}-${{ matrix.plans }}
           path: ${{ runner.temp }}/screen
           if-no-files-found: ignore

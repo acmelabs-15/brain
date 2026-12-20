@@ -780,7 +780,7 @@ bun run check                  # the repository check, with statusline:options -
 bun run validate               # the host validators, claude plugin validate included
 ```
 
-CI: a new workflow `statusline-screen` runs the screen test with Claude Code 2.1.335, the minimum version (DEC-218), and the newest version, a dummy key and a throwaway config folder, with no login (DEC-155). It runs for each pull request that changes `mod/`, `scripts/statusline/`, `.claude-plugin/plugin.json` or `scripts/hooks/claude-code.json`; before each release; and one time each day (DEC-155, the agent's choice inside it).
+CI: a new workflow `statusline-screen` runs the screen test with Claude Code 2.1.335, the minimum version (DEC-218), and the newest version, a dummy key and a throwaway config folder, with no login (DEC-155). It runs for each pull request that changes `mod/`, `scripts/statusline/`, `.claude-plugin/plugin.json` or `scripts/hooks/claude-code.json`; before each release; and one time each day (DEC-155, the agent's choice inside it). CI runs the plans in five parallel parts (DEC-220).
 
 ## Project Structure
 

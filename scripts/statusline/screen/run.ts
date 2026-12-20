@@ -2,8 +2,9 @@
  * The screen test of the statusline (DEC-155): runs each plan in real Claude Code sessions, one
  * session for each renderer, and reads the screen with `@xterm/headless`.
  *
- *   bun scripts/statusline/screen/run.ts [plan.json ...] [--out <dir>] [--keep]
+ *   bun scripts/statusline/screen/run.ts [plan ...] [--out <dir>] [--keep]
  *
+ * A plan is the name of a file in `plans/`, such as `focus`, or the path of another `.json` file.
  * With no plan it runs each plan in `plans/`. Each session loads the Brain plugin from this repo
  * and the test mods that the plan names, with a throwaway home and config folder, a dummy API key
  * and a local stand-in for the API (see lib.ts). It needs `claude` on the PATH. The screens go to
@@ -346,6 +347,27 @@ async function runPlan(file: string, out: string, keep: boolean): Promise<void> 
   }
 }
 
+/** The files of the plans that the arguments name, or each stored plan when they name none. */
+export function planFiles(args: readonly string[], stored: readonly string[]): string[] {
+  const inPlans = (file: string) => path.join(here, "plans", file);
+  const named = args.filter((arg, i) => !arg.startsWith("--") && args[i - 1] !== "--out");
+  if (named.length === 0) {
+    return stored
+      .filter((file) => file.endsWith(".json"))
+      .toSorted()
+      .map(inPlans);
+  }
+  return named.map((name) => {
+    if (name.endsWith(".json")) {
+      return path.resolve(name);
+    }
+    if (!stored.includes(`${name}.json`)) {
+      throw new Error(`no plan ${name} in scripts/statusline/screen/plans`);
+    }
+    return inPlans(`${name}.json`);
+  });
+}
+
 async function main(): Promise<void> {
   const args = Bun.argv.slice(2);
   const keep = args.includes("--keep");
@@ -355,15 +377,7 @@ async function main(): Promise<void> {
       ? await mkdtemp(path.join(tmpdir(), "brain-screen-out-"))
       : path.resolve(args[outAt + 1] ?? "");
   await mkdir(out, { recursive: true });
-  const named = args.filter((a, i) => a.endsWith(".json") && args[i - 1] !== "--out");
-  const stored = await readdir(path.join(here, "plans"));
-  const plans =
-    named.length > 0
-      ? named.map((p) => path.resolve(p))
-      : stored
-          .filter((f) => f.endsWith(".json"))
-          .toSorted()
-          .map((f) => path.join(here, "plans", f));
+  const plans = planFiles(args, await readdir(path.join(here, "plans")));
   if (Bun.which("claude") === null) {
     console.error("claude is not on PATH, so the screen test cannot run");
     process.exit(1);
