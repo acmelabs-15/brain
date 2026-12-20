@@ -115,9 +115,10 @@ describe("the gates of R1.2: each one that fails gives next(e)", () => {
       expect(await draw(calls, options, PROPS, state)).toBe(ENGINE);
       expect(await draw(calls, options, PROPS, state)).toBe(ENGINE);
       expect(calls.asked).toEqual([
-        "settings.read pluginConfigs",
         "settings.read pluginConfigs project",
         "settings.read pluginConfigs local",
+        "settings.read pluginConfigs flag",
+        "settings.read pluginConfigs policy",
       ]);
     }
   });

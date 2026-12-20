@@ -17,8 +17,9 @@ import type { SessionFacts } from "./draw-stand-in";
 
 // SPEC-010 R9.5 (DEC-215): the options at the scope of the plugin. Claude Code gives `register`
 // no entry of the project settings and of the local settings, so the mod reads them. The tests
-// are at seam 2: the stand-in answers `$.settings.read` for the key `pluginConfigs` with the merge
-// of Claude Code, and for one source with the value of that file.
+// are at seam 2: the stand-in answers `$.settings.read` for the key `pluginConfigs` with the value of
+// one source. It has no merge over the sources: since 2.1.353 the merge of Claude Code leaves out
+// the two files of the project.
 
 /** The key `pluginConfigs` of a settings file with the options of the release of the plugin. */
 function entry(options: unknown, id = "brain@acmelabs"): Record<string, unknown> {
@@ -30,7 +31,7 @@ function sessionWith(pluginConfigs: SessionFacts["pluginConfigs"]): SessionFacts
   return { ...typicalFacts, pluginConfigs };
 }
 
-/** The three reads of `pluginConfigs` of the scope read, as the stand-in logs them. */
+/** The four reads of `pluginConfigs` of the scope read, as the stand-in logs them. */
 const SETTINGS_READS = SCOPE_CALLS.filter((name) => name.startsWith("settings.read"));
 
 /** The `options` of `register` of a person who did not set the switch: its default. */
@@ -61,14 +62,31 @@ describe("the options at the scope of the plugin (R9.5)", () => {
   });
 
   test("the project entry wins over the value of the user settings", async () => {
+    const calls = standIn({}, sessionWith({ project: entry({ statusline: "off" }) }));
+    expect(await readAndDraw(calls, ON)).toBe(ENGINE);
+  });
+
+  test.each(["flag", "policy"] as const)(
+    "the source %s wins over the project entry and the local entry",
+    async (source) => {
+      const calls = standIn(
+        {},
+        sessionWith({
+          project: entry({ statusline: "on" }),
+          local: entry({ statusline: "on" }),
+          [source]: entry({ statusline: "off" }),
+        }),
+      );
+      expect(await readAndDraw(calls, REGISTERED)).toBe(ENGINE);
+    },
+  );
+
+  test("the managed settings win over --settings", async () => {
     const calls = standIn(
       {},
-      sessionWith({
-        user: entry({ statusline: "on" }),
-        project: entry({ statusline: "off" }),
-      }),
+      sessionWith({ flag: entry({ statusline: "off" }), policy: entry({ statusline: "on" }) }),
     );
-    expect(await readAndDraw(calls, ON)).toBe(ENGINE);
+    expect(textOf(await readAndDraw(calls, REGISTERED))).toContain("ctx");
   });
 
   test("another option of the project entry shows too: a label", async () => {
@@ -94,7 +112,7 @@ describe("the options at the scope of the plugin (R9.5)", () => {
     expect(textOf(await readAndDraw(calls, REGISTERED))).toContain("inline");
   });
 
-  test("one copy of the mod makes the three reads one time, for session.start and many draws", async () => {
+  test("one copy of the mod makes the four reads one time, for session.start and many draws", async () => {
     const calls = standIn({}, sessionWith({ project: entry({ statusline: "on" }) }));
     const state = newDrawState();
 
@@ -121,7 +139,7 @@ describe("the options at the scope of the plugin (R9.5)", () => {
 
     await draw(calls, REGISTERED, PROPS, state);
 
-    expect(calls.asked.slice(0, 3)).toEqual(SETTINGS_READS);
+    expect(calls.asked.slice(0, 4)).toEqual(SETTINGS_READS);
     expect(calls.asked).toContain("state.get statuslineSession");
   });
 });
@@ -167,7 +185,7 @@ describe("a value of a project or local entry that the mod cannot use (R9.5, age
       ...calls,
       pluginConfigs: {
         ...calls.pluginConfigs,
-        merged: () => Promise.reject(new Error("refused")),
+        project: () => Promise.reject(new Error("refused")),
       },
     };
     const scope = await readScope(newDrawState(), broken, ON);

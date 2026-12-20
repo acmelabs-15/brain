@@ -72,9 +72,8 @@ type Seen = {
 /**
  * A stand-in for `$` in `session.start`: the calls that the start of the statusline needs an
  * answer of, and each other call waits with no end. `$.settings.read` answers the key
- * `pluginConfigs`: for the source `project` the value of the session, for the source `local` no
- * value, and with no source the same value as for `project`, as the merge of Claude Code gives it
- * where no other file has the key (RES-317, P1). The record of the font build is the file
+ * `pluginConfigs`: for the source `project` the value of the session, and for each other source no
+ * value. The record of the font build is the file
  * `statusline-font.json` in the plugin data folder that `$.process.hookEnv()` names.
  */
 function standIn$(session: Session, seen: Seen): unknown {
@@ -116,7 +115,7 @@ function standIn$(session: Session, seen: Seen): unknown {
           return never;
         }
         return Promise.resolve(
-          request.source === "local" ? undefined : session.projectPluginConfigs,
+          request.source === "project" ? session.projectPluginConfigs : undefined,
         );
       },
     },
